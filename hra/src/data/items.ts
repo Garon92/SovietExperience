@@ -55,6 +55,8 @@ export interface Item {
   /** zvláštní účinky z úprav */ ef?: Partial<Record<'krvaci' | 'omracen' | 'prurez' | 'lept' | 'bajonet' | 'svetlo' | 'skrys', number>>;
 }
 const I = (id: string, cs: string, cat: Cat, kg: number, val: number, q: number, o: Partial<Item> = {}): Item => ({ id, cs, cat, kg, val, q, ...o });
+/** Jak často se na ten druh věci narazí. S jakostí kusu to nemá nic společného. */
+export const VZACNOST = ['', 'hledané', 'vzácné', 'velmi vzácné', 'velmi vzácné'];
 export const QN = ['běžné', 'dobré', 'deficit', 'import', 'ze Západu'],
   QC = ['#8f8a78', '#7fa04c', '#4f8fc4', '#a565c0', '#e08a2c'];
 const L: Item[] = [

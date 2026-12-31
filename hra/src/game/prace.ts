@@ -12,7 +12,8 @@ export interface Zaloha {
 export const NIC: Zaloha = { vrat() {}, spotrebuj() {} };
 /** Víc odložených věcí naráz: vrátí se všechny, nebo žádná. Když jedna chybí, vrátí se hned i ty ostatní. */
 export function dohromady(...Z: (Zaloha | null)[]): Zaloha | null {
-  const M = Z.filter(z => !!z);
+  // vrací se odzadu: místo, kde kus ležel, platí až ve chvíli, kdy je zpátky všechno, co se odložilo po něm
+  const M = Z.filter(z => !!z).reverse();
   if (M.length < Z.length) {
     M.forEach(z => z.vrat());
     return null;

@@ -2,11 +2,33 @@
 import { kdeCs, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
-import { S, St, cityS, it, add, mk, take, has, spend, svoje, um, mod, stat, clamp, volne, vyndejZe, kusy, dnes, pouzij } from '../core/state';
+import {
+  S,
+  St,
+  cityS,
+  it,
+  add,
+  mk,
+  take,
+  has,
+  spend,
+  svoje,
+  um,
+  mod,
+  stat,
+  clamp,
+  volne,
+  vyndejZe,
+  kusy,
+  dnes,
+  pouzij,
+  STROP_VYROBY
+} from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, nutne, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
 import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
 import { DOVCS, Dov } from '../data/postava';
+import { skalaQ } from '../data/bohatstvi';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
 import { domov, maDomov } from './svet';
@@ -268,17 +290,26 @@ export function uloz(G: Hra, s: St) {
   if (performance.now() - plnoT > 1500) G.ui.toast('Vlak je plný, zbytek máš v batohu', 'crate', -1);
   plnoT = performance.now();
 }
+/** Co z rukou vyjde: jakost, která je jistá, a kolik kusů ze sta bude jaké. Rozhoduje mechanika a dílna, ne to, jak bohaté je město. */
+export function jakostVyroby(G: Hra, r: Recept): { jiste: number; stesti: number; P: number[] } {
+  const l = r.st === 'ruce' ? 1 : Math.max(1, uroven(G, r.st)),
+    um0 = S.dov[DOVM[r.st]],
+    jiste = Math.min(2, l - 1 + (um0 >= 60 ? 1 : 0)),
+    stesti = um0 * 1.4 + l * 12 + mod('oprava'),
+    P = skalaQ(0, STROP_VYROBY, stesti);
+  for (let i = 0; i < jiste; i++) ((P[jiste] += P[i]), (P[i] = 0));
+  return { jiste, stesti, P };
+}
 /** V = suroviny, které si výroba vzala předem; pol = polotovar, zůstane u nich na další krok. */
 export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean {
   if (G.poSmrti() || brani(G, r, k, !!V)) return false;
   const cena = nutne(r).map(([i, n]) => [i, n * k] as [string, number]);
   if (!odpracuj(G, r.min * Math.sqrt(k), stranou(V ? [V] : zasobyPrace(G), cena))) return false;
   const d = ITEMS[r.out],
-    l = r.st === 'ruce' ? 1 : uroven(G, r.st),
-    um0 = S.dov[DOVM[r.st]],
+    J = jakostVyroby(G, r),
     kus = d.slot ? r.n * k : 1;
   for (let i = 0; i < kus; i++) {
-    const s = kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava'), Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0)));
+    const s = d.slot ? mk(r.out, 1, J.stesti, J.jiste, 0, STROP_VYROBY, 1) : kusy(r.out, r.n * k);
     if (d.slot && r.id !== r.out) s.rc = r.id;
     if (pol) add(V!, s);
     else uloz(G, s);
@@ -306,6 +337,13 @@ export function cenaDilu(s: St, i: number, m: string): [string, number][] {
 /** Ponk, nebo šicí stroj u látek. */
 export const kdeSe = (s: St): Misto => (['odev', 'zada'].includes(druhVeci(ITEMS[s.i]) || '') ? 'sici' : 'ponk');
 export const dosah = (G: Hra, s: St): boolean => uroven(G, kdeSe(s)) > 0 || uroven(G, 'ponk') > 0;
+/** Jaký kus to bude po výměně dílu: i s tím, že nový díl věc omladí. Líp než opravou to nepůjde. */
+export function poVymene(G: Hra, s: St, i: number, m: string): St {
+  const mt = dily(s).map((x, j) => (j === i ? m : x)),
+    n: St = { ...s, mt, o: Math.max(Math.min(s.o || 0, dnoOpravy(G)), (s.o || 0) - 12) || undefined };
+  if (String(mt) === String(puvodni(ITEMS[s.i]))) delete n.mt;
+  return n;
+}
 export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   // z čeho se ten díl nedělá, tím se nevymění
   if (!dilyVeci(ITEMS[s.i])[i]?.na.includes(m)) return false;
@@ -315,11 +353,11 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
     st = stare[i];
   const zpet = zDilu(s, i);
   if (st && ITEMS[st] && zpet) uloz(G, mk(st, zpet));
-  s.mt = stare.map((x, j) => (j === i ? m : x));
-  if (String(s.mt) === String(puvodni(ITEMS[s.i]))) delete s.mt;
+  const novy = poVymene(G, s, i, m);
+  s.mt = novy.mt;
+  s.o = novy.o;
+  if (!s.mt) delete s.mt;
   prebytek(s);
-  // nový díl zbraň omladí, ale líp než opravou to nepůjde
-  s.o = Math.max(Math.min(s.o || 0, dnoOpravy(G)), (s.o || 0) - 12) || undefined;
   cvic('mec', 40, 'dil:' + s.i + i + m);
   audio.sfx('build');
   G.dress();

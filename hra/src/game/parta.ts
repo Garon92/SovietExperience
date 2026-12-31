@@ -29,6 +29,15 @@ export const mistVeVlaku = () => (S.auta || []).reduce((n: number, a: any) => Ma
 /** Kolik lidí jde ven s hráčem. */
 export const kolikParty = () =>
   1 + (um('velDruhy') ? 1 : 0) + (um('velCeta') ? 4 : 0) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0) + mistVeVlaku();
+/** Kolik akcí má parťák na tah. */
+export const akceDruha = (q: Pick<Crew, 'lvl'>) => 7 + Math.floor(q.lvl / 2) + (um('velCeta') ? 1 : 0);
+/** Dál než sem parťák nestřílí, ať zbraň dostřelí kamkoliv. */
+export const DOHLED_DRUHA = 14;
+/** Kam až s tou zbraní střílí. */
+export const dostrelDruha = (d: { rng?: number }) => Math.min(DOHLED_DRUHA, d.rng || 0);
+/** Jak dobře trefuje, než se do toho započte soupeř a vzdálenost. */
+export const trefaDruha = (q: Crew, dal: boolean) =>
+  58 + q.lvl * 5 + (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 + (dal && maRys(q, 'strelec') ? 14 : 0) + mod('veleni') * 0.2;
 export const zivoty = (q: Crew) =>
   Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 100) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */

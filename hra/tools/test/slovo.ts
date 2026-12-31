@@ -27,7 +27,7 @@ import { povest, smi, ucin, zRukyJde } from '../../src/game/rezie';
 import { chteji, signal } from '../../src/game/radio';
 import { vysledek } from '../../src/ui/prihoda';
 import { chtejiHtml } from '../../src/ui/chteji';
-import { lepsiNaDruha } from '../../src/ui/kit';
+import { lepsiNaDruha } from '../../src/ui/porovnej';
 import { PRACED, jinaPrace, naCo, novyCrew } from '../../src/game/domov';
 import { naucene } from '../../src/game/vztahy';
 import { denVyprav, vysli } from '../../src/game/vyprava';

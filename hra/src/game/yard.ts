@@ -23,7 +23,8 @@ import {
   um,
   mod,
   dayN,
-  pribude
+  pribude,
+  vyrobene
 } from '../core/state';
 import {
   STAVBY,
@@ -436,7 +437,7 @@ export class Yard {
     for (const [i, n, hotove] of this.y.nv || []) {
       // hotové zboží, které se do skladu nevešlo, čeká dál u vrat
       const m = hotove ? Math.max(0, Math.min(n, Math.floor(this.misto(i, this.cap()) + 1e-6))) : n;
-      if (m > 0) pribude(S.store, i, m);
+      if (m > 0) vyrobene(S.store, i, m);
       if (n > m) this.uVrat.push([i, n - m]);
     }
     this.y.nv = undefined;
@@ -1649,7 +1650,7 @@ export class Yard {
   private doSkladu(i: string, n: number) {
     if (this.vyvoz) n = this.vyvoz(i, n);
     if (n <= 0) return;
-    pribude(S.store, i, n);
+    vyrobene(S.store, i, n);
     this.y.made['>' + i] = (this.y.made['>' + i] || 0) + n;
     this.pis('s', i, n);
   }

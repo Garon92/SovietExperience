@@ -7,7 +7,7 @@ import type { Ui } from './ui';
 import type { Unit } from '../game/units';
 import type { Npc } from '../game/people';
 import { S, St, add, it, clamp } from '../core/state';
-import { ic, im, itm, por, pct, stestiR } from './kit';
+import { ic, im, itm, por, pct, schovej, stestiR } from './kit';
 import { sance } from '../core/stesti';
 import { karty } from './karty';
 import { audio } from '../audio/audio';
@@ -20,9 +20,9 @@ import { NALADY } from '../data/minulost';
 import { KRAJ } from '../data/kraje';
 import { DOVCS } from '../data/postava';
 const q = (s: string) => s.replace(/"/g, '&quot;');
-/** Vysvětlivka v atributu: nadpis | věta | řádek=číslo;… | co s tím. */
+/** Vysvětlivka v atributu: nadpis | věta | řádek=číslo;… | co s tím. Stejné znaky v samotném textu se schovají a bublina je vrátí. */
 export const T = (h: string, p = '', r: [string, string | number, number?][] = [], k = '') =>
-  `data-tip="${q([h, p, r.map(x => x.join('=')).join(';'), k].join('|'))}"`;
+  `data-tip="${q([schovej(h), schovej(p), r.map(x => x.map(schovej).join('=')).join(';'), schovej(k)].join('|'))}"`;
 const zn = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n));
 /** Rozpis šance do vysvětlivky. */
 export const rozpis = (h: string, p: number, z: [string, number][] = [], t = '', kl = '') =>

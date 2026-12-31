@@ -6,7 +6,7 @@ import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
 import { S, St, it, clamp, jeZam, has, volneBonusy } from '../core/state';
-import { ITEMS, QN } from '../data/items';
+import { Item, ITEMS, QN } from '../data/items';
 import { ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -24,6 +24,7 @@ export const DILCSS = `
 .dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 132px 1fr 52px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:var(--t1);text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#b6a67f}.dw .su .mt.zh b{font:inherit;color:inherit}.dw .su .mt.zh i{font:inherit}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt .zmn{display:flex;flex-wrap:wrap;gap:4px 6px}.dw .zmn.bon{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0}.dw .zmn em{font:15px var(--fu,'PT Sans Narrow');padding:1px 7px;border-radius:3px;background:#0d0d09;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);white-space:nowrap}.dw .zmn em b{font:400 14px 'Russo One'}.dw .zmn .ok b{color:#a6cf6a}.dw .zmn .no b{color:#ff8a6a}.dw .zmn .nc{background:none;box-shadow:none;padding:1px 0}.dw .su button.mt:hover{background:var(--kar2)}.dw .su .mt.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .mt.ne .it,.dw .su .mt.ne>b{opacity:.5}.dw .su .mt.ne>i{color:#ff8a6a}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:var(--t1);text-align:left}.dw .su .up svg{font-size:28px;color:var(--t2)}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:var(--t2)}.dw .su .up:hover{background:var(--kar2)}.dw .su .up.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:var(--zle)}
 .dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--zar);font-size:28px;display:grid;place-items:center}.dw .mo button.vol{color:var(--t2)}.dw .mo button.za{opacity:.3}
 .dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:var(--t2);text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:var(--t3)}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:var(--kar2);color:var(--t0)}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:var(--t1);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3)}.dw .r2 .prs button:hover{background:#464032}.dw .vr small{font:12px 'PT Mono';color:var(--t2)}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nasv{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .vb .nasv.jin{color:var(--t3)}.dw .hrm i{display:block;font:14px 'PT Mono';font-style:normal;opacity:.85}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:var(--t1)}
+.dw .zdokn.nd{display:grid;grid-template-columns:1fr 46px;gap:8px}.dw .zdokn .bt{width:100%}.dw .zdokn .it{width:46px;height:42px;cursor:pointer;display:grid;place-items:center}.dw .zdokn .it:hover{filter:brightness(1.25)}.dw .zdokn .it.nic{color:var(--zar2);box-shadow:inset 0 0 0 2px var(--zar)}.dw .de .jkv{grid-template-columns:auto 1fr auto}.dw .de .jkv i{white-space:nowrap;margin-left:8px}
 @media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
 `;
 const dvoj = (v: number, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
@@ -96,12 +97,18 @@ const zlepsi = (a: any, b: any): [string, string][] =>
     a.heat && ['teplo', dvoj(a.heat, 1) + ' → ' + dvoj(b.heat, 1)],
     a.cap && ['nosnost', a.cap + ' → ' + b.cap + ' kg']
   ].filter(Boolean) as [string, string][];
-const DRUHY_CS: Record<string, string> = {
-  blizko: 'zbraň nablízko',
-  strel: 'střelná zbraň',
-  odev: 'kus na totéž místo',
-  zada: 'batoh',
-  zelezo: 'kus pancíře'
+/** Čemu sednou díly, jedním slovem. */
+const dalsiKus = (d: Item): string => {
+  const k = druhVeci(d);
+  return k === 'strel'
+    ? 'zbraň na ' + ITEMS[d.ammo!].cs.toLowerCase()
+    : k === 'blizko'
+      ? 'zbraň nablízko, hlavní díl ' + ITEMS[puvodni(d)[0]].cs.toLowerCase()
+      : k === 'zada'
+        ? 'další batoh'
+        : k === 'zelezo'
+          ? 'další kus pancíře'
+          : 'další kus na totéž místo';
 };
 /** Řádky „co věc umí“ a o kolik se změní. */
 const radky = (a: any, b: any) =>
@@ -111,6 +118,14 @@ const radky = (a: any, b: any) =>
         `<div class="st" ${T(c.n[0].toUpperCase() + c.n.slice(1), VYZ[c.n])}><span>${c.n}</span><b>${c.x}</b><i class="${c.dl * c.dobre > 0 ? 'ok' : c.dl ? 'no' : ''}">${c.dl ? zmena(c) : ''}</i></div>`
     )
     .join('');
+/** Jak je kus sešlý teď a po výměně: nový díl ho omladí a s tím se zvednou i ostatní čísla. */
+const stavR = (s: St, n: St) => {
+  const a = Math.round(s.o || 0),
+    b = Math.round(n.o || 0);
+  return a || b
+    ? `<div class="st" ${T('Opotřebení', 'Sešlý kus dá menší ránu, míň chrání i hřeje. Do pětiny se nic neděje.')}><span>opotřebení</span><b>${b} %</b><i class="${b < a ? 'ok' : ''}">${b < a ? '−' + (a - b) : ''}</i></div>`
+    : '';
+};
 /** Bonusy kusu z jakosti a z úprav: proč je zrovna tenhle lepší než jiný stejný. */
 const bonusy = (s: St, d: any) => {
   const L = [...((d.mm || []) as [Mod, number][]), ...((s.m || []) as [Mod, number][])];
@@ -143,6 +158,7 @@ export function oknoDilna(
   let mi: Misto = kde || (tady(G, 'ponk') ? 'ponk' : 'ruce'),
     rec: Recept | null = null,
     s: St | null = vec || null,
+    /** kus, který padne na díly při zdokonalení */ naDil: St | null = null,
     dil = 0,
     mat = '',
     upr = '',
@@ -211,6 +227,39 @@ export function oknoDilna(
       ),
     jakost = (x: St) =>
       `<i style="width:${100 - (x.o || 0)}%;background:${(x.o || 0) > 60 ? '#c0502e' : (x.o || 0) > 35 ? '#c9a24a' : '#8fae4a'}"></i>`,
+    /** Vyrobený kus v té jakosti, která je jistá: tolik umí i ten nejhorší, co může vyjít. */
+    zaruka = (r: Recept) => it({ i: r.out, n: 1, q: D.jakostVyroby(G, r).jiste } as St),
+    /** Jaká jakost z výroby vyjde: co je jisté a kolik kusů bývá lepších. */
+    jakostR = (r: Recept) => {
+      const { jiste, P } = D.jakostVyroby(G, r),
+        lepsi = P.slice(jiste + 1).reduce((a, x) => a + x, 0);
+      return `<div class="st jkv" ${T(
+        'Jakost',
+        'Čísla pod tím platí pro nejhorší kus, co může vyjít.',
+        P.map((x, i) => [QN[i], x >= 1 ? Math.round(x) + ' %' : 'vzácně', i > jiste ? 1 : 0] as [string, string, number]).filter(
+          (x, i) => P[i] >= 0.05
+        ),
+        'Líp to jde s mechanikou a lepším ponkem. Kus ze Západu se musí najít.'
+      )}><span>jakost</span><b style="color:var(--q${jiste})">aspoň ${QN[jiste]}</b><i class="ok">${lepsi >= 1 ? `${Math.round(lepsi)} % lepší` : ''}</i></div>`;
+    },
+    /** Kus, který při zdokonalení padne na díly. Klik vezme radši jiný. */
+    dilKus = (L: St[]) => {
+      const x = naDil,
+        i = x ? L.indexOf(x) : -1;
+      return `<button class="it s q${x?.q || 0} ${x ? '' : 'nic'}" data-nd="${(i + 1) % L.length}" ${T(
+        x ? 'Na díly: ' + it(x).cs : 'Na díly: vyber',
+        x ? '' : 'Po ruce máš jen o hodně lepší kus. Sám se nevezme.',
+        x
+          ? [
+              ['jakost', QN[x.q || 0]],
+              ...((x.o || 0) > 4 ? [['opotřebení', Math.round(x.o!) + ' %'] as [string, string]] : []),
+              ...((x.m || []).map(([m, v]) => [MOD[m][0], hodnota(m, v)]) as [string, string][]),
+              ...(x.z ? [['náboje v ní', 'zůstanou ti', 1] as [string, string, number]] : [])
+            ]
+          : [],
+        L.length > 1 || !x ? `Klik: vzít radši jiný.${x ? ` Tohle je ${i + 1}. z ${L.length}.` : ''}` : 'Jiný, který by seděl, nemáš.'
+      )}>${x ? imK(x) : ic('swap')}</button>`;
+    },
     cena = (c: [string, number][]) =>
       c
         .map(([i, n]) => {
@@ -282,7 +331,7 @@ export function oknoDilna(
               })
               .join('') +
             (VENKU_BERE[r.id] ? `<div class="st"><span>k tomu</span><b>${VENKU_BERE[r.id][0]}</b><i></i></div>` : '') +
-            (d.slot && druhVeci(d) ? radky(d, d) : '')
+            (d.slot ? jakostR(r) + (druhVeci(d) ? radky(zaruka(r), zaruka(r)) : '') : '')
           : p
             ? `<div class="st"><span>rozebráno</span><b>${p[0]} z ${p[1]}</b><i></i></div>`
             : ''
@@ -315,7 +364,7 @@ export function oknoDilna(
         a = it(s),
         nove =
           rezim === 'dil' && mat
-            ? { ...s, mt: X.map((x, j) => (j === dil ? mat : x)) }
+            ? D.poVymene(G, s, dil, mat)
             : rezim === 'uprava' && upr && !(s.up || []).includes(upr)
               ? { ...s, up: [...(s.up || []), upr] }
               : s,
@@ -337,7 +386,7 @@ export function oknoDilna(
               .map(m => {
                 const mam = D.kolik(G, m),
                   ted = X[dil] === m;
-                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b><span class="zmn">${ted ? '<em class="nc">je na tom teď</em>' : stitky(a, it({ ...s!, mt: X.map((x, j) => (j === dil ? m : x)) }))}</span><i>${ted ? '' : mam}</i></button>`;
+                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b><span class="zmn">${ted ? '<em class="nc">je na tom teď</em>' : stitky(a, it(D.poVymene(G, s!, dil, m)))}</span><i>${ted ? '' : mam}</i></button>`;
               })
               .join('')}`
           : H.map(u => {
@@ -365,7 +414,9 @@ export function oknoDilna(
         const z = G.upCost(s),
           q = s.q || 0,
           uz = q >= G.stropDilny(),
-          dily = q > 0 && q < 3 ? G.naDily(s) : undefined;
+          D2 = q > 0 && q < 3 && !uz ? G.kNaDilum(s) : [];
+        if (!naDil || !D2.includes(naDil)) naDil = D2.length ? G.naDily(s) || null : null;
+        const dily = naDil || undefined;
         akce = `<div class="r2"><button class="bt ${op ? '' : 'g'}" data-a="oprav" ${op ? 'disabled' : ''} ${T(
           'Opravit',
           (op === 'jako nová'
@@ -374,7 +425,7 @@ export function oknoDilna(
               ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
               : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
           op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]
-        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) && (!q || dily) ? '' : 'disabled'} ${T(
+        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><div class="zdokn ${D2.length ? 'nd' : ''}"><button class="bt" data-a="zdok" ${!uz && G.can(z) && (!q || dily) ? '' : 'disabled'} ${T(
           'Zdokonalit',
           (q >= 3
             ? q > 3
@@ -390,12 +441,14 @@ export function oknoDilna(
                   ? ([
                       dily
                         ? ['na díly padne', it(dily).cs + ' (' + QN[dily.q || 0] + ')', 0]
-                        : ['na díly chybí', 'další ' + DRUHY_CS[druhVeci(d0)!] + ', aspoň ' + QN[q], -1]
+                        : D2.length
+                          ? ['na díly', 'vyber, který kus padne', -1]
+                          : ['na díly chybí', dalsiKus(d0) + ', aspoň ' + QN[q], -1]
                     ] as any)
                   : [])
               ]
             : []
-        )}>${ic('star')}Zdokonalit</button>`;
+        )}>${ic('star')}Zdokonalit</button>${D2.length ? dilKus(D2) : ''}</div>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),
         jdeO = D.keOprave(G, V),
@@ -427,7 +480,7 @@ export function oknoDilna(
         return `<button class="dl ${rezim === 'dil' && j === dil ? 'on' : ''}" data-d="${j}" style="${l > 0 ? `left:${l}px` : `right:16px`};${t > 0 ? `top:${t}px` : `bottom:16px`}"><span class="it s">${im(ITEMS[m] ? m : 'latka')}</span><span><small>${x.cs}</small><b>${ITEMS[m]?.cs || ''}</b><i>${x.k}</i></span></button>`;
       }).join(
         ''
-      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${imK(s)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}${bonusy(s, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
+      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${imK(s)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}${nove === s ? '' : stavR(s, nove)}${bonusy(s, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
         0, 1, 2
       ]
         .map(j => {
@@ -560,6 +613,9 @@ export function oknoDilna(
     } else if ((x = f('[data-u]'))) {
       upr = x.dataset.u === upr ? '' : x.dataset.u!;
       audio.sfx('click');
+    } else if ((x = f('[data-nd]')) && s) {
+      naDil = G.kNaDilum(s)[+x.dataset.nd!] || null;
+      audio.sfx('click');
     } else if ((x = f('[data-a]')) && !x.disabled && s) {
       const a = x.dataset.a;
       if (a === 'dil' && D.vymen(G, s, dil, mat)) mat = '';
@@ -575,7 +631,8 @@ export function oknoDilna(
         upr = '';
       } else if (a === 'oprav' && D.oprav(G, s)) ui.toast('Opraveno', 'wrench', 1);
       else if (a === 'zdok') {
-        if (G.upgrade(s)) ui.toast(it(s).cs + ': ' + QN[s.q!], 'star', 2);
+        if (G.upgrade(s, naDil || undefined)) ui.toast(it(s).cs + ': ' + QN[s.q!], 'star', 2);
+        naDil = null;
       } else if (a === 'roz' && bylo !== 'roz' && (Object.values(S.eq).includes(s) || s.q || s.up || s.mt)) {
         jist = 'roz';
         audio.sfx('click');

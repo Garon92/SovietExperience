@@ -159,7 +159,7 @@ import { obecM, jeCast, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
 import { hlavniZ, odemceno } from './moc';
-import { plnovous } from './tvar';
+import { pustiMaska } from './vystroj';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, maVytah, obytny } from '../world/domy';
 import { tikObdobi } from './obdobi';
 import { tikSlidy } from './slidy';
@@ -2576,12 +2576,10 @@ export class Game {
   }
   /** Co do těla pustí maska a oblečení za `min` minut v záření síly `k`. */
   private ozareni(min: number, k: number) {
-    const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && (sl !== 'nohy' || S.boots) && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
-      // plynovka chrání filtrem, z jejích čísel se tu bere jen to, co má navíc
-      navic = oc('oblicej', S.eq.oblicej?.i === 'gp5' ? ITEMS.gp5.ochr : 0),
+    const oc = (sl: keyof typeof S.eq) => 1 - clamp((S.eq[sl] && (sl !== 'nohy' || S.boots) && it(S.eq[sl]!).ochr) || 0, 0, 100) / 100,
       g = maJm('jurij')
         ? 0
-        : (['telo', 'nohy', 'hlava', 'vesta', 'ruce'] as const).reduce((a, sl) => a * oc(sl), this.maska(min) * navic * (stranka('plice') ? 0.5 : 1));
+        : (['telo', 'nohy', 'hlava', 'vesta', 'ruce'] as const).reduce((a, sl) => a * oc(sl), this.maska(min) * (stranka('plice') ? 0.5 : 1));
     S.rad = clamp(S.rad + min * k * g * vliv.zareniV(), 0, 100);
     if (S.rad > 60 && dejUc('ozar', 1440)) this.ui.toast('Nemoc z ozáření. Jód!', 'rad', -1);
   }
@@ -2657,8 +2655,9 @@ export class Game {
   }
   /** Kolik záření projde maskou. Plynovka si sama vezme nový filtr z batohu. */
   private maska(min: number) {
-    if (S.eq.oblicej?.i !== 'gp5') return S.eq.oblicej ? 0.8 : 1;
-    const projde = 0.08 + (plnovous() ? 0.2 : 0);
+    const m = S.eq.oblicej,
+      projde = pustiMaska(m);
+    if (m?.i !== 'gp5') return projde;
     // filtr chrání jen tolik minut, kolik v něm zbývá; na zbytek se vezme další, a když není, prochází půlka
     let zb = min,
       novy = false;
@@ -2677,7 +2676,8 @@ export class Game {
     S.filt = S.filt! > 1e-6 ? S.filt : 0;
     if (novy) this.ui.toast('Nový filtr v plynovce', 'mask', 1);
     if (zb < min && !S.filt && !has(S.inv, 'filtr')) this.ui.toast('Filtr je plný', 'mask', -1);
-    return min > 0 ? ((min - zb) * projde + zb * 0.5) / min : S.filt ? projde : 0.5;
+    const bez = pustiMaska(m, false);
+    return min > 0 ? ((min - zb) * projde + zb * bez) / min : S.filt ? projde : bez;
   }
   newDay() {}
   /** Zprávy z noci a ranní návštěva počkají, až je hráč vzhůru. */

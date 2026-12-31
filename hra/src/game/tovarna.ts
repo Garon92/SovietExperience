@@ -5,7 +5,7 @@ import { coNaPatrech, mista, mistNaPatre, NaPatre, patraHaly, prace, prepocti, r
 import { cile } from './adresa';
 import { bytyPatra, obytny } from '../world/domy';
 import type { Game } from './game';
-import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk, it, pribude, has } from '../core/state';
+import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk, it, pribude, vyrobene, has } from '../core/state';
 import type { Rec } from '../data/vyroba';
 import {
   STAVBY,
@@ -524,7 +524,7 @@ export function zmenVyrobek(G: Game, m: Mach, n: number): boolean {
   for (const [i, k] of kDosazeni(novy, r)) add(S.store, mk(i, k));
   if (r?.b && m.ob) pribude(S.store, r.b[0], m.ob);
   m.ob = undefined;
-  if (r?.out && m.out > 0) pribude(S.store, r.out, m.out);
+  if (r?.out && m.out > 0) vyrobene(S.store, r.out, m.out);
   // rozdělaná várka se vrátí celá
   if (m.p > 0 && r?.out) for (const [i, k] of r.in) pribude(S.store, i, k);
   m.out = 0;

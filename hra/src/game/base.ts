@@ -1,5 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
-import { druhVeci } from '../data/dilna';
+import { dilySednou, druhVeci } from '../data/dilna';
 import { zapisDobro } from './oziveni';
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
@@ -1488,33 +1488,31 @@ export class Hra extends Dvur {
   stropDilny() {
     return Math.min(3, tady(this, 'ponk') * 2 - 2);
   }
-  /** Na deficit a na import padne na díly ještě druhý kus stejného druhu, aspoň tak dobrý jako ten první. Vezme se nejhorší, který stačí. */
-  naDily(s: St): St | undefined {
+  /** Na deficit a na import padne na díly ještě druhý kus, jehož díly sednou, aspoň tak dobrý jako ten první. Všechny takové, nejhorší první. */
+  kNaDilum(s: St): St[] {
     const q = s.q || 0,
-      d = it(s);
+      sedne = dilySednou(ITEMS[s.i]);
     return [...S.inv, ...S.store]
-      .filter(
-        x =>
-          x !== s &&
-          it(x).slot === d.slot &&
-          druhVeci(it(x)) === druhVeci(d) &&
-          (x.q || 0) >= q &&
-          (x.q || 0) <= q + 1 &&
-          !x.jm &&
-          !x.up?.length &&
-          !x.mt?.length &&
-          !jeZam(x)
-      )
-      .sort((a, b) => horsi(a, b) || val(a) - val(b))[0];
+      .filter(x => x !== s && sedne(ITEMS[x.i]) && (x.q || 0) >= q && !x.jm && !x.up?.length && !x.mt?.length && !jeZam(x))
+      .sort((a, b) => horsi(a, b) || val(a) - val(b));
   }
-  upgrade(s: St) {
-    const q = s.q || 0,
-      dil = q > 0 ? this.naDily(s) : undefined;
-    if (this.poSmrti() || !maHo(s) || q >= this.stropDilny() || (q > 0 && !dil)) return false;
-    if (!odpracuj(this, 60, dohromady(naStole(kdeLezi(s), s), stranou([S.store, S.inv], this.upCost(s))))) return false;
+  /** Který z nich se vezme sám. O dva stupně lepší kus je škoda: ten si hráč musí vybrat. */
+  naDily(s: St): St | undefined {
+    return this.kNaDilum(s).find(x => (x.q || 0) <= (s.q || 0) + 1);
+  }
+  upgrade(s: St, dil = this.naDily(s)) {
+    const q = s.q || 0;
+    if (!q) dil = undefined;
+    if (this.poSmrti() || !maHo(s) || q >= this.stropDilny() || (q > 0 && !(dil && this.kNaDilum(s).includes(dil)))) return false;
+    const stul = dil ? dohromady(naStole(kdeLezi(s), s), naStole(kdeLezi(dil), dil)) : naStole(kdeLezi(s), s);
+    if (!odpracuj(this, 60, dohromady(stul, stranou([S.store, S.inv], this.upCost(s))))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
-    if (dil) for (const L of [S.inv, S.store]) if (L.includes(dil)) L.splice(L.indexOf(dil), 1);
+    if (dil) {
+      for (const L of [S.inv, S.store]) if (L.includes(dil)) L.splice(L.indexOf(dil), 1);
+      // co bylo v zásobníku, to se nezahodí
+      if (dil.z! > 0 && it(dil).ammo) add(S.inv, { i: it(dil).ammo!, n: dil.z! });
+    }
     s.q = q + 1;
     s.m = (s.m || []).map(e => [e[0], Math.round(e[1] * 1.25)] as any);
     pridejBonus(s);

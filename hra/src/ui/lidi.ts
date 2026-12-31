@@ -12,7 +12,8 @@ import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
-import { ic, im, itm, por, zamek, lepsiNaDruha, prazdno, proDruha } from './kit';
+import { ic, im, itm, por, zamek, prazdno } from './kit';
+import { lepsiNaDruha, proDruha } from './porovnej';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
@@ -317,12 +318,12 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           : ''
       }</div>`;
     },
-    vhodne = (sl: Slot) =>
+    vhodne = (sl: Slot, q = L()[i]) =>
       zas()
         .flat()
         .filter(s => it(s).slot === sl)
         // zamčené až na konec, ať nezakryjí to, co se dát dá; jinak ve stejném pořadí, v jakém vybírá Vybavit
-        .sort((a, b) => +(jeZam(a) || !!a.jm) - +(jeZam(b) || !!b.jm) || proDruha(sl)(a, b)),
+        .sort((a, b) => +(jeZam(a) || !!a.jm) - +(jeZam(b) || !!b.jm) || proDruha(sl, q)(a, b)),
     /** Dvě řady nejlepších věcí, zbytek na kliknutí. Kvůli jednomu dvěma kusům se nic neschovává. */
     videt = (sl: Slot) => {
       const V = vhodne(sl);
@@ -353,7 +354,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       let n = 0;
       if (!usklad()) return 0;
       for (const [sl] of SLOTY) {
-        const s = lepsiNaDruha(sl, S.store, q.eq?.[sl]);
+        const s = lepsiNaDruha(sl, S.store, q.eq?.[sl], q);
         if (s && oblec(q, sl, s, S.store)) n++;
       }
       return n;

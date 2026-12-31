@@ -1,11 +1,27 @@
-// Porovnání výbavy: v čem je kus lepší a v čem horší než jiný. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
-import { it, St } from '../core/state';
+// Který kus je lepší: jedno pravidlo pro batoh, výkup, partu i dílnu. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
+import { it, St, Crew, temp, pancirKusu, jeZam } from '../core/state';
 import { MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
-import { score, sg, zaTah } from './kit';
+import { dostrelDruha, trefaDruha } from '../game/parta';
+import { ochranaKusu, zasekne } from '../game/vystroj';
+import { sg, zaTah } from './kit';
 
 /** Od jakého rozdílu už na tom záleží. Záporný práh = lepší je míň. */
-const PRAH: Record<string, number> = { arm: 2, heat: 3, chlad: 3, cap: 3, ochr: 10, rng: 2, hit: 8, crit: 8, noise: -4, mag: 5, sesly: -20, tah: 1 };
+const PRAH: Record<string, number> = {
+  arm: 2,
+  heat: 3,
+  chlad: 3,
+  cap: 3,
+  ochr: 10,
+  rng: 2,
+  hit: 8,
+  crit: 8,
+  noise: -4,
+  mag: 5,
+  zas: -8,
+  sesly: -20,
+  tah: 1
+};
 const CISLO: Record<string, [string, string]> = {
   arm: ['ochrana', ''],
   heat: ['teplo', ''],
@@ -17,6 +33,7 @@ const CISLO: Record<string, [string, string]> = {
   crit: ['kritický', '%'],
   noise: ['hluk', ''],
   mag: ['zásobník', ''],
+  zas: ['zaseknutí', '%'],
   sesly: ['opotřebení', '%'],
   sila: ['rána na akci', '%'],
   tah: ['rány za tah', '']
@@ -25,6 +42,7 @@ const CISLO: Record<string, [string, string]> = {
 const MIN = new Set<Mod>(['eat', 'nafta']);
 const PRAHM: Partial<Record<Mod, number>> = { kg: 3, hp: 5, ap: 1, arm: 2, heat: 3, light: 2, def: 1 };
 const JAKO: Partial<Record<Mod, string>> = { kg: 'cap', arm: 'arm', heat: 'heat', hit: 'hit', crit: 'crit' };
+const prahM = (m: Mod) => (PRAHM[m] || 6) * (MIN.has(m) ? -1 : 1);
 
 export interface Rozdil {
   cs: string;
@@ -34,14 +52,25 @@ export interface Rozdil {
 /** Jak silná je jedna rána: těžká zbraň s méně ranami má smysl proti pancíři. */
 const rana = (s: St) => (it(s).dmg ? (it(s).dmg![0] + it(s).dmg![1]) / 2 : 0);
 const strelna = (s: St) => (it(s).rng || 1) > 3;
-const cisla = (s: St) => {
+/** Všechno, co kus tomu, kdo ho nosí, opravdu dá. Parťákovi jen rána, dostřel a pancíř: na bonusy zbraní a výstroje nedosáhne. */
+const cisla = (s: St, q?: Crew) => {
   const d = it(s) as any,
     o: Record<string, number> = {};
+  if (q) {
+    if (d.dmg) {
+      o.sila = rana(s) / (d.ap || 1);
+      o.tah = zaTah(s, q);
+      if (strelna(s)) o.rng = dostrelDruha(d);
+    } else o.arm = pancirKusu(s);
+    return o;
+  }
   for (const k in PRAH) if (d[k]) o[k] = d[k];
+  if (d.slot === 'oblicej' || d.ochr) o.ochr = ochranaKusu(s);
   if (s.o && s.o > 5) o.sesly = Math.round(s.o);
   if (d.dmg) {
-    o.sila = (d.dmg[0] + d.dmg[1]) / 2 / (d.ap || 1);
+    o.sila = rana(s) / (d.ap || 1);
     o.tah = zaTah(s);
+    if (d.ammo) o.zas = Math.round(zasekne(s));
   }
   for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...((s.m || []) as [Mod, number][])]) {
     const k = JAKO[m] || 'm:' + m;
@@ -50,9 +79,9 @@ const cisla = (s: St) => {
   return o;
 };
 /** V čem se kus liší od druhého; nejdůležitější první. */
-export function rozdily(s: St, od: St): Rozdil[] {
-  const A = cisla(s),
-    B = cisla(od),
+export function rozdily(s: St, od: St, q?: Crew): Rozdil[] {
+  const A = cisla(s, q),
+    B = cisla(od, q),
     L: Rozdil[] = [];
   for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
     const a = A[k] || 0,
@@ -68,7 +97,7 @@ export function rozdily(s: St, od: St): Rozdil[] {
       continue;
     }
     const m = k.startsWith('m:') ? (k.slice(2) as Mod) : undefined,
-      p = m ? (PRAHM[m] || 6) * (MIN.has(m) ? -1 : 1) : PRAH[k],
+      p = m ? prahM(m) : PRAH[k],
       [cs, j] = m ? MOD[m] : CISLO[k];
     L.push({ cs, o: m ? hodnota(m, a - b) : sg(a - b) + (j ? ' ' + j : ''), v: (a - b) / p });
   }
@@ -79,31 +108,79 @@ const UMI = new Set([
   ...['holinky', 'valenky', 'raketnice', 'kytara', 'kukla', 'svarbryle', 'plast', 'petrolejka'],
   ...['pacidlo', 'sekera', 'krumpac', 'lopatka', 'kladivo', 'hasak']
 ]);
-/** Má kus něco, co ten druhý nedá? Pak ho nejde vzít jen jako horší verzi téhož. */
-export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = false): boolean =>
-  rozdily(s, od).some(r => r.v >= 1) ||
+/** Umí kus něco, co ten druhý ne, a v číslech to není: jiný náboj, úprava, schopnost, jméno nebo těžká rána. */
+const navic = (s: St, od: St, dalsi: boolean) =>
+  (!!s.jm && s.jm !== od.jm) ||
   rana(s) > rana(od) * 1.15 ||
   (!!it(s).ammo && it(s).ammo !== it(od).ammo) ||
   (s.up || []).some(u => !od.up?.includes(u)) ||
-  Object.keys(it(s).ef || {}).some(k => !(it(od).ef as any)?.[k]) ||
+  Object.entries(it(s).ef || {}).some(([k, v]) => v > ((it(od).ef as any)?.[k] || 0)) ||
   (!dalsi && UMI.has(s.i) && s.i !== od.i);
-/** Vyměnit bez rozmýšlení: nový je lepší a o nic důležitého se nepřijde. */
-export const jasneLepsi = (novy: St, ma: St | undefined) =>
-  // pojmenovaná věc mění pravidlo, a to v číslech není: tu si hráč vymění sám
-  !ma || ((!ma.jm || ma.jm === novy.jm) && score(novy) > score(ma) + 0.4 && !vynika(ma, novy));
+/** Opotřebení samo nic neubírá: co udělá s ranou, pancířem a spouští, to už v číslech je. */
+const SAMO = new Set([CISLO.sesly[0]]);
+/** Má kus aspoň v něčem navrch? I o jediný bod: pak ho nejde vzít jen jako horší verzi téhož. */
+export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = false): boolean =>
+  rozdily(s, od).some(r => r.v > 0 && !SAMO.has(r.cs)) || navic(s, od, dalsi);
+/** Je kus ve všem aspoň stejný a v něčem lepší? */
+export const prebije = (s: St, od: St) => !vynika(od, s) && vynika(s, od, true);
+/** Vyměnit bez rozmýšlení: nový je lepší a o nic se nepřijde. V horku nic hřejivějšího. */
+export const jasneLepsi = (novy: St, ma: St | undefined) => !ma || (prebije(novy, ma) && score(novy) > score(ma));
+/** Co si z těch kusů obléct: na každé místo nejlepší z těch, u kterých není co řešit. Zbraně si hráč vybírá sám. Na pořadí kusů nezáleží. */
+export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
+  const o = new Map<string, St>();
+  for (const s of L) {
+    const m = it(s).slot,
+      p = m && o.get(m);
+    if (m && m !== 'zbran' && jasneLepsi(s, eq[m]) && (!p || score(s) > score(p))) o.set(m, s);
+  }
+  return [...o.values()];
+}
 /**
- * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je aspoň tak dobré a kus sám ničím nevyniká. Zbraň se měří se stejným druhem.
+ * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je ve všem aspoň tak dobré. Zbraň se měří se stejným druhem.
  * Nástroj, který umí něco navíc, jde pryč, jen když z `vse` zbude jiný stejný.
  */
 export const jasneHorsi = (s: St, nosi: (St | undefined)[], vse: St[] = []) => {
   const n = vse.indexOf(s),
     dalsi = UMI.has(s.i) && vse.some((x, i) => x !== s && x.i === s.i && (score(x) > score(s) || (score(x) === score(s) && i < n)));
-  return nosi.some(x => !!x && x !== s && strelna(x) === strelna(s) && score(x) >= score(s) && !vynika(s, x, dalsi));
+  return nosi.some(x => !!x && x !== s && strelna(x) === strelna(s) && !vynika(s, x, dalsi));
 };
 /** Pár slov do bubliny: „+18 % kořist · −6 kg nosnost“. */
-export const vymena = (s: St, od: St, n = 4) =>
-  rozdily(s, od)
-    .filter(r => Math.abs(r.v) >= 0.34)
+export const vymena = (s: St, od: St, n = 4, q?: Crew) => {
+  const R = rozdily(s, od, q),
+    // drobnosti jen tehdy, když nic většího není: jinak by se ztratilo, o co jde
+    V = R.filter(r => Math.abs(r.v) >= 0.34);
+  return (V.length ? V : R)
     .slice(0, n)
     .map(r => `${r.o} ${r.cs}`)
     .join(' · ');
+};
+/** Jak dobrý kus výbavy to je, jedním číslem i s bonusy: na pořadí a na to, co se vybere samo. */
+export const score = (s: St) => {
+  const o = cisla(s),
+    zbran = !!it(s).dmg;
+  let b = 0;
+  for (const k in o) {
+    const m = k.startsWith('m:') ? (k.slice(2) as Mod) : undefined;
+    if (m) b += (o[k] / prahM(m)) * 1.2;
+    else if (k === 'hit' || k === 'crit') b += o[k] * 0.15;
+  }
+  if (zbran) b += o.sila * 3 + ((it(s).rng || 1) > 1 ? 4 : 0);
+  return (
+    b + (o.arm || 0) + (temp() > 20 ? (o.chlad || 0) * 0.8 - (o.heat || 0) * 0.3 : (o.heat || 0) * 0.5) + (o.cap || 0) * 0.4 + (o.ochr || 0) * 0.02
+  );
+};
+const NOVACEK = { lvl: 1 } as Crew;
+/** Kolik parťák s tou zbraní za tah v průměru ubere. Kdo střílí, nemusí k soupeři dojít. */
+export const silaDruha = (s: St, q: Crew = NOVACEK) =>
+  rana(s) * zaTah(s, q) * (trefaDruha(q, strelna(s)) / 100) * (strelna(s) ? 1 : 0.8) + (strelna(s) ? 4 + dostrelDruha(it(s)) * 0.3 : 0);
+const proNej = (sl: string, s: St, q?: Crew) => (sl === 'zbran' ? silaDruha(s, q) : pancirKusu(s));
+/** Pořadí kusů pro parťáka, nejlepší první. Platí na něm rána, pancíř a dostřel; teprve při stejném rozhodne, co by si vzal hráč. */
+export const proDruha =
+  (sl: string, q?: Crew) =>
+  (a: St, b: St): number =>
+    proNej(sl, b, q) - proNej(sl, a, q) || score(b) - score(a);
+/** Lepší kus na parťáka, než má teď. */
+export function lepsiNaDruha(sl: string, L: St[], o?: St, q?: Crew): St | undefined {
+  const s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort(proDruha(sl, q))[0];
+  return !s || !o || proNej(sl, s, q) > proNej(sl, o, q) + 0.05 ? s : undefined;
+}

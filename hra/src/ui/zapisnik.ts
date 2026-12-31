@@ -9,8 +9,9 @@ import { hotovoZ, kdeCeka, poMrtvem } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
-import { S, clamp, dayN, zRuky } from '../core/state';
-import { ITEMS, ORDER, QN } from '../data/items';
+import { S, St, clamp, dayN, it, zRuky } from '../core/state';
+import { score } from './porovnej';
+import { ITEMS, ORDER, QN, VZACNOST } from '../data/items';
 import { MESTO } from '../data/cities';
 import { KRAJE_SVAZU } from '../data/kraje';
 import { PROBL } from '../data/problemy';
@@ -36,7 +37,7 @@ import type { Stavba } from '../data/vyroba';
 import { umiStavet } from '../game/yard';
 import { NEPRATELE } from '../data/nepratele';
 import { audio } from '../audio/audio';
-import { ic, im, por, facts, dni, porFoe } from './kit';
+import { ic, im, por, facts, dni, porFoe, stitekQ } from './kit';
 import { T, PAMCS, PAMIC } from './rozhovor';
 import { OSUD } from '../data/osudy';
 import { kMestu, misto, odVlaku } from '../data/mista';
@@ -45,7 +46,7 @@ import type { Clovek } from '../core/state';
 
 export const ZAPCSS = `
 .zapi{width:min(1080px,calc(100vw - 60px));height:min(700px,calc(100vh - 110px));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:10px}.zapi .hl{display:flex;gap:8px;align-items:center;padding-right:34px}.zapi .hl h2{margin-right:10px;display:flex;gap:9px;align-items:center}.zapi .hl input{margin-left:auto;flex:0 1 200px;width:200px;min-width:80px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}
-.zapi .st{overflow:auto;min-height:0;border-radius:4px;padding:6px 20px 18px;color:var(--t1);background-color:var(--p3)}.zapi .st h3{font:400 18px 'Russo One';color:var(--zar);margin:16px 0 6px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--l2);padding-bottom:4px}.zapi .st h3 small{font:14px 'PT Mono';color:#b6a67f;margin-left:auto}
+.zapi .st.pp{overflow:auto;min-height:0;border-radius:4px;padding:6px 20px 18px;color:var(--t1);background-color:var(--p3)}.zapi .st h3{font:400 18px 'Russo One';color:var(--zar);margin:16px 0 6px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--l2);padding-bottom:4px}.zapi .st h3 small{font:14px 'PT Mono';color:#b6a67f;margin-left:auto}
 .zu{display:grid;grid-template-columns:34px 1fr 150px 84px 128px;gap:12px;align-items:center;padding:6px 8px;border-radius:3px;min-height:46px}.zu:nth-child(even){background:var(--kar2)}.zu>svg{font-size:26px;color:var(--zar)}.zu>.im{width:34px;height:34px}.zu b{font:400 16px/1.15 'Russo One';display:block}.zu small{font:15px/1.15 'PT Sans Narrow';color:var(--t2)}.zu .smr{display:inline-block;font:400 11px/16px 'Russo One';letter-spacing:.03em;color:var(--t1);background:#6b5a34;border-radius:2px;padding:0 6px;margin-right:7px;vertical-align:1px}.zu .chy{display:inline-flex;align-items:center;gap:3px;margin:-3px 0 -3px 6px;padding:0 7px 0 3px;border-radius:3px;font:15px/22px 'PT Sans Narrow';color:var(--t2);background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653655}.zu .chy .im{width:20px;height:20px}.zu .chy:hover{background:#3a342566;color:var(--zle)}.zu .prb{height:9px;border-radius:5px;background:#0000002b;overflow:hidden}.zu .prb i{display:block;height:100%;background:linear-gradient(#8a5a1c,#6b4310)}.zu .prb.ho i{background:linear-gradient(#6f9a35,#4b6b26)}.zu .cs{font:15px 'PT Mono';text-align:right;color:var(--t2)}.zu .cs.z{color:var(--zle)}.zu .bt{min-height:34px;padding:3px 10px;font-size:13px}
 .smky{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:10px 0 2px}.smk{position:relative;overflow:hidden;cursor:pointer;border:0;border-radius:4px;padding:15px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--t2);background:radial-gradient(120% 78% at 50% 0,rgb(255 180 84/calc(var(--j)*.42 + .03)),transparent 72%),var(--p1);box-shadow:inset 0 0 0 1px var(--l2);transition:background .25s,box-shadow .25s}.smk>svg{font-size:42px;margin-bottom:5px;color:color-mix(in srgb,var(--zar) calc(24% + var(--j)*76%),#4d4431);filter:drop-shadow(0 0 calc(var(--j)*16px) #ffb45499)}.smk b{font:400 16px/1.1 'Russo One';color:var(--t1)}.smk small{font:14px/1.2 'PT Sans Narrow';color:var(--zar2);min-height:17px}.smk span{display:flex;gap:6px;margin-top:4px}.smk u{width:9px;height:9px;border-radius:50%;background:#1a1812;box-shadow:inset 0 0 0 1px var(--l3)}.smk u.h{background:var(--zar2);box-shadow:0 0 9px 1px #ffb454}.smk:hover{box-shadow:inset 0 0 0 1px var(--l3)}.smk.on{box-shadow:var(--ons)}.smk.on:before{content:'';position:absolute;left:18%;right:18%;top:0;height:2px;background:var(--zar2);box-shadow:0 0 16px 3px #ffb454}
 .zk1{display:grid;grid-template-columns:86px 1fr;gap:4px 16px;padding:10px 0;border-bottom:1px solid #7a653644}.zk1 b{font:400 17px 'Russo One';color:var(--zar)}.zk1 p{margin:0 0 4px;font:17px/1.25 'PT Sans Narrow';display:flex;gap:8px;align-items:baseline}.zk1 p svg{flex:none;font-size:16px;color:#c1a86b;align-self:center}.zk1 p u{text-decoration:none;font:14px 'PT Mono';color:var(--t3);min-width:42px}.zk1 p.zv{color:var(--t2)}
@@ -53,7 +54,7 @@ export const ZAPCSS = `
 .zapi .kt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.zapi .kt small{font-size:11px}.zapi .kt button{padding:5px 6px;border-radius:3px;font:400 12px 'Russo One';color:var(--t2);background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);display:flex;gap:4px;align-items:center}.zapi .kt button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .zcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 34px}.zcs h3{margin-top:12px!important}.zcs p{margin:0;display:flex;justify-content:space-between;font:17px/1.5 'PT Sans Narrow';border-bottom:1px dotted #7a653666}.zcs p b{font:400 16px 'Russo One'}
 .zso{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.zso>div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:center;padding:6px;border-radius:4px;background:#ffffff1f}.zso .por{width:74px!important;height:74px!important}.zso b{font:400 16px/1.1 'Russo One';display:block}.zso small{display:block;font:15px/1.2 'PT Sans Narrow';color:var(--t2)}.zso span{display:flex;gap:3px;margin-top:3px}.zso span .im{width:24px;height:24px}.zli .os{display:flex;gap:5px;align-items:center;margin-top:3px;color:var(--t1)}.zli .os svg{width:15px;height:15px;flex:none;opacity:.75}.zli .zly{background:#a8351f1f}.zli .nez .por{filter:grayscale(1) contrast(.85) brightness(.85)}.zli .nez>.por{box-shadow:inset 0 0 0 1px #0006;position:relative;overflow:hidden}.zli .nez>.por:after{content:'';position:absolute;right:-16px;bottom:9px;width:60px;height:11px;background:#14110d;transform:rotate(-45deg)}
-@media(max-width:820px){.zapi{width:calc(100vw - 24px);height:calc(100vh - 90px)}.zapi .hl{flex-wrap:wrap}.zapi .hl h2{display:none}.zapi .vc{grid-template-columns:1fr;grid-template-rows:1fr auto}.zapi .vd{max-height:40vh}.zu{grid-template-columns:28px 1fr 62px auto}.zu .cs{display:none}.zapi .st{padding:4px 10px 12px}.zk1{grid-template-columns:1fr}}
+@media(max-width:820px){.zapi{width:calc(100vw - 24px);height:calc(100vh - 90px)}.zapi .hl{flex-wrap:wrap}.zapi .hl h2{display:none}.zapi .vc{grid-template-columns:1fr;grid-template-rows:1fr auto}.zapi .vd{max-height:40vh}.zu{grid-template-columns:28px 1fr 62px auto}.zu .cs{display:none}.zapi .st.pp{padding:4px 10px 12px}.zk1{grid-template-columns:1fr}}
 `;
 type Tab = 'ukoly' | 'kronika' | 'lide' | 'veci' | 'souperi' | 'cisla';
 const cz = (n: number) =>
@@ -396,20 +397,28 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       }
     ).join('')}</div><div class="vc"><div class="vm pp">${L.map(
       i =>
-        `<div class="it q${Math.min(3, ITEMS[i].q)} ${znam.has(i) ? '' : 'nz'} ${i === sel ? 'on' : ''}" data-v="${i}" ${T(jmenem(i) ? ITEMS[i].cs : 'Neznámá věc')}>${im(i)}</div>`
+        `<div class="it q${ramecek(i)} ${znam.has(i) ? '' : 'nz'} ${i === sel ? 'on' : ''}" data-v="${i}" ${T(jmenem(i) ? ITEMS[i].cs : 'Neznámá věc')}>${im(i)}</div>`
     ).join('')}</div><div class="vd">${sel ? detail(sel) : ''}</div></div></div>`;
   };
+  /** Nejlepší kus toho druhu, který hráč má: na sobě, u sebe nebo doma. */
+  const tvuj = (i: string): St | undefined =>
+    [...(Object.values(S.eq) as (St | undefined)[]), ...S.inv, ...S.store].filter((s): s is St => s?.i === i).sort((a, b) => score(b) - score(a))[0];
+  /** Barva rámečku: u výbavy jakost toho, co hráč má, u ostatního jak vzácné to je. */
+  const ramecek = (i: string) => (ITEMS[i].slot ? tvuj(i)?.q || 0 : Math.min(3, ITEMS[i].q));
+  const udaje = (s: St) =>
+    `<p style="color:var(--t2)">${facts(s)
+      .filter(f => f !== it(s).hint)
+      .join(' · ')}</p>`;
   const detail = (i: string) => {
     const d = ITEMS[i],
       z = jmenem(i),
       U = uziti(i),
       ma = kolik(G, i),
+      mam = d.slot ? tvuj(i) : undefined,
       n = kProVec(ui, [i]);
-    return `<div class="nz1"><div class="it q${Math.min(3, d.q)} ${z ? '' : 'nz'}">${z ? im(i) : im(i).replace('class="im', 'style="filter:brightness(0) invert(.35)" class="im')}</div><div><b>${z ? d.cs : 'Neznámá věc'}</b><small>${znam.has(i) ? `${d.q ? QN[Math.min(d.q, 3)] + ' · ' : ''}${Math.round(d.val)} ₽${ma ? ' · máš ' + cz(ma) : ''}` : 'tu ještě nemáš v zápisníku'}</small></div></div>${
+    return `<div class="nz1"><div class="it q${ramecek(i)} ${z ? '' : 'nz'}">${z ? im(i) : im(i).replace('class="im', 'style="filter:brightness(0) invert(.35)" class="im')}</div><div><b>${z ? d.cs : 'Neznámá věc'}</b><small>${znam.has(i) ? `${d.q ? VZACNOST[d.q] + ' · ' : ''}${Math.round(d.val)} ₽${ma ? ' · máš ' + cz(ma) : ''}` : 'tu ještě nemáš v zápisníku'}</small></div></div>${
       z
-        ? `${d.hint ? `<p>${d.hint.charAt(0).toUpperCase() + d.hint.slice(1)}.</p>` : ''}<p style="color:var(--t2)">${facts({ i, n: 1 })
-            .filter(f => f !== d.hint)
-            .join(' · ')}</p>${U.length ? `<h4>k čemu je</h4><p>${U.slice(0, 7).join(' · ')}</p>` : ''}`
+        ? `${d.hint ? `<p>${d.hint.charAt(0).toUpperCase() + d.hint.slice(1)}.</p>` : ''}${mam ? `<h4>tvůj kus</h4><div class="jakr">${stitekQ(mam)}</div>${udaje(mam)}` : ''}${d.slot ? '<h4>nový dobrý kus</h4>' : ''}${udaje({ i, n: 1, ...(d.slot ? { q: 1 } : {}) })}${U.length ? `<h4>k čemu je</h4><p>${U.slice(0, 7).join(' · ')}</p>` : ''}`
         : ''
     }<h4>kde ji vzít</h4><div>${n ? `<button class="zd" data-nej="1" ${T('Nejblíž odsud', n.t, [], 'Klik: dojdeš tam.')}>${ic(n.ic)}<i>nejblíž</i><span>${n.k}</span></button>` : ''}${odkudJe(
       i

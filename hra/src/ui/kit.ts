@@ -4,10 +4,13 @@ import { IC } from './icons.gen';
 import { druhVeci, stavV } from '../data/dilna';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Mod } from '../data/rules';
+import { mn } from '../core/rod';
 import { bonusT } from '../game/bonusy';
 import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
-import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp, hojeniV } from '../core/state';
+import { S, St, Crew, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
+import { akceDruha, dostrelDruha } from '../game/parta';
+import { zasekne } from '../game/vystroj';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW, tvarPodle } from '../render/portret/lide';
@@ -72,6 +75,10 @@ function deti(a: Node, b: Node) {
   }
   while (a.childNodes.length > B.length) a.lastChild!.remove();
 }
+/** Oddělovače bubliny v samotném textu: schovají se do znaků, které nikdo nepíše, a při kreslení se vrátí. */
+const ODD = '|;=';
+export const schovej = (s: string | number | undefined) => String(s ?? '').replace(/[|;=]/g, c => String.fromCharCode(0xe100 + ODD.indexOf(c)));
+export const vytahni = (s: string) => s.replace(/[\ue100-\ue102]/g, c => ODD[c.charCodeAt(0) - 0xe100]);
 export const ic = (k: string) => `<svg class="i" viewBox="0 0 512 512">${IC[k] || IC.search}</svg>`;
 const IW = 9,
   IH = Math.ceil(ORDER.length / IW);
@@ -168,23 +175,6 @@ export const por = (id: string, round = false, cls = '') => `<div class="por ${c
 export const itm = (s: St, k: string | number, cls = '', pri = '') =>
   `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-mody='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u || s.z ? ` data-dal='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u, z: s.z || undefined })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
 export const zamek = (s: St) => (jeZam(s) ? `<span class="zk">${ic('zamek')}</span>` : '');
-/** Pořadí kusů pro parťáka, nejlepší první. Platí na něm hlavně pancíř; teprve při stejném rozhodne, který je celkově lepší. */
-export const proDruha = (sl: string) => (a: St, b: St) => (sl === 'zbran' ? 0 : pancirKusu(b) - pancirKusu(a)) || score(b) - score(a);
-/** Lepší kus na parťáka, než má teď. */
-export function lepsiNaDruha(sl: string, L: St[], o?: St): St | undefined {
-  const proti = (a: St, b: St) => (sl === 'zbran' ? 0 : pancirKusu(a) - pancirKusu(b)),
-    s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort(proDruha(sl))[0];
-  if (!s || !o) return s;
-  const p = proti(s, o);
-  return p > 0 || (!p && score(s) > score(o) + 0.4) ? s : undefined;
-}
-/** Jak dobrý kus výbavy to je, jedním číslem. */
-export const score = (s: St) => {
-  const d = it(s);
-  return d.dmg
-    ? ((d.dmg[0] + d.dmg[1]) / 2 / d.ap!) * 3 + (d.rng! > 1 ? 4 : 0) + (s.q || 0) * 1.5
-    : (d.arm || 0) + (temp() > 20 ? (d.chlad || 0) * 0.8 - (d.heat || 0) * 0.3 : (d.heat || 0) * 0.5) + (d.cap || 0) * 0.4 + (s.q || 0) * 1.6;
-};
 let cmp: (s: St) => boolean = () => false;
 export const setBetter = (f: (s: St) => boolean) => {
   cmp = f;
@@ -208,9 +198,10 @@ const akciS = (s: St): number => {
   }
 };
 /** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. */
-export const zaTah = (s: St): number => {
+export const zaTah = (s: St, q?: Crew): number => {
   const d = it(s),
     a = d.ap || 1;
+  if (q) return Math.floor(akceDruha(q) / Math.max(1, a));
   return Math.floor(akciS(s) / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
 };
 /** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
@@ -236,18 +227,19 @@ export const stitky = (s: St, popis = true) =>
   coUdela(s)
     .map(([i, t, v]) => `<span class="${v < 0 !== (i === 'rad') ? 'hor' : ''}">${ic(i)}${popis ? t + ' ' : ''}${sg(v)}</span>`)
     .join('');
-/** Krátký popis věci: jen čísla. */
-export const facts = (s: St): string[] => {
+/** Krátký popis věci: jen čísla. `q` = drží ji parťák, a tak platí to, co s ní svede on. */
+export const facts = (s: St, q?: Crew): string[] => {
   const d = it(s),
     o: string[] = [];
-  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, `${d.ap} akce`, `${zaTah(s)}× za tah`);
-  if (d.rng && d.rng > 2) o.push(`dostřel ${d.rng} m`);
+  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, mn(d.ap!, 'akce', 'akce', 'akcí'), `${zaTah(s, q)}× za tah`);
+  if (d.rng && d.rng > 2) o.push(`dostřel ${q && dostrelDruha(d) < d.rng ? `${dostrelDruha(d)} z ${d.rng}` : d.rng} m`);
+  if (zasekne(s) >= 1) o.push(`zaseknutí ${q ? 0 : Math.round(zasekne(s))} %`);
   if (d.arm) o.push('ochrana ' + String(d.arm).replace('.', ','));
   if (d.heat) o.push('teplo ' + sg(d.heat));
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
   for (const [, t, v] of coUdela(s)) o.push(`${t} ${sg(v)}`);
-  for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])]) o.push(bonusT(m, v));
+  for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])]) if (!q || (m === 'arm' && !d.dmg)) o.push(bonusT(m, v));
   if (d.hint) o.push(d.hint);
   o.push(`${String(Math.round(d.kg * s.n * 100) / 100).replace('.', ',')} kg`);
   return o;

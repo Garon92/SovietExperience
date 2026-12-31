@@ -87,8 +87,8 @@ import {
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
-import { jasneLepsi } from './porovnej';
-import { el, ic, im, imK, itm, prekresli, lepsiNaDruha, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { jasneLepsi, lepsiNaDruha, score } from './porovnej';
+import { el, ic, im, imK, itm, prekresli, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
@@ -283,7 +283,7 @@ export class Ui extends Panels implements UI {
   /** Je věc lepší než to, co má na stejném místě na sobě? */
   lepsi(s: St, q = this.komu) {
     const c = this.misto(s, q);
-    return q ? s !== c && !!lepsiNaDruha(it(s).slot!, [s], c) : jasneLepsi(s, c);
+    return q ? s !== c && !!lepsiNaDruha(it(s).slot!, [s], c, q) : jasneLepsi(s, c);
   }
   /** S čím se věc porovnává: s tím, co kvůli ní půjde do batohu. Kdo má u pasu místo, měří střelnou se střelnou a sečnou se sečnou. */
   misto(s: St, q = this.komu): St | undefined {

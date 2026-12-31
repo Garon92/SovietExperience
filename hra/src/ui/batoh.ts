@@ -1,7 +1,7 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
 // Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
 // Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus a při držení jede dál; stejně to platí ve všech oknech s věcmi.
-import { jasneLepsi, vymena } from './porovnej';
+import { coObleci, vymena } from './porovnej';
 import { dojem, DOJEM } from '../game/dojem';
 import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
@@ -49,7 +49,7 @@ import { KRAJ } from '../data/kraje';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
-import { ic, im, itm, zamek, facts, stitekQ, score, U, imK, potrva } from './kit';
+import { ic, im, itm, zamek, facts, stitekQ, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
 import { jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
@@ -97,6 +97,11 @@ const MISTA: [Slot, string, string, string][] = [
 ];
 const poradi = (s: St) => poradiD(s.i) * 1000 - (s.q || 0) * 100 - it(s).q * 10;
 const cs = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Jak je na tom hráč s teplem přesně tam, kde stojí: rozhoduje i oheň, kamna a mráz. */
+const tadyTeplo = (G: Ui['G']) => {
+  const f = G.warmFlow();
+  return f < -0.02 ? 'mrzneš=-1' : f > 0.02 ? 'ohříváš se=1' : 'teplo drží=0';
+};
 /** Osm čísel postavy; z nich se počítá i rozdíl, když se dívá na jinou věc. */
 const cisla = (): [string, number, string][] => [
   ['zdraví', maxHp(), ''],
@@ -416,14 +421,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   };
   /** Pro každé místo na těle nejlepší kus, který je lepší než to, co na něm postava má. Zbraně si hráč vybírá sám. */
   const lepsi = () => {
-    const o = new Map<Slot, [St, Kde]>();
-    for (const k of (kam === 'sklad' ? ['inv', 'store'] : ['inv']) as Kde[])
-      for (const s of sada(k)) {
-        const m = it(s).slot,
-          p = m && o.get(m);
-        if (m && m !== 'zbran' && jasneLepsi(s, S.eq[m]) && (!p || score(s) > score(p[0]))) o.set(m, [s, k]);
-      }
-    return [...o.values()];
+    const K = (kam === 'sklad' ? ['inv', 'store'] : ['inv']) as Kde[];
+    return coObleci(
+      S.eq,
+      K.flatMap(k => sada(k))
+    ).map((s): [St, Kde] => [s, K.find(k => sada(k).includes(s))!]);
   };
   const telo = () => {
     F.querySelectorAll('.sl,.lep,.doj,.blz').forEach(x => x.remove());
@@ -462,7 +464,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
           return `<div>${n}<b>${j === ' %' && a > 0 ? '+' : ''}${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</b></div>`;
         })
         .join('') +
-      `<div style="grid-column:1/3;border:0" data-tip="Venku|Za jak dlouho ti pod širým nebem dojde první potřeba. Potom začne ubývat zdraví.|v oblečení nemrzneš do=${String(Math.round(16 - mod('heat'))).replace('-', '−')}°||">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:var(--zle)' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:var(--t3)">a pak ${pak}</i>`}</b></div>`;
+      `<div style="grid-column:1/3;border:0" data-tip="Venku|Za jak dlouho ti pod širým nebem dojde první potřeba. Potom začne ubývat zdraví.|v oblečení nemrzneš do=${String(Math.round(16 - mod('heat'))).replace('-', '−')}°;tady teď=${tadyTeplo(G)}|">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:var(--zle)' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:var(--t3)">a pak ${pak}</i>`}</b></div>`;
   };
   /** Čísla postavy, kdyby tu věc měla na sobě. */
   const zkus = (s: St) => {

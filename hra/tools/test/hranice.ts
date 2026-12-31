@@ -167,7 +167,7 @@ for (const zbyva of [0, 30, 60, 90])
     for (const min of [30, 60, 200]) {
       const V = [1, 2, 10].map(d => {
         const { G } = nova();
-        S.eq = { oblicej: mk('gp5') };
+        S.eq = { oblicej: { i: 'gp5', n: 1, q: 1, m: [] } };
         S.filt = zbyva;
         if (nahr) add(S.inv, mk('filtr', nahr));
         let k = 0;

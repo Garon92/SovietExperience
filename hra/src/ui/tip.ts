@@ -22,8 +22,9 @@ import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { plnovous } from '../game/tvar';
+import { jeFiltr, ochranaKusu } from '../game/vystroj';
 import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
-import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
+import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
@@ -54,7 +55,7 @@ import type { Unit } from '../game/units';
 import { hk } from '../game/game';
 import { bytCs, cile, radkyCilu } from '../game/adresa';
 import { predpoved, topiMesto } from '../game/krajove';
-import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK } from './kit';
+import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK, vytahni } from './kit';
 import { ITEMS } from '../data/items';
 import { titul } from '../game/smery';
 
@@ -334,10 +335,13 @@ const KAM: Partial<Record<Slot, string>> = {
 };
 const vec = (s: St, e: HTMLElement, t: Tip): T => {
   const d = it(s),
-    F = facts(s).filter(f => (f !== d.hint && !/ kg$/.test(f)) || /nosnost/.test(f));
+    // v okně party platí to, co s věcí svede vybraný člověk
+    kid = e.closest<HTMLElement>('[data-komu]')?.dataset.komu,
+    komu = kid ? [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)].find(q => q.id === kid) : undefined,
+    F = facts(s, komu).filter(f => (f !== d.hint && !/ kg$/.test(f)) || /nosnost/.test(f));
   const r: Row[] = [];
   for (const f of F) {
-    const a = f.match(/^(\d+) akce$/),
+    const a = f.match(/^(\d+) akc[eí]$/),
       za = f.match(/^(\d+)× za tah$/),
       k = a
         ? ['', 'jedna rána', mn(+a[1], 'akce', 'akce', 'akcí')]
@@ -356,7 +360,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       o[1] = (String(o[1])[0] === '+' || v < 0 ? sg(v) : String(Math.round(v * 10) / 10)) + u;
     } else r.push([k[1], k[2], k[2][0] === '−' ? (k[1] === 'záření' ? 1 : -1) : 0]);
   }
-  if (d.ammo) {
+  if (d.ammo && komu) r.push(['náboje', 'má vlastní', 1]);
+  else if (d.ammo) {
     const u = has(S.inv, d.ammo),
       doma = has(S.store, d.ammo),
       cizi = !!e.closest('.trd');
@@ -375,11 +380,9 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (vyk && tr && k) s.n > 1 && r.push(['další kus', vyk + ' ₽', k === 'a' || k === 'x' ? 1 : 0]);
   else if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
-    // v okně party se měří s tím, co má na sobě vybraný člověk
-    kid = e.closest<HTMLElement>('[data-komu]')?.dataset.komu,
-    komu = kid ? [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)].find(q => q.id === kid) : undefined,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;
   if (komu && jeZam(s) && mam !== s) r.push(['zamčené', 'odemkneš v batohu', -1]);
+  if (komu && s.m?.some(m => d.dmg || m[0] !== 'arm')) r.push(['bonusy', 'využiješ je jen ty']);
   if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
@@ -389,12 +392,11 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     const gp = s.i === 'gp5',
       zb = Math.round(S.filt || 0),
       nove = has(S.inv, 'filtr'),
-      jde = zb > 0 || nove > 0,
-      pusti = gp ? (jde ? 0.08 + (plnovous() ? 0.2 : 0) : 0.5) : 0.8 * (1 - (d.ochr || 0) / 100);
-    r.push(['proti záření', Math.round((1 - pusti) * 100) + ' %', 1]);
+      jde = jeFiltr();
+    r.push(['proti záření', ochranaKusu(s) + ' %', 1]);
     if (gp && plnovous() && jde) r.push(['plnovous netěsní', '−20 %', -1]);
     if (gp) r.push(['filtr', zb > 0 ? `na ${mn(zb, 'minutu', 'minuty', 'minut')}` : nove ? 'vezme se nový' : 'prázdný', jde ? 0 : -1]);
-  } else if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
+  } else if (d.ochr) r.push(['proti záření', ochranaKusu(s) + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
   if (radsiNe(s) && zlePoBrecce()) r.push(['může ti být zle', Math.round(zlePoBrecce() * 100) + ' %', -1]);
@@ -423,13 +425,13 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
           ]
         : [])
     ],
-    d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s, komu), !!komu) : ''
+    d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s, komu), komu) : ''
   };
 };
 /** Jak si kus stojí proti tomu, co má hráč na sobě: co přidá i co ubere. */
-const proti = (s: St, mam: St | undefined, lepsi: boolean, cizi = false) => {
-  if (!mam) return lepsi ? `▲ nic takového nemá${cizi ? '' : 'š'}` : '';
-  const v = mam !== s && (lepsi || vynika(s, mam)) ? vymena(s, mam) : '';
+const proti = (s: St, mam: St | undefined, lepsi: boolean, komu?: Crew) => {
+  if (!mam) return lepsi ? `▲ nic takového nemá${komu ? '' : 'š'}` : '';
+  const v = mam !== s && (lepsi || komu || vynika(s, mam)) ? vymena(s, mam, 4, komu) : '';
   return lepsi ? `▲ lepší než ${it(mam).cs}${v ? ': ' + v : ''}` : v ? `Proti ${it(mam).cs}: ${v}` : '';
 };
 const metry = (v: number) => cs(Math.round(v * 10) / 10) + ' m';
@@ -562,6 +564,7 @@ const sance = (u: Unit, t: Tip): T => {
     else {
       const [a, b] = F.odhad(u);
       r.push(['tvůj zásah', c + ' %', c > 74 ? 1 : c < 40 ? -1 : 0], ['tvoje rána', `${a}–${b}`]);
+      if (F.selze()) r.push(['zbraň se zasekne', F.selze() + ' %', -1]);
       for (const [n, v] of F.rozpis(u)) r.push(['  ' + n, sg(Math.round(v)) + ' %', n === 'základ' ? 0 : v > 0 ? 1 : -1]);
     }
   }
@@ -1047,8 +1050,8 @@ export const mesto = (id: string, km: number, been: boolean): T => {
 };
 
 /** data-tip="Nadpis|věta|řádek=hodnota;řádek=hodnota|co s tím" */
-const zapis = (e: HTMLElement): T | null => {
-  const [h, p, r, d] = e.dataset.tip!.split('|');
+export const zapis = (e: Pick<HTMLElement, 'dataset' | 'textContent'>): T | null => {
+  const [h, p, r = '', d] = e.dataset.tip!.split('|').map((x, i) => (i === 2 ? x : vytahni(x)));
   // bublina, která by jen zopakovala nápis, se neukazuje
   if (h && !p && !r && !d && (e.textContent || '').includes(h)) return null;
   return h
@@ -1056,11 +1059,11 @@ const zapis = (e: HTMLElement): T | null => {
         ic: e.dataset.tic ? ic(e.dataset.tic) : undefined,
         h,
         p,
-        r: (r || '')
+        r: r
           .split(';')
           .filter(Boolean)
           .map(x => {
-            const [a, b, q] = x.split('=');
+            const [a, b, q] = x.split('=').map(vytahni);
             return [a, b ?? '', q ? (+q as 1) : 0] as Row;
           }),
         d
@@ -1259,8 +1262,10 @@ const RULE: [string, Say][] = [
       if (c)
         v.r = [
           ['rána stojí', mn(c[0], 'akci', 'akce', 'akcí') + (c[1] ? ', bez nábojů jen pěstí' : ''), c[1] ? -1 : 0],
-          ...v.r!.filter(x => x[0] !== 'akce')
+          ...v.r!.filter(x => x[0] !== 'jedna rána' && x[0] !== 'zaseknutí')
         ];
+      // v boji i s tím, co s ní udělá mráz
+      if (t.G.F?.selze(s)) v.r!.splice(1, 0, ['zasekne se', t.G.F.selze(s) + ' %', -1]);
       v.d = S.hold === (k === '1' ? 'zbran' : 'zbran2') ? 'Máš ji v ruce.' : `${key(k)}: vzít do ruky.`;
       return v;
     }

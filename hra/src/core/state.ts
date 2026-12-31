@@ -1544,11 +1544,19 @@ export const zKrabic = (i: string, n: number) => (ITEMS[i]?.cat === 'naboje' ? n
 /** Kolik zbude z importu a věcí ze Západu tam, kde se začínalo: v okolí domova už leckdo hledal. */
 export const blizko = (D: number) => clamp(0.5 + (D - 1) * 0.17, 0.5, 1);
 /** `z` = jak bohaté je místo, odkud věc je (−1 až 1), `strop` = nejlepší jakost, která se tam vůbec vyskytuje. */
-export function mk(i: string, n = 1, luck = 0, minQ = 0, z = blahoM(S?.city || ''), strop = stropQ(S?.city || '')): St {
+export function mk(
+  i: string,
+  n = 1,
+  luck = 0,
+  minQ = 0,
+  z = blahoM(S?.city || ''),
+  strop = stropQ(S?.city || ''),
+  cast = blizko(S?.cities?.[S.city]?.danger ?? 1)
+): St {
   const d = ITEMS[i];
   if (i === 'esus') return { i, n, u: [...POLEVKA] };
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
-  const P = skalaQ(z, strop, luck, blizko(S?.cities?.[S.city]?.danger ?? 1));
+  const P = skalaQ(z, strop, luck, cast);
   let q = 0,
     k = R() * 100;
   while (q < 4 && k >= P[q]) k -= P[q++];
@@ -1589,6 +1597,13 @@ export function pribude(L: St[], i: string, n = 1, luck = 0) {
   if (n <= 0) return;
   if (!ITEMS[i].slot) add(L, mk(i, n, luck));
   else for (let k = Math.max(1, Math.round(n)); k > 0; k--) add(L, mk(i, 1, luck));
+}
+/** Nejlepší jakost, jakou jde vyrobit. Kus ze Západu se musí najít. */
+export const STROP_VYROBY = 3;
+/** Totéž pro výrobky z vlastního dvora: na bohatství města nezáleží, šije se z toho, co je. */
+export function vyrobene(L: St[], i: string, n = 1) {
+  if (!ITEMS[i].slot) return pribude(L, i, n);
+  for (let k = Math.max(1, Math.round(n)); k > 0; k--) add(L, mk(i, 1, 0, 0, 0, STROP_VYROBY, 1));
 }
 export const take = (L: St[], s: St, n = 1) => {
   const k = L.indexOf(s);

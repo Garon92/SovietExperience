@@ -14,7 +14,7 @@ import { mista } from '../../src/game/misto';
 import { rozpis } from '../../src/game/provoz';
 import { popisUVeci, U_VECI, V_DOMECH } from '../../src/game/uveci';
 import { vagonZ } from '../../src/game/zastavky';
-import { lepsiNaDruha, proDruha } from '../../src/ui/kit';
+import { lepsiNaDruha, proDruha } from '../../src/ui/porovnej';
 import { ITEMS } from '../../src/data/items';
 import { GB } from '../../src/render/geo';
 import { rng } from '../../src/core/rng';

@@ -64,7 +64,23 @@ import { audio } from '../audio/audio';
 import type { Door, P2 } from '../world/level';
 import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
-import { domu, druzinaSem, srovnejDruzinu, kdeLeky, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
+import {
+  domu,
+  druzinaSem,
+  srovnejDruzinu,
+  kdeLeky,
+  lezi,
+  osetreni,
+  osetri,
+  roste,
+  ulehl,
+  zmizi,
+  kamNovy,
+  akceDruha,
+  trefaDruha,
+  DOHLED_DRUHA
+} from './parta';
+import { zasekne } from './vystroj';
 import { zajmi } from './umeni';
 import { vyrizeno } from './domovnik';
 import { pustiSchody } from './moskva-vez';
@@ -719,7 +735,7 @@ export class Fight {
   }
   /** Rána, která vážně zraní určitě, ne jen se štěstím. */
   private jiste(u: Unit, d: Item) {
-    return this.sure || !!u.fx.spi || (this.jmZbrane(d) === 'atamanka' && !this.used.has('atamanka'));
+    return this.sure || this.used.has('+jiste') || !!u.fx.spi || (this.jmZbrane(d) === 'atamanka' && !this.used.has('atamanka'));
   }
   prebitAp() {
     return um('strNabij') ? 0 : 2;
@@ -1168,12 +1184,12 @@ export class Fight {
     audio.sfx('reload');
     return true;
   }
-  /** Sebraná a zanedbaná zbraň selhává, v mrazu víc. */
+  /** Kolik ran ze sta skončí jen cvaknutím. */
+  selze(w: St | null = weapon()): number {
+    return w ? Math.round(zasekne(w, !this.G.floor)) : 0;
+  }
   private zasek(w: St) {
-    const o = w.o || 0,
-      d = it(w),
-      p = Math.max(0, o - 45) * 0.6 + (temp() < -18 && !this.G.floor ? Math.max(0, 8 - (d.mz ?? 5)) * 1.7 : 0) + (d.jam || 0);
-    return R() * 100 < p;
+    return R() * 100 < this.selze(w);
   }
   private opotrebuj(w: St | null, d: Item) {
     if (!w || w.i !== d.id) return;
@@ -1187,7 +1203,7 @@ export class Fight {
   private async zasah(u: Unit, d: Item, Z: any, p = this.part, bodl = false) {
     const G = this.G,
       jm = this.jmZbrane(d),
-      cr = R() * 100 < (bodl ? 15 : this.bonus('crit')) || this.used.has('+jiste') || this.jiste(u, d),
+      cr = R() * 100 < (bodl ? 15 : this.bonus('crit')) || this.jiste(u, d),
       k = R.f(d.dmg![0], d.dmg![1]) * (bodl ? silaBodnuti() : this.sila(d)) * this.nasobky(u, d, p) * (cr ? KRIT : 1);
     if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
     this.rozbij(u, d);
@@ -2297,9 +2313,9 @@ export class Fight {
       s = q.eq?.zbran,
       d = s ? it(s) : ITEMS[(u as any).kulomet ? 'samopal' : 'pacidlo'],
       dal = strili(d),
-      dosah = Math.min(14, dosahZ(d)),
+      dosah = Math.min(DOHLED_DRUHA, dosahZ(d)),
       rz = rozkaz();
-    let ap = 7 + Math.floor(q.lvl / 2) + (um('velCeta') ? 1 : 0);
+    let ap = akceDruha(q);
     // pálí ho to jako hráče, i když se nemůže hnout; v ohni nezůstane stát
     if (u.fx.hori) {
       this.mateZasah(u, 0, Math.round(u.max * 0.05) + 1);
@@ -2381,11 +2397,7 @@ export class Fight {
         u.face(f.x, f.z);
         await wait(110);
         const h =
-            58 +
-            q.lvl * 5 +
-            (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 +
-            (dal && maRys(q, 'strelec') ? 14 : 0) +
-            mod('veleni') * 0.2 +
+            trefaDruha(q, dal) +
             (um('velCil') && f === this.terc() ? 15 : 0) +
             vedle(u, this.mates).n -
             // oslepený parťák trefuje stejně špatně jako oslepený hráč

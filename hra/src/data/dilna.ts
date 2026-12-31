@@ -86,6 +86,14 @@ export const druhVeci = (d: Item): Dr | null =>
         : d.slot === 'zada'
           ? 'zada'
           : 'odev';
+/** Které jiné kusy mají díly, co na tenhle sednou: u střelných na stejný náboj, u zbraní nablízko ze stejného materiálu, u oděvu na totéž místo. */
+export const dilySednou =
+  (d: Item) =>
+  (x: Item): boolean => {
+    const k = druhVeci(d);
+    if (!k || k !== druhVeci(x) || d.slot !== x.slot) return false;
+    return d.id === x.id || (k === 'strel' ? d.ammo === x.ammo : k === 'blizko' ? puvodni(d)[0] === puvodni(x)[0] : true);
+  };
 export const puvodni = (d: Item): string[] => JINAK[d.id] || VYCHOZI[druhVeci(d) || 'odev'];
 /** Nůž nemá hlavu s topůrkem: díly se u některých věcí jmenují po svém. */
 const DILY_CS: Record<string, string[]> = {
@@ -637,7 +645,8 @@ export function sJakosti(d: Item, s: { q?: number; o?: number }): Item {
   if (d.arm) o.arm = Math.max(0.5, r05(d.arm * k));
   if (d.heat && d.heat > 0) o.heat = Math.max(0.5, r05(mene(d.heat, 0.7)));
   if (d.cap) o.cap = Math.max(2, Math.round(mene(d.cap, 0.6)));
-  if (d.ochr) o.ochr = Math.round(mene(d.ochr, 0.4));
+  // u záření se podle jakosti a stavu mění, kolik ho projde
+  if (d.ochr) o.ochr = Math.round(100 - Math.max(0, 100 - d.ochr) / (1 + (k - 1) * 0.7));
   return o;
 }
 /** Jak se opotřebení řekne slovem. */
