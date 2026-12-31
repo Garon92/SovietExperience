@@ -6,14 +6,14 @@ import type { Sit, Kde } from '../data/situace';
 import { S, clamp, temp } from '../core/state';
 import { el, ic, im, itm, por, pct } from './kit';
 import { audio } from '../audio/audio';
-import { Kdo, dilJidla, smi, sanceV, text, ucin, zaplat, povCs, naSvych, doKdy } from '../game/rezie';
+import { Kdo, type Smi, dilJidla, smi, sanceV, text, ucin, zaplat, povCs, naSvych, doKdy } from '../game/rezie';
 import { hod } from '../core/stesti';
 import { cvic } from '../game/vyvoj';
 import { T, rozpis } from './rozhovor';
 import { UCINKY } from '../data/ucinky';
 import { it } from '../core/state';
 export const PRICSS = `
-.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:var(--zar);background:radial-gradient(circle at 40% 30%,var(--p4),var(--p1) 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3),inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3)}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
+.pri .dalj{margin-left:-34px;box-shadow:-3px 0 6px #000a}.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:var(--zar);background:radial-gradient(circle at 40% 30%,var(--p4),var(--p1) 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3),inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3)}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
 .pri .sp{margin:0;min-height:96px;font-size:20px;display:flex;flex-direction:column;justify-content:center;gap:7px}.pri .op{padding:0 18px 18px;gap:7px}.pri .o{min-height:50px;position:relative;padding-left:34px;font-size:16px}.pri .o .num{position:absolute;left:11px;font:14px 'PT Mono';color:var(--t3)}.pri .o .it{width:40px;height:40px;margin:-4px 0;flex:none}.pri .o .tx{flex:1}.pri .o small{display:block;line-height:1.15}.pri .o .dik{margin-left:auto;font:14px 'PT Sans Narrow';color:var(--zar2);display:flex;gap:4px;align-items:center}.pri .o .dik+.p{margin-left:10px}.pri .o .rb{margin-left:auto;font:15px 'PT Mono';color:var(--zar)}
 .pri .pas3{display:flex;gap:7px;padding:0 18px 12px;flex-wrap:wrap}.pri .pas3>span{flex:1;min-width:104px;display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:5px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l1);font:16px 'Russo One';color:var(--t1)}.pri .pas3 svg{font-size:20px;color:var(--t2);flex:none}.pri .pas3 small{display:block;font:13px 'PT Mono';color:var(--t3)}.pri .pas3 .zle{color:var(--zle)}.pri .pas3 .dob{color:var(--dobre)}
 .pri .vys{display:flex;flex-wrap:wrap;gap:4px 14px;font:15px 'Russo One'}.pri .vys span{display:inline-flex;gap:4px;align-items:center}.pri .vys svg{font-size:17px}.pri .vys .d{color:var(--dobre)}.pri .vys .z{color:var(--zle)}.pri .pz{font:15px 'PT Mono';color:var(--t2)}.pri .kos{position:absolute;right:18px;top:-26px;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font:20px 'Russo One';background:var(--kar);color:var(--t1);box-shadow:0 5px 14px #000a,inset 0 0 0 2px #211d13;animation:kos .5s cubic-bezier(.2,1.5,.4,1) both}.pri .kos.z{background:linear-gradient(145deg,#d8866a,#8c3a24);color:#fff0dc}@keyframes kos{0%{transform:translateY(-70px) rotate(-260deg) scale(.4);opacity:0}100%{transform:rotate(-7deg)}}
@@ -61,16 +61,14 @@ export function vysledek(f: Fx): string {
   return o.length ? `<div class="vys">${o.join('')}</div>` : '';
 }
 /** Co volba stojí, jednou větou. */
-const stoji = (o: Vol, i?: string) =>
+const seznam = (L: [string, number][]) => L.map(([i, n]) => it(i).cs.toLowerCase() + (n > 1 ? ' ' + n + '×' : '')).join(', ');
+export const stoji = (o: Vol, { im: i, jid = [] }: Pick<Smi, 'im' | 'jid'>) =>
   o.da
-    ? 'Dáš: ' +
-      [...o.da.map(([k, n]) => [it(k).cs.toLowerCase(), n] as const), ...(o.jid ? [['jídlo', o.jid] as const] : [])]
-        .map(([k, n]) => k + (n > 1 ? ' ' + n + '×' : ''))
-        .join(', ')
+    ? 'Dáš: ' + seznam([...o.da, ...(o.jid ? jid : [])])
     : o.jid
-      ? `Dáš nejlevnější jídlo: ${it(i!).cs.toLowerCase()}${o.jid > 1 ? ' ' + o.jid + '×' : ''}`
+      ? `Dáš nejlevnější jídlo: ${seznam(jid)}`
       : o.jidD
-        ? `Dáš ${mn(dilJidla(o), 'kus', 'kusy', 'kusů')} jídla ze skladu, od nejlevnějšího. Zamčené ti zůstane.`
+        ? `Dáš ${mn(dilJidla(o), 'kus', 'kusy', 'kusů')} jídla ze skladu: ${seznam(jid.slice(0, 5))}${jid.length > 5 ? ' a další' : ''}. Zamčené ti zůstane.`
         : o.strel
           ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
           : '';
@@ -99,7 +97,18 @@ export function prihoda(
         `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}<div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
             const cs = tx(o.cs);
-            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m.im) || 'Co se stane, uvidíš až potom.', 'prihoda') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m.im)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && o.jidD ? `<span class="rb">${dilJidla(o)}×</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p, 'prihoda') : ''}</button>`;
+            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m) || 'Co se stane, uvidíš až potom.', 'prihoda') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${
+              m.im
+                ? `<span class="it s">${im(m.im)}</span>${
+                    m.ok && m.jid && !o.da
+                      ? m.jid
+                          .slice(1, 3)
+                          .map(q => `<span class="it s dalj">${im(q[0])}</span>`)
+                          .join('')
+                      : ''
+                  }`
+                : ic(o.ic)
+            }<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && o.jidD ? `<span class="rb">${dilJidla(o)}×</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p, 'prihoda') : ''}</button>`;
           }
         ).join('')}${
           // komu u hlasu něco chybí, ten pro to může odejít a vrátit se

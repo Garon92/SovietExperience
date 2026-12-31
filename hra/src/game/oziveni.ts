@@ -8,6 +8,7 @@ import { hash, rng } from '../core/rng';
 import { makeNpc } from './people';
 import { bytyPatra, obytny } from '../world/domy';
 import { adresa } from './adresa';
+import { pribylo } from './moc';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 /** Splněný úkol: byt, ve kterém se od té doby svítí, druh a den. */
@@ -70,11 +71,14 @@ export function zapisDobro(H: Hra, j: Job) {
   if (!k || svitiZaDobro(c, k) || !G.city.blds[+k.split('/')[0]]) return;
   (c.dobro ||= []).push([k, druh, dayN()]);
   if (c.dobro.length > NEJVIC) c.dobro.shift();
+  if (!c.dobB?.includes(k)) (c.dobB ||= []).push(k);
   // bydlí tam odteď někdo natrvalo, stejně jako adresát dopisu
   (c.adr ||= {})[k] ??= 'adr-' + k;
   G.lit();
   // poprvé v každém městě se řekne, co se stalo: podruhé už to hráč pozná z ulice
-  if (c.dobro.length === 1) G.ui.toast('Večer se tu někde rozsvítí: ' + adresa(G, k, false), 'window', 1);
+  // a komu na oknech záleží, u toho se to připíše hned
+  const F = pribylo('okna');
+  if (c.dobro.length === 1 || F.length) G.ui.toast(['Večer se tu rozsvítí: ' + adresa(G, k, false), ...F].join(' · '), 'window', 1);
 }
 /** Cestičky ke dveřím, kde se zase žije. */
 export function cestyKDobru(c: City, E: Estate, cesticka: (E: Estate, a: P2, b: P2) => void) {

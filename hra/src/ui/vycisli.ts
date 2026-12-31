@@ -10,6 +10,8 @@ export const VYZ: Record<string, string> = {
   přesnost: 'Přičítá se k šanci, že zasáhneš.',
   'kritická rána': 'Šance na ránu ×1,8.',
   zásobník: 'Kolik výstřelů dáš bez přebití.',
+  'dávek bez přebití': 'Jeden útok spolkne víc nábojů. V závorce je, kolik se jich vejde do zásobníku.',
+  'na ledu': 'V mrazu se na ulici při běhu klouže a pád stojí celý tah.',
   ochrana: 'O kolik je menší každá rána, kterou dostaneš.',
   teplo: 'Čím víc, tím větší zimu na sobě vydržíš.',
   nosnost: 'O kolik víc uneseš.',
@@ -29,6 +31,8 @@ export interface Cislo {
   /** 1 = víc je líp, −1 = míň je líp */ dobre: number;
   /** jednotka u změny */ u: string;
 }
+/** Kolikrát se vystřelí, než dojde zásobník. */
+export const davek = (d: { mag?: number; use?: number }) => Math.floor((d.mag || 0) / (d.use || 1));
 /** Co věc umí a o kolik se to změní z `a` na `b`. */
 export function cisla(a: any, b: any): Cislo[] {
   const R: Cislo[] = [],
@@ -44,10 +48,12 @@ export function cisla(a: any, b: any): Cislo[] {
     ra('kritická rána', n(b.crit) + ' %', n(b.crit) - n(a.crit), 1, ' %');
   }
   if (n(b.ef?.krvaci) || n(a.ef?.krvaci)) ra('krvácení', n(b.ef?.krvaci) + ' %', n(b.ef?.krvaci) - n(a.ef?.krvaci), 1, ' %');
-  if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
+  if (b.mag && (b.use || 1) > 1) ra('dávek bez přebití', `${davek(b)} (${b.mag} nábojů)`, davek(b) - davek(a), 1);
+  else if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
   if (n(b.arm) || n(a.arm)) ra('ochrana', dvoj(n(b.arm), 1), n(b.arm) - n(a.arm), 1);
   if (n(b.heat) || n(a.heat)) ra('teplo', dvoj(n(b.heat), 1), n(b.heat) - n(a.heat), 1);
   if (n(b.cap) || n(a.cap)) ra('nosnost', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1, ' kg');
+  if (b.slot === 'nohy') ra('na ledu', b.led ? 'drží' : 'kloužou', 0, 1);
   if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);
   if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1, ' %');
   if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - n(a.noise), -1);

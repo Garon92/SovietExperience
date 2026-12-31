@@ -1,5 +1,5 @@
 // Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
-import { oken } from './obyvatele';
+import { rozsviceno } from './obyvatele';
 import { adresa, odstehovany, popisUkol, ukolCs } from './adresa';
 import { jmeno } from '../data/jmena';
 import { konecParu } from './vztahy';
@@ -69,7 +69,7 @@ export function slibChce(c: Clovek): string {
   if (c.prani === 'pomsta') return `vyřídit ${mn(+(c.pn || 2), 'lupiče nebo marodéra', 'lupiče nebo marodéry', 'lupičů nebo marodérů')}`;
   if (c.prani === 'vzkaz') return 'donést ho do bytu tady ve městě';
   if (c.prani === 'najit') return 'podívat se do jednoho bytu tady ve městě';
-  if (c.prani === 'svetlo') return `rozsvítit ${mn(+(c.pn || 5), 'okno', 'okna', 'oken')}, teď svítí ${oken(m)}`;
+  if (c.prani === 'svetlo') return `rozsvítit ${mn(+(c.pn || 5), 'okno', 'okna', 'oken')}, teď svítí ${rozsviceno(m)}`;
   if (c.prani === 'klid') {
     const k = Math.max(-1, ...Object.values(m.houses).map(h => (h.mine ? h.klid : -1)));
     return k < 0 ? 'ovládnout vchod a mít v něm klid přes 70' : `klid ve vchodě přes 70, teď ${Math.round(k)}`;
@@ -216,7 +216,7 @@ export function nasedli(kam: string, auto: Auto | null, od: string) {
 /** Kolik z toho už je. Světla se počítají ve městě, kterému je hráč slíbil, ať je zrovna kdekoliv. */
 export function hotovoZ(u: Ukol): number {
   const c = S.cities[u.mesto];
-  return u.k === 'svetlo' && !u.hot && c ? Math.min(u.n, oken(c)) : u.h;
+  return u.k === 'svetlo' && !u.hot && c ? Math.min(u.n, rozsviceno(c)) : u.h;
 }
 /** Komu to hráč slíbil, ten už nežije: dodržet se to dá, poděkovat nepřijde nikdo. */
 export const poMrtvem = (u: Ukol) => !!u.kdo && (!S.lide[u.kdo] || !!S.lide[u.kdo].mrtvy);

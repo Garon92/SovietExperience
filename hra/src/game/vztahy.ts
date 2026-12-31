@@ -254,12 +254,15 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         if (s.smir && !smir(a, b) && !smir(b, a)) continue;
         if (s.snih && !snih) continue;
         // co se stalo jednou, to se hned tak nestane jiným
-        const g0 = S.vztB?.[s.id];
+        const g0 = s.skup ? SCENY.reduce((m, x) => (x.skup === s.skup ? Math.max(m, S.vztB?.[x.id] ?? -1) : m), -1) : S.vztB?.[s.id],
+          roky = Math.abs((a.vek ?? 30) - (b.vek ?? 30));
+        if (s.let && (roky < s.let[0] || roky > s.let[1])) continue;
         // svatba má slíbený den a na cizí se nečeká; každá rodina se rozrůstá po svém, jen ne dvě v jednom týdnu
         if (
           g0 != null &&
+          g0 >= 0 &&
           s.kdy !== 'svatba' &&
-          (s.id === 'fotka' || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal || s.kdy === 'dite' ? 4 : 24))
+          (s.skup || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal || s.kdy === 'dite' ? 4 : 24))
         )
           continue;
         const prv = s.rys ? [a, b].find(q => maRys(q, s.rys!)) : null;
@@ -272,7 +275,18 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         const b0 = q.b?.[s.id];
         if (b0 != null && (s.jednou || dayN() - b0 < 16)) continue;
         // kdo je v textu první, se střídá
-        const [x, y] = prv ? (prv === a ? [a, b] : [b, a]) : dal || R.ch(0.5) ? [a, b] : [b, a];
+        const [x, y] =
+          s.let && roky > 6
+            ? (a.vek ?? 30) < (b.vek ?? 30)
+              ? [a, b]
+              : [b, a]
+            : prv
+              ? prv === a
+                ? [a, b]
+                : [b, a]
+              : dal || R.ch(0.5)
+                ? [a, b]
+                : [b, a];
         // kdo k sobě něco cítí, dobrého i zlého, tomu se děje víc
         D.push({ s, a: x, b: y, w: s.w * (kde === 'parta' ? 1.4 : 1) * (0.25 + (q.v / 32) ** 2 + (q.t ? 1.5 : 0)) });
       }
@@ -432,6 +446,8 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     const c = S.cities[domov()];
     if (c) {
       c.lidi = (c.lidi || 0) + 1;
+      // miminko v domě bydlí a jí, ale nájem ani směnu nemá
+      c.deti = (c.deti || 0) + 1;
       c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
       c.lidiOd ??= dayN();
     }
@@ -470,6 +486,12 @@ export function odejde(x: Crew, vz = -20): Crew[] {
   else for (const [q, p] of [L, [m!, x]]) spoluVenku(q, p);
   // kdo byl jinde, ten tam zůstane: hráče na ulici v jeho městě nepotká
   const kde = new Map(L.map(q => [q, Object.values(S.cities).find(c => c.crew.includes(q))?.id || S.city]));
+  // rodiče si dítě berou s sebou
+  const D = S.cities[domov()];
+  if (D?.deti && L.length > 1 && vztah(L[0], L[1]).dite) {
+    D.deti--;
+    D.lidi = Math.max(0, (D.lidi || 0) - 1);
+  }
   S.parta = S.parta.filter(q => !L.includes(q));
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => !L.includes(q));
   for (const q of L) {

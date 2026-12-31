@@ -29,6 +29,8 @@ export interface Kon {
   /** stupně venku; leží sníh */ T: number;
   snih: boolean;
   /** čím se právě cestuje: pesky, silnice, koleje, voda, vzduch */ cim: string;
+  /** po čem se právě jede: zem, more, reka, jezero */ povrch: string;
+  /** hráč tu opravil studnu */ studna: boolean;
   /** na čem přesně: id vozidla, prázdné = pěšky */ vuz: string;
   /** doma: svítí se tu, hraje rádio, topí se, kolik má dům vchodů a jestli nade mnou ještě někdo je */ proud: boolean;
   radio: boolean;
@@ -784,7 +786,9 @@ export const NOVE: Sit[] = [
     'Studna. Vedle ní stařec s puškou.',
     [
       V('Zaplatit', 'coin', 100, { t: 'Studená. Zuby cinkají.', water: 70 }, undefined, { rub: 5 }),
-      V('Opravit čerpadlo', 'wrench', 100, { t: 'Teď piješ zadarmo. Napořád.', water: 80, pov: { k: 9 } }, undefined, { dov: ['mec', 14] }),
+      V('Opravit čerpadlo', 'wrench', 100, { t: 'Teď piješ zadarmo. Napořád.', water: 80, pov: { k: 9 }, studna: 1 }, undefined, {
+        dov: ['mec', 14]
+      }),
       V(
         'Počkat na tmu',
         'moon',
@@ -794,7 +798,21 @@ export const NOVE: Sit[] = [
         { m: 'quiet' }
       )
     ],
-    { kraj: ['asie', 'kazach', 'kavkaz'] }
+    { kraj: ['asie', 'kazach', 'kavkaz'], kdy: k => !k.studna }
+  ),
+  S(
+    'r_studna',
+    'ulice',
+    'water',
+    'Stařec u studny zvedne ruku. Puška visí na hřebíku.',
+    [
+      V('Napít se', 'water', 100, { t: 'Nabral ti sám. Čerpadlo ani nevrzlo.', water: 80, nrg: 6 }),
+      V('Rozlomit s ním chleba', 'food', 100, { t: 'Ze studny vytáhl chladný meloun.', water: 70, food: 30, nrg: 14, xp: 15 }, undefined, {
+        da: [['chleb', 1]],
+        dar: 1
+      })
+    ],
+    { kraj: ['asie', 'kazach', 'kavkaz'], kdy: k => k.studna, nap: -1 }
   ),
   S(
     'r_asie2',
@@ -2500,7 +2518,7 @@ const JINAK: Sit[] = [
       V('Hodit jim kus jídla', 'food', 100, { t: 'Letěli s vámi až do přístavu.', food: -6, nrg: 14, xp: 12 }),
       pryc('Zůstali u majáku.', 'Dívat se na vodu')
     ],
-    { cim: ['voda'], kdy: k => k.vuz !== 'lod' }
+    { cim: ['voda'], kdy: k => k.vuz !== 'lod' && k.povrch === 'more' }
   ),
   S(
     'j_svetla',

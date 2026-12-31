@@ -63,11 +63,11 @@ import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
 import { AUT, naSkluz, veVete } from '../data/auta';
 import { maDomov, domov, jeOsada, skladDoma } from './svet';
-import { Auto, autaTu, cz, vejde } from './obchod';
-import { novaIdA } from './doprava';
+import { Auto, autaTu, cz, poRuce, sverene, vejde } from './obchod';
+import { novaIdA, poloha, povrchV, usekyCesty, type Povrch } from './doprava';
 import { jeSpoj } from './koleje';
 import { naVlaku } from './souprava';
-import { objev, objevU, zna } from './cestuj';
+import { mojeStudna, nechNalez, objev, objevPobliz, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
 import { darHlasu, hl, hlasTady, uzavri, vel, volbaZ } from './hlasy';
 import { NEJVYS_DAR, hromada, jehoKonec, zarucQ } from './odmeny';
@@ -91,23 +91,34 @@ export interface Kdo {
 export type { Sit, Kde };
 const zasoby = () => [S.inv, S.store];
 /** Čím se právě jede a kam. Nastaví to mapa, když hráč vyrazí. */
-let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number; km?: number; voda?: number } | null = null;
+let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number; km?: number; voda?: number; pres?: string[] } | null = null;
+/** Odkud se vyjelo a jak velký kus cesty už je za hráčem (0 až 1). Podle toho se pozná, co je kolem něj zrovna teď. */
+let ODKUD = '',
+  KDE = 0;
 /** Zkrátí cestu o tolik minut a vrátí, kolik opravdu ušetřila. */
 let ZKRAT: ((min: number) => number) | null = null;
 /** Při zdržení se stojí: dá vědět, o kolik minut se cesta protáhla. */
 let STOJI: ((min: number) => void) | null = null;
-export const naCeste = (c: typeof CESTA, zkrat?: (min: number) => number, stoji?: (min: number) => void) => {
+export const naCeste = (c: typeof CESTA, zkrat?: (min: number) => number, stoji?: (min: number) => void, od = S.city, k = 0) => {
   CESTA = c;
+  ODKUD = od;
+  KDE = k;
   ZKRAT = (c && zkrat) || null;
   STOJI = (c && stoji) || null;
 };
 /** Čím se zrovna jede: null = pěšky nebo osobním vlakem, undefined = hráč na cestě není. */
 export const vuzCesty = (): Auto | null | undefined => (CESTA ? CESTA.auto : undefined);
+export const ujeto = (k: number) => void (KDE = k);
+/** Co je kolem hráče právě teď: na přívozu jen po tu část cesty, kdy se opravdu pluje. */
+export const povrchTed = (): Povrch =>
+  CESTA && (CESTA.voda || (CESTA.auto && AUT[CESTA.auto.t].kudy === 'voda')) ? povrchV(usekyCesty(CESTA as any, ODKUD), KDE) : 'zem';
+/** Místo na mapě, kde hráč právě je: délka a šířka. Bez cesty to je město. */
+export const polohaTed = (): [number, number] | null => (CESTA && misto(CESTA.kam) ? poloha(CESTA, ODKUD, KDE) : null);
 export const cim = () =>
   // na přívozu se neděje nic, co patří k silnici
   !CESTA
     ? 'pesky'
-    : (CESTA.voda || 0) > (CESTA.km || 0) / 2
+    : povrchTed() !== 'zem'
       ? 'voda'
       : CESTA.auto
         ? AUT[CESTA.auto.t].kudy
@@ -173,6 +184,8 @@ export function kontext(G: Hra, kde: Kde): Kon {
     snih: sezona(c.kraj || 'sever', obdobi()).snih > 0.2,
     cim: cesta ? cim() : 'pesky',
     vuz: (cesta && CESTA?.auto?.t) || '',
+    povrch: cesta ? povrchTed() : 'zem',
+    studna: !cesta && !!S.studny?.includes(S.city),
     proud: proud(c) > 1,
     // na cestě hraje jen to, co je s sebou: rádio v batohu, nebo v kabině
     radio: cesta ? motor() || maVec('radio', 1, dosah(kde, G)) : (c.stations.vysilacka || 0) > 0 || maVec('radio'),
@@ -348,6 +361,7 @@ export interface Smi {
   /** co chybí */ proc?: string;
   im?: string;
   n?: number;
+  /** jídlo, které opravdu odejde: druh a kolik */ jid?: [string, number][];
   /** čím se otevřela */ dik?: string;
 }
 /** Jídlo po ruce, nejlevnější napřed. Po Břečce bývá zle: jako jídlo se nikomu nenabízí, stejně jako se s ní nepočítá na cestu. */
@@ -355,13 +369,58 @@ const jidlo = (L: St[][]) =>
   L.flat()
     .filter(s => it(s).food && !svoje(s) && !jeZam(s) && !radsiNe(s))
     .sort((a, b) => it(a).val - it(b).val);
+/** Kolik té věci smí odejít, aby zbylo na svěřenou zásilku. */
+const mimoZasilku = (L: St[][], i: string) => {
+  const sv = sverene(i),
+    v = sv ? L.reduce((a, l) => a + volne(l, i), 0) : 0;
+  return sv ? clamp(Math.max(v, poRuce(i)) - sv, 0, v) : 1e9;
+};
+/**
+ * Které jídlo volba opravdu sebere: od nejlevnějšího, hromádku po hromádce, a nikdy ze svěřené zásilky.
+ * Ptá se na to nápověda, tlačítko i placení, takže se nemůžou rozejít. `da` = co odejde jmenovitě, to se nepočítá podruhé.
+ */
+function vyberJidla(L: St[][], n: number, da: [string, number][] = []): [St, number][] {
+  const smi: Record<string, number> = {},
+    o: [St, number][] = [],
+    J = jidlo(L);
+  for (const s of J) {
+    if (n < 1) break;
+    smi[s.i] ??=
+      Math.min(
+        mimoZasilku(L, s.i),
+        J.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)
+      ) - da.reduce((a, [i, k]) => a + (i === s.i ? k : 0), 0);
+    const k = Math.min(s.n, smi[s.i], n);
+    if (k < 1) continue;
+    o.push([s, k]);
+    smi[s.i] -= k;
+    n -= k;
+  }
+  return o;
+}
+const ks = (J: [St, number][]) => J.reduce((a, q) => a + q[1], 0);
+/** Stejné druhy dohromady: tak to stojí na tlačítku i v nápovědě. */
+const druhy = (J: [St, number][]) => {
+  const o: [string, number][] = [];
+  for (const [s, n] of J) {
+    const q = o.find(q => q[0] === s.i);
+    q ? (q[1] += n) : o.push([s.i, n]);
+  }
+  return o;
+};
 /** Proč jídlo chybí, i když nějaké je vidět. */
 const procHlad = (L: St[][], chybi: string) => {
   const J = L.flat().filter(s => it(s).food && !svoje(s));
-  return J.some(jeZam) ? 'máš jen zamčené' : J.some(radsiNe) ? 'Břečka se nepočítá, chybí' : chybi;
+  return J.some(jeZam)
+    ? 'máš jen zamčené'
+    : jidlo(L).some(s => mimoZasilku(L, s.i) < 1)
+      ? 'zbylo jen svěřené, chybí'
+      : J.some(radsiNe)
+        ? 'Břečka se nepočítá, chybí'
+        : chybi;
 };
-/** Kolik jídla ze skladu stojí volba, která si bere podíl. Zamčené se nepočítá. */
-export const dilJidla = (v: Vol) => (v.jidD ? Math.max(v.jidD[1], Math.ceil(jidlo([S.store]).reduce((a, s) => a + s.n, 0) * v.jidD[0])) : 0);
+/** Kolik jídla ze skladu stojí volba, která si bere podíl. Zamčené ani svěřené se nepočítá. */
+export const dilJidla = (v: Vol) => (v.jidD ? Math.max(v.jidD[1], Math.ceil(ks(vyberJidla([S.store], 1e9)) * v.jidD[0])) : 0);
 /** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
 const strelna = (L: St[][], n = 1) =>
   ([S.eq.zbran, S.eq.zbran2, ...S.inv].filter(Boolean) as St[]).find(s => {
@@ -405,9 +464,9 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     else if (i[0] !== '#') da(i);
   }
   for (const [i, n] of v.da || [])
-    if ((zRukyJde(v) ? zRuky(L, i) : L.reduce((a, l) => a + volne(l, i), 0)) < n) {
+    if (Math.min(zRukyJde(v) ? zRuky(L, i) : L.reduce((a, l) => a + volne(l, i), 0), mimoZasilku(L, i)) < n) {
       chybi(
-        `${(zRukyJde(v) ? proNedam : proDrzi)(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
+        `${(mimoZasilku(L, i) < n && L.some(l => volne(l, i) > 0) ? 'zbylo jen svěřené' : '') || (zRukyJde(v) ? proNedam : proDrzi)(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
         i,
         n
       );
@@ -415,18 +474,17 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     }
   if (v.da && !ne.length) da(...v.da[0]);
   if (v.jid) {
-    // co se dává jmenovitě, to se nepočítá podruhé jako jídlo
-    const J = jidlo(L),
-      ks = J.reduce((a, s) => a + s.n, 0) - (v.da || []).reduce((a, [i, n]) => a + (J.some(s => s.i === i) ? n : 0), 0);
-    if (ks < v.jid) chybi((ks ? 'chybí' : procHlad(L, 'chybí')) + ': jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), 'chleb');
-    else da(J[0].i, v.jid);
+    const J = vyberJidla(L, v.jid, v.da),
+      k = ks(J);
+    if (k < v.jid) chybi((k ? 'chybí' : procHlad(L, 'chybí')) + ': jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), 'chleb');
+    else ((o.jid = druhy(J)), da(J[0][0].i, v.jid));
   }
   if (v.jidD) {
-    const J = jidlo([S.store]),
-      n = dilJidla(v);
-    if (J.reduce((a, s) => a + s.n, 0) < n)
+    const n = dilJidla(v),
+      J = vyberJidla([S.store], n);
+    if (ks(J) < n)
       chybi((S.store.some(s => it(s).food && jeZam(s)) ? 'bez zamčeného ve skladu chybí' : 've skladu chybí') + `: jídlo ${n}×`, 'chleb');
-    else da(J[0].i, n);
+    else ((o.jid = druhy(J)), da(J[0][0].i, n));
   }
   if (v.strel) {
     const s = strelna(L, v.strel),
@@ -646,9 +704,20 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     objev(f.objev);
     pozn.push(`Na mapě přibylo: ${misto(f.objev)!.cs}`);
   }
+  if (f.studna) {
+    // u cesty patří studna k nejbližší obci: tam se k ní dá vrátit
+    const kudy = kde === 'cesta' ? polohaTed() : null,
+      m = kudy ? objevPobliz(kudy, 1, true)[0]?.id : S.city;
+    if (m) {
+      mojeStudna(G, m);
+      pozn.push(kudy ? `${misto(m)!.cs}: studna je na mapě a voda zadarmo` : 'Voda z téhle studny je odteď zadarmo');
+    }
+  }
   if (f.mapa) {
     // u hlasu žádné město není: poslední známé je to, od kterého se k němu jde
-    const L = objevU(S.city, f.mapa);
+    const kudy = kde === 'cesta' ? polohaTed() : null,
+      L = kudy ? objevPobliz(kudy, f.mapa, !!f.nalez) : objevU(S.city, f.mapa);
+    if (f.nalez && L[0]) nechNalez(L[0].id, f.nalez);
     if (L.length) pozn.push('Na mapě přibylo: ' + L.map(m => m.cs).join(', '));
   }
   if (f.poh) {
@@ -868,20 +937,15 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   }
   if (v.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - v.pet);
   const L = dosah(kde, G);
-  for (let n = v.jid || 0; n > 0; n--) {
-    // právě ten kus: v druhém ešusu může být Břečka
-    const s = jidlo(L)[0],
-      l = s && L.find(l => l.includes(s));
-    if (l) take(l, s, 1);
-  }
-  for (let n = dilJidla(v); n > 0;) {
-    const s = jidlo([S.store])[0];
-    if (!s) break;
-    const q = Math.min(n, volne([s], s.i));
-    if (q < 1) break;
-    take(S.store, s, q);
-    n -= q;
-  }
+  // právě ty kusy, které slíbila nápověda: v druhém ešusu může být Břečka
+  if (v.jid)
+    for (const [s, n] of vyberJidla(L, v.jid))
+      take(
+        L.find(l => l.includes(s))!,
+        s,
+        n
+      );
+  if (v.jidD) for (const [s, n] of vyberJidla([S.store], dilJidla(v))) take(S.store, s, n);
   const g = v.strel ? strelna(L, v.strel) : undefined;
   if (g) {
     // nejdřív to, co je v zásobníku, pak z batohu

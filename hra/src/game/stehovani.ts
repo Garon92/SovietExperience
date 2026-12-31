@@ -447,6 +447,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     byt,
     L: [...bere, ...mat],
     lidi: k('lide')?.ks || 0,
+    deti: 0,
     odk: o.lidiOd,
     stan: {} as Record<string, number>,
     kusy: dvur ? [dvur] : [],
@@ -457,6 +458,11 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     benz: undefined as number | undefined
   });
   hosteJedou(o.id, P.kam, H.lidi, o.lidi || 0);
+  // děti jedou s rodiči
+  if (o.deti) {
+    H.deti = Math.min(o.deti, H.lidi);
+    o.deti -= H.deti;
+  }
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
   if (o.vagon) o.vagon.n = Math.min(o.vagon.n, o.lidi);
   // kdo odjel, po tom tu prázdná maringotka nezůstane
@@ -542,6 +548,7 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   if (H.lim && !n.lim) n.lim = { ...H.lim };
   if (H.min && !n.min) n.min = { ...H.min };
   n.lidi = (n.lidi || 0) + H.lidi;
+  if (H.deti) n.deti = (n.deti || 0) + H.deti;
   if (H.lidi) prestehujPozvane(H.od, n.id, H.lidi);
   // kdo se stěhuje, ten se o sebe umí postarat stejně jako doma
   if (H.odk != null) n.lidiOd = Math.min(n.lidiOd ?? H.odk, H.odk);

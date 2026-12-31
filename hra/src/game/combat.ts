@@ -294,6 +294,8 @@ export const dosahZ = (d: Pick<Item, 'rng' | 'ammo'>) => ((d.rng || 0) > 1 ? d.r
 const nabKul = () => (spolu('mecKulomet') ? 5 : 10);
 /** Ví hráč, kam tohohle soupeře rána bolí nejvíc? Doktorka a kdo umí anatomii hned, ostatní po osmém poraženém. */
 export const znaSlabinu = (id: string) => um('lecSlabina') || povol('doktorka') || (S.stats['z:' + id] || 0) >= 8;
+/** Neuklouzne v nich hráč, když v mrazu běží po ulici? */
+export const drziNaLedu = (s?: St | null) => !!s && !!it(s).led;
 export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
@@ -782,7 +784,8 @@ export class Fight {
       if (S.a.mrs < 6 && this.d().kg > 4) P('těžká zbraň', -6);
     } else P('zblízka', 10);
     const tma = (G.night() > 0.6 && !S.torch && !G.floor) || this.dark;
-    if (tma && strili(d) && !povol('hornik') && !stranka('nocni') && !d.ef?.svetlo) P('tma', this.dark ? -10 : -16);
+    if (tma && strili(d) && !povol('hornik') && !stranka('nocni') && !(d.ef?.svetlo && S.light > 0))
+      P(d.ef?.svetlo ? 'tma, vybitá svítilna' : 'tma', this.dark ? -10 : -16);
     if (this.sure) P('jistá ruka', 60);
     if (u.hurt) P('je zraněný', 4);
     if (u.fx.omracen || u.fx.spi || u.kouka) P('nehýbe se', 25);
@@ -912,9 +915,9 @@ export class Fight {
     this.uklouz(p.length);
     this.after();
   }
-  /** Na ulici v mrazu běh klouže. Valenky a holinky drží. */
+  /** Na ulici v mrazu běh klouže. Valenky, holinky a hroty v podrážce drží. */
   private uklouz(n: number) {
-    if (this.G.floor || n < 6 || temp() > -8 || ['valenky', 'holinky'].includes(S.eq.nohy?.i || '') || !R.ch(0.14)) return;
+    if (this.G.floor || n < 6 || temp() > -8 || drziNaLedu(S.eq.nohy) || !R.ch(0.14)) return;
     this.ap = 0;
     this.G.me.play('hit');
     this.G.ui.toast('Uklouzl' + (S.zena ? 'a' : '') + ' jsi na ledu', 'cold', -1);

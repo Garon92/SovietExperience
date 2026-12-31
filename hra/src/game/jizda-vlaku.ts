@@ -345,7 +345,9 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
         zkrat(j, m);
         return m;
       },
-      min => zdrz(j, min)
+      min => zdrz(j, min),
+      j.od,
+      clamp((S.t - j.t0) / Math.max(1, j.t1 - j.t0), 0, 1)
     );
     if (typ === 'prepad') {
       audio.sfx('horn', { vol: 0.4 });

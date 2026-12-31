@@ -57,7 +57,9 @@ export interface Fx {
   /** pojmenovaná věc; '?' = některá, kterou ještě nemáš */ jm?: string;
   /** vozidlo, zůstane stát tam, kde jsi */ auto?: string;
   /** místo, o kterém se dosud nevědělo */ objev?: string;
-  /** kolik dalších míst se ukáže na mapě */ mapa?: number;
+  /** kolik dalších míst se ukáže na mapě; na cestě ta, kolem kterých se zrovna jede */ mapa?: number;
+  /** opravená studna: v téhle obci se od teď pije zadarmo */ studna?: 1;
+  /** co na tom místě opravdu leží, až tam hráč dojde: věc, která se tam postaví */ nalez?: string;
   /** o kolik kilometrů dál od teď slyšíš */ dosah?: number;
   /** pohlednice: 1 = odněkud zblízka, jinak její id (data/pohlednice.ts) nebo kraj */ poh?: 1 | string;
 }

@@ -12,10 +12,10 @@ import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
 import { jeSnih } from '../world/sezona';
-import { minutCesty, odlozNaCestu, rozjeto, stavCest, vezeCo, type Cesta } from '../game/doprava';
+import { minutCesty, odlozNaCestu, povrchV, rozjeto, stavCest, usekyCesty, vezeCo, type Cesta, type Povrch } from '../game/doprava';
 import { jeSpoj, odkudVlak } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
-import { vyber, naCeste } from '../game/rezie';
+import { vyber, naCeste, ujeto } from '../game/rezie';
 import { cestuj, nocNaCeste } from '../game/cestuj';
 import { dohrajStret, zacniStret } from '../game/stret';
 import { domov } from '../game/svet';
@@ -29,6 +29,7 @@ import { el, ic } from './kit';
 const P100 = PRUH * 100;
 export const CESCSS = `
 .jed{position:absolute;left:50%;top:calc(18px + var(--st));transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:9px 18px;border-radius:4px;font:17px 'PT Mono';color:var(--t1);white-space:nowrap;z-index:6}.jed svg{font-size:22px;color:var(--zar2)}.jed b{font:400 18px 'Russo One'}.jed .jp{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--l2)}.jed .jp i{display:block;height:100%;width:100%;transform-origin:0 0;background:var(--zar)}
+.jed.priv .jd::after{content:' · přívoz';color:var(--t2)}
 .mp.ces{background:none;cursor:pointer}.mp.ces .hst{bottom:${P100}%}.mp.ces .jed{top:auto;bottom:${P100}%;transform:translate(-50%,50%)}.mp.ces .pri{top:36%}
 .nacestach #ui>*:not(#wn):not(#ts){visibility:hidden!important}.nacestach #ui #ts{bottom:auto;top:calc(10px + var(--st));flex-direction:column}
 .mp .cvy{position:absolute;left:0;right:0;bottom:0;height:${P100}%;pointer-events:none;box-shadow:inset 0 1px 0 #2a2318,inset 0 16px 22px -12px #000,inset 0 -30px 34px -22px #000}
@@ -41,7 +42,8 @@ export interface Vyjezd {
   wm: WorldMap;
   /** hlas, za kterým se jede, cestou sílí; null = ztichne */ hlas: (k: number | null) => void;
 }
-type Zastavka = { k: number; f: () => Promise<void> };
+/** `zem` = na přívozu se to stát nemůže. */
+type Zastavka = { k: number; f: () => Promise<void>; zem?: boolean };
 const cekej = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 /** Zpátky mezi svoje: domů nebo tam, kde už svítí. */
@@ -67,21 +69,34 @@ export function rizika(c: Cesta): { led: number; por: number; strop: number } {
     por: Math.round(100 * p * (strop < 2 ? (1 - n) * (1 - l) : strop < 3 ? 1 - n * l : 1))
   };
 }
-/** Co se cestou stane a kdy; ví se to předem jen ve hře. */
+/** Nejbližší chvíle, kdy se jede po souši. Cesta, která po ní vůbec nevede, zůstane, jak je. */
+export function naSouS(U: [number, Povrch][], k: number): number {
+  const L = U.map(([a, p], i) => ({ a: a + 0.015, b: (U[i + 1]?.[0] ?? 1) - 0.015, p })).filter(q => q.p === 'zem' && q.b > q.a);
+  if (!L.length || L.some(q => k >= q.a && k <= q.b)) return k;
+  return L.map(q => clamp(k, q.a, q.b)).sort((a, b) => Math.abs(a - k) - Math.abs(b - k))[0];
+}
+/** Co se cestou stane a kdy; ví se to předem jen ve hře. Co patří na silnici, nestane se na přívozu. */
 export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>, bude: () => boolean): Zastavka[] {
   const [max, n] = kolik(c),
     F: (() => Promise<void>)[] = [],
+    U = usekyCesty(c, S.city),
+    zem = new Set<() => Promise<void>>(),
+    naZemi = (f: () => Promise<void>) => (zem.add(f), F.push(f)),
     // u cíle se bojuje jednou: komu už někdo jde po stopě, toho nepotká nikdo další, kdo by se chtěl prát
     jina = () => sit(vyber(G, 'cesta', { mirne: bude() })),
     lupici = () => (bude() ? jina() : sit(prepadeni(G, c)));
-  if (R.ch(c.neb / 100)) F.push(lupici);
-  if (c.led && R.ch(c.led / 100)) F.push(() => sit(ledPraskl(G, c)));
-  if (c.por && R.ch(c.por / 100)) F.push(() => sit(porucha(G, c)));
+  if (R.ch(c.neb / 100)) naZemi(lupici);
+  if (c.led && R.ch(c.led / 100)) naZemi(() => sit(ledPraskl(G, c)));
+  if (c.por && R.ch(c.por / 100)) naZemi(() => sit(porucha(G, c)));
   F.length = Math.min(F.length, max);
   while (F.length < n) F.push(jina);
   // rozloží se po celé cestě, ne na jednu hromadu
   R.shuf(F);
-  return F.map((f, i) => ({ k: c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
+  const L: Zastavka[] = F.map((f, i) => {
+    const k = c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
+    return { k: zem.has(f) ? naSouS(U, k) : k, f, zem: zem.has(f) };
+  });
+  return L;
 }
 
 /** Vyjede se: od zavření karty na mapě až po první kroky v cíli. */
@@ -133,7 +148,16 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   ui.klav = () => ui.cur !== 'event' && (wm.pospes(3), true);
   ui.zpet = () => (wm.pospes(3), true);
   await zatmi(true);
-  if (zije()) {
+  const U = usekyCesty(c, od);
+  let t = 0;
+  /** Výhled na jeden úsek cesty: silnice, řeka nebo moře. Na přívozu stojí všichni na palubě. */
+  const ukaz = (u: number) => {
+    if (!zije()) return;
+    sklid();
+    J = null;
+    const povrch = U[u]?.[1] || 'zem',
+      dil = (U[u + 1]?.[0] ?? 1) - (U[u]?.[0] ?? 0);
+    pruh.classList.toggle('priv', povrch !== 'zem' && kudy !== 'voda');
     try {
       J = jizda(G as any, {
         auto: cim,
@@ -145,22 +169,24 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         vlek: c.vlek && { t: c.vlek.t, up: upV(c.vlek), st: c.vlek.st },
         lyze: !c.auto && c.vyst.includes('lyze'),
         led: stavCest(od, c.kam) === 'led',
-        // na palubě se stojí, když je po vodě větší kus cesty než po silnici
-        parom: !!c.voda && c.voda > c.km / 2,
+        parom: povrch !== 'zem',
+        povrch,
+        usek: u,
         od,
         kam: c.kam,
         den: c.den,
-        s
+        // krajiny je tolik, kolik se jí za ten úsek mine
+        s: s * dil
       });
     } catch (x) {
       // výhled je navíc: bez něj se jede po mapě
       console.warn('výhled', x);
     }
     if (J) {
-      const Z = J.z;
+      const Z = (J as Jizda).z;
+      (J as Jizda).kde.k = k;
       svet = jeviste(G as any, Z);
       svet.prehod();
-      let t = 0;
       E.reziser = dt => {
         t += dt;
         svet!.drz();
@@ -169,10 +195,15 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         svet!.divej(q);
         E.fade.value = 0;
       };
-      e.classList.add('ces');
-      e.append(el('<div class="cvy"></div>'));
+      if (!e.classList.contains('ces')) {
+        e.classList.add('ces');
+        e.append(el('<div class="cvy"></div>'));
+      }
       ui.wn.classList.remove('dim');
     }
+  };
+  if (zije()) {
+    ukaz(0);
     wm.resize();
   }
   const sit = async (v: { s: any; k: any; probehla?: () => void } | null) => {
@@ -197,6 +228,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     !jeSpoj(c.auto) &&
     c.km - 2 * (c.voda || 0) > 220 &&
     noc >= 0 &&
+    povrchV(U, noc) === 'zem' &&
     kudy !== 'voda' &&
     kudy !== 'vzduch' &&
     smiOci(G as any, 'vuz') &&
@@ -204,6 +236,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   )
     L.push({
       k: noc,
+      zem: true,
       f: async () => {
         await zatmi(true);
         const moje = E.reziser;
@@ -228,6 +261,20 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     });
   L.sort((a, b) => a.k - b.k);
   for (let i = 1; i < L.length; i++) L[i].k = Math.max(L[i].k, L[i - 1].k + 0.07);
+  for (const q of L) if (q.zem) q.k = naSouS(U, q.k);
+  // na nábřeží se setmí a kolem je voda; na druhém břehu zase země
+  U.slice(1).forEach(([kdy], i) =>
+    L.push({
+      k: kdy,
+      f: async () => {
+        await zatmi(true);
+        ukaz(i + 1);
+        if (kudy !== 'voda') audio.sfx('horn', { vol: 0.3, rate: 0.7 });
+        await zatmi(false);
+      }
+    })
+  );
+  L.sort((a, b) => a.k - b.k);
   hrajVuz('jed', cim, jeSnih());
   audio.scene('cesta', { danger: clamp(c.neb / 100, 0.05, 1), motor: maMotor(cim) });
   void zatmi(false);
@@ -240,6 +287,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
       L.filter(q => q.k < 0.97),
       (q, stoji) => {
         k = q;
+        ujeto(q);
         if (J) J.kde.k = q;
         if (stoji) return;
         jp.style.transform = `scaleX(${q.toFixed(3)})`;

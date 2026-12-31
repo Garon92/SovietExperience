@@ -346,7 +346,7 @@ export const UPRAVY: Uprava[] = [
       ['baterka', 1],
       ['izolepa', 1]
     ],
-    slo: 've tmě míříš jako ve dne',
+    slo: 've tmě míříš jako ve dne a rozsvítíš ji klávesou F; bere baterie',
     f(o) {
       ef(o, 'svetlo', 1);
     }
@@ -551,9 +551,10 @@ export const UPRAVY: Uprava[] = [
     na: ['odev'],
     jen: ['nohy'],
     need: [['hrebiky', 4]],
-    slo: 'úhyb +5',
+    slo: 'úhyb +5, na ledu neuklouzneš',
     f(o) {
       m2(o, 'dodge', 5);
+      o.led = 1;
     }
   },
   {

@@ -131,6 +131,8 @@ export const oken = (c: City) => {
   }
   return n + Math.ceil(zb / NA_BYT);
 };
+/** Všechna okna, která tu svítí díky hráči: i u těch, komu pomohl přes nástěnku a bydlí jinde než u něj. */
+export const rozsviceno = (c: City) => oken(c) + (c.dobB || []).filter(k => !c.own.includes(k)).length;
 /** Opravené domy v pořadí, v jakém se zabydlují: počítadlo oken i světla ve scéně podle stejného. */
 const zabydlene = (c: City) =>
   Object.entries(c.houses)
@@ -192,9 +194,11 @@ export function patraHaly(G: Hra, d: string): number[] {
   return L;
 }
 // ——— práce ———
+/** Kolik je doma dospělých: malé děti nepracují a nájem neplatí. */
+export const dospeli = (c: City) => Math.max(0, (c.lidi || 0) - (c.deti || 0));
 /** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. Když je jich málo, střídají se: půl člověka je půl dne. */
 export function prace(c: City): Record<Smer, number> {
-  const n = Math.floor((c.lidi || 0) * 0.6),
+  const n = Math.floor(dospeli(c) * 0.6),
     h = c.hlavne,
     v = (k: Smer) => n * (h ? (k === h ? 0.55 : 0.15) : 0.25);
   return { stroje: v('stroje'), hlidka: v('hlidka'), sber: v('sber'), zahrady: v('zahrady') };
@@ -439,7 +443,7 @@ function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => voi
       k = tady ? G.spraviSam(n) : spravStroje(c, skladV(c.id) || [], n);
     if (k) N.push(`V noci lidé opravili ${mn(k, 'stroj', 'stroje', 'strojů')}`);
   }
-  const r = Math.round((c.lidi || 0) * 0.6 * R.f(0.85, 1.15));
+  const r = Math.round(dospeli(c) * 0.6 * R.f(0.85, 1.15));
   if (r) {
     kapsa(r);
     c.kasa = (c.kasa || 0) + r;

@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co hráč řekne celému Svazu, kdo mu odpoví a co to udělá. Totéž studio je v televizní věži i u vlastního vysílače doma.
 // Za jednu noc jedno vysílání a nikdy z toho nejsou rovnou peníze: lidé přijdou, jen když mají kde bydlet a co jíst, kupci platí víc tři dny a pán si nechá poradit jednou za čas.
 import type { Hra } from './base';
-import { S, City, HlasS, clamp, dayN, hour, kdeSviti, stat } from '../core/state';
+import { S, City, Clovek, HlasS, clamp, dayN, hour, kdeSviti, stat } from '../core/state';
 import { R, hash, rng } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -21,6 +21,8 @@ import { prijdou, Strop, stropy, volnoJmen } from './obyvatele';
 import { jmenoPana, pamet, panD, panDomova } from './pani';
 import { hl, pridejHlas, sigH, slova } from './hlasy';
 import { KDY, nocT } from './tma';
+import { novyClovek, veta } from './lide';
+import type { Dov } from '../data/postava';
 import { zapis } from './denik';
 import { mos, stalo } from './moskva';
 
@@ -191,10 +193,13 @@ export interface Vysledek {
   /** co to udělalo */ t: string;
   /** nový hlas, který se dá naladit */ h?: HlasS;
 }
+/** Kdo je blíž, než se dá dojít za tři dny, ten opravdu vyrazí. */
+const DOJDE = 280;
+/** Odpovědi těch, kdo to mají kousek. */
 const ODP: Record<Exclude<Rec, 'kdo'>, string[]> = {
   lide: [
     'Balíme. Vezmem i babičku.',
-    'Slyšela jsem slovo topíme. To mi stačí.',
+    'Slyšel{|a} jsem slovo topíme. To mi stačí.',
     'Máme kozu. Může s námi?',
     'Už jdeme. Nechte svítit.',
     'Je tam škola? Nevadí. Jdeme i tak.',
@@ -221,9 +226,41 @@ const ODP: Record<Exclude<Rec, 'kdo'>, string[]> = {
     'Slyšeli jsme. Zapalujem i svíčky.',
     'Ať si přijdou. Máme náhradní žárovky.'
   ],
-  ruce: ['Umím to. Mám vlastní kladivo.', 'Hledáš mě. Jen jsi to nevěděl.', 'Vyrážím. Poznáš mě podle čepice.', 'Polévka? Už jsem na cestě.'],
+  ruce: ['Vyrážím. Poznáš mě podle čepice.', 'Polévka? Už jsem na cestě.'],
   smir: ['Hezky prosíš. Dvě noci.', 'Dobrá. Stejně mi mrznou lidi.', 'Spi. Já umím čekat.'],
   vyzva: ['Zítra. Nezhasínej, ať trefím.', 'Odvážná slova. Zítra mi je řekneš do očí.', 'Dobře, že to slyší všichni.']
+};
+/** Daleké stanice samy nedojdou, ale vědí o někom, kdo to má blíž. Bez nich by se slovo neroznaslo. */
+const DALEKO: Partial<Record<Rec, string[]>> = {
+  lide: [
+    'Slyšíme vás i tady. Pošlu to dál.',
+    'Pro nás daleko. Řeknu to vlakům.',
+    'Až sem vás slyšet je. Dojít ne.',
+    'U vás mám sestru. Vzkážu jí to.',
+    'Kreslím si vás do mapy. Pro ostatní.'
+  ],
+  ceny: [
+    'Pro mě daleko. Bratranec to má kousek.',
+    'Zapsáno. Předám to na tržišti.',
+    'Koně by nedošli. Zpráva dojde.',
+    'Vaše ceny vyvěsím na nádraží.'
+  ],
+  ruce: ['Moje ruce jsou daleko. Vzkaz pošlu dál.', 'Předávám to stanici blíž k vám.', 'Slyším. Kladivo máme jen jedno.']
+};
+/** Co o sobě řekne ten, kdo se na volání o pomoc opravdu vydá: každý umí něco jiného. */
+const UMIM: Partial<Record<Dov, string>> = {
+  mec: 'Umím to. Mám vlastní kladivo.',
+  tez: 'Kladivo unesu. I s kovadlinou.',
+  obc: 'Kladivo ne. Pokladnu jsem ved{l|la} dvanáct let.',
+  var: 'Kladivem jen maso. Vařit umím.',
+  lec: 'Kladivo ne. Umím ošetřit, koho praští.',
+  str: 'Místo kladiva mám pušku. Stačí?',
+  zam: 'Kladivo nepotřebuju. Otevřu to i bez něj.',
+  tic: 'Kladivo dělá hluk. Já ne.',
+  che: 'Kladivo ne. Namíchám, co bude třeba.',
+  riz: 'Kladivo mám pod sedačkou. Řídím všechno.',
+  rec: 'Kladivo ne. Ale domluvím ti je.',
+  vel: 'Kladivo podám. A rozdělím lidem práci.'
 };
 /** Když už je na cestě, neslibuje zítřek. */
 const DNES = ['Dnes. Nezhasínej, ať trefím.', 'Odvážná slova. Dnes v noci mi je řekneš do očí.', 'Dobře, že to slyší všichni.'];
@@ -231,22 +268,59 @@ const DNES = ['Dnes. Nezhasínej, ať trefím.', 'Odvážná slova. Dnes v noci 
 const dnesJde = (c?: City) => !!c && pamet(panDomova(c)).noc === nocT();
 /** Úplně první odpověď, kterou kdy hráč dostane. */
 const PRVNI = 'Tady {m}. My mysleli, že jsme zbyli sami.';
-/** Odpoví lidé odjinud, pokaždé z jiných krajů. */
-function ozvou(id: Exclude<Rec, 'kdo'>, n: number): Odpoved[] {
+/** Vzdálenost, jak se říká do rádia. */
+const kousek = (id: string) => `${Math.round(kmM(domov(), id) / 10) * 10} km`;
+/** Města, odkud se dá k hráčovu domovu dojít za tři dny. */
+const blizko = () =>
+  CITIES.filter(q => q.pop > 1 && q.id !== obecM(S.city) && q.id !== obecM(domov()) && STANICE[q.kraj] && kmM(domov(), q.id) <= DOJDE);
+/** Odpoví lidé odjinud, pokaždé z jiných krajů. Kdo slibuje, že přijde, ten to má kousek. */
+function ozvou(id: Exclude<Rec, 'kdo'>, n: number, jde?: Clovek): Odpoved[] {
   const r = rng(hash(S.seed + '/vys/' + S.vys!.n)),
-    K = r.shuf(KRAJE_SVAZU.map(k => k.id).filter(k => STANICE[k])).slice(0, n),
-    T = r.shuf([...ODP[id]]);
-  return K.map((k, i) => {
-    const m = r.pick(CITIES.filter(q => q.kraj === k && q.pop > 1 && q.id !== obecM(S.city))),
-      zena = r.ch(0.5);
-    return {
+    dal = DALEKO[id],
+    // napřed ten, kdo se doopravdy vydá, a pak hlasy z daleka
+    B = dal && !jde ? r.shuf(blizko()).slice(0, 1) : [],
+    K = r
+      .shuf(KRAJE_SVAZU.map(k => k.id).filter(k => STANICE[k]))
+      .slice(0, n - B.length - (jde ? 1 : 0))
+      .map(k => r.pick(CITIES.filter(q => q.kraj === k && q.pop > 1 && q.id !== obecM(S.city) && !B.includes(q)))),
+    T = r.shuf([...ODP[id]]),
+    D = r.shuf([...(dal || [])]),
+    o: Odpoved[] = [];
+  if (jde)
+    o.push({
+      cs: jde.name,
+      kde: `${misto(jde.mesto)?.cs || ''}, ${kousek(jde.mesto)}`,
+      t: rekneSi(jde),
+      x: clamp((STANICE[jde.kraj]?.x ?? 50) + r.f(-1.8, 1.8), 2, 98),
+      d: { id: jde.id, d: 'nabidka', kraj: jde.kraj, zena: jde.f, vek: Math.min(3, Math.floor(jde.vek / 20)), nal: 0.5 }
+    });
+  for (const m of [...B, ...K]) {
+    const zena = r.ch(0.5),
+      pujde = !dal || kmM(domov(), m.id) <= DOJDE;
+    o.push({
       cs: m.cs,
-      kde: `${Math.round(kmM(S.city, m.id) / 10) * 10} km`,
-      t: S.vys!.n === 1 && !i ? PRVNI.replace('{m}', m.cs) : T[i % T.length],
-      x: clamp(STANICE[k].x + r.f(-1.8, 1.8), 2, 98),
-      d: { id: `odp${m.id}${S.vys!.n}`, d: 'nabidka', kraj: k, zena, vek: r.int(0, 3), nal: id === 'tma' ? 0.1 : 0.5 }
-    };
-  });
+      kde: kousek(m.id),
+      t: S.vys!.n === 1 && !o.length ? PRVNI.replace('{m}', m.cs) : veta((pujde ? T : D).pop() || PRVNI.replace('{m}', m.cs), zena),
+      x: clamp(STANICE[m.kraj].x + r.f(-1.8, 1.8), 2, 98),
+      d: { id: `odp${m.id}${S.vys!.n}`, d: 'nabidka', kraj: m.kraj, zena, vek: r.int(0, 3), nal: id === 'tma' ? 0.1 : 0.5 }
+    });
+  }
+  return o;
+}
+/** Co o sobě do rádia řekl ten, kdo jde pomáhat. Řekne to, co opravdu umí nejlíp. */
+export const rekneSi = (k: { dov?: Clovek['dov']; f: boolean }) => {
+  const [d] = Object.entries(k.dov || {}).sort((a, b) => b[1]! - a[1]!)[0] || [];
+  return veta(UMIM[d as Dov] || ODP.ruce[1], k.f);
+};
+/** Kdo se na volání o pomoc vydá: opravdový člověk odněkud poblízku. Než dojde, hra ho nezapomene. */
+function pomocnik(): Clovek {
+  const r = rng(hash(S.seed + '/ruce/' + S.vys!.n)),
+    m = r.pick(blizko()) || misto(domov())!,
+    k = novyClovek('vys/r' + S.vys!.n + '/' + (hash(S.seed + 'r' + S.vys!.n) % 1e6), r, m.kraj);
+  k.mesto = m.id;
+  // kdo jde za prací, ten ji už nehledá
+  if (k.prani === 'prace') k.prani = k.pn = undefined;
+  return k;
 }
 
 // ——— řekni to ———
@@ -265,6 +339,7 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
   if (kde === 'vez' && !mos().byl.ostankino) stalo('ostankino');
   const kolik = prvni ? 1 : kde === 'vez' ? 3 : 2;
   let o: Vysledek;
+  const jde = id === 'ruce' ? pomocnik() : undefined;
   if (id === 'kdo') {
     // první volné místo na stupnici; když je plno, vejde se ještě jeden navíc
     const sl = ([0, 1, 2] as const).find(q => !hl().L.some(h => h.sl === q)) ?? 1,
@@ -322,20 +397,22 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
     else if (id === 'ceny') V.trh = d + VYS.kupci;
     // v půl jedenácté už dnešní noc rozhodla: počítají se tři, které teprve přijdou
     else if (id === 'tma') V.tma = n + VYS.tma - (poTme() ? 0 : 1);
-    else if (id === 'ruce') V.ruce = d + R.int(1, VYS.ruce);
-    else {
+    else if (id === 'ruce') {
+      V.ruce = d + R.int(1, VYS.ruce);
+      V.jde = jde;
+    } else {
       povestV(kz, ohrana(kz) ? VYS.znova : VYS.povest);
       (V.pasky ||= {})[kz] = d;
       uklidni(VYS.strach);
     }
     o = {
-      od: ozvou(id, kolik),
+      od: ozvou(id, kolik, jde),
       t: {
         lide: `Do tří dnů dorazí až ${mn(Math.min(9, Math.max(1, proKolik(c).n)), 'člověk', 'lidé', 'lidí')}.`,
         ceny: 'Kupci zapřahají. Líp platí už teď, od rána stojí před domem.',
         hudba: `${KRAJ[kz]?.cs || 'Moskva'} si tě pamatuje. A doma se lidé míň bojí.`,
         tma: 'Tři noci budou lidé sedět u lamp.',
-        ruce: 'Někdo si balí nářadí. Do dvou dnů zaklepe.'
+        ruce: jde ? `${jde.name} si balí. Do dvou dnů zaklepe.` : ''
       }[id]
     };
   }
@@ -374,8 +451,8 @@ export function bezi(): { ic: string; cs: string; za: string }[] {
   if (V.ruce)
     o.push(
       V.ruce > d
-        ? { ic: 'hammer', cs: 'někdo jde k tobě', za: dny(V.ruce - d) }
-        : { ic: 'hammer', cs: 'někdo čeká na místo', za: dny(Math.max(1, V.ruce + VYS.pocka - d)) }
+        ? { ic: 'hammer', cs: `${V.jde?.name || 'někdo'} jde k tobě`, za: dny(V.ruce - d) }
+        : { ic: 'hammer', cs: `${V.jde?.name || 'někdo'} čeká na místo`, za: dny(Math.max(1, V.ruce + VYS.pocka - d)) }
     );
   return o;
 }
@@ -394,18 +471,26 @@ export function denVysilani(G: Hra, N: string[]) {
   if (V.ruce && V.ruce <= d) {
     // než došel, mohlo se u stolu zaplnit; pak bydlí jako každý jiný. Když není ani byt, pár dní na něj počká
     if (!volnoJmen()) {
-      if (prijdou(c, 1, N, 'Za tvým hlasem: ')) V.ruce = undefined;
+      if (prijdou(c, 1, N, 'Za tvým hlasem: ')) V.ruce = V.jde = undefined;
       else if (d < V.ruce + VYS.pocka)
-        N.push(`Za tvým hlasem někdo došel a nemá kde spát. Počká ještě ${mn(V.ruce + VYS.pocka - d, 'den', 'dny', 'dní')}`);
-      else ((V.ruce = undefined), N.push('Kdo přišel za tvým hlasem, šel dál. Nebylo pro něj místo'));
+        N.push(
+          `Za tvým hlasem ${V.jde ? `došel člověk, ${V.jde.name},` : 'někdo došel'} a nemá kde spát. Počká ještě ${mn(V.ruce + VYS.pocka - d, 'den', 'dny', 'dní')}`
+        );
+      else ((V.ruce = V.jde = undefined), N.push('Kdo přišel za tvým hlasem, šel dál. Nebylo pro něj místo'));
       return;
     }
     V.ruce = undefined;
-    const q = G.novyCrew(null);
+    const k = V.jde,
+      q = G.novyCrew(k || null);
+    V.jde = undefined;
     c.crew.push(q);
     stat('parta');
-    N.push(`${q.name} ${q.f ? 'slyšela' : 'slyšel'} tvoje vysílání. Zůstane u tebe doma`);
-    zapis('hammer', `${q.name}: ${q.f ? 'přišla' : 'přišel'} za tvým hlasem`);
+    N.push(
+      k
+        ? `${q.name} je tady: „${rekneSi(k)}“ To je ten hlas z rádia. Zůstane u tebe doma`
+        : `${q.name} ${q.f ? 'slyšela' : 'slyšel'} tvoje vysílání. Zůstane u tebe doma`
+    );
+    zapis('hammer', `${q.name}: ${q.f ? 'přišla' : 'přišel'} za tvým hlasem${k ? `, ${misto(k.mesto)?.cs || ''}` : ''}`);
   }
 }
 /** Otevře studio: hráč vybere, co půjde do éteru. */

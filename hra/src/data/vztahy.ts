@@ -51,6 +51,8 @@ export interface Scena {
   /** jen když venku leží sníh */ snih?: 1;
   od?: number;
   do?: number;
+  /** o kolik let smí být jeden starší; mladší je pak v textu první */ let?: [number, number];
+  /** co je z téhle skupiny, stane se jen jednou za hru */ skup?: string;
   kdy?: 'svatba' | 'dite';
 }
 const V = (cs: string, ic: string, ok: VolbaV['ok'], x: Partial<VolbaV> = {}): VolbaV => ({ cs, ic, ok, ...x });
@@ -128,10 +130,54 @@ export const SCENY: Scena[] = [
     ic: 'klepat',
     w: 5,
     jednou: 1,
+    let: [0, 6],
+    skup: 'fotka',
     t: ['V bedně leží fotka z pionýrského tábora. {jm} ukazuje do druhé řady. {jm2} si sedá: „To jsme my.“'],
     o: [
       V('Dát fotku do rámu', 'okno2', { t: 'Visí nad stolem. Oba kolem ní chodí po špičkách.', v: 26, nal: 0.4, z: 'znali se už jako děti' }),
       V('Nechat je o samotě', 'quiet', { t: 'Vrátili se za hodinu. Oči červené, ale smějí se.', v: 22, z: 'znali se už jako děti' })
+    ]
+  },
+  {
+    id: 'fotka_oddil',
+    stav: ['spor', 'znami', 'pratele'],
+    ic: 'klepat',
+    w: 5,
+    jednou: 1,
+    let: [7, 22],
+    skup: 'fotka',
+    t: ['V bedně leží fotka z pionýrského tábora. {jm} sedí v první řadě. Za oddílem stojí s píšťalkou {jm2}.'],
+    o: [
+      V('Dát fotku do rámu', 'okno2', { t: 'Visí nad stolem. Píšťalka se našla v zásuvce.', v: 26, nal: 0.4, z: 'byli spolu na jednom táboře' }),
+      V('Nechat je o samotě', 'quiet', { t: 'Za hodinu zpívali táborovou. Celou, i druhou sloku.', v: 22, z: 'byli spolu na jednom táboře' })
+    ]
+  },
+  {
+    id: 'fotka_mama',
+    stav: ['spor', 'znami', 'pratele'],
+    ic: 'klepat',
+    w: 5,
+    jednou: 1,
+    let: [23, 42],
+    skup: 'fotka',
+    t: ['V bedně leží stará školní fotka. {jm2} je na ní ještě v lavici. {jm} ukazuje vedle: „Tohle je moje máma.“'],
+    o: [
+      V('Dát fotku do rámu', 'okno2', { t: 'Visí nad stolem. Večer se u ní vypráví.', v: 26, nal: 0.4, z: 'mámu znali oba' }),
+      V('Nechat je o samotě', 'quiet', { t: 'Vrátili se za hodinu. Teď znají mámu oba.', v: 22, z: 'mámu znali oba' })
+    ]
+  },
+  {
+    id: 'fotka_babicka',
+    stav: ['spor', 'znami', 'pratele'],
+    ic: 'klepat',
+    w: 5,
+    jednou: 1,
+    let: [43, 99],
+    skup: 'fotka',
+    t: ['V bedně leží fotka z tancovačky. {jm2} se na ní směje. {jm} ukazuje vedle: „To je babička. Ještě bez brýlí.“'],
+    o: [
+      V('Dát fotku do rámu', 'okno2', { t: 'Visí nad stolem. Večer se u ní vypráví.', v: 26, nal: 0.4, z: 'babičku znali oba' }),
+      V('Nechat je o samotě', 'quiet', { t: 'Za dveřmi se zkoušel valčík.', v: 22, z: 'babičku znali oba' })
     ]
   },
   {
@@ -550,9 +596,9 @@ export const SCENY: Scena[] = [
   {
     id: 'kufry',
     stav: ['par'],
-    do: 66,
+    do: 76,
     ic: 'kufr',
-    w: 18,
+    w: 26,
     t: ['Dva kufry, dvoje dveře. {jm} a {jm2} si dělí hrnky.'],
     o: [
       V(
@@ -615,7 +661,7 @@ export const SCENY: Scena[] = [
     jednou: 1,
     ic: 'baby',
     w: 99,
-    t: ['Křik ve tři ráno. Tenký, zlostný, nový. {jm} a {jm2} se smějí a brečí. „Jak se bude jmenovat?“'],
+    t: ['V noci se domem rozlehl křik. Tenký, zlostný, nový. {jm} a {jm2} se smějí a brečí. „Jak se bude jmenovat?“'],
     o: [
       V('Naděžda', 'heart', {
         t: 'Naděje. V celém domě se nahlas nemluví. Zato se svítí.',

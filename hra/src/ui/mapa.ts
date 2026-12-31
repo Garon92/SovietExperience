@@ -1,7 +1,7 @@
 // Svaz v noci: města, hlasy a cesty nad skutečným terénem. Karta cesty a cesta sama. Kresba je v map/kresba, přijímač v naslouch.
 import { cimTam, kudyTam } from '../game/kudytam';
 import { kolikJe, odlozeno } from '../game/odlozene';
-import { oken as okenM } from '../game/obyvatele';
+import { rozsviceno as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
 import { coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { jizdniRad } from '../game/koleje';
@@ -36,7 +36,7 @@ import { T } from './rozhovor';
 import * as D from '../game/doprava';
 import * as O from '../game/obchod';
 import * as TR from '../game/trasy';
-import { zna } from '../game/cestuj';
+import { nalezV, zna } from '../game/cestuj';
 import { procSem } from '../game/stehovani';
 import { SLOVA, vybavaTam } from '../game/sila';
 import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../game/hlasy';
@@ -488,6 +488,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
         ...(odlozeno(S.cities[id]).length ? [['odložené věci', kolikJe(odlozeno(S.cities[id]).flatMap(q => q.L))] as [string, string]] : []),
+        ...(S.studny?.includes(id) ? [['studna', 'voda zadarmo, opravil' + (S.zena ? 'a' : '') + ' jsi ji', 1] as [string, string, number]] : []),
+        ...(nalezV(id, 'shoz') ? [['viděno z letadla', 'bedna na padáku', 1] as [string, string, number]] : []),
         ...(podzO(id) ? [podzO(id)!] : []),
         ...(oTme(id) ? [oTme(id)!] : []),
         ...(oVlaku(id) ? [oVlaku(id)!] : []),
@@ -858,7 +860,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       );
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
-      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['výbava', pruhQ(vybavaTam(id))]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
+      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['výbava', pruhQ(vybavaTam(id))]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${nalezV(id, 'shoz') ? `<div class="mdv" ${T('Bedna na padáku', 'Viděl{a} jsi ji z letadla. Leží tam, dokud ji neotevřeš.'.replace('{a}', S.zena ? 'a' : ''))}>${ic('crate')}bedna na padáku</div>` : ''}${S.studny?.includes(id) ? `<div class="mdv" ${T('Studna', 'Čerpadlo jde díky tobě. Voda je tu pro tebe zadarmo.')}>${ic('studna')}voda zadarmo</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
         tm
           ? `<button class="tb mtm ${tm[2] > 0 ? 'd' : ''}" data-tma ${T(tm[0][0].toUpperCase() + tm[0].slice(1), 'Klik: co se s tím dá dělat.')}>${ic(zhaslo(id) ? 'moon' : 'bulb')}<span>${tm[0]}</span><small>${tm[1]}</small></button>`
           : ''

@@ -25,6 +25,7 @@ import type { Zaber } from './oci';
 import { naladaOci } from './pohled-ven';
 import { vzduch } from './jeviste';
 import { krajina, kolejnice, patniky, popredi, silnice, sloupy, vesnice, zamrzla } from './krajina';
+import type { Povrch } from '../game/doprava';
 import { hladce, kus, otaceni, V3, zareTex } from './pohled-ramy';
 import { sprezeni } from './pohled-vozy';
 
@@ -37,7 +38,9 @@ export interface JizdaO {
   /** vrak na laně */ vlek?: { t: string; up?: string[]; st?: number };
   /** pěšky se jde na lyžích */ lyze?: boolean;
   /** místo silnice zamrzlá řeka */ led?: boolean;
-  /** větší kus cesty se jede na přívozu: auto i lidé stojí na palubě */ parom?: boolean;
+  /** jede se na přívozu: auto i lidé stojí na palubě */ parom?: boolean;
+  /** co je kolem lodi: řeka má břehy, moře maják */ povrch?: Povrch;
+  /** kolikátý úsek cesty to je: každý má svůj kus krajiny */ usek?: number;
   od: string;
   kam: string;
   /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
@@ -117,8 +120,13 @@ const NA_P = 3.2,
   STOJI_P = Array.from({ length: 6 }, (_, i) => [-1.6 - i * 0.95, PALUBA, i % 2 ? 1.2 : -0.6, 'idle'] as [number, number, number, 'idle']),
   naPalube = (t: string): Vzhled['lide'] => [[t === 'pesky' || !AUTA3D[t] ? 4.4 : -0.6, PALUBA, 0.4, 'idle']];
 const naZapad = (a: string, b: string) => (misto(b)?.lon ?? 0) < (misto(a)?.lon ?? 0);
-/** Moře v noci: tmavá hladina, na ní cesta měsíce, kry a daleko maják. */
-function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
+/** Jak daleko od lodi je na řece protější břeh. */
+const BREH_R = 34;
+/** Voda v noci: tmavá hladina, na ní cesta měsíce a kry. Na moři bliká daleko maják, na řece podél plavební dráhy bóje. */
+function more(x0: number, x1: number, r: ReturnType<typeof rng>, co: Povrch) {
+  const reka = co === 'reka',
+    // za břehem už hladina být nesmí: v prohlubních by z ní byly rybníky
+    [za, siroko] = reka ? [BREH_R + 7, 130] : [210, 300];
   const g = new THREE.Group(),
     m = new THREE.ShaderMaterial({
       uniforms: {
@@ -127,11 +135,12 @@ function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
         dno: { value: new THREE.Color() },
         nebe: { value: new THREE.Color() },
         svit: { value: new THREE.Color() },
-        lod: { value: new THREE.Vector2() }
+        lod: { value: new THREE.Vector2() },
+        vl: { value: reka ? 0.3 : 1 }
       },
-      vertexShader: `uniform float t; varying vec3 w; varying vec2 d;
+      vertexShader: `uniform float t,vl; varying vec3 w; varying vec2 d;
         void main(){ vec4 q=modelMatrix*vec4(position,1.); float a=q.x*.31+t*1.05, b=q.x*.12-q.z*.2+t*.66, c=q.z*.47+q.x*.08+t*1.35;
-        q.y+=sin(a)*.13+sin(b)*.24+sin(c)*.08; d=vec2(cos(a)*.04+cos(b)*.029+cos(c)*.006, -cos(b)*.048+cos(c)*.038); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }`,
+        q.y+=(sin(a)*.13+sin(b)*.24+sin(c)*.08)*vl; d=vec2(cos(a)*.04+cos(b)*.029+cos(c)*.006, -cos(b)*.048+cos(c)*.038)*(.4+.6*vl); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }`,
       fragmentShader: `uniform float t; uniform vec3 L,dno,nebe,svit; uniform vec2 lod; varying vec3 w; varying vec2 d;
         float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -143,9 +152,12 @@ function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
         vec2 q=p-lod; float s=smoothstep(1.,-46.,q.x)*step(q.x,1.), b=exp(-pow((abs(q.y)-(1.6-q.x*.17))/(.7-q.x*.02),2.));
         c+=nebe*2.2*s*(1.-s)*4.*b*smoothstep(.55,1.1,k); gl_FragColor=vec4(c,1.); }`
     }),
-    voda = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 240, 300, Math.round((x1 - x0 + 240) / 2.6), 90).rotateX(-Math.PI / 2), m),
+    voda = new THREE.Mesh(
+      new THREE.PlaneGeometry(x1 - x0 + 240, siroko, Math.round((x1 - x0 + 240) / 2.6), Math.round(siroko / 3.3)).rotateX(-Math.PI / 2),
+      m
+    ),
     kry = new GB(9);
-  voda.position.set((x0 + x1) / 2, 0, 60);
+  voda.position.set((x0 + x1) / 2, 0, za - siroko / 2);
   voda.frustumCulled = false;
   if (SEZ.snih > 0.3)
     for (let i = 0; i < 26; i++) {
@@ -153,7 +165,7 @@ function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
       kry.at(
         r.f(x0, x1),
         -0.16,
-        r.ch(0.75) ? r.f(9, 90) : r.f(-13, -7),
+        r.ch(0.75) ? r.f(9, reka ? BREH_R - 5 : 90) : r.f(-13, -7),
         g => g.s(1, 1, r.f(0.55, 0.9)).cyl(s * 0.92, s, r.f(0.3, 0.5), '#c4d2de', { seg: r.int(5, 8), j: 0.06 }),
         r.f(0, 6)
       );
@@ -162,8 +174,24 @@ function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
     new THREE.SpriteMaterial({ map: zareTex(), color: 0xffe2a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   maj.position.set((x0 + x1) / 2, 11, 168);
-  g.add(voda, maj);
-  if (SEZ.snih > 0.3) g.add(kus(kry, { snih: 0.7, stin: false }));
+  g.add(voda);
+  if (co === 'more') g.add(maj);
+  const boje: THREE.Sprite[] = [];
+  if (reka)
+    for (let x = x0 + r.f(20, 50); x < x1; x += r.f(38, 60)) {
+      const s = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: zareTex(), color: 0xff5a3a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      s.position.set(x, 1.15, r.f(12, 16));
+      s.userData.f = r.f(0, 6);
+      boje.push(s);
+      kry.at(s.position.x, -0.3, s.position.z, g => {
+        g.cyl(0.62, 0.7, 0.42, '#7d3a2c', { seg: 10 });
+        g.at(0, 0.42, 0, g => g.cyl(0.05, 0.3, 0.9, '#8d4634', { seg: 6 }));
+      });
+      g.add(s);
+    }
+  if (SEZ.snih > 0.3 || boje.length) g.add(kus(kry, { snih: SEZ.snih * 0.7, stin: false }));
   return {
     g,
     tik(t: number, x: number, svit: V3, n: Mood, k: number) {
@@ -178,6 +206,11 @@ function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
       const o = Math.max(0, Math.sin(t * 1.3)) ** 24;
       maj.scale.setScalar(5 + 16 * o);
       maj.material.opacity = 0.16 + 0.84 * o;
+      for (const b of boje) {
+        const q = Math.max(0, Math.sin(t * 1.9 + b.userData.f)) ** 8;
+        b.scale.setScalar(0.5 + 1.7 * q);
+        b.material.opacity = 0.1 + 0.8 * q;
+      }
     }
   };
 }
@@ -273,14 +306,15 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     zapad = naZapad(o.od, o.kam),
     // na západ se jede doleva a kouká se z druhé strany; jinak se krajina jen otočí
     k = zapad ? 1 : -1,
-    seed = hash('jizda' + o.od + o.kam) >>> 0,
+    seed = hash('jizda' + o.od + o.kam + (o.usek || '')) >>> 0,
     r = rng(seed),
     // na lyžích se jede skluzem, ne krokem
     VV = V.v * (lyze ? 1.6 : 1),
     CELKEM = VV * (o.s + 2.5),
     J = new THREE.Group(),
     Z = new THREE.Group(),
-    kraj = MESTO[kMestu(o.od)]?.kraj ?? A.kraj,
+    // za vodou už je krajina toho, kam se jede
+    kraj = MESTO[kMestu(o.usek ? o.kam : o.od)]?.kraj ?? A.kraj,
     bylo = { ...SEZ },
     kde = { k: 0, stoji: false },
     Tz = S.t,
@@ -292,9 +326,42 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       zad = Math.max(0, rv[0] - 14),
       x0 = zapad ? -90 - zad : -CELKEM - 130,
       x1 = zapad ? CELKEM + 130 : 90 + zad,
-      M = voda ? more(x0, x1, r) : null;
+      M = voda ? more(x0, x1, r, o.povrch || 'more') : null;
     if (M) Z.add(M.g);
-    else {
+    if (M && o.povrch === 'reka') {
+      const K = krajina({
+        kraj,
+        seed,
+        x0,
+        x1,
+        hloubka: 130,
+        cesta: 'silnice',
+        reka: BREH_R,
+        q: e.q,
+        hust: 1,
+        holo: (_x, z) => Math.abs(z) < BREH_R + 5
+      });
+      Z.add(
+        K.g,
+        vesnice(
+          K.povrch,
+          kraj,
+          (zapad ? 1 : -1) * CELKEM * r.f(0.4, 0.6),
+          BREH_R + 34,
+          7,
+          sviti(kMestu(o.kam)) || sviti(kMestu(o.od)) ? 4 : 1,
+          seed & 1023
+        ).g
+      );
+      // u břehu leží, co tam lidé nechali
+      const g = new GB(seed & 511);
+      for (let i = 0; i < 5; i++) {
+        const x = (zapad ? 1 : -1) * CELKEM * (0.08 + i * 0.21) + r.f(-6, 6),
+          z = BREH_R + r.f(2.5, 5);
+        g.at(x, K.Y(x, z) - 0.05, z, g => addProp(g, i % 2 ? 'site' : 'lodka', 5 + i, {}), r.f(-0.6, 0.6));
+      }
+      Z.add(kus(g, { snih: SEZ.snih * 0.9 }));
+    } else if (!M) {
       const K = krajina({
         kraj,
         seed,

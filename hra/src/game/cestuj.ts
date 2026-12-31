@@ -6,6 +6,7 @@ import { denStavby } from './pristav';
 import type { Hra } from './base';
 import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic, kapsa } from '../core/state';
 import { R } from '../core/rng';
+import { CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
 import {
@@ -77,12 +78,46 @@ export function objevU(mesto: string, n = 1): Male[] {
   for (const m of okoli(kMestu(mesto))) if (o.length < n && !zna(m.id) && objev(m.id)) o.push(m);
   return o;
 }
+/** Nejbližší malá místa k bodu na mapě: co je vidět z cesty, leží u cesty. `i` = když je všechno známé, vezme se nejbližší z nich. */
+export function objevPobliz([lon, lat]: [number, number], n = 1, i = false): Male[] {
+  const dal = (m: { lon: number; lat: number }) => Math.hypot((m.lon - lon) * Math.cos((lat * Math.PI) / 180), m.lat - lat),
+    // malá místa leží nejdál pár desítek kilometrů od svého města: stačí projít těch pár nejbližších
+    L = CITIES.slice()
+      .sort((a, b) => dal(a) - dal(b))
+      .slice(0, 6)
+      .flatMap(c => okoli(c.id))
+      .sort((a, b) => dal(a) - dal(b)),
+    o = L.filter(m => !zna(m.id)).slice(0, n);
+  for (const m of o) objev(m.id);
+  return o.length || !i ? o : L.slice(0, 1);
+}
 /** Kolik malých míst v okolí města hráč ještě nezná. */
 export const zbyvaMist = (mesto: string) => okoli(kMestu(mesto)).filter(m => !zna(m.id)).length;
 /** Nové město podle kraje; první příjezd ho založí. */
 export function nove(id: string): City {
-  return zapomen.nove(id, seminko(id), silaM(id), misto(id)!);
+  const c = zapomen.nove(id, seminko(id), silaM(id), misto(id)!);
+  // co hráč zahlédl z cesty, to tam na něj čeká
+  for (const k of S.nalezy?.[id] || []) (c.nove ||= []).push([k, -1, -1, 0]);
+  if (S.nalezy) delete S.nalezy[id];
+  return c;
 }
+/** Co hráč zahlédl z cesty, zůstane ležet na místě, které si zapsal do mapy. */
+export function nechNalez(id: string, k: string) {
+  const c = S.cities[id];
+  if (c) (c.nove ||= []).push([k, -1, -1, 0]);
+  else ((S.nalezy ||= {})[id] ||= []).push(k);
+}
+/** Hráč tu opravil čerpadlo: v téhle obci pije zadarmo. Kde studna nestojí, tam díky němu bude. */
+export function mojeStudna(G: Hra, id: string) {
+  if (S.studny?.includes(id)) return;
+  (S.studny ||= []).push(id);
+  if (id !== S.city) nechNalez(id, 'studna');
+  else if (!G.city.props.some(p => p.k === 'studna' && !p.off)) G.pridejVec(id, 'studna');
+}
+/** Leží tam pořád něco, co hráč viděl jen z dálky? */
+export const nalezV = (id: string, k: string): boolean =>
+  !!S.nalezy?.[id]?.includes(k) ||
+  !!S.cities[id]?.nove?.some(q => q[0] === k && !S.cities[id].boxes[['u', k, q[1].toFixed(1), q[2].toFixed(1)].join('@')]);
 /** Přepne na jiné město: sklad zůstává, kde je. */
 export const bylVeMeste = (id: string, krome?: string) => casti(id).some(k => k !== krome && !!S.cities[k]);
 export function prestup(G: Hra, id: string, od: number) {

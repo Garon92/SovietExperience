@@ -50,7 +50,7 @@ for (const [id, seed] of [
     G.jobDone(j);
   }
   je(`${id}: po pěti úkolech`, (c.dobro || []).length >= 4, true);
-  je(`${id}: poprvé se to řekne, podruhé už ne`, zpravy.filter((t: string) => t.startsWith('Večer se tu někde rozsvítí')).length, 1);
+  je(`${id}: poprvé se to řekne, podruhé už ne`, zpravy.filter((t: string) => t.startsWith('Večer se tu rozsvítí')).length, 1);
   for (const [k] of c.dobro || []) {
     const [b, s, f, n] = k.split('/').map(Number);
     je(`${id} ${k}: v okně se svítí`, G.svetloBytu(b, s, f, n) != null, true);

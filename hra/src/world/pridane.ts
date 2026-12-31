@@ -369,6 +369,8 @@ export function dopln(
       continue;
     }
     if (!PROPS[q[0] as PropKind] || (q[0] === 'rampa' && opravRampu(E))) continue;
+    // studnu, která tu stojí odjakživa, není potřeba kopat podruhé
+    if (q[0] === 'studna' && E.props.some(p => (p.k as string) === 'studna' && !p.off)) continue;
     if (q[1] < 0) {
       const p = mistoPro(E, q[0], dvur);
       if (!p) continue;
@@ -398,7 +400,8 @@ export function nastenkaKTrhu(E: Estate) {
 /** Kam s novou věcí: velké věci na kraj, ostatní k náměstí. */
 export function mistoPro(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean, ustoupi?: RegExp): P2 | null {
   const d = PROPS[k as PropKind],
-    [x, z] = Math.max(d.w, d.d) > 7 ? [E.w * 0.7, E.h * 0.3] : stred(E);
+    // co spadlo z nebe, leží stranou, ne na návsi
+    [x, z] = Math.max(d.w, d.d) > 7 || k === 'shoz' ? [E.w * 0.7, E.h * 0.3] : stred(E);
   return najdiMisto(E, k, x, z, { max: 110, vyhni, ustoupi }) || najdiMisto(E, k, E.w / 2, E.h / 2, { max: Math.max(E.w, E.h), vyhni, ustoupi });
 }
 // ═════════ velké stavby ═════════

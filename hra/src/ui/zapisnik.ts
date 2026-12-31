@@ -1,7 +1,7 @@
 // Zápisník: co mám rozdělané, co se stalo, katalog všech věcí a čísla za celou cestu.
 import { pohAlbum } from './pohlednice';
 import { novych } from '../game/pohlednice';
-import { oken } from '../game/obyvatele';
+import { rozsviceno } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
 import { ukolCs, zamceno } from '../game/adresa';
@@ -494,7 +494,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       ['prohledaných skříní', s('prohledano')],
       ['podzemí v pořádku', s('podzemi2')]
     ])}${R('Světlo', 'bulb', [
-      ['rozsvícených oken', Object.values(S.cities).reduce((a, c) => a + oken(c), 0)],
+      ['rozsvícených oken', Object.values(S.cities).reduce((a, c) => a + rozsviceno(c), 0)],
       ['měst, která svítí', kolikSviti()],
       ['celých krajů', s('celychKraju')],
       ['velkých staveb', s('stavby')],

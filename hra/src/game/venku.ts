@@ -335,6 +335,17 @@ const houpani = (cs: string): VecV => ({
     return { t: 'Na chvíli ti je zase osm', nrg: 3 };
   }
 });
+/** Studna, kterou hráč opravil: bere se, kolik je potřeba. */
+const mojeVoda: VecV = {
+  cs: 'Nabrat vodu zadarmo',
+  ic: 'studna',
+  t: 'Čerpadlo jde díky tobě. Tady vodu na příděl nemáš.',
+  min: 8,
+  dny: 1,
+  dela: 'Nabírám vodu',
+  da: ['voda'],
+  f: () => ((S.water = clamp(S.water + 70, 0, 100)), { t: 'Stařec nabírá sám. O penězích nechce slyšet', dej: [['voda', 4]] })
+};
 const voda: VecV = {
   cs: 'Nabrat vodu',
   ic: 'studna',
@@ -487,7 +498,7 @@ export function vratTelefon(G: Hra) {
   G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(G, i, p) > S.t && zavolaZnovu(G, p));
 }
 export const VENKU_D: Record<string, VecV> = {
-  studna: voda,
+  studna: { ...voda, jinak: () => (S.studny?.includes(S.city) ? mojeVoda : undefined) },
   sut: {
     cs: 'Rozhrabat suť',
     ic: 'lopata',

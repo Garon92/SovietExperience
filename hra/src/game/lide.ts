@@ -1,6 +1,6 @@
 // Lidé: kdo to je, co si o hráči myslí a jak se zachová. povaha + město + pověst + poslední zážitek + kostka.
 import { recNaDojem } from './dojem';
-import { oken } from './obyvatele';
+import { oken, rozsviceno } from './obyvatele';
 import { rng, Rng, R, clamp, hash } from '../core/rng';
 import { S, St, Clovek, Crew, mk, add, mod, has, cityS, it, dayN, stranka, um, povol, krajS, maJm } from '../core/state';
 import { LOOT } from '../data/items';
@@ -139,7 +139,7 @@ export function dejPrani(c: Clovek, r: Rng) {
         : id === 'domu'
           ? r.pick(jinam(c.kraj)).id
           : id === 'svetlo'
-            ? String(Math.max(3, (S && cityS() ? oken(cityS()) || 1 : 1) + r.int(2, 4)))
+            ? String(Math.max(3, (S && cityS() ? rozsviceno(cityS()) || 1 : 1) + r.int(2, 4)))
             : id === 'dluh'
               ? String(r.int(3, 9) * 5)
               : id === 'pomsta'

@@ -180,6 +180,87 @@ export function poSouse(a: string, b: string): { km: number; voda: number; L?: s
     kolem = kmM(a, n) + kmM(n, m) + kmM(m, b);
   return km + voda < kolem ? { km, voda, L: usL([a, p, q, b]), od: kmM(a, p) / (km + voda) } : { km: kolem, voda: 0, L: usL([a, n, m, b]) };
 }
+// ——— po čem se zrovna jede ———
+/** Co je na cestě kolem hráče. */
+export type Povrch = 'zem' | 'more' | 'reka' | 'jezero';
+/** Přístavy ve vnitrozemí a ústí, kterým se od nich vyplouvá na moře. Bez ústí se z řeky nikam jinam nedostane. */
+const RICNI: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    'kalinin jaroslavl rybinsk gorkij ceboksary kazan toljatti kujbysev saratov volgograd': 'astrachan',
+    'cernobyl pinsk': 'cherson',
+    kotlas: 'archangelsk',
+    tobolsk: 'salechard',
+    kolpasevo: 'salechard',
+    'jenisejsk igarka dudinka': 'dikson',
+    'ust-kut kirensk lensk jakutsk': 'tiksi',
+    'blagovescensk chabarovsk': 'nikolajevsk-na-amuru',
+    'termez cardzou': ''
+  }).flatMap(([L, u]) => L.split(' ').map(x => [x, u]))
+);
+/** Ústí, kam se dá doplout po proudu: z vnitrozemí k nim vede jen řeka. Neva a kanály patří k Volze. */
+const USTI = new Set([...Object.values(RICNI).filter(Boolean), 'leningrad', 'rostov-na-donu']);
+const JEZERNI = new Set(['aralsk', 'mujnak']);
+/** Jeden úsek plavby: kolik kilometrů je na čem. */
+function plavba(a: string, b: string): [Povrch, number][] {
+  const km = kmM(a, b),
+    A = RICNI[a],
+    B = RICNI[b];
+  if (JEZERNI.has(a) && JEZERNI.has(b)) return [['jezero', km]];
+  if (A === undefined && B === undefined) return [['more', km]];
+  if ((A !== undefined || USTI.has(a)) && (B !== undefined || USTI.has(b))) return [['reka', km]];
+  // z vnitrozemí na moře: po řece k ústí a od něj po slané vodě
+  const u = (A ?? B)!,
+    [r, m] = [kmM(A !== undefined ? a : b, u), kmM(u, A !== undefined ? b : a)],
+    L: [Povrch, number][] = [
+      ['reka', (km * r) / (r + m || 1)],
+      ['more', (km * m) / (r + m || 1)]
+    ];
+  return A !== undefined ? L : L.reverse();
+}
+/** Z čeho se cesta skládá: od kterého podílu (0 až 1) je kolem hráče co. Podle toho je výhled, příhody i to, jestli ho má kdo zastavit. */
+export function usekyCesty(c: Pick<Cesta, 'kam' | 'km' | 'voda' | 'pres' | 'auto'>, od: string): [number, Povrch][] {
+  const kudy = c.auto ? AUT[c.auto.t].kudy : 'pesky';
+  if (kudy === 'voda') {
+    const P = c.pres && c.pres.length > 1 ? c.pres : [od, c.kam],
+      L = P.slice(1).flatMap((x, i) => plavba(P[i], x)),
+      vse = L.reduce((a, q) => a + q[1], 0) || 1;
+    let s = 0;
+    const o: [number, Povrch][] = [];
+    for (const [co, km] of L) {
+      // co je kratší než půl procenta cesty, to za okénkem nikdo nepozná
+      if (km / vse < 0.005) continue;
+      if (o.at(-1)?.[1] !== co) o.push([s / vse, co]);
+      s += km;
+    }
+    return o;
+  }
+  if (!c.voda || kudy === 'vzduch' || kudy === 'koleje') return [[0, 'zem']];
+  const s = poSouse(od, c.kam),
+    // zkratky mimo cesty zkrátí jen to, co je po souši
+    a = s.voda ? (((s.od || 0) * (s.km + s.voda)) / Math.max(1, s.km)) * ((c.km - c.voda) / c.km) : 0,
+    b = a + c.voda / c.km;
+  return [
+    ...(a > 0.005 ? [[0, 'zem'] as [number, Povrch]] : []),
+    [a > 0.005 ? a : 0, 'more'],
+    ...(b < 0.995 ? [[b, 'zem'] as [number, Povrch]] : [])
+  ];
+}
+/** Co je kolem ve chvíli, kdy je za hráčem podíl `k` cesty. */
+export const povrchV = (U: [number, Povrch][], k: number): Povrch => U.reduce((a, q) => (q[0] <= k ? q[1] : a), U[0]?.[1] || ('zem' as Povrch));
+/** Kde na mapě je ten, kdo má za sebou podíl `k` cesty: zeměpisná délka a šířka. */
+export function poloha(c: Pick<Cesta, 'kam' | 'pres'>, od: string, k: number): [number, number] {
+  const P = (c.pres && c.pres.length > 1 ? c.pres : [od, c.kam]).map(x => misto(x)!).filter(Boolean),
+    D = P.slice(1).map((q, i) => Math.hypot((q.lon - P[i].lon) * Math.cos((q.lat * Math.PI) / 180), q.lat - P[i].lat));
+  let zb = clamp(k, 0, 1) * D.reduce((a, x) => a + x, 0);
+  for (let i = 0; i < D.length; i++) {
+    if (zb <= D[i] || i === D.length - 1) {
+      const t = clamp(zb / (D[i] || 1), 0, 1);
+      return [P[i].lon + (P[i + 1].lon - P[i].lon) * t, P[i].lat + (P[i + 1].lat - P[i].lat) * t];
+    }
+    zb -= D[i];
+  }
+  return [P[0].lon, P[0].lat];
+}
 /** Vzduchem je to rovnou, bez zatáček. */
 export const vzduchem = (km: number) => Math.round(km / 1.25);
 /** Po cestě se počasí mění: vezme se horší konec. */

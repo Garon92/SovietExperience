@@ -1,7 +1,7 @@
 // Malá okénka u dveří, u vchodu a nad lidmi: co všechno s tím jde udělat, s jakou šancí a proč.
 import { uvodVchod } from '../game/uvod';
 import { DVERE_B } from '../data/bohatstvi';
-import { oken } from '../game/obyvatele';
+import { rozsviceno } from '../game/obyvatele';
 import { jmeno } from '../game/people';
 import { napadni } from '../game/misto';
 import { jmenoPatra } from '../world/domy';
@@ -339,7 +339,7 @@ export function konecOkno(U: Ui) {
   U.wn.style.background = '#000';
   const e = el(
     `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${dni(dayN() - (st.prisel || 1) + 1)} · ${mn(
-      Object.values(S.cities).reduce((a, c) => a + oken(c), 0),
+      Object.values(S.cities).reduce((a, c) => a + rozsviceno(c), 0),
       'okno',
       'okna',
       'oken'

@@ -251,6 +251,8 @@ export interface City {
   /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;
   /** kdy tu hráč byl naposledy v kině, ve škole nebo u lékařky (game/provoz.ts) */ dnesSl?: Record<string, number>;
   /** komu tu hráč pomohl a kde se od té doby svítí (game/oziveni.ts) */ dobro?: import('../game/oziveni').Dobro[];
+  /** všechny adresy, kde se díky tomu zase bydlí: `dobro` se krátí, tohle ne */ dobB?: string[];
+  /** kolik z lidí doma jsou malé děti: bydlí a jedí, ale nepracují a neplatí */ deti?: number;
   /** výjevy v domech, které už hráč viděl (game/vyjevy.ts) */ vyj?: string[];
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
@@ -787,7 +789,8 @@ export interface VysS {
   /** do kterého dne chodí lidé za hlasem a čekají kupci */ lide?: number;
   trh?: number;
   /** do které noci města hlídají */ tma?: number;
-  /** který den zaklepe pomocník */ ruce?: number;
+  /** který den zaklepe pomocník a kdo to je: ozval se už v rádiu */ ruce?: number;
+  jde?: Clovek;
   /** kdy který pán slyšel vzkaz a kdy hrála která kazeta */ pan?: Record<string, number>;
   pasky?: Record<string, number>;
 }
@@ -888,6 +891,8 @@ export interface Save {
   /** pohlednice z celého Svazu */ poh?: Record<string, Poh>;
   /** sliby lidem a jiné závazky */ ukoly?: Ukol[];
   /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
+  /** obce, kde hráč opravil studnu: pije v nich zadarmo */ studny?: string[];
+  /** co hráč zahlédl z cesty na místě, kde ještě nebyl: až tam přijde, najde to */ nalezy?: Record<string, string[]>;
   /** co si hráč při výjezdu odložil na cestu: odkud to vzal a co to je. Kdo nedojel, tomu se to vrátí */ nacestu?: {
     /** co s tělem udělaly příhody cestou: přičte se při příjezdu */ telo?: Partial<Record<'food' | 'water' | 'warm' | 'nrg', number>>;
     L: [string, St][];
@@ -993,6 +998,7 @@ export interface Save {
     /** náklad, který ještě nikdo nevyložil */ L: St[];
     /** byt, který byl před odjezdem prázdný */ byt?: City['base'];
     lidi: number;
+    /** kolik z nich jsou malé děti */ deti?: number;
     odk?: number;
     stan: Record<string, number>;
     kusy: Sablona[];
@@ -1808,8 +1814,12 @@ const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
 export const celovka = () => !!S.eq.hlava?.up?.includes('celovka');
 /** Hoří to, co má hráč v ruce na svícení? Nestačí, že je zapnuté: musí v tom něco být. */
 export const hori = () => !!S.eq.svetlo && !!S.torch && nabiti() > 0;
+/** Svítilna přidělaná na zbrani, kterou má hráč v ruce. */
+export const naZbrani = () => !!weapon()?.up?.includes('svitilna');
+/** Míří s ní ve tmě jako ve dne? Bere si z téže baterie jako každá jiná baterka, bez ní je to jen závaží. */
+export const zbranSviti = (w: St | null = weapon()) => !!w?.up?.includes('svitilna') && S.light > 0;
 /** Je vůbec čím svítit? */
-export const maSvetlo = () => !!S.eq.svetlo || celovka();
+export const maSvetlo = () => !!S.eq.svetlo || celovka() || naZbrani();
 export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : jeLampa() ? (S.lamp ?? 0) : S.light);
 export const svetloZ = () => (jeLampa() ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
 const nabij = (v: number) => void (jeLampa() ? (S.lamp = v) : (S.light = v));

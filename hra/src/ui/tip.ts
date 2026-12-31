@@ -3,7 +3,7 @@
 import { vymena, vynika } from './porovnej';
 import { kategorie, STUPNE_B } from '../data/bohatstvi';
 import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
-import { oken, naHlidce } from '../game/obyvatele';
+import { rozsviceno, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
 import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
@@ -24,7 +24,7 @@ import type { Ui } from './ui';
 import { plnovous } from '../game/tvar';
 import { jeFiltr, ochranaKusu } from '../game/vystroj';
 import { prinos } from './vycisli';
-import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, maSvetlo, nabiti } from '../core/state';
+import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, maSvetlo, celovka, nabiti } from '../core/state';
 import { priplatky } from '../game/obchod';
 import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
@@ -1338,13 +1338,13 @@ const RULE: [string, Say][] = [
         return {
           ic: ic('torch'),
           h: 'Nemáš čím svítit',
-          p: 'Nasaď si baterku nebo petrolejku. Svítí i čelovka na čepici, tu přidělá dílna.',
+          p: 'Nasaď si baterku nebo petrolejku. Svítí i čelovka na čepici a svítilna na zbrani, ty přidělá dílna.',
           r: [['náhradní baterie', b, b ? 0 : -1]],
           d: ''
         };
       return {
         ic: ic('torch'),
-        h: lampa ? 'Petrolejka' : S.eq.svetlo ? 'Baterka' : 'Čelovka',
+        h: lampa ? 'Petrolejka' : S.eq.svetlo ? 'Baterka' : celovka() ? 'Čelovka' : 'Svítilna na zbrani',
         p: 'Ve tmě uvidíš dál. Tebe je ale taky vidět.',
         r: [
           ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],
@@ -1578,7 +1578,7 @@ const RULE: [string, Say][] = [
   [
     '.doll .rank',
     () => {
-      const w = Object.values(S.cities).reduce((a, c) => a + oken(c), 0),
+      const w = Object.values(S.cities).reduce((a, c) => a + rozsviceno(c), 0),
         n = RANKS.find(r => r[0] > w);
       return { h: rank(w), p: 'Hodnost podle rozsvícených oken ve všech městech.', r: [['okna', w], ...(n ? [[n[1], `od ${n[0]}`] as Row] : [])] };
     }

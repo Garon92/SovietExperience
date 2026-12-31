@@ -34,6 +34,7 @@ export interface Item {
   /** výstřel přes tlumič */ tich?: boolean;
   ammo?: string;
   use?: number;
+  /** bota, která na ledu neklouže */ led?: 1;
   quiet?: number;
   stack?: number;
   hint?: string;
@@ -82,7 +83,15 @@ const L: Item[] = [
   I('filtr', 'Filtr', 'nastroj', 0.3, 18, 1, { hint: 'do plynovky, vydrží 90 minut v záření' }),
   I('usanka', 'Ušanka', 'odev', 0.3, 16, 1, { slot: 'hlava', arm: 1, heat: 4, look: 'usanka' }),
   I('vatnik', 'Vatník', 'odev', 2, 22, 1, { slot: 'telo', arm: 3, heat: 6, look: 'vatnik' }),
-  I('valenky', 'Valenky', 'odev', 1.4, 18, 1, { slot: 'nohy', arm: 0, heat: 5, quiet: 25, look: 'valenky' }),
+  I('valenky', 'Valenky', 'odev', 1.4, 18, 1, {
+    slot: 'nohy',
+    led: 1,
+    arm: 0,
+    heat: 5,
+    quiet: 25,
+    look: 'valenky',
+    hint: 'tiché a na ledu nekloužou'
+  }),
   I('bagancata', 'Bagančata', 'odev', 1.6, 18, 1, { slot: 'nohy', arm: 2, heat: 2, look: 'boty' }),
   I('helma', 'Helma', 'odev', 1.3, 30, 2, { slot: 'hlava', arm: 6, heat: 1, look: 'helma' }),
   I('vesta', 'Neprůstřelka', 'odev', 6, 70, 3, { slot: 'vesta', arm: 13, look: 'vest' }),

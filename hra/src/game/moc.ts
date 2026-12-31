@@ -69,7 +69,7 @@ import { DOMY } from '../world/domy';
 import type { BK } from '../world/panelak';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
-import { prijdou, zije, oken, mista } from './obyvatele';
+import { prijdou, zije, rozsviceno, mista } from './obyvatele';
 import { krajSviti, panPryc, svetloSeZmenilo, vratSvetlo, zhaslo } from './tma';
 type N = [string, number][];
 export const mocS = () => S.moc;
@@ -906,6 +906,12 @@ export const stavZadosti = (f: string): { ma: number; n: number; jde: boolean } 
   const ma = z.i ? naZak(z.i) : postupZ(z, FR[f].skutek[z.s!][0]);
   return { ma: Math.max(0, ma), n: z.n, jde: ma >= z.n };
 };
+/** Komu ze žadatelů tohle přibylo: jméno a kolik už z toho je. Říká se to u skutku, ne až v okně Moc. */
+export const pribylo = (co: string): string[] =>
+  FRAKCE.filter(F => {
+    const z = mocS().zad[F.id];
+    return z?.s != null && z.n > 0 && z.do >= dayN() && F.skutek[z.s][0] === co;
+  }).map(F => `${F.cs} ${Math.min(stavZadosti(F.id).ma, mocS().zad[F.id].n)} z ${mocS().zad[F.id].n}`);
 export function splnZadost(G: Hra, f: string): boolean {
   const z = zadost(f),
     s = stavZadosti(f);
@@ -1066,7 +1072,7 @@ const syta = () => spravovana().filter(id => sviti(id) && cisla(hlavniZ(id)!).ji
 /** Kolik má hráč teď toho, co plán měří. */
 export function mer(co: string): number {
   if (co === 'svit') return kolikSviti();
-  if (co === 'okna') return Object.values(S.cities).reduce((a, c) => a + oken(c), 0);
+  if (co === 'okna') return Object.values(S.cities).reduce((a, c) => a + rozsviceno(c), 0);
   if (co === 'syta') return syta();
   if (co === 'lidi') return Object.values(S.cities).reduce((a, c) => a + zije(c), 0);
   if (co === 'pratele') return FRAKCE.filter(f => prizen(f.id) >= 3).length;
@@ -1260,7 +1266,7 @@ function denProblemu(G: Hra, N: string[]) {
     const c = hlavniZ(id)!;
     // v osadě se o všechno stará správce a po hráči nikdo nic nechce
     if (zaznamy(id).some(x => S.moc.osady[x.id])) continue;
-    if (naProblem(id) || volaPotiz(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + oken(x), 0) < 5)) continue;
+    if (naProblem(id) || volaPotiz(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + rozsviceno(x), 0) < 5)) continue;
     const x = cisla(c),
       nouze = CISLA.reduce((a, { id: k }) => a + Math.max(0, k === 'strach' ? x[k] - 58 : 40 - x[k]) / 40, 0);
     if (!R.ch(clamp(0.05 + nouze * 0.16, 0, 0.45))) continue;

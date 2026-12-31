@@ -232,7 +232,7 @@ export const VECI: Item[] = [
   I('svarbryle', 'Svářečské brýle', 'odev', 0.3, 18, 1, { slot: 'oblicej', arm: 1, look: 'svarbryle', hint: 'světlice tě neoslepí' }),
   I('sala', 'Šála', 'odev', 0.2, 9, 0, { slot: 'oblicej', heat: 3, look: 'sala' }),
   I('kukla', 'Kukla', 'odev', 0.1, 14, 1, { slot: 'oblicej', heat: 2, look: 'kukla', hint: 'zlou pověst ti přišije jen půlka svědků' }),
-  I('holinky', 'Holínky', 'odev', 1.6, 15, 0, { slot: 'nohy', arm: 1, heat: 1, look: 'holinky', hint: 'do bláta a do kyseliny' }),
+  I('holinky', 'Holínky', 'odev', 1.6, 15, 0, { slot: 'nohy', arm: 1, heat: 1, led: 1, look: 'holinky', hint: 'do bláta, na led a do kyseliny' }),
   I('papacha', 'Papacha', 'odev', 0.5, 44, 2, { slot: 'hlava', arm: 1, heat: 6, look: 'papacha', kr: ['kavkaz', 'jih'] }),
   I('tubetejka', 'Ťubetějka', 'odev', 0.1, 12, 1, { slot: 'hlava', chlad: 4, look: 'tubetejka', kr: ['asie', 'kazach'] }),
   I('tankukla', 'Tankistická kukla', 'odev', 0.7, 32, 2, { slot: 'hlava', arm: 3, heat: 4, look: 'tankukla' }),

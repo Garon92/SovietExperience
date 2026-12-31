@@ -324,7 +324,7 @@ export const NA_CESTE: Sit[] = [
       V('Nechat ho spát', 'sleep', 100, { t: 'Vystoupil u majáku. Asi tam měl schůzku.', xp: 10, nrg: 6 }),
       V('Shodit ho', 'fist', 40, { t: 'Podíval se tak, že to bylo horší než rána.', nrg: -8 }, { t: 'Shodil on tebe.', warm: -30, hp: -8 })
     ],
-    { ...VODA, nap: -1 }
+    { ...VODA, kdy: k => k.povrch === 'more', nap: -1 }
   ),
   C(
     'w_majak',
@@ -340,7 +340,50 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Držet se od něj dál', 'volant', 100, { t: 'Proto tam přece svítí.', xp: 8 })
     ],
-    { ...VODA, kdy: k => k.noc }
+    { ...VODA, kdy: k => k.noc && k.povrch === 'more' }
+  ),
+  // na řece jsou břehy: maják ani tuleň tu nemají co dělat
+  C(
+    'w_vydra',
+    'ryby',
+    'Na lanech se suší vydra. Tváří se jako lodník.',
+    [
+      V('Dát jí rybu', 'ryby', 100, { t: 'Půlku ti vrátila. Hlavu.', nrg: 16, xp: 15 }, undefined, { da: [['ryba', 1]] }),
+      V('Nechat ji schnout', 'sun', 100, { t: 'U ostrova skočila zpátky. Měla namířeno.', xp: 10, nrg: 6 })
+    ],
+    { ...VODA, kdy: k => k.povrch === 'reka' && !k.mraz, nap: -1 }
+  ),
+  C(
+    'w_vor',
+    'lod',
+    'Po řece pluje vor. Je na něm stůl, lampa a nikdo.',
+    [
+      V(
+        'Zachytit ho hákem',
+        'rope',
+        60,
+        { t: 'Pod stolem stály bedny. Večeře byla ještě teplá.', loot: 'bedna', n: 4, food: 12, xp: 20 },
+        { t: 'Hák sklouzl a ty s ním.', warm: -26, hp: -6 }
+      ),
+      V('Nechat ho plout', 'hand', 100, { t: 'Lampa svítila až za zákrut.', nrg: 8, xp: 10 })
+    ],
+    { ...VODA, kdy: k => k.povrch === 'reka' }
+  ),
+  C(
+    'w_lucerna',
+    'lucerna',
+    'Na břehu někdo mává lucernou.',
+    [
+      V(
+        'Přirazit ke břehu',
+        'volant',
+        58,
+        { t: 'Převozník. Dal ti chleba a ukázal, kudy dál.', give: 'chleb', mapa: 1, xp: 20 },
+        { t: 'Lucerna visela na větvi. Mělčina byla opravdová.', h: 4, nrg: -8 }
+      ),
+      V('Zablikat zpátky', 'bulb', 100, { t: 'Lucerna se uklonila.', nrg: 8, xp: 10 })
+    ],
+    { ...VODA, kdy: k => k.noc && k.povrch === 'reka' }
   ),
   C(
     'w_rez',
@@ -407,7 +450,7 @@ export const NA_CESTE: Sit[] = [
         { t: 'Čekala tu na někoho. Teď na tebe.', loot: 'zasoby', n: 5, xp: 30 },
         { t: 'Mýtina byla kratší, než vypadala.', hp: -12, h: 5 }
       ),
-      V('Zapsat si místo', 'note', 100, { t: 'Křížek do lesa.', mapa: 1, xp: 12 })
+      V('Zapsat si místo', 'note', 100, { t: 'Křížek do lesa. Bedna počká.', mapa: 1, nalez: 'shoz', xp: 12 })
     ],
     { ...VZDUCH }
   ),

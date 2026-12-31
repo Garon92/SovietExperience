@@ -97,7 +97,7 @@ import { bydliDoma, denLidi, denTela } from './osudy';
 import { krajVeci } from './dojem';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova, zTruhliku } from './domov';
-import { obranaM, oken, prepocti } from './obyvatele';
+import { obranaM, prepocti, rozsviceno } from './obyvatele';
 import { jeMale, misto, hlasMista, obecM, odVlaku } from '../data/mista';
 import { JOBF, FOES } from '../data/rules';
 import { pouzijVec } from './pouziti';
@@ -932,7 +932,7 @@ export class Hra extends Dvur {
         for (const x of M) m[obecM(x.id)] = (m[obecM(x.id)] || 0) + f(x);
         return Math.max(0, ...Object.values(m));
       },
-      w = nej(oken),
+      w = nej(rozsviceno),
       opraveno = (co: 'el' | 'top') => nej(x => Object.values(x.houses).filter(h => h[co]).length),
       G: Goal[] = [
         {
@@ -1238,7 +1238,14 @@ export class Hra extends Dvur {
     ] as [string, number][])
       V.push([
         za,
-        { id: 'o' + n, cs: `Rozsviť ${n} oken`, ic: 'window', n, have: () => Object.values(S.cities).reduce((a, x) => a + oken(x), 0), xp: n * 14 }
+        {
+          id: 'o' + n,
+          cs: `Rozsviť ${n} oken`,
+          ic: 'window',
+          n,
+          have: () => Object.values(S.cities).reduce((a, x) => a + rozsviceno(x), 0),
+          xp: n * 14
+        }
       ]);
     V.push(...ukolySmeru(), ...ukolyDomova(), ...ukolVraku(this), ...ukolyCesty());
     for (const [za, g] of V) G.splice(G.findIndex(x => x.id === za) + 1, 0, g);
