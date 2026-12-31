@@ -63,6 +63,13 @@ type Vyb = { a: string } | { t: string };
  * @param nastoupit hráč klikl na stojící osobní vlak: rovnou se ukáže jeho jízdenka
  * @param co druh stroje, nebo id vlastního, který má být vybraný
  */
+/** Kde vlak doopravdy stojí: na krátkou nebo plnou kolej se celý nevejde. */
+const STOJI = { kolej: 'stojí tady na koleji', stroj: 'stojí tady, vozy jsou za městem', mesto: 'stojí na vlečce za městem, nastupuje se tady' },
+  KOUPE = {
+    kolej: 'Postaví se na kolej tady u nádraží a nikam sám neodjede.',
+    stroj: 'Stroj postaví na kolej u nádraží, vůz se sem nevejde a bude stát za městem. Nastupuje se tady.',
+    mesto: 'Kolej u nádraží je plná. Postaví ho na vlečku za městem, nastupuje se tady.'
+  };
 export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const G = ui.G as unknown as Hra,
     m = kMestu(S.city);
@@ -112,7 +119,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const hlMoje = (a: Auto): string => {
     const tu = jeTu(a),
       V = a.vag?.length || 0,
-      kde = a.trasa ? 'jezdí sám na trase' : tu ? 'stojí tady' : `stojí v místě ${misto(a.kde)?.cs || '?'}`,
+      kde = a.trasa ? 'jezdí sám na trase' : tu ? STOJI[ui.G.vozy?.naKoleji(a.t, V, a.id) || 'kolej'] : `stojí v místě ${misto(a.kde)?.cs || '?'}`,
       st = Math.round(D.nejhorsiSt(a)),
       d = vydrzi(a, 'pal');
     return `<div class="hro">${obr(a)}<div class="hrt"><h3>${O.autoJm(a)}<small>${a.jm ? AUT[a.t].cs.toLowerCase() + ', ' : ''}${kde}</small></h3>${
@@ -181,7 +188,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         voz = sVozem(t).length > 0;
       C.push(`<div class="cstk"><h4>${ic('coin')}Koupit v depu<b class="${tu && !pl.jde ? 'z' : ''}">${castka(c)}</b></h4><p>${tu ? `${voz ? 'I se služebním vozem, dá se v něm hned bydlet. ' : ''}Stav ${ST_DEPA} %.` : jeMale(odVlaku(S.city)) ? 'Depo je jen ve městech.' : `Tady ho nemají, je to na ně malé nádraží. Prodávají ho v místě ${kde ? misto(kde)!.cs : '?'}.`}</p>${
         tu
-          ? `${pl.t ? `<p class="${pl.jde ? '' : 'z'}">${pl.t}</p>` : ''}<button class="bt g" data-koup ${pl.jde ? '' : 'disabled'} ${T('Koupit', 'Postaví se na kolej tady u nádraží a nikam sám neodjede.', pl.r)}>${ic('coin')}Koupit za ${castka(c)}</button>${sou ? `<button class="bt" data-kvlaku="${sou.id}" ${T('Další do soupravy', 'Bude pomáhat táhnout. Uvidíš ji na vlaku, než ji zaplatíš.')}>${ic('vlak')}K vlaku ${O.autoJm(sou)} za ${castka(cenaLok(t))}</button>` : ''}`
+          ? `${pl.t ? `<p class="${pl.jde ? '' : 'z'}">${pl.t}</p>` : ''}<button class="bt g" data-koup ${pl.jde ? '' : 'disabled'} ${T('Koupit', KOUPE[ui.G.vozy?.naKoleji(t, sVozem(t).length) || 'kolej'], pl.r)}>${ic('coin')}Koupit za ${castka(c)}</button>${sou ? `<button class="bt" data-kvlaku="${sou.id}" ${T('Další do soupravy', 'Bude pomáhat táhnout. Uvidíš ji na vlaku, než ji zaplatíš.')}>${ic('vlak')}K vlaku ${O.autoJm(sou)} za ${castka(cenaLok(t))}</button>` : ''}`
           : kde
             ? `<button class="bt" data-mapa="${kde}">${ic('map')}Ukázat na mapě</button>`
             : ''
@@ -364,9 +371,10 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       return;
     }
     if (q.koup != null) {
-      const r = sDluhem(ui, () => kupLok(t));
+      const kam = ui.G.vozy?.naKoleji(t, sVozem(t).length) || 'kolej',
+        r = sDluhem(ui, () => kupLok(t));
       if (r === 'ok') posledni();
-      return hotovo(r, `${AUT[t].cs} je tvoje a stojí na koleji`, AUT[t].ic, 'trade');
+      return hotovo(r, `${AUT[t].cs} je tvoje, ${STOJI[kam]}`, AUT[t].ic, 'trade');
     }
     if (q.kvlaku)
       return void vagony(

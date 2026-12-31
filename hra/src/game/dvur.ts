@@ -199,7 +199,7 @@ export class Dvur extends Game {
       strom = false;
     for (const i of I) {
       const p = this.city.props[i],
-        [a, b] = praceUklidu(p.k);
+        [a, b] = praceUklidu(p);
       min += a;
       nrg += b;
       strom ||= STROMY.has(p.k);
@@ -235,7 +235,7 @@ export class Dvur extends Game {
         this.c.boxes[b.id] = [];
       }
       const zpet = this.dropProp(i);
-      if (zpet && !p.dar) zaz?.push({ i, cs: PROPS[p.k].cs, vzal, nrg: praceUklidu(p.k)[1], zpet });
+      if (zpet && !p.dar) zaz?.push({ i, cs: PROPS[p.k].cs, vzal, nrg: praceUklidu(p)[1], zpet });
       L.slice(0, 6).forEach(([k, n], j) => setTimeout(() => this.ui.float([p.x, 1.2, p.z], `+${n} ${ITEMS[k].cs}`, '#f0dca0'), j * 180));
       // vrátit a uklidit znovu se za práci nepočítá
       if (!p.uz) {

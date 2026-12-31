@@ -1,4 +1,5 @@
 // Okénko stroje: výrobek, takt, moduly, třídění na výhybce, vozíky a ústav. Všechno na jedno klepnutí.
+import { mn } from '../core/rod';
 import { cenaStroje } from '../game/vliv';
 import type { Ui } from './ui';
 import type { Mach } from '../core/state';
@@ -59,7 +60,6 @@ const JEDE: Record<string, string> = {
   kulomet: 'Hlídá',
   sloup: 'Pod proudem',
   opravna: 'Hlídá stroje kolem',
-  rozhlas: 'Hraje, stroje kolem jedou rychleji',
   vozovna: 'Vozí',
   ustav: 'Zkoumá',
   teplarna: 'Topí domům i strojům',
@@ -152,6 +152,10 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
         : `${Y.env.obd ? 'Pod sněhem' : 'V zimě'} nic neroste. Poroste ${slovyRoste(Y.c.kraj)}`,
       'no'
     ];
+  if (r.st === 'jede' && m.k === 'rozhlas') {
+    const n = [...Y.rt.values()].filter(q => q.rb.includes(m)).length;
+    return n ? [`Hraje, zrychluje ${mn(n, 'stroj', 'stroje', 'strojů')}`, 'ok'] : ['Hraje, ale kolem nikdo nevyrábí', 'no'];
+  }
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
   if (r.st === 'ceka' && m.k === 'kulomet')
     return [

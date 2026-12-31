@@ -93,11 +93,11 @@ for (const typ of ['dovoz', 'staly', 'odvoz'] as const) {
     const c = novyClovek('hlad' + i, rng(i), 'sever');
     if (nalada(c) !== 'hlad') continue;
     hladovych++;
+    // dárek hlad nezažene, jídlo ano (kdy k jídlu přijde, hlídá test doklepni)
     pamatuj(c, 'dal', false);
+    over(nalada(c) === 'hlad', c.id + ': dárkem se nasytil');
+    c.jed = dayN();
     over(nalada(c) !== 'hlad', c.id + ': po jídle má pořád hlad');
-    S.t += 1440;
-    c.pam = [['dal', S.t - 1440]] as any;
-    S.t -= 1440;
   }
   over(hladovych > 15, `hladových ${hladovych} z 400`);
 }

@@ -41,7 +41,8 @@ import {
   stranka,
   val,
   temp,
-  kapsa
+  kapsa,
+  radsiNe
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { hod, STROP } from '../core/stesti';
@@ -151,7 +152,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         ic: 'gift',
         im: s.i,
         n: s.n,
-        t: n.hot.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus.'
+        t: n.hot.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus.',
+        off: radsiNe(s) && s.i !== c.pn ? 'tohle nikdo jíst nebude' : undefined
       });
     if (!o.length) o.push({ id: 'nic', cs: 'Nemáš co dát', ic: 'x', off: 'jídlo, tabák, čaj, drobnosti' });
     return o;
@@ -426,7 +428,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     ic: 'gift',
     sub: 'dat',
     off: (n.hot.dar || 0) > 2 ? 'dneska už si nic nevezme' : undefined,
-    t: 'Jídlo, lék nebo dárek. Zapamatuje si to.'
+    t: 'Jídlo, čaj, drobnost, nebo to, o co si řekne. Zapamatuje si to.'
   });
   // s tím, kdo se před chvílí vzdal, se nesedí u čaje a nic neučí
   const nepritel = !!n.byl && c.vz < 24;
@@ -711,6 +713,15 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       audio.sfx('paper', { vol: 0.8 });
       return { t: tajRec(c) + ' ' + rekni('tajne', f), pozn: [veta(TJ[c.taj].cs, f)], ok: true };
     }
+    // Zpovědníkovi se svěří i ten, kdo nic netají: ukáže byt v domě, o kterém něco ví, a nelže
+    if (!c.taj && !c.svr && um('recTajemstvi')) {
+      const t = G.dejTip(R.w({ zasoby: 46, leky: 20, zbrane: 16, cennosti: 18 }), false, G.floor?.b.id ?? -1);
+      if (t) {
+        c.svr = 1;
+        audio.sfx('paper', { vol: 0.8 });
+        return { t: R.pick(['Tohle víš jen ty. ', 'Tobě to řeknu. ', 'Nikomu to neříkej. ']) + t, rys: zjisti(3), ok: true };
+      }
+    }
     const x = zjisti(3);
     if (n.hot.osobe === 1) return { t: veta(praceRec(c), f), rys: x, ok: true };
     if (n.hot.osobe === 2) return { t: veta(nocRec(c), f), rys: x, ok: true };
@@ -971,6 +982,8 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
   const c = n.c!,
     f = c.f,
     i = s.i;
+  // Břečku si nikdo nevezme, ani hladový
+  if (radsiNe(s)) return { t: rekni('ne', f) };
   const jidlo = JIDLO_DARY.includes(i);
   if (jidlo && maRys(c, 'hrdy') && c.vz < 20) {
     c.vz = clamp(c.vz - 6, -100, 100);
@@ -988,6 +1001,7 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
   if (i === 'sputnik') povest('f:vedci', 3);
   n.mood += v / 12;
   c.vz = clamp(c.vz + v, -100, 100);
+  if (jidlo) c.jed = dayN();
   if (kolik < 2) pamatuj(c, jidlo ? 'dal' : 'dar');
   if (jidlo && !kolik)
     svedci(

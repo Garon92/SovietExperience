@@ -2466,6 +2466,8 @@ export const DEF_VENKU = slovnik({
   lokomotiva: { w: 14, d: 3, h: 4.4, solid: true, box: 'stroj', cs: 'Lokomotiva' },
   vagon_nakladni: { w: 12, d: 3, h: 4, solid: true, box: 'naklad', cs: 'Nákladní vagon' },
   vagon_osobni: { w: 16, d: 3, h: 4, solid: true, box: 'kufr', cs: 'Osobní vagon' },
+  vlecka: { w: 4, d: 3, h: 0.1, solid: false, cs: 'Zarostlá vlečka' },
+  zarazedlo: { w: 2, d: 3, h: 1.5, solid: true, cs: 'Zarážedlo' },
   vagon_cisterna: { w: 11, d: 3, h: 4, solid: true, cs: 'Cisternový vagon' },
   kombajn: { w: 6, d: 4, h: 3.6, solid: true, box: 'kombajn', cs: 'Kombajn' },
   sul_hromada: { w: 3, d: 3, h: 1.9, solid: true, cs: 'Hromada soli' },
@@ -9010,19 +9012,102 @@ export const VENKU: Record<VecVenku, Kresli> = {
           kv(g, 0, 0, 0, 0.56, 0.07, 0.42, RA, { b: 0.02 }),
           g.pop());
   },
+  /** Čtyři metry zapomenuté koleje, `txt` = kolikátý díl od vagonu a z kolika, `s` = přes silnici. Čím dál, tím míň z ní zbylo. */
+  vlecka(g, r, o) {
+    const [, a, b, s] = /^(\d+)\/(\d+)(s?)$/.exec(o.txt || '') || ['', '1', '4', ''],
+      i = +a,
+      n = Math.max(1, +b),
+      /** 0 u vagonu, 1 tam, kde kolej končí */ kde = (x: number) => Math.min(1, Math.max(0, (i + (x + 2) / 4) / n)),
+      // pod vagonem leží na pražcích, o kus dál se propadla do země
+      vyska = (x: number) => (s ? 0.012 : lp(0.2, 0.045, sst(0, 1.1, i + (x + 2) / 4)) + 0.02 * nz(i * 4 + x, 3));
+    if (!s)
+      for (let q = 0; q < 5; q++) {
+        const x = -1.7 + q * 0.8,
+          u = kde(x);
+        if (r.ch(u * 0.55)) continue;
+        g.push()
+          .t(x, Math.min(0, vyska(x) - 0.17), r.f(-0.07, 0.07) * (1 + u))
+          .ry(r.f(-0.05, 0.05) * (1 + 3 * u));
+        kv(g, 0, 0, 0, 0.24, 0.12, 2.16 * r.f(1 - 0.35 * u, 1), dk(mx('#4a3a2c', '#5f5a48', u), r.f(0.7, 1.1)), { b: 0.02 });
+        g.pop();
+      }
+    for (const z of [-0.76, 0.76]) {
+      // na konci jedna kolejnice chybí a druhá se zvedá ze země
+      const konec = i === n - 1 && !s;
+      if (konec && z > 0) {
+        nos(g, [-2, vyska(-2), z], [-0.9, vyska(-0.9), z + 0.05], 0.065, 0.145, '#7a4a34', { n: 2, e: -0.2 });
+        continue;
+      }
+      for (let q = 0; q < 4; q++) {
+        const x0 = -2 + q,
+          zv = (x: number) => (konec && x > 0 ? 0.09 * x * x : 0);
+        nos(
+          g,
+          [x0, vyska(x0) + zv(x0), z + 0.02 * nz(i * 4 + x0, z)],
+          [x0 + 1, vyska(x0 + 1) + zv(x0 + 1), z + 0.02 * nz(i * 4 + x0 + 1, z)],
+          0.065,
+          0.145,
+          mx('#8a6a55', '#74452f', kde(x0)),
+          { n: 2, e: -0.25 }
+        );
+      }
+    }
+    if (s) return;
+    // tráva mezi pražci, čím dál od vagonu, tím vyšší
+    for (let q = 0; q < 16 + 14 * kde(0); q++) {
+      const x = r.f(-1.95, 1.95),
+        u = kde(x);
+      trs(g, r, x, r.ch(0.5) ? r.pick([-0.76, 0.76]) + r.f(-0.2, 0.2) : r.f(-1.3, 1.3), r.f(0.12, 0.26) + 0.24 * u, 5);
+    }
+    if (kde(0) > 0.6 && r.ch(0.7)) trs(g, r, r.f(-1.2, 1.2), r.f(-0.4, 0.4), 0.75, 9);
+  },
+  /** Konec koleje: dva ohnuté kusy kolejnic, trám s oprýskanými pruhy a hromádka hlíny. Vagon stojí na +X. */
+  zarazedlo(g, r) {
+    for (const z of [-0.76, 0.76]) {
+      nos(g, [1, 0.2, z], [0.1, 0.2, z], 0.065, 0.145, '#8a6a55', { n: 2, e: -0.25 });
+      nos(g, [0.1, 0.2, z], [-0.42, 0.5, z], 0.065, 0.145, '#7d5a45', { e: -0.25 });
+      nos(g, [-0.42, 0.5, z], [-0.5, 1.22, z], 0.075, 0.145, '#74452f', { e: -0.25 });
+      nos(g, [-0.46, 1.05, z], [0.72, 0.16, z], 0.06, 0.1, '#6b4030', { e: -0.25 });
+    }
+    kv(g, 0.75, 0, 0, 0.24, 0.14, 2.16, dk('#4a3a2c', 0.9), { b: 0.02 });
+    kv(g, 0.1, 0, 0, 0.24, 0.14, 2.16, dk('#4a3a2c', 1.05), { b: 0.02 });
+    // trám: střídavě červená a bílá, místy až na dřevo
+    for (let q = 0; q < 8; q++) {
+      const z = -1.19 + q * 0.34;
+      kv(
+        g,
+        -0.38,
+        0.98,
+        z,
+        0.24,
+        0.3,
+        0.335,
+        r.ch(0.18) ? drev('#7a6a52', q, 1) : worn(q % 2 ? '#d8d0bc' : '#9c3626', 0.35, { s: q * 3.1, rust: '#6b4d38' }),
+        { b: 0.012 }
+      );
+    }
+    for (let q = 0; q < 7; q++) {
+      const c = r.f(0.16, 0.32);
+      g.push().t(-0.72 + r.f(-0.15, 0.2), c * 0.3, -1.1 + q * 0.36);
+      kv(g, 0, -0.1, 0, c * 1.7, c, c * 1.8, dk('#5a4c3c', r.f(0.8, 1.15)), { b: 0.07 });
+      g.pop();
+    }
+    for (let q = 0; q < 12; q++) trs(g, r, r.f(-0.95, 0.6), r.f(-1.3, 1.3), r.f(0.2, 0.42), 5);
+  },
   vagon_osobni(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
       /** hráčův vagon si řekne o délku, barvy, okna a nápis */ V = (o as { vuz?: VuzO }).vuz,
-      /** bydlí se v něm: kolik oken svítí */ byd = /^byd(\d+)$/.exec(o.txt || '')?.[1],
+      /** bydlí se v něm: kolik oken svítí; `s` je starý vůz, co na vlečce stál už předtím */ [, byd, stary] =
+        /^byd(\d+)(s?)$/.exec(o.txt || '') || [],
       L = V?.L ?? 14.9,
       W = 1.42,
       Y0 = 1.12,
       Y1 = 3.18,
       ba0 = r.pick(['#3f6b4c', '#3a6656', '#4a6f44']),
-      ba = V?.ba ?? ba0,
+      ba = V?.ba ?? (stary ? '#5f6a58' : ba0),
       DX = L / 2 - 0.775,
-      PL = worn(ba, 0.2, { s, f: 0.9, rust: '#7a4a34' }),
+      PL = worn(ba, stary ? 0.5 : 0.2, { s, f: 0.9, rust: '#7a4a34' }),
       ZL = V?.pruh ?? '#d2b45a';
     trat(g, r, 15.8, o);
     for (const x of [-(L / 2 - 2.15), L / 2 - 2.15]) podvozek(g, x, [-1.1, 1.1], 0.46, '#77736a', s + x);
@@ -9137,6 +9222,13 @@ export const VENKU: Record<VecVenku, Kresli> = {
               kv(g, 0, 0, 0, 0.3, 0.03, 0.03, '#6b4a30', { plain: true }),
               kv(g, 0.06, 0.03, 0, 0.06, 0.16, 0.02, '#8f2a1c', { plain: true }),
               g.pop());
+          // starému vozu okna zatloukli, jen kde se spí, tam prkna strhli
+          if (stary && !sv && n < 0.72)
+            for (let q = 0; q < 3; q++) {
+              const y = od + 0.13 + q * 0.27,
+                k = r.f(-0.05, 0.05);
+              nos(g, [x - ow - 0.06, y - k, 0.03], [x + ow + 0.06, y + k, 0.03], 0.15, 0.03, dk('#7d6a4e', r.f(0.7, 1.1)), { up: [0, 0, 1] });
+            }
           for (const [a, b, c2, d] of [
             [-ow - 0.02, od, ow + 0.02, od],
             [-ow - 0.02, dO, ow + 0.02, dO],

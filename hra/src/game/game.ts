@@ -176,7 +176,7 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
-import { plizFrame, slysiKrok, slysiRanu } from './plizeni';
+import { plizFrame, slysiKrok, slysiRanu, zvoni } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost, zacatek } from './sila';
@@ -4159,6 +4159,8 @@ export class Game {
         u.st = 'bloudi';
         u.t = 0;
       }
+    // zvoní dlouho a hodně nahlas: přijde se podívat i lupič od vedle
+    zvoni(this, ...p);
     this.ui.toast('Budík zvoní. Zmiz!', 'bell');
     this.pass(1);
     void F;

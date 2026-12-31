@@ -596,7 +596,7 @@ export const DAL: Sit[] = [
       { t: 'Reproduktor z rozhlasu. Šroubky drží jen silou vůle.', give: 'soucastky' },
       { t: 'Stěna je teplá a hraje celá.', xp: 8 }
     ),
-    pryc('Na schodech jsi šel[|a] pořád do rytmu.', 'Jít po schodech')
+    pryc('Na schodech jsi [šel|šla] pořád do rytmu.', 'Jít po schodech')
   ]),
   S('v_kytka', 'vytah', 'plant', 'Ve výtahu stojí květináč. Čerstvě zalitý.', [
     V('Svézt ho nahoru', 'up', 100, { t: 'V posledním patře na něj čekala židle a světlo.', pov: { m: 7 }, xp: 10 }),

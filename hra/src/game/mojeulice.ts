@@ -4,7 +4,7 @@ import type { Hra } from './base';
 import { S, add, mk, stat, type City } from '../core/state';
 import { tma } from './nebe';
 import { DLAZBY, STUPNE_U, ULICE, cenaU } from '../data/ulice';
-import { STROMY, UKLID } from '../data/vyroba';
+import { STROMY, UKLID, ZBUDE_VAGON } from '../data/vyroba';
 import { PROPS, propBox, stojiV, type PropDef, type PropKind } from '../world/props';
 import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
@@ -236,7 +236,13 @@ export const klicVenku = (E: Estate, i: number, p: Prop): string =>
 // ——— zvednout, postavit, rozebrat ———
 /** Dá se s tou věcí hýbat? Vlastní, co přibylo k domu, krám a drobnosti po městě. Vzrostlé stromy ne. */
 export const jdeZvednout = (p: Prop): boolean =>
-  !p.off && !p.sta && !p.dar && !p.hl && !p.sez && (!!p.ul || !!p.okl || !!(p as any).kram || (!!ULICE[p.k] && !!UKLID[p.k] && !STROMY.has(p.k)));
+  !p.off &&
+  !p.sta &&
+  !p.dar &&
+  !p.hl &&
+  !p.sez &&
+  p.okl !== 'vagon' &&
+  (!!p.ul || !!p.okl || !!(p as any).kram || (!!ULICE[p.k] && !!UKLID[p.k] && !STROMY.has(p.k)));
 /** Věc pod paprskem myši: `a` je bod na zemi, `b` o metr výš. Vyhrává ta, která je nejblíž k oku. */
 export function podMysiU(G: G, a: { x: number; z: number }, b: { x: number; z: number }): Prop | null {
   const o = dvereU(G.c, G.city);
@@ -375,7 +381,8 @@ export const rozebratNe = (v: VRuceU): string =>
           ? 'Tím uhlím se topí'
           : '';
 /** Co by zbylo z věci, která stojí na ulici. */
-export const zbudeP = (p: { k: string; ul?: Prop['ul'] }): [string, number][] | undefined => (p.ul && !p.ul[5] ? cenaU(p.k) : UKLID[p.k]);
+export const zbudeP = (p: { k: string; ul?: Prop['ul']; okl?: string }): [string, number][] | undefined =>
+  p.okl === 'vagon' ? ZBUDE_VAGON : p.ul && !p.ul[5] ? cenaU(p.k) : UKLID[p.k];
 /** Co by z věci zbylo. */
 export const zbudeU = (v: VRuceU): [string, number][] => (v.mest ? UKLID[v.k] || [] : v.odkud?.klic ? UKLID[v.k] || [] : cenaU(v.k));
 /** Rozebere, co drží: materiál je zpátky ve skladu. */

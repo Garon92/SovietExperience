@@ -1298,7 +1298,7 @@ const hudba: Udalost = {
       d.kolo++;
       if (d.kolo >= 3) prehod(q, [44, 13], 'Tady.');
       else prehod(q, [6, 13], d.kolo === 1 ? 'Je to blíž.' : 'Už je slyšet i noha, jak si klepe.');
-    } else prehod(q, [6, 13], 'Tudy jsi už šel[|a].'.replace('[|a]', S.zena ? 'a' : ''));
+    } else prehod(q, [6, 13], S.zena ? 'Tudy jsi už šla.' : 'Tudy jsi už šel.');
   }
 };
 function prehod(q: Dole, [x, z]: P2, t: string) {

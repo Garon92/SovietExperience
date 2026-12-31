@@ -144,6 +144,7 @@ import { hodnota } from '../game/bonusy';
 import { CITIES } from '../data/cities';
 import { misto } from '../data/mista';
 import { hotovoZ } from '../game/ukoly';
+import { naNastence, vyhlaska } from '../game/nastenka';
 export interface Mk {
   k: string;
   p: [number, number, number];
@@ -1214,6 +1215,16 @@ export class Ui extends Panels implements UI {
         });
       if (F.f === 0 && F.exit && G.rule('darek') && !G.house(F.b.id, F.sec).gift)
         o.push({ k: 'gift', p: [F.exit[1][0] + 1.5, y + 1, F.exit[1][1] - 0.5], ic: 'gift', c: 'p l', l: 'Nechat dárek', f: () => G.gift() });
+      for (const p of F.puts)
+        if ((p.k as string) === 'nastenka' && !p.broken && (p.room === rm?.id || G.visRooms.has(p.room)))
+          o.push({
+            k: 'nas' + p.x + ',' + p.z,
+            p: [p.x, y + 1.9, p.z],
+            ic: 'quest',
+            c: naNastence(F) ? 'p l' : '',
+            l: 'Nástěnka',
+            f: r => G.act(dlazdiceVeci(p), true, () => (naNastence(F) ? this.board() : this.toast(vyhlaska(F, p), 'note')), r)
+          });
       if (G.isHome()) {
         // doma jednou za byt, ve vlaku jednou za vagon: každý vůz má svoje postele i stoly
         const uz = new Set<string>(),
@@ -1229,7 +1240,7 @@ export class Ui extends Panels implements UI {
             k = p.k as string;
           if (k === 'kamna' && !G.c.stations.kamna)
             o.push({
-              k: 'kamna' + p.x,
+              k: 'kamna' + p.x + ',' + p.z,
               p: P,
               ic: 'fire',
               c: 'p l',
@@ -1237,9 +1248,16 @@ export class Ui extends Panels implements UI {
               f: () => G.act(dlazdiceVeci(p), true, () => this.base('stavba'))
             });
           else if (k === 'kamna')
-            (o.push({ k: 'kamna' + p.x, p: P, ic: 'fire', c: 'p', l: 'Ohřát se', f: () => G.act(dlazdiceVeci(p), true, () => G.warmUp()) }),
+            (o.push({
+              k: 'kamna' + p.x + ',' + p.z,
+              p: P,
+              ic: 'fire',
+              c: 'p',
+              l: 'Ohřát se',
+              f: () => G.act(dlazdiceVeci(p), true, () => G.warmUp())
+            }),
               o.push({
-                k: 'hrnec' + p.x,
+                k: 'hrnec' + p.x + ',' + p.z,
                 p: [p.x, y + 1.1, p.z],
                 ic: 'kotlik',
                 c: '',
@@ -1248,7 +1266,14 @@ export class Ui extends Panels implements UI {
               }));
           // kuchyň v jídelním voze: vaří se na ní stejně jako na kamnech
           else if (k === 'linka' && naVlaku())
-            o.push({ k: 'hrnec' + p.x, p: P, ic: 'kotlik', c: '', l: 'Vařit', f: () => G.act(dlazdiceVeci(p), true, () => this.hrnec()) });
+            o.push({
+              k: 'hrnec' + p.x + ',' + p.z,
+              p: P,
+              ic: 'kotlik',
+              c: '',
+              l: 'Vařit',
+              f: () => G.act(dlazdiceVeci(p), true, () => this.hrnec())
+            });
           else if (jeLuzko(k)) {
             // na lůžku, kde leží cizí cestující, se nabízet nebude
             if (cizi(p)) continue;
@@ -1279,7 +1304,7 @@ export class Ui extends Panels implements UI {
               });
           else if (k === 'zbrojnice' && G.c.stations.zbrojnice)
             o.push({
-              k: 'zbr' + p.x,
+              k: 'zbr' + p.x + ',' + p.z,
               p: P,
               ic: 'gun',
               c: '',
@@ -1290,7 +1315,7 @@ export class Ui extends Panels implements UI {
             // nákladní vůz a cisterna: jedna ikona na vagon otevře náklad
             vagon.add(p.room);
             o.push({
-              k: 'nak' + p.x,
+              k: 'nak' + p.x + ',' + p.z,
               p: P,
               ic: k === 'regal' ? 'crate' : 'fuel',
               c: '',
@@ -1310,7 +1335,7 @@ export class Ui extends Panels implements UI {
           } else if (k === 'vysilacka') o.push({ k: 'vys', p: P, ic: 'radio', c: '', l: 'Rádio', f: () => this.radio() });
           else if (k === 'prijimac')
             o.push({
-              k: 'pri' + p.x,
+              k: 'pri' + p.x + ',' + p.z,
               p: [p.x, y + 1.35, p.z],
               ic: 'radio',
               c: noveHlasy() && !uvodTicho() ? 'p' : '',
@@ -1454,7 +1479,7 @@ export class Ui extends Panels implements UI {
       for (const p of G.city.props)
         if (p.k === 'nastenka' && D(p.x, p.z) < 16)
           o.push({
-            k: 'nas' + p.x,
+            k: 'nas' + p.x + ',' + p.z,
             p: [p.x, 2.5, p.z],
             ic: 'quest',
             c: 'p l',
@@ -1537,9 +1562,9 @@ export class Ui extends Panels implements UI {
           // stejně jako u kamen: komu je zima, ohřeje se, a vařit se tu dá vždycky
           const u = (pak: () => unknown) => (r?: boolean) => G.act([[Math.floor(s.x), Math.floor(s.z)]], true, () => void pak(), r),
             zima = S.warm < 97;
-          if (zima) o.push({ k: 'sud' + s.x, p: [s.x + 0.5, 1.9, s.z + 0.5], ic: 'fire', c: 'p', l: 'Ohřát se', f: u(() => G.warmUp()) });
+          if (zima) o.push({ k: 'sud' + s.x + ',' + s.z, p: [s.x + 0.5, 1.9, s.z + 0.5], ic: 'fire', c: 'p', l: 'Ohřát se', f: u(() => G.warmUp()) });
           if (!zima || D(s.x, s.z) < 7)
-            o.push({ k: 'svar' + s.x, p: [s.x + 0.9, 1.4, s.z + 0.2], ic: 'kotlik', c: '', l: 'Vařit', f: u(() => this.hrnec()) });
+            o.push({ k: 'svar' + s.x + ',' + s.z, p: [s.x + 0.9, 1.4, s.z + 0.2], ic: 'kotlik', c: '', l: 'Vařit', f: u(() => this.hrnec()) });
         }
     }
     o.push(...(F ? pohDoma(this) : pohZnacky(this)));

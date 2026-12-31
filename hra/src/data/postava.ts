@@ -144,7 +144,7 @@ export const SCHOP: Schop[] = [
   ...A('rec', [
     ['Vlidne', 'Milý hlas', 'conv', 'Cizí začínají vlídněji.', { talk: 8 }],
     ['Vaha', 'Vážné slovo', 'fist', 'Půlka slabších lidí se vzdá, než boj začne.'],
-    ['Tajemstvi', 'Zpovědník', 'ear', 'Každý prozradí jedno tajemství.'],
+    ['Tajemstvi', 'Zpovědník', 'ear', 'Kdo něco tají, řekne ti to hned. Ostatní aspoň něco o svém domě.'],
     ['Dost', 'Dost!', 'hand', 'Jednou za boj zkusíš lidi zastavit větou. Šanci vidíš předem.'],
     ['Pretah', 'Lepší nabídka', 'people', 'Jednou za den přejde nejslabší z cizí party k tobě.'],
     ['Maska', 'Cizí průkaz', 'badge', 'Vydáváš se za vojáka. Armáda na tebe nestřílí.'],

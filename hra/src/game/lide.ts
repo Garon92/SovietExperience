@@ -216,7 +216,7 @@ export function nalada(c: Clovek): string {
   for (const [n, v] of w)
     if ((k -= v) < 0)
       // komu hráč dneska dal najíst, ten hlad nemá
-      return n === 'hlad' && c.pam.some(([co, t]) => co === 'dal' && dayN(t) === dayN()) ? '' : n;
+      return n === 'hlad' && c.jed === dayN() ? '' : n;
   return '';
 }
 /** Co nálada udělá s tím, o co hráč žádá. */

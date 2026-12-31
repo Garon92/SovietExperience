@@ -31,7 +31,7 @@ export const PRIMO: Record<string, string[]> = {
   mydlo: ['umyješ se: lepší řeč i ceny'],
   cigarety: ['na nervy', 'drobný úplatek'],
   vodka: ['drobný úplatek'],
-  budik: ['odláká celý dům'],
+  budik: ['odláká celé patro'],
   televizor: ['uklidní celý vchod', 'nálada doma'],
   ikona: ['věřící zaplatí víc', 'nálada doma'],
   zlato: ['všude stejná cena', 'na černém trhu platí jako peníze'],
@@ -161,7 +161,8 @@ export function uziti(i: string, vse = false): string[] {
   if (Object.values(STAVBY).some(s => s && ((s as any).cost?.some((n: any) => n[0] === i) || JSON.stringify(s).includes(`"${i}"`))))
     U.push('stroje na dvoře');
   if (STAVBY5.some(s => s.f.some(f => f[1].some(n => n[0] === i)))) U.push('velké stavby');
-  if (CO_CHCE.includes(i) || LEKY_CHCE.includes(i) || CO_DAR.includes(i) || JIDLO_DARY.includes(i)) U.push('dárek');
+  if (CO_DAR.includes(i) || JIDLO_DARY.includes(i)) U.push('dárek');
+  else if (CO_CHCE.includes(i) || LEKY_CHCE.includes(i)) U.push('když si o to někdo řekne');
   if (zbude(i).length || (d.slot && !RECM[i])) U.push('rozebrat');
   return [...new Set(U)];
 }

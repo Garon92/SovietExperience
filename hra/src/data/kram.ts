@@ -173,7 +173,7 @@ export const RECI: Record<string, string[]> = {
     'Nekoupíš tohle? Dej mi {da} a je to tvoje.',
     'Leželo to po dědovi. {da} a neuvidíš mě.',
     'Potřebuju na lístek. {da}?',
-    'Našel{|a} jsem to ve sklepě. {da}.',
+    '{Našel|Našla} jsem to ve sklepě. {da}.',
     'Neptej se, odkud to je. {da}.',
     'Mně už to k ničemu není. {da} a jsme si kvit.'
   ],

@@ -913,9 +913,16 @@ export const UKLID: Record<string, [string, number][]> = {
   hracky_venku: [],
   uhli_dvur: [['uhli', 2]]
 };
+/** Prázdný vagon na vlečce u domu: železo, prkna a sklo. */
+export const ZBUDE_VAGON: [string, number][] = [
+  ['ocel', 12],
+  ['prkna', 14],
+  ['srot', 18],
+  ['sklo', 6]
+];
 /** Kolik dá úklid práce: minuty a odpočinek podle toho, kolik toho z věci zbude. */
-export const praceUklidu = (k: string): [number, number] => {
-  const n = (UKLID[k] || []).reduce((a, q) => a + q[1], 0);
+export const praceUklidu = (p: { k: string; okl?: string }): [number, number] => {
+  const n = (p.okl === 'vagon' ? ZBUDE_VAGON : UKLID[p.k] || []).reduce((a, q) => a + q[1], 0);
   return [Math.max(5, Math.round(Math.min(90, 6 + n * 2) / 5) * 5), Math.min(12, 2 + Math.round(n / 5))];
 };
 /** Stromy: chtějí sekeru nebo pilu a venku po nich zůstane pařez. */

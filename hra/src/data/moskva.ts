@@ -353,7 +353,7 @@ export const PANI: Pan[] = [
       cs: 'Podat hlášení',
       ic: 'medaile',
       klic: 'prechod',
-      t: '„Přešel[|a] jsi moji ulici a já o tobě nevěděla.“ Otočila židli k tobě. „To se ještě nestalo.“',
+      t: '„[Přešel|Přešla] jsi moji ulici a já o tobě nevěděla.“ Otočila židli k tobě. „To se ještě nestalo.“',
       jak: 'Přejdi bílou třídu z konce na konec, aniž by tě světlo chytilo'
     }
   },

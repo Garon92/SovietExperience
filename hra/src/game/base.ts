@@ -338,9 +338,11 @@ export class Hra extends Dvur {
     return zpravaTrhu();
   }
   /** Byt, kam hráče někdo pošle: nejdřív takový, kde ještě nebyl a kam ho neposílá nic jiného. */
-  volnyByt() {
+  volnyByt(/** napřed v tomhle domě */ dum = -1) {
     const c = this.c,
-      ma = new Set(cile(this).map(q => q.k));
+      ma = new Set(cile(this).map(q => q.k)),
+      tu = dum < 0 ? [] : this.volneByty(ma).filter(k => +k.split('/')[0] === dum && !c.met['ev:' + k] && !c.met['v:' + k]);
+    if (tu.length) return R.pick(tu);
     let z = '';
     for (let i = 0; i < 40; i++) {
       const k = this.spotFlat();
@@ -621,7 +623,7 @@ export class Hra extends Dvur {
   }
   private nasel(j: Job) {
     j.h = 1;
-    this.ui.toast(`Našel${S.zena ? 'a' : ''} jsi ${hledanaVec(j)}. Zpět k nástěnce`, 'check', 2);
+    this.ui.toast(`${S.zena ? 'Našla' : 'Našel'} jsi ${hledanaVec(j)}. Zpět k nástěnce`, 'check', 2);
   }
   /**
    * Slíbený dopis, který už na své adrese nikdo nepřevezme. Kdo se přidal k hráči nebo u něj bydlí, dostane ho rovnou;
@@ -2253,11 +2255,11 @@ export class Hra extends Dvur {
   /** Zbývá ve městě byt, o kterém by se dalo poradit? */
   maTip = () => this.city.blds.some(obytny) && !!this.volnyByt();
   /** Označí byt, kde má něco být, a vrátí větu s adresou. Prázdná je, když ve městě žádný vhodný není. */
-  dejTip(co = 'zasoby', bad = false): string {
+  dejTip(co = 'zasoby', bad = false, /** napřed v tomhle domě */ dum = -1): string {
     const c = this.c;
     // v malém místě nemusí být jediný panelák
     if (!this.city.blds.some(obytny)) return '';
-    const k = this.volnyByt();
+    const k = this.volnyByt(dum);
     if (!k) return '';
     // co je lež, se pozná až na místě
     c.tips.push({ key: k, ic: 'crate', bad: bad || undefined, co });

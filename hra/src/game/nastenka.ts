@@ -1,7 +1,8 @@
 // Nástěnka u vchodu: lístky od lidí z okolí. Odměna vychází z toho, kolik práce to dá a jak moc to ve městě chybí.
 import type { Hra } from './base';
 import { S, Job, St, add, dayN, mk, val, clamp } from '../core/state';
-import { R } from '../core/rng';
+import { hash, R } from '../core/rng';
+import { VYHLASKY } from '../data/vyhlasky';
 import { ITEMS } from '../data/items';
 import { FOES, JOBF, JOBI } from '../data/rules';
 import { MESTO } from '../data/cities';
@@ -187,3 +188,9 @@ export function novyListek(G: Hra, L: Job[]): Job | null {
 }
 /** Hotový lístek: co za něj člověk dostane, a že se to po domě rozkřikne. */
 export const zkusenost = (j: Job) => Math.round(18 + Math.min(90, (j.hod || 40) * 0.6));
+/** Kde na chodbě visí ty samé lístky jako na ulici. Jinde po nástěnce zbyla jen stará vyhláška. */
+const VEREJNE = new Set(['urad', 'skola', 'poliklinika', 'nemocnice', 'nadrazi', 'kulturak', 'trznice', 'gastronom', 'hotel', 'lazne']);
+export const naNastence = (F: { b: { kind: string }; f: number }) => F.f >= 0 && VEREJNE.has(F.b.kind);
+/** Co na ní ještě visí: na každé něco jiného a pořád totéž. */
+export const vyhlaska = (F: { b: { id: number }; f: number }, p: { x: number; z: number }) =>
+  VYHLASKY[(hash([S.city, F.b.id, F.f, p.x, p.z].join('/')) >>> 9) % VYHLASKY.length];

@@ -29,6 +29,7 @@ export interface Stani extends Vuz {
   mesh: THREE.Mesh;
   /** sobi zapřažení vpředu */ sob?: ReturnType<typeof makeActor>[];
   /** kolik metrů vagonů stojí za ním */ zad?: number;
+  /** kolik vozů se na kolej vešlo, zbytek je za městem */ videt?: number;
   /** dlaždice pod vagony, jsou i mezi obsazenými */ csv?: number[];
   /** loď stojí ve vodě: až odpluje, zůstane po ní zase voda */ vod?: Set<number>;
   k: string;
@@ -73,16 +74,32 @@ export class Vozy {
     return null;
   }
   /** Vozidla po kolejích stojí za sebou na odstavné koleji, to nejbližší výjezdu první. Co se nevejde, stojí za městem. */
-  private kolej(d: { w: number; d: number }): { x: number; z: number; ry: number } | null {
+  private kolej(t: string, vag = 0): { x: number; z: number; ry: number } | null {
     const T = this.E.trat!,
       k = T.ven[1] ? 1 : -1,
-      konec = k > 0 ? T.ao[0] : T.ao[1];
-    let a = k > 0 ? T.ao[1] - 5 : T.ao[0] + 5;
+      konec = k > 0 ? T.ao[0] : T.ao[1],
+      d = DEF_AUTA[t],
+      celek = d.w / 2 + zadStroje(t) + (vag ? PLOSINA + vag * ROZTEC : 0),
+      // u výjezdu se nechává místo; kde je kolej krátká, stojí vlak až u něj, hlavně ať je vidět
+      rez = Math.min(5, Math.max(1, Math.floor(T.ao[1] - T.ao[0] - celek)));
+    let a = k > 0 ? T.ao[1] - rez : T.ao[0] + rez;
     for (const s of this.L.values())
       if (poKoleji(s.t)) a = Math[k > 0 ? 'min' : 'max'](a, (T.svisle ? s.z : s.x) - k * (DEF_AUTA[s.t].w / 2 + 0.8 + (s.zad || 0)));
     const m = a - (k * d.w) / 2;
     if ((m - (k * d.w) / 2 - konec) * k < 0) return null;
     return T.svisle ? { x: T.od, z: m, ry: (-k * Math.PI) / 2 } : { x: m, z: T.od, ry: k > 0 ? 0 : Math.PI };
+  }
+  /** Kde stojí vlak `id`, nebo kam by se postavil nový: celý u nádraží, jen stroj (vozy zůstanou za městem), nebo celý za městem. */
+  naKoleji(t: string, vag: number, id?: string): 'kolej' | 'stroj' | 'mesto' {
+    const T = this.E.trat;
+    if (!T || !poKoleji(t)) return 'kolej';
+    const s = id ? this.L.get(id) : undefined;
+    if (id) return !s ? 'mesto' : (s.videt ?? vag) < vag ? 'stroj' : 'kolej';
+    const p = this.kolej(t, vag);
+    if (!p) return 'mesto';
+    const kk = T.ven[1] ? 1 : -1,
+      mista = ((T.svisle ? p.z : p.x) - (kk > 0 ? T.ao[0] : T.ao[1])) * kk - zadStroje(t);
+    return Math.floor((mista - PLOSINA) / ROZTEC) < vag ? 'stroj' : 'kolej';
   }
   /** Srovná ulici se skutečností: co odjelo, zmizí, co přijelo, zaparkuje. Vrátí true, když se něco změnilo. */
   srovnej(V: Vuz[], me: P2): boolean {
@@ -142,7 +159,7 @@ export class Vozy {
           naKolej = !!this.E.trat && poKoleji(v.t),
           tahac = v.za ? this.L.get(v.za) : undefined;
         // ne před hráče, to by přes vrak nebylo vidět
-        if (naKolej) p = this.kolej(d);
+        if (naKolej) p = this.kolej(v.t, v.vag?.length);
         // loď patří na vodu: k molu, a když je plno, čeká na širé vodě a není ji vidět
         const uMola = v.t === 'lod' && !v.vrak && this.E.kot;
         if (uMola) p = uMola.stani.find(q => ![...this.L.values()].some(s => s.x === q.x && s.z === q.z)) || null;
@@ -219,7 +236,7 @@ export class Vozy {
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
       const sob = v.t === 'sobi' ? this.sobi(m) : undefined;
-      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, csv: vagC, vod, sob });
+      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, videt: za.length, csv: vagC, vod, sob });
       zmena = true;
     }
     if (zmena) this.lana();

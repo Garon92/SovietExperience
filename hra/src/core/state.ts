@@ -77,6 +77,8 @@ export interface Clovek {
   /** co přesně by chtěl nebo chtěla */ pn?: string;
   taj?: string;
   tajz?: 1;
+  /** Zpovědníkovi už něco o svém domě řekl */ svr?: 1;
+  /** kdy naposled od hráče dostal najíst (den) */ jed?: number;
   /** posledních pět věcí, které jí nebo jemu hráč udělal: [co, kdy] */ pam: [string, number][];
   vz: number;
   fr?: string;

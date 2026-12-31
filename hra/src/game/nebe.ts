@@ -5,8 +5,8 @@ import { lerp } from '../core/rng';
 import { misto } from '../data/mista';
 import { sezona } from '../world/sezona';
 import { obdobi } from '../core/state';
-const DEG = Math.PI / 180,
-  POLEDNE = 12.6;
+const DEG = Math.PI / 180;
+export const POLEDNE = 12.6;
 const sirka = () => misto(cityS()?.id || '')?.lat ?? 55;
 /** Sklon slunce: rok má 28 dní, uprostřed zimy je čtvrtý. */
 const sklon = (d: number) => -23.4 * Math.cos(((((d - 1) % 28) + 0.5 - 3.5) / 28) * 2 * Math.PI);

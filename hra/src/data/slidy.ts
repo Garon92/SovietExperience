@@ -421,7 +421,7 @@ export const SLIDY: Slida[] = [
     id: 'moje',
     w: 4,
     krok: 'moje',
-    cs: 'Tyhle podrážky znáš. Jsou tvoje. Tudy jsi ale nešel[|a].',
+    cs: 'Tyhle podrážky znáš. Jsou tvoje. Tudy jsi ale [nešel|nešla].',
     kon: [
       {
         k: 'lavicka',
@@ -626,7 +626,7 @@ export const PLACHY: { ic: string; t: string; o: Vol[] }[] = [
     o: [
       V('Vzít ho domů', 'home', 100, { t: 'Šel přesně ve tvých stopách až ke dveřím.', fce: () => LIDI(1), xp: 30, ver: 3 }),
       V('Dát mu jídlo', 'food', 100, { t: 'Schoval si to pod kabát a otočil se.', pov: { m: 5 }, xp: 15 }, undefined, { da: [['chleb', 1]] }),
-      V('Zahnat ho', 'fist', 100, { t: 'Stál tam, dokud jsi nezašel[|a] za roh.', uc: ['svedomi', 1] })
+      V('Zahnat ho', 'fist', 100, { t: 'Stál tam, dokud jsi [nezašel|nezašla] za roh.', uc: ['svedomi', 1] })
     ]
   },
   {

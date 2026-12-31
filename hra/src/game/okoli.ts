@@ -10,7 +10,7 @@ import type { P2 } from '../world/level';
 import { soused, uzPracuje, zije } from './sousede';
 import { PROPS, PropDef, PropKind, propBox } from '../world/props';
 import { bezSvetla, najdiMisto, pridej, svetlo, ustup, USTOUPI } from '../world/pridane';
-import { kVagonu, vagonStoji, zVagonu } from './vagon';
+import { dvereVagonu, kVagonu, okenVagonu, txtVagonu, vagonZije, zVagonu } from './vagon';
 import { opraveny, bydli, oken } from './obyvatele';
 import { domov, maDomov } from './svet';
 import { klicPristavu } from './pristav';
@@ -19,7 +19,7 @@ import { svitUlice, stupenU, maVec } from './mojeulice';
 import { nalevaVecer, prisedni, volnoUCaje, zacni } from './cinnost';
 import { hloucekTick } from './hloucek';
 import { predDomy } from './provoz';
-import { CAJ_Y } from '../world/stroje';
+import { CAJ_Y, STROJE, StrojKind } from '../world/stroje';
 import { audio } from '../audio/audio';
 /** Od kolika lidí začíná který stupeň: svíčka, kouř, okna a prádlo, dvůr s dětmi, sídliště, malé město. */
 export const STUPNE = [0, 1, 10, 30, 90, 240];
@@ -100,7 +100,7 @@ export const klicOkoli = (c: City): string =>
           .join(),
         klicPristavu(c),
         c.vag || 0,
-        vagonStoji(c) ? 'v' + c.vagon!.n : '',
+        c.vagon ? 'v' + (vagonZije(c) ? c.vagon.n : '-') : '',
         ...(chysta(c) ? ['ch'] : [])
       ].join('|');
 const vchodDomu = (c: City, E: Estate) => E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
@@ -131,9 +131,11 @@ export function oblecDomov(c: City, E: Estate) {
   const st = stupen(c),
     [ox, oz] = en.out,
     smer = ven(E, en),
+    /** kudy vede vlečka: na koleje se nic nestaví */ trat: number[] = [],
     stroje = (x: number, z: number) =>
       !!c.yard?.m.some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5) ||
-      !!c.yard?.b.some(b => Math.abs(b.x - x) < 2.5 && Math.abs(b.z - z) < 2.5),
+      !!c.yard?.b.some(b => Math.abs(b.x - x) < 2.5 && Math.abs(b.z - z) < 2.5) ||
+      (trat.length > 0 && x > trat[0] - 2 && x < trat[2] + 2 && z > trat[1] - 2 && z < trat[3] + 2),
     K = (c.okoli ||= {}),
     // kde stálo něco, co už je pryč, tam je volno, i když to z města zmizí až za chvíli
     pryc = new Set(
@@ -176,6 +178,51 @@ export function oblecDomov(c: City, E: Estate) {
     dej = (klic: string, k: string, p: [number, number, number] | null, on: boolean) => {
       if (p) E.props[pridej(E, k, p[0], p[1], p[2], { on })].okl = klic;
     };
+  // Vagon s prvními sousedy stojí dřív než všechno ostatní, ať pěšiny vedou k jeho schůdkům, a ne skrz něj.
+  // Přijel po staré vlečce: z jedné strany je zarážka, na druhé koleje mizí v trávě. Prázdný tu zůstane, dokud ho hráč nerozebere.
+  if (c.vagon && K.vagon !== 0) {
+    if (!K.vagon) {
+      const a = [ox + Math.cos(smer) * 15, oz + Math.sin(smer) * 15],
+        /** celý obdélník, ne jen střed: na dlouhý vůz by se stroj vešel ke kraji */ u = (dl: number, ry: number) => (x: number, z: number) =>
+          Math.hypot(x - ox, z - oz) < 8 || naStroji(c, ry ? [x - 1.5, z - dl / 2, x + 1.5, z + dl / 2] : [x - dl / 2, z - 1.5, x + dl / 2, z + 1.5]),
+        // napřed tam, kam se vejde i kus koleje a zarážka, pak aspoň vůz sám
+        L = [30, 16].reduce<[number, number, number][]>(
+          (L, d) =>
+            L.length
+              ? L
+              : [0, Math.PI / 2].flatMap(ry => {
+                  const p = najdiMisto(E, 'vagon_osobni', a[0], a[1], {
+                      max: d > 16 ? 34 : 60,
+                      ry,
+                      vyhni: u(d, ry),
+                      ustoupi: USTOUPI,
+                      rozmer: [d, 3]
+                    }),
+                    o = d > 16 ? 5 : 0;
+                  return p ? [[p[0] - (ry ? 0 : o), p[1] - (ry ? o : 0), ry] as [number, number, number]] : [];
+                }),
+          []
+        );
+      L.sort((p, q) => Math.hypot(p[0] - ox, p[1] - oz) - Math.hypot(q[0] - ox, q[1] - oz));
+      if (L[0]) K.vagon = K.koleje = L[0];
+    }
+    const p = K.vagon as [number, number, number] | undefined;
+    if (p) {
+      ustup(E, 'vagon_osobni', p[0], p[1], p[2]);
+      const v = E.props[pridej(E, 'vagon_osobni', p[0], p[1], p[2], { on: okenVagonu(c) > 0, sta: vagonZije(c), txt: txtVagonu(c) })];
+      v.okl = 'vagon';
+      trat.push(...vlecka(c, E, p));
+      // pěšina vede ke schůdkům, ke kterým je to od domu nejblíž
+      const D = dvereVagonu(v)
+        .filter(q => E.lvl.in(...q) && E.lvl.free(...q))
+        .sort((a, b) => Math.hypot(a[0] - ox, a[1] - oz) - Math.hypot(b[0] - ox, b[1] - oz))[0];
+      if (D) cesticka(E, en.out, D);
+    }
+  } else if (c.vagon) {
+    // vůz je rozebraný, koleje pod ním zůstaly
+    const p = K.koleje as [number, number, number] | undefined;
+    if (p) trat.push(...vlecka(c, E, p, true));
+  }
   // cestičky vyšlapané mezi domy, kde se bydlí
   const V = E.entries.filter(e => {
     const h = c.houses[e.b + '/' + e.sec];
@@ -197,22 +244,6 @@ export function oblecDomov(c: City, E: Estate) {
     // tudy přicházejí noví lidé a tudy se chodí ven z města
     if (E.start) cesticka(E, en.out, [Math.round(E.start[0]), Math.round(E.start[1])]);
   }
-  // vagon s prvními sousedy: svítí v něm tolik oken, kolik lidí v něm spí; prázdný tu tmavý postojí ještě den
-  if (vagonStoji(c)) {
-    if (!K.vagon) {
-      const a = [ox + Math.cos(smer) * 15, oz + Math.sin(smer) * 15],
-        u = (x: number, z: number) => Math.hypot(x - ox, z - oz) < 8 || stroje(x, z),
-        L = [0, Math.PI / 2].flatMap(ry => {
-          const p = najdiMisto(E, 'vagon_osobni', a[0], a[1], { max: 60, ry, vyhni: u, ustoupi: USTOUPI });
-          return p ? [[p[0], p[1], ry] as [number, number, number]] : [];
-        });
-      L.sort((p, q) => Math.hypot(p[0] - ox, p[1] - oz) - Math.hypot(q[0] - ox, q[1] - oz));
-      if (L[0]) K.vagon = L[0];
-    }
-    const p = K.vagon as [number, number, number] | undefined;
-    if (p) ustup(E, 'vagon_osobni', p[0], p[1], p[2]);
-    if (p) E.props[pridej(E, 'vagon_osobni', p[0], p[1], p[2], { on: c.vagon!.n > 0, sta: true, txt: 'byd' + c.vagon!.n })].okl = 'vagon';
-  } else if (c.vagon) delete K.vagon;
   // kdo se přistěhoval a ještě na něj nezbyl byt, bydlí v maringotce kousek od domu
   for (let i = 0; i < Math.min(c.vag || 0, 7); i++) {
     const a = smer + [0.95, -0.95, 0.35, -0.35, 1.5, -1.5, 0][i],
@@ -295,21 +326,101 @@ function cesticka(E: Estate, a: P2, b: P2) {
   E.splat.line(L, 0.8, 1, 175);
   (E.cesty ||= []).push(L);
 }
-/** Kdo se odstěhoval, tomu ve vagonu hned zhasne okno; na příští obchůzku města se nečeká. */
-function zhasniVagon(G: Game) {
+/** Stojí v tom obdélníku něco z hráčova dvora? */
+const naStroji = (c: City, [x0, z0, x1, z1]: number[]) =>
+  !!c.yard?.b.some(b => b.x + 1 > x0 && b.x < x1 && b.z + 1 > z0 && b.z < z1) ||
+  !!c.yard?.m.some(m => {
+    const d = STROJE[m.k as StrojKind],
+      [w, h] = !d ? [2, 2] : m.r % 2 ? [d.d, d.w] : [d.w, d.d];
+    return m.x + w + 0.5 > x0 && m.x - 0.5 < x1 && m.z + h + 0.5 > z0 && m.z - 0.5 < z1;
+  });
+/** Zarostlá vlečka kolem vagonu, od jeho konců ven. Vrátí obdélník, který zabírá. */
+function vlecka(c: City, E: Estate, [x, z, ry]: [number, number, number], bezVozu = false): number[] {
+  const sv = Math.abs(Math.round(Math.sin(ry))) === 1,
+    bod = (d: number): P2 => (sv ? [x, z + d] : [x + d, z]),
+    // model kouká po +X: tady se otočí tak, aby +X mířilo od vagonu ven
+    smerem = (s: number) => (sv ? (s > 0 ? -Math.PI / 2 : Math.PI / 2) : s > 0 ? 0 : Math.PI),
+    obrys = ([a, b]: P2, dl: number) => (sv ? [a - 1.5, b - dl / 2, a + 1.5, b + dl / 2] : [a - dl / 2, b - 1.5, a + dl / 2, b + 1.5]),
+    kryje = (q: number[], r: number[]) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1],
+    lehke = new Set(
+      E.props
+        .filter(p => !p.off && USTOUPI.test(p.k))
+        .flatMap(p => {
+          const b = propBox(p);
+          return Array.from({ length: Math.ceil(b.w) * Math.ceil(b.h) }, (_, i) =>
+            E.lvl.i(Math.floor(b.x) + (i % Math.ceil(b.w)), Math.floor(b.z) + Math.floor(i / Math.ceil(b.w)))
+          );
+        })
+    ),
+    volno = (q: number[]) => {
+      for (let j = Math.floor(q[1]); j < q[3]; j++)
+        for (let i = Math.floor(q[0]); i < q[2]; i++) if (!E.lvl.in(i, j) || (E.lvl.solid[E.lvl.i(i, j)] && !lehke.has(E.lvl.i(i, j)))) return false;
+      return (
+        !(E.voda || []).some(r => kryje(r, q)) &&
+        !(E.koleje || []).some(r => kryje([r[0] - 1.5, r[1] - 1.5, r[2] + 1.5, r[3] + 1.5], q)) &&
+        !E.entries.some(e => kryje([e.out[0] - 1, e.out[1] - 1, e.out[0] + 2, e.out[1] + 2], q)) &&
+        !naStroji(c, q) &&
+        !E.heaps.some(h => kryje([h.x - 1, h.z - 1, h.x + 4, h.z + 4], q)) &&
+        !E.spots.some(h => kryje([h.x - 1, h.z - 1, h.x + 2, h.z + 2], q))
+      );
+    },
+    kam = (s: number) => {
+      let n = 0;
+      while (n < 9 && volno(obrys(bod(s * (10 + n * 4)), 4))) n++;
+      return n;
+    },
+    a = kam(1),
+    b = kam(-1),
+    s = a >= b ? 1 : -1,
+    n = Math.max(a, b),
+    T = obrys([x, z], 16),
+    dej = (k: string, d: number, r: number, txt?: string) => {
+      const [u, w] = bod(d);
+      ustup(E, k, u, w, r);
+      pridej(E, k, u, w, r, { sta: true, txt });
+      const q = obrys([u, w], k === 'vlecka' ? 4 : 2);
+      T.splice(0, 4, Math.min(T[0], q[0]), Math.min(T[1], q[1]), Math.max(T[2], q[2]), Math.max(T[3], q[3]));
+    };
+  if (volno(obrys(bod(-s * 9), 2))) dej('zarazedlo', -s * 9, smerem(s));
+  // bez vozu leží kolej i tam, kde stál
+  if (bezVozu) for (let i = 0; i < 4; i++) dej('vlecka', -6 + i * 4, smerem(1), '0/9');
+  for (let i = 0; i < n; i++) {
+    const d = s * (10 + i * 4),
+      q = obrys(bod(d), 4);
+    dej('vlecka', d, smerem(s), `${i}/${n}${E.roads.some(r => kryje(r, q)) ? 's' : ''}`);
+  }
+  return T;
+}
+let oknoT = 0;
+/** Okna vagonu se rozsvěcují a zhasínají po jednom. Poprvé ve chvíli, kdy k němu hráč přijde. */
+function oknaVagonu(G: Game, dt: number) {
+  const v = G.c.vagon;
+  if (!v || G.floor || (oknoT -= dt) > 0) return;
+  oknoT = 0.75;
   const p = G.city.props.find(q => q.okl === 'vagon' && !q.off),
-    n = G.c.vagon?.n || 0;
-  if (!p) return;
-  bezSvetla(G.city, p);
-  p.txt = 'byd' + n;
-  p.on = n > 0;
+    ted = p && /^byd(\d+)/.exec(p.txt || '');
+  if (!p || !ted) return;
+  const d = Math.hypot(p.x - G.me.px, p.z - G.me.pz);
+  if (!v.vid && v.n && d < 20 && G.mode === 'volno' && !G.scena) {
+    v.vid = 1;
+    G.ui.banner('Vagon na vlečce', 'Svítí v něm tolik oken, kolik lidí v něm spí');
+  }
+  const n = okenVagonu(G.c),
+    m = +ted[1];
+  if (n === m) return;
+  // zdálky se nečeká, zblízka jde jedno okno po druhém
+  const k = d > 50 ? n : m + Math.sign(n - m);
+  if (p.on) bezSvetla(G.city, p);
+  p.txt = txtVagonu(G.c, k);
+  p.on = k > 0;
   if (p.on) svetlo(G.city, p);
   G.view?.rechunk?.(p);
+  if (!m !== !k) G.outLamps();
+  if (!SPD.sim && d < 40) audio.sfx('light_on', { vol: clamp(0.5 - d * 0.012, 0.05, 0.45), rate: 0.94 + 0.04 * k });
 }
 /** Oprava je znát hned: cvakne to, na schodech se rozsvítí a v komíně chytne tah. */
 export function stopaOpravy(G: Game, b: number, s: number, co: 'el' | 'top') {
   const slo = zVagonu(G.c, b + '/' + s);
-  if (slo) zhasniVagon(G);
   G.lit();
   if (SPD.sim) return;
   const F = G.floor;
@@ -332,8 +443,8 @@ export function stopaOpravy(G: Game, b: number, s: number, co: 'el' | 'top') {
     G.ui.banner(
       v.slib ? 'Slíbená střecha' : 'Z vagonu do bytů',
       v.n
-        ? `Nastěhovali se ${slo}. Ve vagonu ještě svítí ${v.n === 1 ? 'jedno okno' : v.n < 5 ? v.n + ' okna' : v.n + ' oken'}`
-        : 'Lidé z vlaku už nesou kufry po schodech'
+        ? `Už tam nesou kufry (${slo}). Ve vagonu ještě ${v.n === 1 ? 'spí jeden' : v.n < 5 ? `spí ${v.n}` : `jich spí ${v.n}`}`
+        : 'Lidé z vlaku už nesou kufry dovnitř'
     );
   }, 3200);
 }
@@ -529,6 +640,7 @@ let hlasT = 6,
 export function okoliTick(G: Game, dt: number) {
   navratTick(G, dt);
   svitUlice(G as any, dt);
+  oknaVagonu(G, dt);
   hloucekTick(G as any, dt);
   if (FIG.length && (G.floor || G.rd || G.mode === 'boj')) rozpustOkoli();
   // po rvačce se lidé na dvůr vrátí, až se hráč nedívá

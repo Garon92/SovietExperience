@@ -3,7 +3,7 @@ import { konec, nova, over } from './svet';
 import { S } from '../../src/core/state';
 import { KRAJ } from '../../src/data/kraje';
 import { HLASKY, ZACATKY, rodZ } from '../../src/data/zacatky';
-import { lideVeVagonu, poVlaku, prijelVlak, vagonStoji, veVagonu, zVagonu, kVagonu } from '../../src/game/vagon';
+import { lideVeVagonu, poVlaku, prijelVlak, vagonZije, veVagonu, zVagonu, kVagonu } from '../../src/game/vagon';
 import { klicOkoli, oblecDomov } from '../../src/game/okoli';
 import { mista, oken, prepocti } from '../../src/game/obyvatele';
 import { PROPS, propBox } from '../../src/world/props';
@@ -19,6 +19,9 @@ for (const kr of ZACATKY.find(z => z.id === 'vlak')!.kr)
     prijelVlak(c, { lide: true, kluk: true, slib: false });
     over(c.lidi === 6 && veVagonu(c) === 6 && mista(c) === 6, `${kde}: šest lidí má kde spát`);
     over(oken(c) === o0, `${kde}: vagon nepočítá do rozsvícených oken domu`);
+    // hráč už u nich byl a je den: svítí všechna okna
+    c.vagon!.vid = 1;
+    S.t = Math.floor(S.t / 1440) * 1440 + 720;
     const pred = klicOkoli(c);
     oblecDomov(c, G.city);
     const p = G.city.props.find(q => q.okl === 'vagon')!,
@@ -52,11 +55,11 @@ for (const kr of ZACATKY.find(z => z.id === 'vlak')!.kr)
       slo = zVagonu(c, doma);
     over(slo === Math.min(6, vejde) && veVagonu(c) === 6 - slo, `${kde}: stěhuje se jich, kolik se vejde`);
     over(c.lidi === 6 && oken(c) > o0, `${kde}: světla se přestěhovala do domu`);
-    over(klicOkoli(c) !== pred && vagonStoji(c), `${kde}: ten den tu vagon ještě stojí a už je to na něm vidět`);
+    over(klicOkoli(c) !== pred && vagonZije(c), `${kde}: ten den tu vagon ještě stojí a už je to na něm vidět`);
     const po = poVlaku(c, doma);
     over(po.lucerna && po.krida && !poVlaku(c, doma + '0').krida, `${kde}: na chodbě je po nich památka`);
     S.t += 1440;
-    over(vagonStoji(c) === !!c.vagon!.n, `${kde}: prázdný vagon druhý den zmizí`);
+    over(vagonZije(c) === !!c.vagon!.n, `${kde}: v prázdném vagonu druhý den nikdo nežije`);
   }
 
 // čtyři podoby příjezdu: kdo dojel, o tom hráč ví

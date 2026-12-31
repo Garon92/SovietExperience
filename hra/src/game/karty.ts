@@ -169,7 +169,7 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
   } else if (z.id === 'vec') {
     if (vyhra) (add(S.inv, z.moje!), add(S.inv, z.jeho!), got.push(z.jeho!));
     else if (durak < 0) (add(S.inv, z.moje!), add(p.n!.goods, z.jeho!), L.push('Každému zpátky, co vložil.'));
-    else (add(p.n!.goods, z.moje!), add(p.n!.goods, z.jeho!), L.push(`Přišel${S.zena ? 'a' : ''} jsi o ${it(z.moje!).cs.toLowerCase()}.`));
+    else (add(p.n!.goods, z.moje!), add(p.n!.goods, z.jeho!), L.push(`${S.zena ? 'Přišla' : 'Přišel'} jsi o ${it(z.moje!).cs.toLowerCase()}.`));
   } else if (z.id === 'slovo') {
     if (vyhra) {
       kapsa(SLOVO);

@@ -124,6 +124,7 @@ export const ZACATECNI: Record<string, Def> = {
       m.vec('vagon_osobni', X + 39, hl, 0, { free: true, stoji: 1, on: true });
       m.vec('vagon_osobni', X + 56.5, hl, 0, { free: true, stoji: 1, on: true });
       m.vec('vagon_nakladni', X + 72, hl, 0, { free: true, stoji: 1 });
+      m.vec('vagon_nakladni', X + 84.5, hl, 0, { free: true, stoji: 1 });
       m.vec('ohniste', X + 40, z - 3, 0, { on: true });
       m.vec('ohniste', X + 55, z - 5, 0, { on: true });
       m.vec('kufry', X + 44, z - 4);

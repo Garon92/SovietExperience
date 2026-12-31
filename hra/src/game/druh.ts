@@ -1,5 +1,5 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
-import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat, kapsa } from '../core/state';
+import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat, kapsa, radsiNe } from '../core/state';
 import type { City, Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
 import { mn } from '../core/rod';
@@ -284,7 +284,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
     if ((d.dar || 0) >= DARU) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
     const videt = new Set<string>();
     for (const s of Z.flat()
-      .filter(s => jdeDat(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i)))
+      .filter(s => jdeDat(s) && !radsiNe(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i)))
       .sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 }))) {
       const id = klicKusu(s);
       if (videt.has(id)) continue;
@@ -652,6 +652,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   const nepije = maRys(q, 'stridmy') && ['vodka', 'vino'].includes(i),
     hlad = jidlo && jakMu(G, q).k === 'hlad',
     v = nepije ? 0.5 : Math.min(9, (2 + Math.sqrt(it(i).val) * 0.9) * chut(q, i) * (hlad ? 1.5 : 1)) * [1, 0.5, 0.25][kolik];
+  if (jidlo) k.jed = dayN();
   if (S.lide[q.id]) pamatuj(k, jidlo ? 'dal' : 'dar', false);
   obdarovan(q.id);
   stat('dary');

@@ -535,7 +535,13 @@ export const NOVE: Sit[] = [
     'Minus šedesát. Dech padá na zem a cinká.',
     [
       V('Rozdělat oheň', 'fire', 100, { t: 'Plamen je taky zmrzlý. Ale hřeje.', warm: 25 }, undefined, { da: [['drevo', 2]] }),
-      V('Neztratit krok', 'run', 48, { t: 'Došel[|a] jsi dřív než mráz.', nrg: -15, xp: 15 }, { t: 'Došel dřív on.', warm: -45, uc: ['nachlaz', 3] }),
+      V(
+        'Neztratit krok',
+        'run',
+        48,
+        { t: '[Došel|Došla] jsi dřív než mráz.', nrg: -15, xp: 15 },
+        { t: 'Došel dřív on.', warm: -45, uc: ['nachlaz', 3] }
+      ),
       V('Zahrabat se', 'snow', 100, { t: 'Ve sněhu je tepleji. Skoro.', h: 5, warm: -8 })
     ],
     { kraj: ['jakut'], nap: 1, kdy: k => k.mraz }
@@ -1746,7 +1752,7 @@ export const NOVE: Sit[] = [
     [
       V('Odpustit', 'heart', 100, { t: 'Ráno ležely na stole hodinky. Něčí.', ver: 8, give: 'hodinky' }),
       V('Prohledat postel', 'search', 100, { t: 'Cukr, tři lžíce a tvoje rukavice.', ver: -10, skl: [['cukr', 2]] }),
-      V('Vyhnat', 'exit', 100, { t: 'Odešel{|a} s hlavou nahoře a s pánví.', odejde: 1, nal: -1 })
+      V('Vyhnat', 'exit', 100, { t: '{Odešel|Odešla} s hlavou nahoře a s pánví.', odejde: 1, nal: -1 })
     ],
     { kdo: 'parta', rys: ['dlouhoprsty', 'lhar', 'vypocitavy'] }
   ),

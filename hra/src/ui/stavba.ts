@@ -10,7 +10,6 @@ import {
   PORADI,
   KATEG,
   NABOJE,
-  UKLID,
   STROMY,
   praceUklidu,
   procZustane,
@@ -780,7 +779,7 @@ export class Stavby {
     const c = this.cil(px, pz);
     this.G.yv.showRect(c ? c.r : null, true);
     this.info = c
-      ? `<b>${c.cs}</b> · ${c.i == null ? 'zbourá se a materiál se vrátí celý' : 'uklidí se · ' + minuty(praceUklidu(this.Y.E.props[c.i].k)[0])}`
+      ? `<b>${c.cs}</b> · ${c.i == null ? 'zbourá se a materiál se vrátí celý' : 'uklidí se · ' + minuty(praceUklidu(this.Y.E.props[c.i])[0])}`
       : '';
     this.hint();
   }
@@ -808,7 +807,7 @@ export class Stavby {
     if (i < 0) return '';
     const p = this.Y.E.props[i],
       k = p.k;
-    return `<b>${PROPS[k].cs}</b> · ${p.sta ? procStoji(p) : p.ul ? 'klikni a rozeber · přenést jde v ulici (Z)' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
+    return `<b>${PROPS[k].cs}</b> · ${p.sta ? procStoji(p) : p.ul ? 'klikni a rozeber · přenést jde v ulici (Z)' : uklidit(p) ? `klikni a ${STROMY.has(k) ? 'pokácej' : p.okl === 'vagon' ? 'rozeber' : 'ukliď'} · ${minuty(praceUklidu(p)[0])}` : procZustane(k)}`;
   }
   /** Materiál, který se v téhle záložce hodí: napřed to, co chce nejvíc strojů. */
   private maty(): string[] {
@@ -1042,7 +1041,7 @@ export class Stavby {
       z = Math.round(pz - d / 2),
       y = this.why(s, x, z),
       poor = !this.G.can(cenaStroje(s)),
-      dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2);
+      dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2, undefined, this.r);
     this.G.yv.showDosah(dos ? dos.L : null);
     this.dos =
       s === 'pole' || s === 'vrt'

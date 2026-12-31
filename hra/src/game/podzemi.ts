@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: podzemí velkých měst. Kudy se dolů leze, co se tam dá spravit, kdo tam žije a co z toho má hráč napořád.
+import { mn } from '../core/rod';
 import { mista } from './misto';
 import * as THREE from 'three';
 import type { Hra } from './base';
@@ -7,7 +8,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { Mood } from '../render/engine';
 import type { P2 } from '../world/level';
-import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, maSvetlo, nabiti, uber } from '../core/state';
+import { S, add, clamp, cityS, dayN, has, hour, it, mk, stat, dnes, pouzij, maxHp, maSvetlo, nabiti, uber } from '../core/state';
 import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
@@ -20,7 +21,7 @@ import { domuPrijde } from './osady';
 import { clovekTady } from './people';
 import { castice } from './zivot';
 import { dejUc, rozsvit, zrusUc } from './ucinky';
-import { slunce, tma } from './nebe';
+import { POLEDNE, slunce, tma } from './nebe';
 import { SPD } from './units';
 
 export interface Pz {
@@ -280,9 +281,10 @@ export function vstupPodz(G: Hra, F: Floor) {
   }
   // zahrada v šachtě žije z denního světla
   const sr = F.body?.srdce;
-  if (d === 'karez' && sr && !SPD.sim && slunce() > 0.05) {
-    const s = sloupSvetla(sr[0], sr[1], F.y, 0xffe9b8, 0.8, 1.6);
+  if (d === 'karez' && sr && !SPD.sim) {
+    const s = sloupSvetla(sr[0], sr[1], F.y, 0xffe9b8, svetloZahrady(), 1.6);
     s.userData.r = F.room(Math.floor(sr[0]), Math.floor(sr[1]) + 2)?.id;
+    s.userData.zahrada = 1;
     q.sloupy.push(s);
     q.g.add(s);
   }
@@ -600,30 +602,49 @@ export function projdi(G: Hra, i: number) {
   });
 }
 const U_MISTA: Record<string, string> = { trh: 'U tržiště', nadrazi: 'U nádraží', auta: 'U autoplacu', nastenka: 'U nástěnky' };
+/** Do kolika kroků se dá říct, že je poklop „u“ domu. */
+const BLIZKO = 40;
 let POPIS: { k: string; L: string[] } = { k: '', L: [] };
 /** Kam který poklop vede, řečeno podle toho, co je nahoře nejblíž. Dva poklopy se nikdy nejmenují stejně. */
 export function kamPoklop(G: Hra, i: number): string {
   const pz = pzTady(),
     E = G.city;
   if (!pz) return '';
-  const k = [S.city, S.seed, G.c.base.b, maDomov(G.c), pz.p.join()].join('|');
+  // led na řece zkrátí cestu, a s ní se může změnit i nejbližší dům
+  const k = [S.city, S.seed, G.c.base.b, maDomov(G.c), !!E.led, pz.p.join()].join('|');
   if (POPIS.k !== k) {
     const znama = mista(G).filter(m => U_MISTA[m.id]),
-      kam = (m: [number, number], q: [number, number]) => Math.hypot(q[0] - m[0], q[1] - m[1]),
+      // pěšky, ne vzdušnou čarou: dům za řekou není u poklopu, i když je na něj vidět
+      K = pz.p.map(m => E.lvl.kroky(Math.round(m[0]), Math.round(m[1]) + 1)),
+      kam = (j: number, q: [number, number], o = 0) => {
+        let n = 999;
+        for (let x = -o; x <= o; x++)
+          for (let z = -o; z <= o; z++) {
+            const X = Math.floor(q[0]) + x,
+              Z = Math.floor(q[1]) + z,
+              v = E.lvl.in(X, Z) ? K[j][E.lvl.i(X, Z)] : -1;
+            if (v >= 0) n = Math.min(n, v);
+          }
+        return n;
+      },
       // tržiště nebo nádraží zná každý; má ho v názvu jen poklop, který je k němu nejblíž
-      misto = pz.p.map(m => {
-        const u = znama.map(q => ({ q, d: kam(m, q.p) })).sort((x, y) => x.d - y.d)[0],
-          dum = Math.min(...E.entries.map(e => kam(m, e.out)));
-        return u && (u.d < 24 || u.d < dum) && pz.p.every(n => kam(n, u.q.p) >= u.d) ? U_MISTA[u.q.id] : '';
+      misto = pz.p.map((_, j) => {
+        const u = znama.map(q => ({ q, d: kam(j, q.p, 2) })).sort((x, y) => x.d - y.d)[0],
+          dum = Math.min(...E.entries.map(e => kam(j, e.out)));
+        return u && u.d < BLIZKO && (u.d < 24 || u.d < dum) && pz.p.every((_, n) => kam(n, u.q.p, 2) >= u.d + +(n < j)) ? U_MISTA[u.q.id] : '';
       }),
-      // jinak nejbližší dům, pro každý poklop jiný vchod
-      V: ((typeof E.entries)[number] | undefined)[] = [];
-    pz.p.forEach((m, j) => {
-      V[j] = misto[j] ? undefined : [...E.entries].filter(e => !V.includes(e)).sort((x, y) => kam(m, x.out) - kam(m, y.out))[0];
-    });
+      // jinak nejbližší dům, pro každý poklop jiný vchod; kdo to má k němu nejblíž, ten si ho vezme první
+      V: ((typeof E.entries)[number] | undefined)[] = pz.p.map(() => undefined);
+    for (const [, j, e] of pz.p.flatMap((_, j) => (misto[j] ? [] : E.entries.map(e => [kam(j, e.out), j, e] as const))).sort((x, y) => x[0] - y[0]))
+      if (!V[j] && !V.includes(e)) V[j] = e;
     const dum = (e: (typeof E.entries)[number]) => (maDomov(G.c) && e.b === G.c.base.b ? 'U tvého domu' : `U domu ${E.blds[e.b].no}`),
       L = V.map((e, j) =>
-        e ? dum(e) + (V.some((f, i) => i !== j && f && dum(f) === dum(e)) ? `, vchod ${e.sec + 1}` : '') : misto[j] || `Poklop ${j + 1}`
+        e
+          ? dum(e) +
+            (V.some((f, i) => i !== j && f && dum(f) === dum(e)) ? `, vchod ${e.sec + 1}` : '') +
+            // nic bližšího tam není: ať je předem jasné, že to bude kus cesty
+            (kam(j, e.out) >= BLIZKO && kam(j, e.out) < 999 ? `, ${mn(kam(j, e.out), 'krok', 'kroky', 'kroků')} odtud` : '')
+          : misto[j] || `Poklop ${j + 1}`
       );
     POPIS = { k, L };
   }
@@ -638,6 +659,11 @@ const ZVUKY: Record<string, [Parameters<typeof audio.sfx>[0], number][]> = {
   led: [['led_praska', 0.4], ['dal_led', 0.35], ['vitr', 0.2]], // prettier-ignore
   ticho: [['dal_kroky', 0.24], ['skrip', 0.16], ['klepani_zem', 0.22], ['dal_rana', 0.1]] // prettier-ignore
 };
+/** Zahrada v šachtě: přes den dolů padá jen měkké světlo, zlatý paprsek na ni svítí hodinu kolem poledne. V noci nic. */
+export function svetloZahrady(h = hour()): number {
+  const e = slunce(h);
+  return e < 0 ? 0 : 0.14 * clamp(e / 6, 0, 1) + 0.8 * clamp((0.62 - Math.abs(h - POLEDNE)) / 0.12, 0, 1);
+}
 export function tikPodz(G: Hra, dt: number) {
   const q = D;
   if (!q) return;
@@ -662,7 +688,11 @@ export function tikPodz(G: Hra, dt: number) {
     if (q.cerpa <= 0) return odcerpano(q);
   }
   if (SPD.sim) return;
-  for (const m of q.sloupy) m.visible = G.visRooms.has(m.userData.r);
+  for (const m of q.sloupy) {
+    const k = m.userData.zahrada ? svetloZahrady() : 1;
+    m.visible = k > 0.01 && G.visRooms.has(m.userData.r);
+    if (m.userData.zahrada) (m.material as THREE.ShaderMaterial).uniforms.s.value = k;
+  }
   if (!volno) return;
   if ((q.zv -= dt) < 0) {
     q.zv = R.f(3.5, 9);

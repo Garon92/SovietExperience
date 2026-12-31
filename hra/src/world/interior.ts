@@ -1559,6 +1559,7 @@ export class Floor {
             P(R, 'radiator', { walls: 'NW' });
             maybe(0.4, () => P(R, 'krabice'));
           } else maybe(0.25, () => P(R, r.pick(['kvetina', 'krabice', 'kufr'] as PropKind[])));
+          if (jeDum(this.b)) break;
           if (this.o.poVlaku?.krida) P(R, 'krida_zed', { walls: 'NW', r: rng(904) }) || P(R, 'krida_mala', { walls: 'NW', r: rng(906) });
           if (this.o.poVlaku?.lucerna) P(R, 'lucerna_hak', { walls: 'NW', on: true, r: rng(905) });
           break;
@@ -1645,6 +1646,19 @@ export class Floor {
         }
       }
       maybe(ruin * 0.55, () => P(R, 'sut'));
+    }
+    // kdo se z vlaku nastěhoval do domku nebo jurty, má památku hned za dveřmi: schody tam nejsou
+    const po = this.f === 0 && this.o.poVlaku;
+    if (po && (po.krida || po.lucerna) && (jeDum(this.b) || !this.rooms.some(q => q.type === 'schody'))) {
+      const V = (this.exit || []).map(t => this.room(...t)),
+        L = [...V, ...['sin', 'jurta', 'predsin', 'chodba', 'svetnice'].map(t => this.rooms.find(q => q.type === t))].filter((q): q is Room => !!q);
+      if (po.krida)
+        L.some(R =>
+          R.type === 'jurta'
+            ? P(R, 'krida_deska', { walls: 'NW', r: rng(904) })
+            : P(R, 'krida_zed', { walls: 'NW', r: rng(904) }) || P(R, 'krida_mala', { walls: 'NW', r: rng(906) })
+        );
+      if (po.lucerna) L.some(R => P(R, 'lucerna_hak', { walls: 'NW', on: true, r: rng(905) }));
     }
     this.r = r0;
   }

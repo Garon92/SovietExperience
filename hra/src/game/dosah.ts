@@ -1,6 +1,6 @@
 // Kam stavba dosáhne a na co. Stejná čísla pro kruh na zemi při stavění i pro kartu hotového stroje.
 import type { Mach } from '../core/state';
-import type { Yard } from './yard';
+import { slysiPisne, vozimeK, type Yard } from './yard';
 import { DOSAH, DRAT, DELO, HLAVEN, KOMBAJN, KULOMET, OPRAVNA, REFLEKTOR, ROZHLAS, STAVBY, VEZ, VOZY, type Stavba } from '../data/vyroba';
 import { mn } from '../core/rod';
 const kwK = (k: string) => STAVBY[k as Stavba]?.kw || 0,
@@ -27,9 +27,9 @@ export interface Dosah {
   L: Obrys[];
   /** na co dosáhne, krátce pro lištu */ t: string;
 }
-type Y = Pick<Yard, 'y' | 'mid' | 'size' | 'rt' | 'def'>;
+type Y = Pick<Yard, 'y' | 'mid' | 'size' | 'rt' | 'def' | 'dojede'>;
 /** Co by stavba druhu `k` se středem [x, z] měla v dosahu. `ja` = už stojí. */
-export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach): Dosah {
+export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach, /** natočení, když ještě nestojí */ ot = 0): Dosah {
   const r = dosahStavby(k, !!ja?.pr?.hl),
     L: Obrys[] = [],
     kolem = Y.y.m.filter(q => q !== ja),
@@ -84,21 +84,24 @@ export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach): Dosah 
     return { L, t };
   }
   if (r) {
-    const vyrabi = (q: Mach) => !!Y.def(q.k)?.recs,
+    const [w0, h0] = Y.size(k as Stavba, ot),
+      // vozík nejezdí skrz zdi: dosáhne jen tam, kam se od vozovny dá dojet
+      cesta = k === 'vozovna' && new Set(Y.dojede(ja || ({ k, x: Math.round(x - w0 / 2), z: Math.round(z - h0 / 2), r: ot } as Mach)).map(q => q.m)),
       M = kolem.filter(q =>
         k === 'opravna'
           ? d(q) < r
           : k === 'rozhlas'
-            ? vyrabi(q) && d(q) <= r + pul(q)
-            : k === 'vozovna'
-              ? (vyrabi(q) || ['kulomet', 'ustav', 'kombajn'].includes(q.k)) && d(q) <= r
+            ? slysiPisne(q.k) && d(q) <= r + pul(q)
+            : cesta
+              ? cesta.has(q)
               : k === 'kombajn'
                 ? q.k === 'pole' && d(q) <= r
                 : k === 'reflektor'
                   ? q.k === 'kulomet' && d(q) <= r + 1e-6
                   : false
       ),
-      n = M.length;
+      n = M.length,
+      zavreno = cesta ? kolem.filter(q => vozimeK(q.k) && d(q) <= r && !cesta.has(q)).length : 0;
     M.forEach(ram);
     if (!ja) sousedi(q => q.k === k, r * 2.2);
     t =
@@ -110,7 +113,9 @@ export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach): Dosah 
             ? `dostřelí ${mn(Math.round(r), 'políčko', 'políčka', 'políček')} daleko`
             : n
               ? `${k === 'opravna' ? 'opraví' : k === 'rozhlas' ? 'zrychlí' : 'obslouží'} ${mn(n, 'stroj', 'stroje', 'strojů')}`
-              : 'žádný stroj v dosahu'; // prettier-ignore
+              : zavreno ? '' : 'žádný stroj v dosahu'; // prettier-ignore
+    if (zavreno)
+      t += `${t ? ' · ' : ''}<span class="no">k ${mn(zavreno, 'stroji', 'strojům', 'strojům')} se vozík nedostane, něco stojí v cestě</span>`;
   }
   // stroj na proud: drát k uzlu, ze kterého ho dostane, nebo varování
   if (!ja && kwK(k) > 0) {

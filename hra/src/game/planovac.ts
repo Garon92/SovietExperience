@@ -7,7 +7,6 @@ import { S } from '../core/state';
 import { ITEMS } from '../data/items';
 import { mazlicek, rid, umiStavet } from './yard';
 import { vazne, zatimNe } from './odjinud';
-import { silaN } from './vyzkum';
 export interface Radek {
   i: string;
   /** kusů za minutu */ n: number;
@@ -28,19 +27,16 @@ export interface Plan {
   kour: number;
   /** kolik proudu chce lázeň, aby se vůbec rozjela. Průměr na to nestačí */ lazen?: number;
 }
-/** Kolikrát rychleji než úplně první jede nový stroj. */
-const novy = () => 1 + silaN('n_tempo');
-/** Kolik dávek udělá stroj proti novému: i s mazlíčkem, kterému se věnuje celý dvůr. */
-const davky = (Y: Yard, m: Mach) => Y.tempo(m) * mazlicek(m);
 /** Kolik strojů to chce, když jich nový dá za minutu `n`. Napřed se naplno využije, co stojí; na zbytek přijdou stroje jako ty ostatní,
  * jen bez mazlíčka, ten je na dvoře jediný. */
 const kolikS = (Y: Yard, k: Stavba, r: Rec, n: number, lide: number) => {
   const M = stroje(Y, k, r),
     da = n / lide,
-    ma = M.reduce((a, m) => a + davky(Y, m) * (1 + Y.navic(m)), 0);
-  if (!M.length) return da / novy();
+    dal = (m: Mach) => (Y.davky(m) * Y.zVarky(m)) / r.n,
+    ma = M.reduce((a, m) => a + dal(m), 0);
+  if (!M.length) return da / ((Y.tempoNove(k, r.h) * Y.zNove(k, r)) / r.n);
   if (da <= ma) return (M.length * da) / ma;
-  return M.length + (da - ma) / (M.reduce((a, m) => a + Y.tempo(m) * (1 + Y.navic(m)), 0) / M.length);
+  return M.length + (da - ma) / (M.reduce((a, m) => a + dal(m) / mazlicek(m), 0) / M.length);
 };
 const stroje = (Y: Yard, k: Stavba, r: Rec) =>
   Y.y.m.filter(m => {
@@ -99,7 +95,7 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
     const M = stroje(Y, d.k, d.r),
       s = kolikS(Y, d.k, d.r, q.n / ((60 / d.r.t) * d.r.n), lide),
       D = STAVBY[d.k]!,
-      kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : D.kw || 0,
+      kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : Y.kwOf({ k: d.k } as Mach),
       // moduly i Naplno mění kouř stejně, jako když stroj doopravdy jede
       kour1 = M.length ? M.reduce((a, m) => a + Y.dym(m), 0) / M.length : (D.kour || 0) * (S.vyz.includes('filtry') ? 0.5 : 1);
     return {
@@ -124,15 +120,15 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
   L.sort((a, b) => a.h - b.h || b.n - a.n);
   // lázeň se rozjede, jen když na ni najednou zbude dost: jede-li desetinu času, průměr vypadá desetkrát menší
   const lazen = L.filter(q => q.k === 'elektrolyza').map(q =>
-    Math.ceil(LAZEN.sat * (q.mam ? Math.max(...stroje(Y, q.k!, q.r!).map(m => Y.kwOf(m))) : STAVBY.elektrolyza!.kw || 0))
+    Math.ceil(LAZEN.sat * (q.mam ? Math.max(...stroje(Y, q.k!, q.r!).map(m => Y.kwOf(m))) : Y.kwOf({ k: 'elektrolyza' } as Mach)))
   )[0];
   return { L, vedl, lazen, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
 }
-/** O kolik víc kusů je z jedné dávky. Rychlejší stroj jich udělá víc, tak má i větší slovo. */
+/** O kolik víc kusů je z jedné dávky, než říká recept: kombajn, podzim, hnojivo a moduly. Rychlejší stroj jich udělá víc, tak má i větší slovo. */
 const navicPrumer = (Y: Yard, k: Stavba, r: Rec) => {
   const M = stroje(Y, k, r),
-    d = M.reduce((a, m) => a + davky(Y, m), 0);
-  return d > 0 ? M.reduce((a, m) => a + davky(Y, m) * Y.navic(m), 0) / d : 0;
+    d = M.reduce((a, m) => a + Y.davky(m), 0);
+  return (d > 0 ? M.reduce((a, m) => a + Y.davky(m) * Y.zVarky(m), 0) / d : Y.zNove(k, r)) / r.n - 1;
 };
 // ——— co brzdí ———
 export interface Brzda {

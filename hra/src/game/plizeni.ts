@@ -99,6 +99,10 @@ export function slysiRanu(G: Game, x: number, z: number, r: number): number {
   }
   return n;
 }
+/** Budík na zemi: slyší ho celé patro, i přes dveře. Kdo má proč zůstat, aspoň se otočí. */
+export function zvoni(G: Game, x: number, z: number) {
+  for (const u of G.units) if (nevi(G, u) && !u.lure && !umim.uspany(u)) zpozorni(G, u, x, z, true);
+}
 /** Hodí kamínek: kdo ho slyší, jde se tam podívat. */
 let hozeno = 0;
 export function hodKamen(G: Game, x: number, z: number): P2 | null {

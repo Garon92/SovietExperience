@@ -499,7 +499,7 @@ export const TAJ: Taj[] = [
     id: 'dezerter',
     cs: 'Utekl{|a} z armády',
     ic: 'armada',
-    rec: 'Byl{|a} jsem na stanovišti. Odešel{|a} jsem.',
+    rec: 'Byl{|a} jsem na stanovišti. {Odešel|Odešla} jsem.',
     o: [
       ['udat', 'Udat vojákům', 'badge'],
       ['mlcet', 'Mlčet', 'quiet']

@@ -21,7 +21,8 @@ export const DEF_PAMET = slovnik({
   mapa_svaz: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Světelná mapa' },
   lucerna_hak: { w: 1, d: 1, h: 2, solid: false, cs: 'Lucerna' },
   krida_zed: { w: 2, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' },
-  krida_mala: { w: 1, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' }
+  krida_mala: { w: 1, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' },
+  krida_deska: { w: 1, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' }
 });
 /** Kruh z bodů. */
 const kruh = (r: number, n: number, z = 0, a = 0): V3[] =>
@@ -831,6 +832,21 @@ export const PAMETNI: Record<string, Kresli> = {
   },
   krida_zed: g => dumKridou(g, 1),
   /** tatáž kresba tam, kde je zdi málo */ krida_mala: g => dumKridou(g, 0.56),
+  /** a na desce z bedny: na vzorovanou stěnu jurty se křídou nekreslí */ krida_deska(g) {
+    for (let i = 0; i < 4; i++) {
+      g.push().t(0, 0.76 + i * 0.235, -0.475);
+      g.box(0.98, 0.225, 0.03, ['#4a3b2b', '#433526', '#51412f', '#463829'][i], { bev: 0.01 } as any);
+      g.pop();
+    }
+    for (const x of [-0.36, 0.36]) {
+      g.push().t(x, 0.74, -0.458);
+      g.box(0.06, 0.96, 0.015, '#5d4b36');
+      g.pop();
+    }
+    g.push().t(0, 0, 0.045);
+    dumKridou(g, 0.5);
+    g.pop();
+  },
   mapa_svaz: (g, _r, o) => svetelnaMapa(g, o.txt || 'stred'),
   trofej(g, r, o) {
     const k = o.txt || 'sever',
@@ -1131,5 +1147,5 @@ export const PAMETNI: Record<string, Kresli> = {
     g.pop();
   }
 };
-export const NA_ZDI_PAMET = ['trofej', 'zbran_zed', 'mapa_svaz', 'lucerna_hak', 'krida_zed', 'krida_mala'];
+export const NA_ZDI_PAMET = ['trofej', 'zbran_zed', 'mapa_svaz', 'lucerna_hak', 'krida_zed', 'krida_mala', 'krida_deska'];
 export const SVETLA_PAMET = { lucerna_hak: { color: 0xffb45c, int: 5, dist: 6, y: 1.5, flicker: 0.3 } };

@@ -154,7 +154,7 @@ const L: Item[] = [
   I('baterie', 'Plochá baterie', 'nastroj', 0.15, 7, 0, { hint: 'do baterky' }),
   I('radio', 'Rádio', 'cennost', 0.6, 26, 2),
   I('dozimetr', 'Dozimetr', 'nastroj', 1, 36, 2, { hint: 'v batohu ukáže záření na mapě' }),
-  I('budik', 'Budík', 'nastroj', 0.4, 9, 0, { hint: 'odláká nájemníky' }),
+  I('budik', 'Budík', 'nastroj', 0.4, 9, 0, { hint: 'odláká celé patro' }),
   I('hodinky', 'Hodinky', 'cennost', 0.05, 30, 2),
   I('magnetofon', 'Magneťák', 'nastroj', 1.6, 40, 3, { hint: 'uklidní dům' }),
   I('fotak', 'Foťák', 'cennost', 0.6, 34, 2),

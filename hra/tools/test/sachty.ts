@@ -28,13 +28,20 @@ function zmer(id: string, seed: number) {
   over(new Set(J).size === 3 && J.every((t: string) => /^U [a-zá-ž]/.test(t)), `${id}: poklopy se jmenují ${J.join(', ')}`);
   J.forEach((t: string, i: number) => {
     const n = /U domu ([^,]+)/.exec(t)?.[1],
-      dal = (q: any) => Math.hypot(q.out[0] - pz.p[i][0], q.out[1] - pz.p[i][1]),
+      // pěšky, ne vzdušnou čarou: dům za řekou není u poklopu
+      K = G.city.lvl.kroky(Math.round(pz.p[i][0]), Math.round(pz.p[i][1]) + 1),
+      dal = (q: any) => {
+        const n = K[G.city.lvl.i(...(q.out as [number, number]))];
+        return n < 0 ? 999 : n;
+      },
       cislo = (q: any) => String(G.city.blds[q.b].no),
-      jine = J.filter((_: string, k: number) => k !== i).map((x: string) => /U domu ([^,]+)/.exec(x)?.[1]),
+      jine = J.filter((_: string, k: number) => k !== i).map((x: string) =>
+        x.startsWith('U tvého domu') ? String(G.city.blds[G.c.base.b].no) : /U domu ([^,]+)/.exec(x)?.[1]
+      ),
       nej = Math.min(...G.city.entries.filter((q: any) => !jine.includes(cislo(q))).map(dal)),
       muj = Math.min(...G.city.entries.filter((q: any) => cislo(q) === n).map(dal));
     // dům v popisku je ten nejbližší, který si nevzal jiný poklop
-    if (n) over(muj <= nej, `${id}: ${t} je ${Math.round(muj)} polí od poklopu ${i}, nejbližší dům ${Math.round(nej)}`);
+    if (n) over(muj <= nej, `${id}: ${t} je ${Math.round(muj)} kroků od poklopu ${i}, nejbližší dům ${Math.round(nej)}`);
   });
   G.floor = f0;
   const P = pz.p.filter(Boolean);

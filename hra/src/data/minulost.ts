@@ -228,13 +228,13 @@ export const NALADY: Record<string, Nalada> = {
     cs: ['dnes smutný', 'dnes smutná'],
     ic: 'heart2',
     t: 'Moc toho nepoví. Společnost ale ocení víc než jindy.',
-    rec: ['Dneska by byla výplata. A zmrzlina.', 'Dneska má brácha narozeniny. Ať je kde chce.', 'Našel{|a} jsem starou fotku. Dneska mě nech.']
+    rec: ['Dneska by byla výplata. A zmrzlina.', 'Dneska má brácha narozeniny. Ať je kde chce.', '{Našel|Našla} jsem starou fotku. Dneska mě nech.']
   },
   radost: {
     cs: ['dnes veselý', 'dnes veselá'],
     ic: 'sun',
     t: 'Dnes půjde všechno líp: řeč, prosba i nábor.',
-    rec: ['Ráno zpíval kos! Opravdový kos!', 'Našel{|a} jsem čokoládu. Celou! Už není.', 'Spal{|a} jsem osm hodin. Osm!']
+    rec: ['Ráno zpíval kos! Opravdový kos!', '{Našel|Našla} jsem čokoládu. Celou! Už není.', 'Spal{|a} jsem osm hodin. Osm!']
   },
   strach: {
     cs: ['dnes vystrašený', 'dnes vystrašená'],
