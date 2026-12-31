@@ -1,6 +1,5 @@
 // Okénko stroje: výrobek, takt, moduly, třídění na výhybce, vozíky a ústav. Všechno na jedno klepnutí.
 import { cenaStroje } from '../game/vliv';
-import { naHlidce } from '../game/obyvatele';
 import type { Ui } from './ui';
 import type { Mach } from '../core/state';
 import type { Stavba } from '../data/vyroba';
@@ -34,7 +33,6 @@ import { jedeTed } from '../game/planovac';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
 import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, vKrabici } from '../game/yard';
-import { hlidkuji } from '../game/domov';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -51,12 +49,11 @@ import { audio } from '../audio/audio';
 const zPrehrady = (Y: Ui['G']['yard'] | undefined, m: Mach, i: string) => i === 'voda' && m.k === 'pole' && !!Y?.env.zavlaha;
 export const SIPKY = ['↗', '↘', '↙', '↖'];
 const cz = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', ',');
-/** Kdo stojí na věži: hlídači obsazují věže popořadě. */
+/** Kdo na téhle věži při nájezdu stojí: tentýž člověk, kterého ukazuje karta v Partě. */
 function hlidac(ui: Ui, m: Mach) {
-  const V = ui.G.yard.y.m.filter(q => q.k === 'vez' && q.hp > 0),
-    H = hlidkuji(ui.G.c),
-    q = H[V.indexOf(m)];
-  return q ? 'Hlídá ' + q.name.split(' ')[0] : naHlidce(ui.G.c) > V.indexOf(m) - H.length ? 'Hlídají lidé z domu' : 'Nikdo nehlídá';
+  const i = ui.G.veze().indexOf(m),
+    h = ui.G.hlidkaTed().find(h => h.kde === 'vez' && h.i === i);
+  return h ? 'Hlídá ' + h.q.name.split(' ')[0] : 'Nikdo nehlídá';
 }
 const JEDE: Record<string, string> = {
   kulomet: 'Hlídá',
@@ -140,6 +137,12 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
   const Y = ui.G.yard;
   if (m.hp <= 0) return ['Rozbité', 'no'];
   if (m.po) return [POR[m.po].cs + (tov.samaSeSpravi(m) ? ', zítra pojede' : ''), 'no'];
+  // plot, zeď ani věž nic nespotřebují: buď stojí, nebo leží
+  if (m.k === 'plot' || m.k === 'zed') return ['Stojí', 'ok'];
+  if (m.k === 'vez') {
+    const h = hlidac(ui, m);
+    return [h, h === 'Nikdo nehlídá' ? 'no' : 'ok'];
+  }
   if (r.st === 'vypnuto') return [(m.k === 'akumulator' ? 'Drží zásobu. Čeká: ' : 'Čeká: ') + (m.kdy ? slovyR(m.kdy) : ''), 'ok'];
   if (r.vyh && m.k !== 'sklad') return [`Na pásu je moc: ${it(r.vyh[0]).cs.toLowerCase()} se vyhazuje, sklad je plný`, 'no'];
   if (r.st === 'zima')
@@ -193,10 +196,6 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
       'no'
     ];
   if (r.st === 'vyber') return [m.k === 'ustav' ? 'Vyber, co zkoumat' : 'Vyber, co vydávat', 'no'];
-  if (m.k === 'vez') {
-    const h = hlidac(ui, m);
-    return [h, h === 'Nikdo nehlídá' ? 'no' : 'ok'];
-  }
   return [
     m.k === 'reflektor' && !Y.night
       ? 'Svítí v noci'

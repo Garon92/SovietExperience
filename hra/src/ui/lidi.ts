@@ -19,7 +19,7 @@ import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
-import { MISTA, STANOVISTE } from '../game/hlidky';
+import { MISTA, stanovisteV } from '../game/hlidky';
 import type { Hra } from '../game/base';
 import { PROBL } from '../data/problemy';
 import { proud } from '../game/stanice';
@@ -114,11 +114,13 @@ export const vynos = (G: any, q: Crew, j: string): string => {
 function stanoviste(G: Hra, q: Crew): string {
   const h = G.hlidkaTed().find(x => x.q === q);
   if (!h) return '';
-  const jde = { vez: G.yard.y.m.some(m => m.k === 'vez' && m.hp > 0), brana: true, okno: G.oknaHlidky().length > 0 },
+  const V = G.veze(),
+    jde = { vez: V.length > 0, brana: true, okno: G.oknaHlidky().length > 0 },
     ne = { vez: 'Na dvoře žádná strážní věž nestojí.', brana: '', okno: 'V tomhle vchodě nemáš byt s oknem na dvůr.' };
   return `<span class="stj">${(['vez', 'brana', 'okno'] as const)
     .map(k => {
-      const s = STANOVISTE[k];
+      // věž, na kterou by šel: ta jeho, jinak první volná
+      const s = stanovisteV(k, V[Math.min(V.length - 1, h.kde === 'vez' ? h.i : G.hlidkaTed().filter(x => x.kde === 'vez').length)]);
       return `<button class="bt sm ${h.kde === k ? 'g' : ''}" data-stoj="${k}" ${jde[k] ? '' : 'disabled'} ${T(
         MISTA[k][0],
         jde[k] ? MISTA[k][2] : ne[k],
@@ -214,7 +216,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         zv = (S.zver || [])
           .map(
             z =>
-              `<div class="zv" ${T(z === 'pes' ? 'Pes' : 'Kočka', z === 'pes' ? 'Štěká, než někdo přijde. Sní trochu masa.' : 'Chytá krysy a zlepšuje náladu.')}>${ic(z === 'pes' ? 'dog' : 'cat')}${z === 'pes' ? 'Pes hlídá dveře' : 'Kočka se drží u kamen'}</div>`
+              `<div class="zv" ${T(z === 'pes' ? 'Pes' : 'Kočka', z === 'pes' ? 'Štěká, než někdo přijde. Za dva dny sní asi kus masa nebo ryby, a když není, zbytky od stolu.' : 'Chytá krysy a zlepšuje náladu.')}>${ic(z === 'pes' ? 'dog' : 'cat')}${z === 'pes' ? 'Pes hlídá dveře' : 'Kočka se drží u kamen'}</div>`
           )
           .join('');
       if (!q) {
@@ -263,7 +265,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       )
         .map(r =>
           q.zn?.includes(r)
-            ? `<span class="chp" ${T(rysJm(r, q.f), RYS[r].t)}>${ic(RYS[r].ic)}${rysJm(r, q.f)}</span>`
+            ? `<span class="chp" ${T(rysJm(r, q.f), veta(RYS[r].t, q.f))}>${ic(RYS[r].ic)}${rysJm(r, q.f)}</span>`
             : `<span class="chp no" ${T('Neznámá povaha', 'Časem vyjde najevo.')}>${ic('dice')}?</span>`
         )
         .join(

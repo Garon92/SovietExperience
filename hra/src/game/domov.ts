@@ -211,6 +211,11 @@ const zHledani = () => {
   for (const x of HLEDA) if ((k -= x[1]) <= 0) return x[0];
   return 'drevo';
 };
+/** Kolik porcí denně padne na psa. */
+const PES_PORCE = 0.4;
+/** Co pes sní nejradši, a co mu nikdo nedá, i kdyby nic jiného nebylo. */
+const MASO_PSA = new Set(['maso', 'salo', 'ryba', 'tusonka', 'sproty']),
+  PAMLSKY = new Set(['cokolada', 'sguscenka', 'cukr', 'med', 'kaviar', 'hrozny', 'cibule', 'kompot', 'jablka', 'seminka', 'okurky']);
 /** Pes jí jednou denně: s hráčem, když má ve městě byt, jinak u lidí doma. Tady je napsané, že už dnes jedl jinde. */
 let pesJinde = false;
 /** Kolik porcí za den tihle lidi snědí spolu: střídmý půlku, kuchař jim třetinu ušetří. Doma i na výpravě stejně. */
@@ -219,7 +224,7 @@ export const porceLidi = (L: Crew[]): number =>
 /** Kolik porcí ráno padne: kuchař ušetří třetinu, střídmý jí za půl a pes si vezme svoje. Z jídelního vozu (`syti`) vydrží každá porce déle. */
 const porceRano = (naj: Crew[], vari: number, doma: boolean, syti = 1): number =>
   Math.round(
-    ((porceLidi(naj) * (vari ? Math.max(0.5, 1 - vari * 0.22) : 1)) / syti + (doma && !pesJinde && S.zver?.includes('pes') ? 0.4 : 0)) * 1e6
+    ((porceLidi(naj) * (vari ? Math.max(0.5, 1 - vari * 0.22) : 1)) / syti + (doma && !pesJinde && S.zver?.includes('pes') ? PES_PORCE : 0)) * 1e6
   ) / 1e6;
 /** Kolik porcí ráno padne doma, i se psem a s tím, co ušetří kuchař. */
 export function snidaniDen(c: City): number {
@@ -388,12 +393,21 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   const spolu = bezTebe && stehuje ? S.parta : [],
     naj = bezTebe ? [...lidi.filter(q => !q.vyp), ...spolu] : doma ? jedlici(c) : [...S.parta],
     sneh: string[] = [];
-  let porci = porceRano(naj, vari, doma, vlak ? sytiV() : 1);
-  porci = Math.floor(porci) + (R.ch(porci % 1) ? 1 : 0);
+  // psova porce se losuje zvlášť: ta jediná smí být jen z masa a zbytků
+  let pes = doma && !pesJinde && !!S.zver?.includes('pes') && R.ch(PES_PORCE),
+    porci = porceRano(naj, vari, false, vlak ? sytiV() : 1);
+  porci = Math.floor(porci) + (R.ch(porci % 1) ? 1 : 0) + +pes;
   let hlad = 0,
     tepla = 0;
   while (porci-- > 0) {
-    const [L, f] = zas.flatMap(L => proLidi(L).map(s => [L, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val)[0] || [];
+    // jedna z porcí je psova: tomu patří maso a zbytky, ne čokoláda
+    const psovi = pes && !(pes = false),
+      [L, f] =
+        zas
+          .flatMap(L => proLidi(L).map(s => [L, s] as const))
+          .filter(q => !psovi || !PAMLSKY.has(q[1].i))
+          .sort((a, b) => (psovi ? +!MASO_PSA.has(a[1].i) - +!MASO_PSA.has(b[1].i) : 0) || it(a[1]).val - it(b[1]).val)[0] || [];
+    if (psovi && !f) continue;
     if (!L || !f || !take(L, f)) hlad++;
     else {
       if (f.i === 'esus') tepla++;

@@ -46,7 +46,7 @@ import { oddech } from './oddech';
 import { hlidkuji, platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
-import { Hlidka, STANOVISTE, oknaDomu, rozestav, zOkna } from './hlidky';
+import { Hlidka, STANOVISTE, oknaDomu, rozestav, stanovisteV, zOkna } from './hlidky';
 import { key as oknoKlic } from '../world/cityview';
 import type { Win } from '../world/panelak';
 import { ZABRANY, rozeberStroj, spravStroje, vystrel } from './yard';
@@ -571,7 +571,7 @@ export class Dvur extends Game {
   private guard() {
     const g = this.gate();
     if (!g) return;
-    const V = this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0),
+    const V = this.veze(),
       O = this.oknaHlidky();
     for (const { q, kde, i } of rozestav(this.c, V.length, O.length)) {
       if (kde === 'zaloha') continue;
@@ -647,7 +647,11 @@ export class Dvur extends Game {
   }
   /** Kdo by kde stál, kdyby přišli teď. */
   hlidkaTed(): Hlidka[] {
-    return rozestav(this.c, this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0).length, this.oknaHlidky().length);
+    return rozestav(this.c, this.veze().length, this.oknaHlidky().length);
+  }
+  /** Věže, které stojí, od té s nejdelším dostřelem: na tu jde nejlepší střelec. */
+  veze(): Mach[] {
+    return this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0).sort((a, b) => zbranV(b).dost - zbranV(a).dost);
   }
   /** Okna domova, do kterých se při nájezdu postaví hlídka. */
   oknaHlidky(): Win[] {
@@ -1383,8 +1387,8 @@ export class Dvur extends Game {
         continue;
       }
       // Palba posílí věž jen s tím, kdo z ní střílí; hlídka na zemi střílí po svém
-      const M = STANOVISTE[kdeStoji(g)];
-      g.t = R.f(...M.cad) / (g.vez ? 1 + silaN('n_palba') : 1);
+      const M = stanovisteV(kdeStoji(g), g.vez);
+      g.t = R.f(...M.cad);
       const hit = R() < M.tref + g.k * 0.05;
       this.vypali(g, b);
       if (this.boom <= 0) {
@@ -1397,7 +1401,7 @@ export class Dvur extends Game {
   /** Koho má hlídač na mušce: nejbližšího, na kterého odtud vidí a dostřelí. */
   private naMusce(g: Unit, F: Unit[]): Unit | null {
     let b: Unit | null = null,
-      bd = STANOVISTE[kdeStoji(g)].dost * (g.vez ? zbranV(g.vez).dost : 1);
+      bd = stanovisteV(kdeStoji(g), g.vez).dost;
     const dum = (x: number, z: number) =>
       this.city.blds.find(q => x >= q.x && z >= q.z && x < q.x + (q.dir ? q.D : q.L) && z < q.z + (q.dir ? q.L : q.D));
     for (const u of F) {

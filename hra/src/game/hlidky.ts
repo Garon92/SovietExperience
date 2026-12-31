@@ -1,7 +1,8 @@
 // Kdo při nájezdu kde stojí: na věži, u brány, nebo v okně domu. Ptá se sem živý nájezd, výpočet obrany i karta v Partě,
 // takže všechny tři říkají totéž.
-import type { City, Crew } from '../core/state';
-import { VEZ } from '../data/vyroba';
+import type { City, Crew, Mach } from '../core/state';
+import { VEZ, zbranV } from '../data/vyroba';
+import { silaN } from './vyzkum';
 import { FH, Win } from '../world/panelak';
 import type { Bld } from '../world/panelak';
 import { hlidkuji } from './domov';
@@ -24,13 +25,19 @@ export const STANOVISTE: Record<Exclude<Misto, 'zaloha'>, { dost: number; tref: 
   brana: { dost: 11, tref: 0.5, cad: [1, 1.5] },
   okno: { dost: 12, tref: 0.56, cad: [1.3, 1.9] }
 };
+/** Dostřel a tempo na určitém místě: vylepšená věž dostřelí dál a Palba ji zrychlí. Podle téhož se střílí při nájezdu. */
+export const stanovisteV = (kde: Exclude<Misto, 'zaloha'>, vez?: Mach) => {
+  const s = STANOVISTE[kde],
+    p = kde === 'vez' && vez ? 1 + silaN('n_palba') : 1;
+  return { ...s, dost: s.dost * (kde === 'vez' && vez ? zbranV(vez).dost : 1), cad: s.cad.map(x => x / p) as [number, number] };
+};
 const strelec = (q: Crew) => {
   const d = q.eq?.zbran && ITEMS[q.eq.zbran.i];
   return (d && d.ammo && !d.hod ? silaHlidky(d) : 0.95) * (1 + q.lvl * 0.05);
 };
 /**
  * Rozestaví všechny, kdo hlídají. Kdo má určeno kde, jde tam; na věž jinak nejlepší střelec a ostatní napůl do oken a k bráně.
- * Kdo se nevejde, ten zůstane v záloze a střídá.
+ * Kdo se nevejde, ten zůstane v záloze, dokud se někde neuvolní místo.
  */
 export function rozestav(c: City, vezi: number, oken = VOKNECH): Hlidka[] {
   const L = [...hlidkuji(c), ...hlidaci(c)],
@@ -54,7 +61,7 @@ export const MISTA: Record<Misto, [string, string, string]> = {
   vez: ['Věž', 'na věži', 'Dostřelí nejdál a trefí nejčastěji.'],
   brana: ['Brána', 'u brány', 'Střílí nejrychleji, ale stojí na zemi a přes zeď nevidí.'],
   okno: ['Okno', 'v okně', 'Vidí přes ploty a stroje na celý dvůr.'],
-  zaloha: ['Záloha', 'v záloze', 'Všude je plno. Střídá ostatní.']
+  zaloha: ['Záloha', 'v záloze', 'Všude je plno, při nájezdu bude v domě. Postav další věž, nebo někomu dej jinou práci.']
 };
 /** Kolik lidí kde stojí, pro bublinu: jen místa, kde někdo je. */
 export const poctyHlidky = (L: Hlidka[]): [string, number][] =>

@@ -155,7 +155,7 @@ export function boj(ui: Ui, on: boolean) {
     ui.cb,
     `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small></div>
     <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
-    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m` : ''}</div>
+    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? ${F.dosahHodu(it(F.hazi)) > 10 ? 'Zasáhne celou místnost' : `Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m`}` : ''}</div>
     <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
       ([p, i]) =>
         `<button class="ib ${F.part === p ? 'on' : ''} ${slab === p ? 'sl3' : ''}" data-a="p:${p}">${ic(i)}<small>${cil && F.my && !F.hazi ? (F.chance(cil, p) || '–') + (F.chance(cil, p) ? '%' : '') : ''}</small></button>`

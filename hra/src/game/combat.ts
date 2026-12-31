@@ -1589,7 +1589,9 @@ export class Fight {
   }
   /** Jak daleko od místa dopadu hozená věc ještě zasáhne. */
   dosahHodu(d: Item, moje = true) {
-    return d.hod === 'plyn' && moje && um('chePlyn') ? 4.5 : DOSAH_HODU[d.hod!];
+    if (moje && d.hod === 'plyn' && um('chePlyn')) return 4.5;
+    // kdo světlice umí, tomu osvítí celou místnost; za roh ani přes zeď nejde
+    return moje && d.hod === 'zar' && um('cheSvetlo') ? 14 : DOSAH_HODU[d.hod!];
   }
   /** Zasáhne výbuch na (x, z) toho, kdo stojí opodál? Měří se rovnou čarou a přes zeď to nejde. */
   dopadneNa(x: number, z: number, u: { x: number; z: number }, r: number): boolean {
@@ -1688,7 +1690,7 @@ export class Fight {
       for (const u of vsichni(r)) {
         // cizí světlice oslepí na celý příští tah, vlastní na zbytek toho svého. Kdo ji hodil, ten se odvrátil
         if (u === G.me) {
-          if (!this.bryle(u)) this.fx(u, 'oslepen', moje ? 1 : 2);
+          if (!this.bryle(u) && !(moje && um('cheSvetlo'))) this.fx(u, 'oslepen', moje ? 1 : 2);
         } else if (u.side === 'zly') u !== kdo && this.fx(u, 'oslepen', 2);
         else if (!moje && !this.bryle(u)) this.fx(u, 'oslepen', 1);
       }

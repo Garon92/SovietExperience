@@ -32,7 +32,7 @@ import { UPR } from '../data/dilna';
 import { JM, JM_DRUH, LEDOVKA_OD } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
 import { jidloZ, prijdesO, ucinkyJidla } from '../game/hrnec';
-import { hroziZle, spravi } from '../game/pouziti';
+import { tadyUdela, hroziZle, spravi } from '../game/pouziti';
 import { UCINKY } from '../data/ucinky';
 import { bod, hodnota, zdroje } from '../game/bonusy';
 import { dalekKrok } from '../game/plizeni';
@@ -417,7 +417,10 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       r.push(['přijdeš o', `${UCINKY[u].cs.toLowerCase()}, ještě ${m < 90 ? Math.max(1, Math.round(m)) + ' min' : Math.round(m / 60) + ' h'}`, -1]);
   const zle = t.G ? hroziZle(t.G, s) : 0;
   if (zle) r.push(['může ti být zle', Math.round(zle * 100) + ' %', -1]);
-  if (!e.closest('.pas,.trd')) for (const u of spravi(s)) r.push(['teď spraví', UCINKY[u].cs.toLowerCase(), 1]);
+  if (!e.closest('.pas,.trd')) {
+    for (const u of spravi(s)) r.push(['teď spraví', UCINKY[u].cs.toLowerCase(), 1]);
+    if (t.G && !t.G.F) r.push(...tadyUdela(t.G, s));
+  }
   const U = uziti(s.i).filter((x, _, A) => !A.some(y => y !== x && y.includes(x))),
     kde = odkudKratce(s.i, true),
     z = s.jm || d.slot || jidlo || !maDomov(cityS()) ? undefined : vazne(s.i);
@@ -572,7 +575,7 @@ const sance = (u: Unit, t: Tip): T => {
     if (!F.dohodi(u.x, u.z)) r.push(['hod', 'nedohodíš', -1]);
     else {
       if (rana) r.push(['rána uprostřed', `${rana[0]}–${rana[1]}`]);
-      r.push(['zasáhne do', cs(R) + ' m']);
+      r.push(['zasáhne', R > 10 ? 'celou místnost' : 'do ' + cs(R) + ' m']);
       // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
       if ((h.hod === 'ohen' || h.hod === 'vybuch') && F.dopadneNa(u.x, u.z, t.G.me, R)) r.push(['dosáhne i na tebe', '', -1]);
     }

@@ -851,6 +851,12 @@ export const okraden = (id: string) => {
   stat('okradeno');
   jednou('okradeno', S.city + '/' + id);
 };
+/** Komu by se fotka tohohle místa hodila do žádosti; kdo ji už má, ten podruhé nechce. */
+export const chceFotku = (id: string): string | null => {
+  for (const [f, z] of Object.entries(mocS().zad))
+    if (z.s != null && z.n && FR[f]?.skutek[z.s][0] === 'fotky' && !z.kdo?.includes(id) && postupZ(z, 'fotky') < z.n) return FR[f].cs;
+  return null;
+};
 /** Dům nebo místo na fotce. */
 export const vyfoceno = (id: string) => jednou('fotky', id);
 /** Kolik strojů postavených po tom daném pořád stojí. Rozebraný ani vzatý zpátky se nepočítá; plot, zeď a sloup nejsou stroj. */

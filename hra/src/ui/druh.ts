@@ -37,7 +37,7 @@ function karta(ui: Ui, q: Crew, novy: string): string {
     [nal, nic] = naladaCs(q),
     ch = (q.rysy || []).map(r =>
       q.zn?.includes(r)
-        ? `<span class="chp ${r === novy ? 'nw' : ''}" ${T(rysJm(r, q.f)[0].toUpperCase() + rysJm(r, q.f).slice(1), RYS[r].t)}>${ic(RYS[r].ic)}${rysJm(r, q.f)}</span>`
+        ? `<span class="chp ${r === novy ? 'nw' : ''}" ${T(rysJm(r, q.f)[0].toUpperCase() + rysJm(r, q.f).slice(1), veta(RYS[r].t, q.f))}>${ic(RYS[r].ic)}${rysJm(r, q.f)}</span>`
         : `<span class="chp no" ${T('Neznámá povaha', 'Poznáš ji, když se budete víc bavit.')}>${ic('dice')}?</span>`
     );
   return `<div class="rzl"><div class="fo2">${por(q.por)}<b>${q.name}</b></div><div class="rvk">${[q.vek ? q.vek + ' let' : '', c ? prace(c) : ''].filter(Boolean).join(' · ')}</div><div class="rch">${ch.join('')}<span class="chp" ${T('Nálada', 'Mění, jak dobře pracuje. Když je dlouho špatná, klesá i věrnost.')}>${ic(nic)}${nal}</span><span class="chp" ${S.parta.includes(q) ? T('S tebou', 'Jde s tebou a bojuje po tvém boku.') : T(JOBS[q.job]?.[0] || 'Doma', JOBS[q.job]?.[2] || 'Doma si práci najde.')}>${ic(lezi(q) ? 'bandage' : S.parta.includes(q) ? 'walk' : JOBS[q.job]?.[1] || 'hand')}${lezi(q) ? 'stůně' : S.parta.includes(q) ? 'jde s tebou' : JOBS[q.job]?.[0].toLowerCase() || 'doma'}</span>${lezi(q) || h >= max ? '' : `<span class="chp zl">${ic('heart')}${h} z ${max}</span>`}</div><div><div class="vzt" ${vernostTip(ui, q, [...S.parta, ...ui.G.c.crew])}><i style="left:${clamp(ver, 1, 99)}%"></i></div><div class="rvk">věrnost ${ver}</div></div>${

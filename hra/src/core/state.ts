@@ -1796,6 +1796,8 @@ export const navic = (c: City, klic: string, padl: boolean) => {
 const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
 /** Baterka přidělaná na čepici svítí stejně jako ta v ruce. */
 export const celovka = () => !!S.eq.hlava?.up?.includes('celovka');
+/** Hoří to, co má hráč v ruce na svícení? Nestačí, že je zapnuté: musí v tom něco být. */
+export const hori = () => !!S.eq.svetlo && !!S.torch && nabiti() > 0;
 /** Je vůbec čím svítit? */
 export const maSvetlo = () => !!S.eq.svetlo || celovka();
 export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : jeLampa() ? (S.lamp ?? 0) : S.light);
@@ -1931,7 +1933,8 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
     for (const [k, n] of s.m || []) if (k === m) x += n;
     for (const [k, n] of d.mm || []) if (k === m) x += n;
     if (m === 'arm') x += d.arm || 0;
-    if (m === 'heat') x += d.heat || 0;
+    // lampa hřeje, jen když opravdu hoří
+    if (m === 'heat' && (sl !== 'svetlo' || hori())) x += d.heat || 0;
     if (m === 'kg') x += d.cap || 0;
     if (m === 'quiet' && d.quiet) x += d.quiet;
     if (m === 'crit') x += d.crit || 0;
@@ -2007,6 +2010,8 @@ export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   maxKg = () => Math.round(mod('kg')),
   /** Kolik kus přidá na zádech: v Bezedném batohu jídlo nic neváží. */
   vahaKs = (i: string) => (ITEMS[i].food && maJm('bezedny') ? 0 : ITEMS[i].kg),
+  /** Totéž pro určitý kus: popruh ho odlehčí, pláty přitíží. */
+  vahaS = (s: St) => (it(s).food && maJm('bezedny') ? 0 : it(s).kg),
   /** co je na těle, nese se líp: váží jen půlku */ kgNaSobe = () => Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0),
   kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + kgNaSobe();
 /** Co z rychlosti nechá náklad. Nad mezí ubývá plynule (dvojnásobek = o 45 %) a běh vyprchá do 160 %; kilo navíc nikdy nezrychlí. */

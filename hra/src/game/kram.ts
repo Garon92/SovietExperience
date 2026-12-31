@@ -381,6 +381,17 @@ const byva = (k: Kram) => {
 export const naTrati = (k: Kram) => trate().some(u => u.split('|').includes(k.m));
 /** O kolik víc lidí přijde, když je před krámem uklizeno. */
 export const UKLIZENO = 1.15;
+/** Proč dnes do krámu nikdo nepřijde; '' = přijdou. Totéž rozhoduje i o tom, jestli někdo opravdu přijde. */
+export const procNikdo = (k: Kram, t = S.t): string =>
+  k.m !== domov()
+    ? 'Krám nemá kde stát, zboží čeká.'
+    : k.zav
+      ? 'Je zavřeno.'
+      : !k.Z.length
+        ? 'Regály jsou prázdné. Vystav zboží a lidé začnou chodit.'
+        : S.van && S.cities[k.m]?.kraj === S.van.kr && t > S.van.od && t < S.van.do
+          ? 'Venku je vánice.'
+          : '';
 /** Lidí za den a proč zrovna tolik. */
 export function navstevnost(k: Kram, t = S.t): { n: number; z: [string, number][] } {
   const d = DK(k),
@@ -557,7 +568,7 @@ export function behKramu(vid?: (n: Navsteva) => void) {
       continue;
     }
     const c = S.cities[k.m],
-      zavreno = k.zav || !k.Z.length || (S.van && c?.kraj === S.van.kr && k.t > S.van.od && k.t < S.van.do),
+      zavreno = procNikdo(k, k.t),
       n = Math.max(0.5, navstevnost(k, k.t).n * ((c ? stormV(c, k.t) : 0) > 0.45 ? 0.5 : 1));
     if (!zavreno) {
       const v = navsteva(k, r);

@@ -25,6 +25,7 @@ import {
   mod,
   um,
   vahaKs,
+  vahaS,
   it,
   dayN,
   stat,
@@ -404,12 +405,15 @@ export function vejdeSe(L: [string, number][]): [string, number][] {
   });
 }
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
-export function vejde(k: Kam, i: string): number {
+export function vejde(k: Kam, i: string, /** jde o určitý kus, třeba upravený */ s?: St): number {
   // ve vlaku je skladem jeho náklad, a ten má strop. Uhlí, které za jízdy ještě neshořelo, si svoje místo drží
   const v = S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store && (k === 'sklad' || k === x.id));
   if (v) return Math.max(0, Math.floor((volnoNa(v, i) - nespaleno(i)) / objem(i) + 1e-6));
   if (k === 'sklad' || k === 'mesto') return 9999;
-  if (k === 'batoh') return vahaKs(i) ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, vahaKs(i)))) : 9999;
+  if (k === 'batoh') {
+    const v = s ? vahaS(s) : vahaKs(i);
+    return v ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, v))) : 9999;
+  }
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;
   return Math.max(0, Math.floor(volnoNa(a, i) / objem(i) + 1e-6));
 }
@@ -513,7 +517,7 @@ const nakup: Record<string, number> = {};
 export const uzavri = (zb: string) => void (nakup[zb] = (nakup[zb] || 0) + 1);
 /** Jak plno tam je: batoh v kilech, vůz v bednách. Co je v cisternách, to mezi bednami místo nebere. */
 const zatez = (k: Kam, navic?: St) => {
-  if (k === 'batoh') return kg() + (navic ? vahaKs(navic.i) * navic.n : 0);
+  if (k === 'batoh') return kg() + (navic ? vahaS(navic) * navic.n : 0);
   const a = k === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(x => x.id === k);
   return a ? zabira(navic ? { ...a, nak: [...a.nak, navic] } : a) : 0;
 };
@@ -555,7 +559,7 @@ export function vratNejde(p: Prodano): '' | 'plati' | 'penize' | 'misto' {
   if (!jdeVratit(p)) return 'plati';
   if (p.cerne ? S.rub < p.c : naUctu() < p.c) return 'penize';
   // vejde se to, nebo tam není víc než před prodejem
-  return vejde(p.kam, p.s.i) >= p.s.n || (p.bylo != null && zatez(p.kam, p.s) <= p.bylo + 1e-6) ? '' : 'misto';
+  return vejde(p.kam, p.s.i, p.s) >= p.s.n || (p.bylo != null && zatez(p.kam, p.s) <= p.bylo + 1e-6) ? '' : 'misto';
 }
 export function vratProdej(G: Hra, p: Prodano): boolean {
   if (vratNejde(p)) return false;
@@ -931,6 +935,29 @@ export function nabidky(): Zak[] {
   return L;
 }
 export const mojeZak = () => (S.zak ||= []) as Zak[];
+/** Kolik kusů z hromady smí na pult jedním klikem. Totéž číslo platí pro cenovku i pro klik; `vse` = „co se vejde“, a to svěřený náklad vynechá. */
+export const kProdeji = (kam: Kam, i: string, vse = false) =>
+  Math.max(
+    0,
+    Math.min(
+      Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0)),
+      naProdej(kam, i),
+      vse && sverene(i) ? bezSverenych(i) : 1e9
+    )
+  );
+/** Prodá `n` kusů, i když leží na víc hromadách. Vrátí, kolik jich opravdu odešlo. */
+export function prodatK(G: Hra, kam: Kam, i: string, n: number): number {
+  let zb = n;
+  for (const s of nakladK(kam).filter(s => s.i === i && !jeZam(s) && !svoje(s))) {
+    const m = Math.min(zb, s.n);
+    if (m < 1) continue;
+    prodat(G, s, m, kam);
+    zb -= m;
+  }
+  return n - zb;
+}
+/** Kolik ze svěřeného nákladu by odešlo, kdyby hráč dal pryč `n` kusů. */
+export const zeZasilky = (i: string, n: number) => clamp(sverene(i) - (poRuce(i) - n), 0, Math.min(sverene(i), n));
 /** Kolik kusů jde prodat naráz jedním tlačítkem: svěřený náklad mezi ně nepatří, ať leží kdekoli. */
 export const bezSverenych = (i: string) => Math.max(0, poRuce(i) - sverene(i));
 export { sverene };
@@ -1262,7 +1289,7 @@ export function regal(): Pult {
 }
 export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' {
   if (S.rub < x.c || !regal().L.includes(x)) return 'penize';
-  if (vejde(kam, x.s.i) < x.s.n) return 'misto';
+  if (vejde(kam, x.s.i, x.s) < x.s.n) return 'misto';
   kapsa(-x.c);
   const c = cityS();
   c.regal!.L = c.regal!.L.filter((y: Pult['L'][0]) => y !== x);
@@ -1276,7 +1303,7 @@ export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 
 /** Koupě pod pultem. Občas je v krabici cihla a občas za rohem stojí hlídka. */
 export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' | 'podvod' | 'hlidka' | 'umis' {
   if (S.rub < x.c) return 'penize';
-  if (!x.up && vejde(kam, x.s.i) < x.s.n) return 'misto';
+  if (!x.up && vejde(kam, x.s.i, x.s) < x.s.n) return 'misto';
   if (x.up && S.plany.includes(x.up)) return 'umis';
   kapsa(-x.c);
   const c = cityS();

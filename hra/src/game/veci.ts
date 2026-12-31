@@ -1,7 +1,7 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { S, it, add, kg, maxKg, take, nahravka, nosit, vahaKs, val, radsiNe } from '../core/state';
+import { S, it, add, kg, maxKg, take, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
@@ -85,7 +85,7 @@ export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: numbe
   if (Z === nakladK(kam)) return { dal, plno };
   for (const s of z === 'batoh' ? kVylozeni([...L]) : [...L]) {
     const n = s.n,
-      x = take(Z, s, Math.min(n, vejde(kam, s.i)));
+      x = take(Z, s, Math.min(n, vejde(kam, s.i, s)));
     if (x) add(nakladK(kam), x);
     dal += x ? x.n : 0;
     plno += n - (x ? x.n : 0);
@@ -96,7 +96,7 @@ export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: numbe
 export function uneseZ(L: St[]): [St, number][] {
   let zb = maxKg() - kg();
   return L.map(s => {
-    const v = vahaKs(s.i),
+    const v = vahaS(s),
       n = v ? Math.min(s.n, Math.max(0, Math.floor(zb / v + 1e-9))) : s.n;
     zb -= n * v;
     return [s, n];

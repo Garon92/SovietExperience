@@ -148,6 +148,37 @@ export class Level {
     }
     return D;
   }
+  /** Kolik kroků je odsud ke každé dlaždici, stejnou cestou, jakou pak hráč opravdu půjde; -1 = nedojde se tam. */
+  kroky(x: number, z: number, /** i přes dveře, které jsou jen přivřené */ shut = true): Int32Array {
+    const K = this.w * this.h,
+      n = new Int32Array(K).fill(-1);
+    if (!this.in(x, z)) return n;
+    // cena jde po desetinách kroku (rovně 10, šikmo 14), proto stačí přihrádky místo haldy
+    const g = new Float64Array(K).fill(1e9),
+      B: number[][] = [],
+      s = this.i(x, z);
+    g[s] = 0;
+    n[s] = 0;
+    B[0] = [s];
+    for (let d = 0; d < B.length; d++)
+      for (const c of B[d] || []) {
+        if (Math.round(g[c] * 10) !== d) continue;
+        const X = (c % this.w) + this.ox,
+          Z = Math.floor(c / this.w) + this.oz;
+        for (let dz = -1; dz <= 1; dz++)
+          for (let dx = -1; dx <= 1; dx++) {
+            if ((!dx && !dz) || !this.step(X, Z, dx, dz, shut)) continue;
+            const i = this.i(X + dx, Z + dz),
+              w = g[c] + (dx && dz ? 1.4 : 1);
+            if (w < g[i] - 1e-9) {
+              g[i] = w;
+              n[i] = n[c] + 1;
+              (B[Math.round(w * 10)] ||= []).push(i);
+            }
+          }
+      }
+    return n;
+  }
   /** Nejkratší cesta (A*). goal = kam, near = stačí dojít vedle některé z cílových dlaždic. shut = smí vést přes zavřené dveře (2 = i přes dveře cizích bytů, jen ke zjištění, které vadí). */
   /** near = stačí stát vedle rovně, boj = stačí stát tak, aby se na cíl dalo dosáhnout rukou (i šikmo). */
   path(

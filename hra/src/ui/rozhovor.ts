@@ -108,7 +108,7 @@ export function karta(n: Npc, novy = ''): string {
         return `<span class="chp no" ${T('Neznámá povaha', 'Poznáš ji řečí, u vodky nebo když na tebe něco zkusí.')}>${ic('dice')}?</span>`;
       const R = RYS[r],
         p = Object.values(R.p || {}).reduce((a: number, b) => a + (b as number), 0);
-      return `<span class="chp ${p < -10 ? 'zl' : ''} ${r === novy ? 'nw' : ''}" ${T(rysJm(r, c.f)[0].toUpperCase() + rysJm(r, c.f).slice(1), R.t)}>${ic(R.ic)}${rysJm(r, c.f)}</span>`;
+      return `<span class="chp ${p < -10 ? 'zl' : ''} ${r === novy ? 'nw' : ''}" ${T(rysJm(r, c.f)[0].toUpperCase() + rysJm(r, c.f).slice(1), veta(R.t, c.f))}>${ic(R.ic)}${rysJm(r, c.f)}</span>`;
     }),
     nej = Object.entries(c.dov)
       .sort((a, b) => b[1]! - a[1]!)

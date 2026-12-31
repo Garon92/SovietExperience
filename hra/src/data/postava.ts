@@ -95,9 +95,9 @@ export const SCHOP: Schop[] = [
     ['Prach', 'Domácí prach', 'ammo', 'Náboje bez oceli.'],
     ['Koure', 'Kouřovka', 'smoke', 'Každé ráno máš novou kouřovku, nejvýš tři.'],
     ['Kyselina', 'Kyselina', 'acid', 'Lahev kyseliny ti na zámky vydrží pětkrát déle.'],
-    ['Svetlo', 'Světlice', 'flare', 'Každé ráno máš novou, nejvýš tři. Oslepí celou místnost.'],
+    ['Svetlo', 'Světlice', 'flare', 'Každé ráno máš novou, nejvýš tři. V boji oslepí celou místnost, jen tebe ne.'],
     ['Pen', 'Plíseň je lék', 'pills', 'Ošetřovna uvaří každý třetí den penicilin.'],
-    ['Plyn', 'Plyn', 'mask', 'Jeden plyn uspí celou chodbu.'],
+    ['Plyn', 'Plyn', 'mask', 'Plyn dojde všude, kam to jde bez otvírání dveří. V boji sahá skoro 2× dál.'],
     ['Zareni', 'Velký úklid', 'rad', 'Každé ráno vstaneš bez ozáření.'],
     ['Signal', 'Signál', 'flare', 'Jednou za den přivoláš do boje dva spojence.']
   ]),

@@ -16,7 +16,7 @@ import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from
 import { naUliciBy } from '../game/podzemi';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
-import { nejblizVenku } from '../game/venku';
+import { krokyOdsud, nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
 import { brani, nutne, znaPlan } from '../game/dilna';
 import { kdeCs, kdeStoji, tady, zatop } from '../game/stanice';
@@ -237,9 +237,14 @@ function kSkrini(ui: Ui, i: string): Kam | null {
       };
   }
   const [x, z] = naUliciBy(G),
-    b = G.city.lvl.boxes.filter(b => ma(b) && dal(b, x, z) < 70).sort((a, b) => dal(a, x, z) - dal(b, x, z))[0];
+    kr = krokyOdsud(G),
+    [n, b] = G.city.lvl.boxes
+      .filter(b => ma(b) && dal(b, x, z) < 70)
+      .map(b => [kr(G.boxTiles(b)), b] as const)
+      .filter(q => q[0] >= 0 && q[0] < 110)
+      .sort((a, b) => a[0] - b[0])[0] || [0];
   if (!b) return null;
-  const kroku = mn(Math.round(dal(b, x, z)), 'krok', 'kroky', 'kroků');
+  const kroku = mn(n, 'krok', 'kroky', 'kroků');
   return {
     ic: 'search',
     cs: 'Dojít',

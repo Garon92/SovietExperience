@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: co jde dělat s věcmi venku: nabrat vodu, sklidit záhon, vylézt na věž, zvednout telefon. Každá se po čase obnoví.
 import type { Hra } from './base';
-import type { P2 } from '../world/level';
+import { E_NONE, E_OPEN, type P2 } from '../world/level';
 import type { Estate, Prop, Prop as Put } from '../world/estate';
 import {
   S,
@@ -1008,7 +1008,10 @@ export const VENKU_D: Record<string, VecV> = {
     f: () =>
       hod(0.35 + S.a.roz * 0.05, 'kulecnik')
         ? { dej: [['cigarety', 1]], t: 'Černá do rohu. Cigáro je tvoje', xp: 16 }
-        : { t: 'Koule skončila v závěji. I to se počítá', xp: 6 }
+        : {
+            t: `Koule skončila ${sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.1 ? 'v závěji' : obdobi() === 3 ? 'v listí' : 'v trávě'}. I to se počítá`,
+            xp: 6
+          }
   },
   sachovnice: {
     cs: 'Partie ve stoje',
@@ -1205,25 +1208,61 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
 export const VENKU_DA: Record<string, Put['k'][]> = {};
 for (const [k, d] of Object.entries(VENKU_D)) for (const i of [...(d.da || []), ...(d.mozna || [])]) (VENKU_DA[i] ||= []).push(k as Put['k']);
 export type Nejbliz = { cs: string; ic: string; kroku: number; /** jen někdy */ mozna?: boolean; jdi: () => void };
+let KR: { L: unknown; h: number; n: Int32Array } | null = null;
+/** Kolik kroků hráč opravdu udělá, než bude stát u věci na těch dlaždicích: kolem domů a přes most, ne vzdušnou čarou. -1 = nedojde tam. */
+export function krokyOdsud(G: Hra): (T: P2[]) => number {
+  const L = G.city.lvl,
+    [a, b] = naUliciBy(G),
+    x = Math.floor(a),
+    z = Math.floor(b);
+  let h = L.i(x, z);
+  // mapa se mění stavěním i ledem na řece: počítá se znovu, jen když je opravdu jiná
+  for (let i = 0; i < L.solid.length; i++) h = (h * 31 + L.solid[i] * 2 + (L.soft?.[i] || 0)) | 0;
+  if (KR?.L !== L || KR.h !== h) KR = { L, h, n: L.mine(() => L.kroky(x, z)) };
+  const n = KR.n;
+  return T => {
+    let m = -1;
+    for (const [i, j] of T)
+      for (const [dx, dz] of [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0]
+      ]) {
+        // prettier-ignore
+        const X = i + dx,
+          Z = j + dz;
+        if (!L.in(X, Z) || ![E_NONE, E_OPEN].includes(L.edge(X, Z, -dx, -dz))) continue;
+        const k = n[L.i(X, Z)];
+        if (k >= 0 && (m < 0 || k < m)) m = k;
+      }
+    return m;
+  };
+}
 /** Nejbližší místo ve čtvrti, kde si hráč věc může hned vzít: halda, suť, strom, studna. Jisté má přednost před možným. */
 export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
-  const [x, z] = naUliciBy(G),
+  const kr = krokyOdsud(G),
     L: Nejbliz[] = [],
-    dej = (cs: string, ic: string, px: number, pz: number, jdi: () => void, mozna = false) => {
-      const kroku = Math.round(Math.hypot(px - x, pz - z));
-      if (kroku < 60) L.push({ cs, ic, kroku, mozna, jdi });
+    dej = (cs: string, ic: string, T: P2[], jdi: () => void, mozna = false) => {
+      const kroku = kr(T);
+      if (kroku >= 0 && kroku < 90) L.push({ cs, ic, kroku, mozna, jdi });
     };
   for (const h of G.yard?.heaps || [])
     if (KOPANI[h.k]?.every(v => v.some(n => n[0] === i))) {
       const d = NA_HALDE[h.k as Lozisko];
-      dej(d.l, d.ic, h.x + 1, h.z + 1, () => G.dig(h));
+      dej(
+        d.l,
+        d.ic,
+        [0, 1, 2].flatMap(j => [0, 1, 2].map(i => [h.x + i, h.z + j] as P2)),
+        () => G.dig(h)
+      );
     }
   const K = VENKU_DA[i] || [];
   G.city.props.forEach((p, n) => {
     const d = (p.sez || K.includes(p.k)) && delat(p);
     if (!d || !(d.da?.includes(i) || d.mozna?.includes(i)) || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p))
       return;
-    dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
+    dej(d.cs, d.ic, dlazdice(p), () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
   });
   return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
 }

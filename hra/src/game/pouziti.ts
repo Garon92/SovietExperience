@@ -7,7 +7,7 @@ import { podMestem, vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
-import { nechyta } from './drobnosti';
+import { nechyta, vHledacku } from './drobnosti';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import {
@@ -80,6 +80,43 @@ const podZemi = (G: Hra) => podMestem(G.floor) || vMetru(G.floor);
 const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (podZemi(G) ? 'pod' : G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
 /** V tomhle vchodě už dnes někdo hrál a podruhé to nezabere. */
 const uzZnaji = (G: Hra) => !!G.floor && !podZemi(G) && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
+/** Plyn se drží při zemi a dveřmi neprojde: dojde jen tam, kam se odsud dá dojít a nic neotevřít. Kdo ho umí, tomu zaplní všechno kolem. */
+export const plynSaha = (G: Hra): ((x: number, z: number) => boolean) => {
+  const L = G.lvl,
+    n = L.kroky(G.me.x, G.me.z, false),
+    d = um('chePlyn') ? 1e9 : PLYN_KROKU;
+  return (x, z) => L.in(x, z) && n[L.i(x, z)] >= 0 && n[L.i(x, z)] <= d;
+};
+const PLYN_KROKU = 9;
+/** Gramofon, u kterého hráč stojí: v téhle místnosti, venku pár kroků odsud. */
+const uGramofonu = (G: Hra): boolean => {
+  const F = G.floor,
+    m = F?.room(G.me.x, G.me.z);
+  return F
+    ? !!m && F.puts.some(p => p.k === 'gramofon' && !p.broken && F.rooms[p.room!] === m)
+    : G.city.props.some(p => p.k === 'gramofon' && !p.off && !p.broken && Math.hypot(p.x - G.me.px, p.z - G.me.pz) < 6);
+};
+/** Na čem tady jde pustit deska. */
+const naCemHraje = (G: Hra): string =>
+  uGramofonu(G) ? 'gramofon tady' : has(S.inv, 'magnetofon') ? 'magneťák z batohu' : G.isHome() ? 'doma máš na čem' : '';
+/** Co věc udělá, když ji hráč použije právě tady: totéž pak opravdu nastane. */
+export function tadyUdela(G: Hra, s: St): [string, string, (0 | 1 | -1)?][] {
+  if (s.i === 'fotak') {
+    if (G.floor) return [['tady', 'málo světla, foť venku', -1]];
+    if (uPohledu(G)?.tady) return [['v hledáčku', 'místo z pohlednice', 1]];
+    const h = vHledacku(G);
+    if (!h) return [];
+    return [
+      ['v hledáčku', h.jm.toLowerCase()],
+      ['redakce', h.c ? `dá ${h.c} ₽` : h.zvl ? 'už ho má' : 'jeden dům odsud už má', h.c ? 1 : 0],
+      ...(h.komu ? [[h.komu, 'fotka se počítá', 1] as [string, string, 1]] : [])
+    ];
+  }
+  if (s.i === 'plyn')
+    return G.floor ? [['odsud dojde', um('chePlyn') ? 'k nejbližším dveřím' : `do ${PLYN_KROKU} kroků, ne za dveře`]] : [['venku', 'vyvane', -1]];
+  if (s.i === 'deska') return [['pustíš ji na', naCemHraje(G) || 'není na čem', naCemHraje(G) ? 1 : -1]];
+  return [];
+}
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
 const hudba = (G: Hra, sila: number, cs: string, s?: St) => {
   const F = G.floor,
@@ -189,7 +226,7 @@ const POUZIJ: Record<string, Fn> = {
     return hudba(G, 28, 'Písnička');
   },
   deska: (G, s) => {
-    if (!has(S.inv, 'magnetofon') && !G.isHome()) return chyba(G, 'Není na čem pustit', 'music');
+    if (!naCemHraje(G)) return chyba(G, 'Není na čem pustit. Chce to gramofon', 'music');
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
     return hudba(G, 40, 'Jazz na rentgenu', take(S.inv, s));
   },
@@ -280,13 +317,14 @@ const POUZIJ: Record<string, Fn> = {
     if (!G.floor) return chyba(G, 'Venku vyvane', 'plyn');
     take(S.inv, s);
     let n = 0;
+    const kam = plynSaha(G);
     for (const u of G.units)
-      if (u.side === 'zly' && u.st !== 'mrtvy' && u.a.look.face !== 'gp5' && (um('chePlyn') || u.dist(G.me) < 9)) {
+      if (u.side === 'zly' && u.st !== 'mrtvy' && u.a.look.face !== 'gp5' && kam(u.x, u.z)) {
         uspi(G, u, 90);
         n++;
       }
     audio.sfx('steam');
-    G.ui.toast(n ? `Spí: ${n}` : 'Nikdo tu nebyl', 'sleep', n ? 1 : 0);
+    G.ui.toast(n ? `Spí: ${n}` : 'Tam, kam došel, nikdo nebyl', 'sleep', n ? 1 : 0);
     cvic('che', 55, 'plyn');
     G.pass(2);
   },

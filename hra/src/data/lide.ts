@@ -121,7 +121,7 @@ export const RYSY: Rys[] = [
     ic: 'mute',
     p: { druz: -10, cest: 8 },
     rec: ['Hm.', 'No.'],
-    t: 'Tip z {něj|ní} nedostaneš, ale co slíbí, udělá.',
+    t: 'Málokdy ti poví, kde něco najdeš. Co slíbí, udělá.',
     ne: ['upovidany']
   },
   {

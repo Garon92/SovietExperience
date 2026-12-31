@@ -1,5 +1,5 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
-import { vyfoceno } from './moc';
+import { chceFotku, vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
 import { jeVlak, obecM, odVlaku } from '../data/mista';
 import type { Hra } from './base';
@@ -11,6 +11,7 @@ import { odmena } from './nastenka';
 import { MESTO } from '../data/cities';
 import { audio } from '../audio/audio';
 import { obytny, jeDum, jmenoDomu } from '../world/domy';
+import type { Bld } from '../world/panelak';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { dejUc } from './ucinky';
@@ -81,7 +82,33 @@ export function mapaKraje(G: Hra) {
   G.ui.toast('Znáš ' + krajS().cs + ' o něco líp', 'map', 1);
   G.look2();
 }
-/** Fotka domu: každé místo jednou, redakce platí. V albu jsou jen pohlednice. Vrátí, jestli za ni padl film. */
+/** Kolik je k domu od hráče: měří se ke zdi, ne ke středu, a dům za zády je „dál“. */
+const kDomu = (G: Hra, b: Bld): number => {
+  const [w, h] = b.dir ? [b.D, b.L] : [b.L, b.D],
+    dx = clamp(G.me.px, b.x, b.x + w) - G.me.px,
+    dz = clamp(G.me.pz, b.z, b.z + h) - G.me.pz,
+    d = Math.hypot(dx, dz);
+  return d * (d < 0.01 || (dx * Math.sin(G.me.tr) + dz * Math.cos(G.me.tr)) / d > 0.35 ? 1 : 3);
+};
+/** Co je v hledáčku a k čemu ta fotka bude. Říká to předem a spoušť podle toho cvakne. */
+export function vHledacku(G: Hra): { jm: string; klic: string; alb: string; zvl: boolean; c: number; komu: string | null } | null {
+  if (G.floor) return null;
+  const [d, b] = G.city.blds.map(b => [kDomu(G, b), b] as const).sort((p, q) => p[0] - q[0])[0] || [99];
+  if (!b || d > 26) return null;
+  const zvl = !obytny(b) && !jeDum(b),
+    klic = S.city + ':' + b.id,
+    // úřad nebo kino si redakce vezme každé, obyčejný dům z města jen jeden
+    alb = zvl ? klic : S.city + ':dum';
+  return {
+    jm: jmenoDomu(b),
+    klic,
+    alb,
+    zvl,
+    c: (S.album || []).includes(alb) ? 0 : Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 50) + G.c.danger * 2),
+    komu: chceFotku(klic)
+  };
+}
+/** Fotka domu, před kterým hráč stojí. V albu jsou jen pohlednice. Vrátí, jestli za ni padl film. */
 export function vyfot(G: Hra): boolean {
   const A = (S.album ||= []),
     q = uPohledu(G);
@@ -94,28 +121,25 @@ export function vyfot(G: Hra): boolean {
     G.ui.toast('Uvnitř je málo světla', 'foto', -1);
     return false;
   }
-  const B = G.city.blds
-      .map(b => ({ b, d: Math.hypot(b.x + (b.dir ? b.D : b.L) / 2 - G.me.px, b.z + (b.dir ? b.L : b.D) / 2 - G.me.pz) }))
-      .filter(q => q.d < 26)
-      .sort((p, q) => +obytny(p.b) - +obytny(q.b) || p.d - q.d)[0],
-    zvl = !!B && !obytny(B.b) && !jeDum(B.b),
-    k = S.city + ':' + (zvl ? B.b.id : 'dum');
+  const B = vHledacku(G);
+  // fotka, o kterou nikdo nestojí, film nestojí
+  if (!B || (!B.c && !B.komu)) {
+    G.ui.toast(B ? (B.zvl ? 'Tohle už redakce má' : 'Dům odsud už redakce má') : 'Není co fotit', 'foto');
+    return false;
+  }
   G.e.flash = 0.9;
   audio.sfx('foto');
   G.pass(5);
   // koho to s foťákem v ruce složilo, ten nic neposlal: film i místo v redakci mu zůstanou
   if (G.poSmrti()) return false;
-  if (!B || A.includes(k)) {
-    G.ui.toast(B ? 'Tohle už redakce má' : 'Není co fotit', 'foto');
-    return false;
+  if (B.c) {
+    A.push(B.alb);
+    kapsa(B.c);
   }
-  A.push(k);
-  const c = Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 50) + G.c.danger * 2);
-  kapsa(c);
-  G.xp(zvl ? 30 : 12);
-  vyfoceno(k);
+  G.xp(!B.c ? 6 : B.zvl ? 30 : 12);
+  vyfoceno(B.klic);
   stat('fotky');
-  G.ui.toast(((zvl && jmenoDomu(B.b)) || MESTO[S.city.split(/[~#]/)[0]]?.cs || 'Sídliště') + ': fotku vzala redakce, +' + c + ' ₽', 'foto', 1);
+  G.ui.toast(B.jm + ': ' + [B.c && `redakce dala ${B.c} ₽`, B.komu && `počítá se pro ${B.komu}`].filter(Boolean).join(', '), 'foto', 1);
   return true;
 }
 /** Jak daleko je nejbližší voda (řeka, přístav, moře). */

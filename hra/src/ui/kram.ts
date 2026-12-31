@@ -68,15 +68,20 @@ export function kramOkno(ui: Ui, t0?: Tab) {
   const hlava = (k: K.Kram) => {
     const b = BARVY_K[k.b],
       v = K.navstevnost(k),
+      nikdo = K.procNikdo(k),
       p = K.prodavaci(k)[0],
       hv = Math.round(k.pov / 20);
     return `<header class="kxh"><b class="kxn" style="--p:${b[1]};--c:${b[2]};--n:${b[3]}">${k.jm}</b>
       <span ${T('Pověst krámu', 'Poctivé ceny, plné regály a slušnost ji zvedají. Prázdné regály a loupežné ceny ji kazí.', [['teď', Math.round(k.pov) + ' ze 100']])}>${'<i class="on">★</i>'.repeat(hv)}${'<i>★</i>'.repeat(5 - hv)}</span>
-      <span ${T(
-        'Kolik lidí za den přijde',
-        '',
-        v.z.map(([a, x]) => [a, '×' + x.toFixed(2).replace('.', ',')] as [string, string])
-      )}>${ic('people')}${Math.round(v.n)} denně</span>
+      <span class="${nikdo ? 'z' : ''}" ${
+        nikdo
+          ? T('Nikdo nepřijde', nikdo, [['jinak by jich denně přišlo', Math.round(v.n)]])
+          : T(
+              'Kolik lidí za den přijde',
+              '',
+              v.z.map(([a, x]) => [a, '×' + x.toFixed(2).replace('.', ',')] as [string, string])
+            )
+      }>${ic('people')}${nikdo ? 'nikdo' : Math.round(v.n) + ' denně'}</span>
       <span ${T('Dnešní tržba', '', [['prodáno lidem', k.dn[1]], ['odešlo s prázdnou', k.dn[2]], ...(k.dn[3] ? [['ukradeno', k.dn[3]] as [string, number]] : [])])}>${ic('coin')}${rub(k.dn[0])}</span>
       <span class="${p ? '' : 'z'}" ${T(p ? 'U pultu' : 'U pultu nikdo není', p ? 'Prodává, i když jsi pryč.' : 'Na pultu stojí kasička. Přijde méně lidí a někdo občas nezaplatí. Prodavače vybereš v záložce Štít a lidé.')}>${ic(p ? 'people' : 'eye')}${p ? p.name : 'kasička'}</span>
       <span class="gap"></span><button class="bt ${P.jdeObsluhovat() ? '' : 'g'}" data-x="pult" ${P.jdeObsluhovat() || G.floor || S.city !== k.m ? 'disabled' : ''} ${T('Stoupnout si za pult', P.jdeObsluhovat() || (G.floor || S.city !== k.m ? 'Musíš být venku, tam, kde krám stojí.' : 'Obsluhuješ {sám|sama}: smlouváš, vyměňuješ a lidí přijde víc.'.replace(/\{(.*?)\|(.*?)\}/, S.zena ? '$2' : '$1') + (k.zav ? ' Krám se otevře, dokud tam budeš stát.' : '')))}>${ic('hand')}Za pult</button></header>`;

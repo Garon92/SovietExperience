@@ -15,7 +15,7 @@ import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab, najdiVchod } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
-import { smena, type Auto } from '../game/obchod';
+import { bezSverenych, smena, sverene, zeZasilky, type Auto } from '../game/obchod';
 import { dluznik } from '../game/dluznik';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
@@ -736,7 +736,7 @@ export class Panels {
         }).join(''),
       /** Co se nabídne samo, když má hráč dorovnat váhu: nejdřív cennosti, pak materiál. Nic zamčeného, upraveného ani „nosit u sebe“. */
       volne = () =>
-        A.filter(s => !jeZam(s) && !svoje(s) && !nosit(s.i) && ['cennost', 'material'].includes(it(s).cat) && s.n > (my.get(s) || 0)).sort(
+        A.filter(s => !jeZam(s) && !svoje(s) && !nosit(s.i) && ['cennost', 'material'].includes(it(s).cat) && smiSam(s) > (my.get(s) || 0)).sort(
           (a, b) => (it(a).cat === 'cennost' ? 0 : 1) - (it(b).cat === 'cennost' ? 0 : 1) || it(a).val - it(b).val
         ),
       pan = (L: St[], M: Map<St, number>, side: string) =>
@@ -744,6 +744,44 @@ export class Panels {
           .filter(x => x[1])
           .map(([s, c]) => itm({ ...s, n: c }, side + L.indexOf(s), 's'))
           .join('');
+    /** Kolik kusů z hromádky se smí nabídnout samo: svěřený náklad ne, ten se má dovézt. */
+    const smiSam = (s: St) => {
+      const jinde = [...my].reduce((a, [q, k]) => a + (q !== s && q.i === s.i ? k : 0), 0);
+      return sverene(s.i) ? clamp(bezSverenych(s.i) - jinde, my.get(s) || 0, s.n) : s.n;
+    };
+    /** Dorovná váhu tím, na čem se nejmíň prodělá: jednou hromádkou, a když žádná nestačí, poskládá jich víc. */
+    const dorovnej = () => {
+      let nej: [St, number, number] | null = null;
+      for (const s of volne()) {
+        const bylo = my.get(s) || 0,
+          max = smiSam(s),
+          zkus = (k: number) => (my.set(s, k), ok());
+        if (max > bylo && zkus(max)) {
+          let a = bylo,
+            b = max;
+          while (b - a > 1) {
+            const m = (a + b) >> 1;
+            if (zkus(m)) b = m;
+            else a = m;
+          }
+          const c = krok(s, true, bylo, b);
+          if (!nej || c < nej[2] - 0.01) nej = [s, b, c];
+        }
+        if (bylo) my.set(s, bylo);
+        else my.delete(s);
+      }
+      if (nej) return void my.set(nej[0], nej[1]);
+      for (const s of volne()) {
+        while (!ok() && (my.get(s) || 0) < smiSam(s)) my.set(s, (my.get(s) || 0) + 1);
+        if (ok()) break;
+      }
+    };
+    /** Kolik ze svěřeného nákladu leží na misce: kdo ho dá z ruky, platí pokutu. */
+    const zeSver = () => {
+      const n: Record<string, number> = {};
+      for (const [s, k] of my) n[s.i] = (n[s.i] || 0) + k;
+      return Object.entries(n).flatMap(([i, k]) => (zeZasilky(i, k) ? [`${ITEMS[i].cs} ${zeZasilky(i, k)}×`] : []));
+    };
     const mince = (r: number) => (r > 0 ? `<div class="mnc" data-tip="Rubly|Dorovnají váhu. Počítají se samy.">${ic('coin')}${r}</div>` : ''),
       rubly = () =>
         berou
@@ -773,7 +811,11 @@ export class Panels {
             `<g style="transform:translate(${x}px,${40 + y}px);transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M0 0L-26 42M0 0L26 42" fill="none"/><path d="M-32 42h64q-6 15-32 15t-32-15z"/>${c ? '<circle cx="0" cy="36" r="8" fill="#7a5a24"/>' : ''}</g>`
         )
         .join('')}</g><path d="M125 12l-6 -9h12z" fill="${good ? '#9fd05a' : '#d8542e'}"/></svg>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && !dno && (!good || rub > 0) ? '' : 'disabled'} data-tip="Smlouvat|${dno ? 'Níž už nepůjde.' : 'Když to vyjde, chce za svoje věci míň. Když ne, chce víc. Od čtvrtého pokusu za den se může urazit a odejít.'}">${ic('conv')}Smlouvat ${dno ? '' : pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennost nebo materiál, na kterém nejmíň proděláš. Zamčené a svěřené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && !dno && (!good || rub > 0) ? '' : 'disabled'} data-tip="Smlouvat|${dno ? 'Níž už nepůjde.' : 'Když to vyjde, chce za svoje věci míň. Když ne, chce víc. Od čtvrtého pokusu za den se může urazit a odejít.'}">${ic('conv')}Smlouvat ${dno ? '' : pct(p)}</button>${
+        zeSver().length
+          ? `<div class="kpr" style="margin:0;color:var(--zle)" data-tip="Svěřený náklad|Máš ho dovézt. Když ho dáš z ruky, zakázka nevyjde a zaplatíš pokutu.">ze zásilky dáváš<br>${zeSver().join(', ')}</div>`
+          : '<div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div>'
+      }</div>
       <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`
       );
       (e as any)._p = p;
@@ -848,10 +890,7 @@ export class Panels {
         return draw();
       }
       if (d.dataset.d === 'dorovnat') {
-        for (const s of volne()) {
-          while (!ok() && (my.get(s) || 0) < s.n) my.set(s, (my.get(s) || 0) + 1);
-          if (ok()) break;
-        }
+        dorovnej();
         if (!ok()) this.toast('Cennosti a materiál na to nestačí', 'scales', -1);
         audio.sfx('scale', { vol: 0.5 });
         return draw();
