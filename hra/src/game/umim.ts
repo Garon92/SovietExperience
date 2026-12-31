@@ -65,6 +65,7 @@ export interface Volba {
   ic: string;
   t: string;
   p?: number;
+  /** pod čím si kostka pamatuje smůlu */ kl?: string;
   /** z čeho se šance skládá: [popis, body] */ z?: [string, number][];
   no?: string;
   pozn?: string;
@@ -140,6 +141,7 @@ export function dvere(G: Game, d: Door): Volba[] {
     ic: 'lock',
     t: 'Potichu: kdo je uvnitř, o tobě neví.' + (jiste ? ' Drát ti zůstane.' : ' Drát se při tom zničí.'),
     p: G.lockChance(d),
+    kl: 'zamek',
     z: G.lockRozpis(d),
     no: w || ma('paklice') ? '' : 'chybí drát',
     pozn: 'drát ' + w
@@ -151,6 +153,7 @@ export function dvere(G: Game, d: Door): Volba[] {
     ic: ck === 'pacidlo' ? 'crow' : ck === 'sekera' ? 'swords' : 'leg',
     t: tise ? 'Jednou za vchod to jde úplně potichu.' : 'Rychlé, ale s ránou: kdo je uvnitř, čeká na tebe, a kdo je poblíž, přijde.',
     p: G.crowChance(d),
+    kl: 'paceni',
     z: G.crowRozpis(d),
     pozn: tise ? 'potichu' : 'rámus',
     zle: ticho && !tise
@@ -165,6 +168,7 @@ export function dvere(G: Game, d: Door): Volba[] {
         ? 'Jeden klíč otevře celý vchod.'
         : 'Potichu, klíč po klíči. Klíče ti zůstanou. Znovu to na stejných dveřích jde, až najdeš další svazek.',
       p: h.klic ? 100 : sanceKlice(d),
+      kl: 'klice',
       no: !h.klic && (h.kl?.[d.id] || 0) >= kl ? 'žádný sem nesedl' : '',
       pozn: h.klic ? '' : mn(kl, 'svazek', 'svazky', 'svazků')
     });
@@ -295,6 +299,7 @@ export function trezor(G: Game): Volba[] {
     ic: 'lock',
     t: 'Dvanáct minut hmatání.' + (jiste ? ' Drát ti zůstane.' : ' Drát se při tom zničí.'),
     p: G.sanceTrezor(),
+    kl: 'trezor',
     z: G.trezorRozpis(),
     no: w || ma('paklice') ? '' : 'chybí drát',
     pozn: 'drát ' + w

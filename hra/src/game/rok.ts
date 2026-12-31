@@ -1,7 +1,7 @@
 // Rok má 28 dní a čtyři období po sedmi. Tady se počítá, kde v něm hráč je a co které období v jeho městě znamená.
 import { S, cityS, dayN, mrazS, obdobi, tuzsi } from '../core/state';
 import { sezona } from '../world/sezona';
-import { hodiny } from './nebe';
+import { hodiny, slunce } from './nebe';
 import { STAVC, stavCest } from './doprava';
 export const ROK = 28,
   TYDEN = 7;
@@ -17,7 +17,7 @@ export const zaDni = (n: number) => (n <= 1 ? 'zítra' : `za ${n} ${n < 5 ? 'dny
 export interface Doba {
   /** kolik bývá v noci a ve dne */ od: number;
   do: number;
-  /** jak dlouho je světlo, v hodinách */ svetlo: number;
+  /** jak dlouho je světlo v nejkratším a v nejdelším dni období, v hodinách */ svetlo: [number, number];
   cesty: string;
   cestyIc: string;
   cestyT: string;
@@ -25,22 +25,28 @@ export interface Doba {
   led: boolean;
   /** o kolik je tahle zima tužší než první */ tuzsi: number;
 }
+/** Jak dlouho je ten den světlo, v hodinách. Stejně to ukazují hodiny vedle mapy. */
+export const svetloDne = (d = dayN()): number => {
+  const h = hodiny(undefined, d);
+  return h.up == null ? (slunce(12.6, undefined, d) > 0 ? 24 : 0) : h.dark! - h.up;
+};
 /** Co období `o` znamená ve městě, kde hráč je. Všechno se počítá stejnými pravidly, podle kterých pak hra jede. */
 export function coDoba(o: number): Doba {
   const c = cityS(),
     // to období, které teprve přijde: po podzimu je zima už příští, a ta je tužší
     ted = obdobi(),
-    d = dayN() - denObdobi() + 1 + ((o - ted + 4) % 4) * TYDEN + 3,
+    prvni = dayN() - denObdobi() + 1 + ((o - ted + 4) % 4) * TYDEN,
+    d = prvni + 3,
     t = tuzsi((d - 1) * 1440),
     m = mrazS()[o] - t,
     z = sezona(c?.kraj || 'stred', o),
-    h = hodiny(undefined, d),
-    s = stavCest(S.city, S.city, o),
-    leto = o === 2 || (o === 1 && m > 0);
+    // den se během týdne mění, na severu i o hodiny: jeden prostřední den by lhal
+    L = Array.from({ length: TYDEN }, (_, i) => svetloDne(prvni + i)),
+    s = stavCest(S.city, S.city, o);
   return {
     od: Math.round(m - 6),
     do: Math.round(m + 6),
-    svetlo: h.up == null ? (leto ? 24 : 0) : Math.round(h.dark! - h.up),
+    svetlo: [Math.min(...L), Math.max(...L)],
     cesty: STAVC[s][0].toLowerCase(),
     cestyIc: STAVC[s][1],
     cestyT: STAVC[s][2],

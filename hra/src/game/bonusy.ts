@@ -75,6 +75,10 @@ export const celkem = (m: Mod): [string, string] => {
     v = kolik(m, u.f());
   return [u.n, u.pr && v === '0' ? 'nic navíc' : v + u.j];
 };
+/** Čísla, která jsou lepší menší: cena, spotřeba, hlad, dálka kroků a mráz, od kterého hráč mrzne. */
+const MENSI: Mod[] = ['trade', 'nafta', 'eat', 'quiet', 'heat'];
+/** Tím větší, čím je na tom postava líp; počítá se z téhož čísla, které hráč vidí. */
+export const lepsi = (m: Mod) => UCINEK[m].f() * (MENSI.includes(m) ? -1 : 1);
 /** Co se stane, když bonus přibude: „obvaz vrátí 24 → 32 zdraví“. Když se číslo nehne, řekne jen, kde stojí. */
 export function potom(m: Mod, v: number): string {
   const u = UCINEK[m],

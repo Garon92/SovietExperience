@@ -38,7 +38,7 @@ import { sanceV, smi } from '../../src/game/rezie';
 import { NADRZ, dolej, proud, topeni, zatop } from '../../src/game/stanice';
 import { planSteh, prestehuj } from '../../src/game/stehovani';
 import { odjinud, prinesl } from '../../src/game/dalsikraj';
-import { kOdneseni } from '../../src/game/zarid';
+import { kOdneseni, pridaUtulna } from '../../src/game/zarid';
 import { vratSkryte } from '../../src/game/pamet';
 import { save as uloz, S, setS, newSave, zTextu, loadRaw, mk, kusy, add, has, dayN, maxAp, type St } from '../../src/core/state';
 
@@ -657,6 +657,53 @@ for (const vCili of [0, 1])
   over(!prinesl().length && odjinud() === 5, 'podruhé se rozsvítilo něco navíc');
 }
 
+// ═════════ odnést domů: na výběr je všechno, co je na dosah, a útulno platí pro byt, kam to opravdu jde ═════════
+for (const [doma, cekam] of [
+  [[], [2, 1, 1]],
+  [['televize'], [0, 1, 1]],
+  [
+    ['televize', 'kober_zed', 'kreslo'],
+    [0, 0, 0]
+  ]
+] as [string[], number[]][])
+  for (const poradi of [0, 1, 2]) {
+    const { G } = vorkuta(),
+      c = G.c,
+      [b, sec, fl, flat] = c.own[0].split('/').map(Number),
+      // koberec je hráči nejblíž, televize je za ním
+      K = ['kober_zed', 'televize', 'kreslo'].map((k, i) => ({ k, x: 9 + [0, 1, 0.5][i], z: 5.5, ry: 0, seed: i + 1, room: 1 })) as any[],
+      P = K.slice(poradi).concat(K.slice(0, poradi));
+    c.puts = { [c.own[0]]: doma.map((k, i) => ({ k, x: 2 + i, z: 2, ry: 0, seed: 1, room: 0 })) as any };
+    // druhý domov, kde nestojí nic: na jeho útulnu tady nezáleží
+    S.dom = 'inta';
+    (S.cities.inta as any) = { ...structuredClone(c), id: 'inta', puts: {}, komora: [] };
+    G.floor = {
+      ...{
+        b: { id: b },
+        sec,
+        f: fl,
+        puts: P,
+        flats: [{ n: flat }, { n: flat + 1 }],
+        rooms: [
+          { id: 0, flat },
+          { id: 1, flat: flat + 1 }
+        ]
+      },
+      nabytek: () => P.map(q => ({ id: q.k, kind: q.k, room: q.room, cs: q.k, tbl: '', ...obrys(q) }))
+    };
+    G.lvl = { boxes: [], id: c.own[0].slice(0, c.own[0].lastIndexOf('/')) };
+    G.visRooms = new Set([0, 1]);
+    G.isHome = () => false;
+    G.me = { ...G.me, moving: false, px: 9, pz: 6 };
+    const L = kOdneseni(G),
+      B = L.map(b => pridaUtulna(c, b.kind as string));
+    over(L.length === 3, `na dosah jsou 3 kusy, nabízí se ${L.map(b => b.kind)}`);
+    over([...B].sort().join() === [...cekam].sort().join(), `doma ${doma}: útulno ${B}, má být ${cekam}`);
+    over(
+      B.every((n, i) => !i || B[i - 1] >= n),
+      `první není ten nejlepší: ${B}`
+    );
+  }
 // ═════════ vlastní zbraň na zdi: ze schodů se „domů“ neodnáší a co už se ztratilo, to se vrátí ═════════
 for (const k of ['zbran_zed', 'trofej', 'mapa_svaz', 'koutek'] as const) {
   const { G } = vorkuta(),

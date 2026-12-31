@@ -5,6 +5,7 @@ import { druhVeci, stavV } from '../data/dilna';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Mod } from '../data/rules';
 import { bonusT } from '../game/bonusy';
+import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
 import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp, hojeniV } from '../core/state';
 import { POV } from '../data/postava';
@@ -277,7 +278,18 @@ export const vh = () => innerHeight / U.k,
   small = () => innerWidth <= 760 || innerHeight <= 520;
 /** Prázdná záložka: velká ikona uprostřed a věta, co s tím. */
 export const prazdno = (i: string, b: string, t = '', dal = '') => `<div class="prz">${ic(i)}<b>${b}</b>${t ? `<p>${t}</p>` : ''}${dal}</div>`;
-export const pct = (p: number) => `<span class="p ${p < 40 ? 'lo' : p > 74 ? 'hi' : ''}">${p} %</span>`;
+/** Šance na tlačítku: s čím pomůže štěstí, u toho je kostka. */
+export const pct = (zaklad: number, klic = '') => {
+  const { p, stesti } = sance(zaklad, klic);
+  return `<span class="p ${p < 40 ? 'lo' : p > 74 ? 'hi' : ''}">${stesti ? ic('dice') : ''}${p} %</span>`;
+};
+/** Totéž do vysvětlivky: z čeho se číslo na tlačítku skládá. Prázdné, když štěstí nemá co dělat. */
+export const stestiR = (zaklad: number, klic = ''): [string, string, number?][] => {
+  const s = sance(zaklad, klic);
+  return s.stesti
+    ? [['na první pokus', `${s.poprve} %`], s.stesti === 'jiste' ? ['Štěstí 10', 'dnes jednou jistě', 1] : ['druhý pokus', `+${s.p - s.poprve} %`, 1]]
+    : [];
+};
 export const dni = (n: number) => n + (n === 1 ? ' den' : n > 1 && n < 5 ? ' dny' : ' dní');
 /** Klávesa bez ohledu na rozložení: číslice i na české klávesnici (tam jsou až se Shiftem), písmena i v azbuce. */
 export const klavesa = (ev: KeyboardEvent): string => {

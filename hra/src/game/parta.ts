@@ -27,7 +27,8 @@ export const NOSI_PARTA = ['zbran', 'hlava', 'telo', 'vesta'];
 /** O kolik víc jich smí být díky kasárenským vozům; platí, dokud je hráč má, ať stojí kdekoliv. */
 export const mistVeVlaku = () => (S.auta || []).reduce((n: number, a: any) => Math.max(n, a.vrak ? 0 : soucetV(a.vag, 'parta')), 0);
 /** Kolik lidí jde ven s hráčem. */
-export const kolikParty = () => (um('velCeta') ? 5 : um('velDruhy') ? 2 : 1) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0) + mistVeVlaku();
+export const kolikParty = () =>
+  1 + (um('velDruhy') ? 1 : 0) + (um('velCeta') ? 4 : 0) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0) + mistVeVlaku();
 export const zivoty = (q: Crew) =>
   Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 100) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */

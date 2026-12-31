@@ -18,7 +18,7 @@ import * as umim from '../game/umim';
 import { domluv, jeDomovnik, pohroz, sanceDomluva, sanceHrozba, uzNechce } from '../game/domovnik';
 import { porazka, dal } from '../game/porazka';
 import { audio } from '../audio/audio';
-import { el, ic, pct, dni } from './kit';
+import { el, ic, pct, stestiR, dni } from './kit';
 import type { Volba } from '../game/umim';
 import { opravitJde } from '../game/obyvatele';
 import { jeOsada, maDomov } from '../game/svet';
@@ -29,9 +29,10 @@ export const volba = (v: Volba) =>
     v.z || []
   )
     .map(([a, b]) => `${a}=${b > 0 ? '+' : '−'}${Math.abs(b)}`)
+    .concat(v.p != null && !v.no ? stestiR(v.p, v.kl).map(x => x.join('=')) : [])
     .join(
       ';'
-    )}">${ic(v.ic)}${v.cs}${v.no ? `<small>${v.no}</small>` : v.pozn ? `<small style="${v.zle ? 'color:var(--zle)' : ''}">${v.pozn}</small>` : ''}${v.p != null && !v.no ? pct(v.p) : ''}</button>`;
+    )}">${ic(v.ic)}${v.cs}${v.no ? `<small>${v.no}</small>` : v.pozn ? `<small style="${v.zle ? 'color:var(--zle)' : ''}">${v.pozn}</small>` : ''}${v.p != null && !v.no ? pct(v.p, v.kl) : ''}</button>`;
 export function dverePop(U: Ui, d: Door, f: Flat) {
   const G = U.G,
     e = U.popAt([d.x + 0.5, G.lvl.y + 1.4, d.z + 0.5], '', 'door');
@@ -214,8 +215,10 @@ export function nadPop(U: Ui, u: Unit) {
   if (u.side === 'npc') L.push({ id: 'mluvit', cs: 'Promluvit', ic: 'talk', t: 'Slovo ještě nikoho nezabilo.' });
   else L.push({ id: 'boj', cs: 'Zaútočit', ic: 'swords', t: u.angry ? 'Čeká to.' : 'Začínáš první.' });
   const za = umim.zezadu(G, u) ? ` Stojíš ${u.npc?.f ? 'jí' : 'mu'} za zády.` : um('ticOmrac') ? ' Zezadu to vyjde vždycky.' : ' Zezadu to jde líp.';
-  if (umim.smiOmracit(G, u)) L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u) });
-  if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
+  if (umim.smiOmracit(G, u))
+    L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u), kl: 'omrac' });
+  if (umim.smiOkrast(G, u))
+    L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u), kl: 'kapsa' });
   const e = U.popAt(
     [u.px, u.y + 1.9, u.pz],
     `<h3>${ic(u.side === 'npc' ? 'people' : 'skull')}${u.name || (u.npc ? jmeno(u.npc) : FOES[u.foe!.id].cs)}</h3><div class="op">${L.map(volba).join('')}</div>`,
@@ -257,15 +260,18 @@ export function soused(U: Ui, u: Unit) {
         ic: 'keys',
         t: 'Vyjde to: dá ti klíče a vchod je tvůj. Nevyjde: zkusíš to zítra.',
         ...d,
+        kl: 'domluva',
         no: uzNechce(G, u) ? 'dneska už odmítl' : ''
       },
-      { id: 'pohrozit', cs: 'Pohrozit', ic: 'fist', t: 'Vyjde to: vchod je tvůj. Nevyjde: začne se prát a má první ránu.', ...h }
+      { id: 'pohrozit', cs: 'Pohrozit', ic: 'fist', t: 'Vyjde to: vchod je tvůj. Nevyjde: začne se prát a má první ránu.', ...h, kl: 'hrozba' }
     );
   }
   L.push({ id: 'boj', cs: 'Zaútočit', ic: 'swords', t: 'Začínáš první.' + (D ? ' Když vyhraješ, vchod je tvůj.' : ' Dům si to zapamatuje.') });
   const za = umim.zezadu(G, u) ? ' Stojíš mu za zády.' : '';
-  if (umim.smiOmracit(G, u)) L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u) });
-  if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
+  if (umim.smiOmracit(G, u))
+    L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u), kl: 'omrac' });
+  if (umim.smiOkrast(G, u))
+    L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u), kl: 'kapsa' });
   const e = U.popAt(
     [u.px, u.y + 1.9, u.pz],
     `<h3>${ic(spi ? 'sleep' : D ? 'keys' : 'people')}${u.name || FOES[u.foe!.id].cs}${spi ? ', spí' : ''}</h3><div class="op">${L.map(volba).join('')}</div>`,

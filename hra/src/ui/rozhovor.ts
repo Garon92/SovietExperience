@@ -7,7 +7,8 @@ import type { Ui } from './ui';
 import type { Unit } from '../game/units';
 import type { Npc } from '../game/people';
 import { S, St, add, it, clamp } from '../core/state';
-import { ic, im, itm, por, pct } from './kit';
+import { ic, im, itm, por, pct, stestiR } from './kit';
+import { sance } from '../core/stesti';
 import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
@@ -24,12 +25,8 @@ export const T = (h: string, p = '', r: [string, string | number, number?][] = [
   `data-tip="${q([h, p, r.map(x => x.join('=')).join(';'), k].join('|'))}"`;
 const zn = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n));
 /** Rozpis šance do vysvětlivky. */
-export const rozpis = (h: string, p: number, z: [string, number][] = [], t = '') =>
-  T(
-    `${h}: ${p} %`,
-    t,
-    z.filter(x => Math.round(x[1])).map(x => [x[0], zn(x[1])] as [string, string])
-  );
+export const rozpis = (h: string, p: number, z: [string, number][] = [], t = '', kl = '') =>
+  T(`${h}: ${sance(p, kl).p} %`, t, [...z.filter(x => Math.round(x[1])).map(x => [x[0], zn(x[1])] as [string, string]), ...stestiR(p, kl)]);
 export const ROZCSS = `
 .rz{display:grid;grid-template-columns:264px 1fr;gap:18px;align-items:start;width:min(900px,calc(100vw - 44px))}.rz .rzl{display:flex;flex-direction:column;gap:8px}.rz .fo2{position:relative;padding:9px 9px 34px;background:var(--kar);box-shadow:0 6px 18px #000b,inset 0 0 0 1px #211d13;transform:rotate(-1.4deg)}.rz .fo2 .por{width:246px;height:306px;box-shadow:inset 0 0 0 1px #0008,inset 0 0 44px #000a}.rz .fo2 b{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:18px 'PT Mono';color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .rz .rvk{font:14px 'PT Mono';color:var(--t2);text-align:center;margin-top:3px}.rz .rch{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.rz .chp{display:inline-flex;gap:4px;align-items:center;font:14px 'PT Sans Narrow';padding:3px 9px;border-radius:10px;background:#0b0b08cc;color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.rz .chp svg{font-size:16px;color:var(--t2)}.rz .chp.no{color:var(--t3);box-shadow:inset 0 0 0 1px var(--l2)}.rz .chp.zl{box-shadow:inset 0 0 0 1px #8c4a34;color:var(--t2)}.rz .chp.nw{animation:chn 1.1s both}@keyframes chn{0%{transform:scale(0) rotate(-20deg);background:#d8a83a;color:#1a1200}55%{transform:scale(1.25)}100%{transform:none}}
@@ -147,7 +144,7 @@ export function strana(L: Moz[], n: number): Moz[] {
   return [...L.slice(i * 8, i * 8 + 8), { id: 'dalsi', cs: 'Další', ic: 'end', pod: `${i + 1} z ${K}` }];
 }
 export const volba = (x: Moz, i: number, cls = '') =>
-  `<button class="o ${cls} ${x.zl ? 'zl' : ''}" data-o="${x.id}" ${x.off ? 'aria-disabled="true" data-off="1" style="opacity:.42"' : ''} ${x.p != null && !x.off ? rozpis(x.cs, x.p, x.z, x.t) : T(x.cs, x.off ? x.rada || 'Teď to nejde.' : x.t || '', x.off ? [['proč', x.off]] : [])}><span class="num">${i < 9 ? i + 1 : ''}</span>${x.por ? por(x.por, true) : x.im ? `<span class="it s">${im(x.im)}</span>` : ic(x.ic)}<span class="tx">${x.cs}${x.off || x.pod ? `<small>${x.off || x.pod}</small>` : ''}</span>${x.n && x.n > 1 ? `<small style="display:inline">${x.n}×</small>` : ''}${x.p != null && !x.off ? pct(x.p) : ''}${x.sub ? ic('end').replace('class="i"', 'class="i ar"') : ''}</button>`;
+  `<button class="o ${cls} ${x.zl ? 'zl' : ''}" data-o="${x.id}" ${x.off ? 'aria-disabled="true" data-off="1" style="opacity:.42"' : ''} ${x.p != null && !x.off ? rozpis(x.cs, x.p, x.z, x.t, x.kl) : T(x.cs, x.off ? x.rada || 'Teď to nejde.' : x.t || '', x.off ? [['proč', x.off]] : [])}><span class="num">${i < 9 ? i + 1 : ''}</span>${x.por ? por(x.por, true) : x.im ? `<span class="it s">${im(x.im)}</span>` : ic(x.ic)}<span class="tx">${x.cs}${x.off || x.pod ? `<small>${x.off || x.pod}</small>` : ''}</span>${x.n && x.n > 1 ? `<small style="display:inline">${x.n}×</small>` : ''}${x.p != null && !x.off ? pct(x.p, x.kl) : ''}${x.sub ? ic('end').replace('class="i"', 'class="i ar"') : ''}</button>`;
 export function rozhovor(ui: Ui, u: Unit) {
   const G = ui.G,
     n = u.npc!,

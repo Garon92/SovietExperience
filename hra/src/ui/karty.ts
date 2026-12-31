@@ -2,7 +2,7 @@
 import { audio } from '../audio/audio';
 import { hash, R } from '../core/rng';
 import { S, clamp, mod, type Crew, type St } from '../core/state';
-import { hod } from '../core/stesti';
+import { hod, sance } from '../core/stesti';
 import { BARVY, JMENO_H, RECI, RUBY, TVARE, type StulD } from '../data/karty';
 import type { Hra } from '../game/base';
 import { CS_H, barva, chycen, hodnota, rozdej, rozmysli, smi, zahraj, type Hra as Partie, type Styl } from '../game/durak';
@@ -381,7 +381,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
       'beforeend',
       `<div class="sto" style="left:${Math.max(bx, 74)}px;top:${cy - kh * (W < H ? 0.86 : -0.5)}px">${o.b.length || 'Balík došel'}${o.b.length ? ' v balíku' : ''} · trumf<svg viewBox="0 0 100 100" style="fill:${barva(o.trumf * 9) > 1 ? '#ff7a5e' : '#f1e7cd'}"><path d="${ZNAK[o.trumf]}"/></svg></div>
       ${vlozeno ? `<div class="rhl"><div class="vkl" ${T('Na stole', 'O tohle se hraje.')}>${vlozeno}</div></div>` : ''}
-      <div class="roh"><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sanceK()} %`, `Do konce kola uvidíš cizí karty. Když tě chytí, ${trest(o.b.length)[0]}. Jednou za hru.`)}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
+      <div class="roh"><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sance(sanceK(), 'karty').p} %`, `Do konce kola uvidíš cizí karty. Když tě chytí, ${trest(o.b.length)[0]}. Jednou za hru.`)}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
       <div class="ovl" style="bottom:${kh + kw * 0.2}px">${
         hraje
           ? `<span class="st1">${branim ? (moz ? 'Přebij, nebo ber' : 'Nemáš čím přebít') : d!.st.length ? (d!.bere ? 'Bere. Přihodíš ještě?' : 'Přihodíš?') : 'Útočíš'}</span>${branim ? `<button class="bt ${moz ? '' : 'g'}" data-t="beru">${ic('hand')}Beru</button>` : d!.st.length ? `<button class="bt" data-t="dost">${ic('check')}Stačí</button>` : ''}`

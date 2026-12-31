@@ -2,6 +2,7 @@
 import { posuvka } from './posuvka';
 import * as THREE from 'three';
 import type { Ui } from './ui';
+import type { Engine } from '../render/engine';
 import type { Hra } from '../game/base';
 import { audio } from '../audio/audio';
 import { S, clamp, it } from '../core/state';
@@ -37,6 +38,24 @@ const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_
 /** Podle čeho se pozná fotka: trofej a kout vypadá pokaždé jinak. */
 const pk = (p: { k: string; txt?: string }) => p.k + (p.txt ?? '');
 const jm = (p: { k: string } & Pamet) => jmenoPameti(p.k, p) || PROPS[p.k as PropKind].cs;
+/** Obrázky nábytku, každý se vyfotí jednou. */
+export function vyfot(e: Engine, L: { k: string; txt?: string }[]) {
+  const K = L.filter((q, i) => !PIC[pk(q)] && PROPS[q.k as PropKind] && L.findIndex(x => pk(x) === pk(q)) === i);
+  if (!K.length) return;
+  const F = fotak(e, 176);
+  for (const { k, txt } of K) {
+    const g = new GB(7),
+      d = PROPS[k as PropKind];
+    addProp(g, k as PropKind, 3, { txt });
+    const m = g.build();
+    // co visí samo uprostřed zdi, to se fotí zblízka
+    const [vel, vys] = ZBLIZKA[k] || [Math.max(0.7, Math.max(d.w, d.d) * 0.5 + d.h * 0.34), d.h * (NASTENNE.has(k) ? 0.62 : 0.5)];
+    PIC[pk({ k, txt })] = F.foto(new THREE.Mesh(m, F.mat), vel, vys);
+    m.dispose();
+  }
+  F.konec();
+}
+export const obrazekKusu = (k: string, txt?: string) => PIC[pk({ k, txt })];
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 /** Visí to na zdi, ke které se hráč dívá zepředu (severní nebo západní)? */
 export const licem = (ry: number) => Math.cos(ry) > 0.5 || Math.sin(ry) > 0.5;
@@ -131,26 +150,8 @@ export class Zarid {
     this.ui.tS = 0;
     G.save();
   }
-  /** Obrázky nábytku, každý se vyfotí jednou. */
   private fotky() {
-    const K = [
-      ...VYROBIT.map(k => ({ k, txt: undefined as string | undefined })),
-      { k: 'zbran_zed', txt: 'puska|2' },
-      ...(this.G.c.komora || [])
-    ].filter((q, i, L) => !PIC[pk(q)] && PROPS[q.k as PropKind] && L.findIndex(x => pk(x) === pk(q)) === i);
-    if (!K.length) return;
-    const F = fotak(this.G.e, 176);
-    for (const { k, txt } of K) {
-      const g = new GB(7),
-        d = PROPS[k as PropKind];
-      addProp(g, k as PropKind, 3, { txt });
-      const m = g.build();
-      // co visí samo uprostřed zdi, to se fotí zblízka
-      const [vel, vys] = ZBLIZKA[k] || [Math.max(0.7, Math.max(d.w, d.d) * 0.5 + d.h * 0.34), d.h * (NASTENNE.has(k) ? 0.62 : 0.5)];
-      PIC[pk({ k, txt })] = F.foto(new THREE.Mesh(m, F.mat), vel, vys);
-      m.dispose();
-    }
-    F.konec();
+    vyfot(this.G.e, [...VYROBIT.map(k => ({ k })), { k: 'zbran_zed', txt: 'puska|2' }, ...(this.G.c.komora || [])]);
   }
   private kresliMriz() {
     const G = this.G,
@@ -507,10 +508,13 @@ export class Zarid {
       G.cam.z += (-r - u) * v * 0.7;
       this.lim();
     }
-    // kamera dojíždí: kus se drží myši, i když se obraz pod ní hýbe
-    if (this.mys && !G.e.klidna && !V.equals(G.e.target)) {
-      V.copy(G.e.target);
-      this.hni();
+    // kamera dojíždí, sklápí se nebo přibližuje: kus se drží myši, i když se obraz pod ní hýbe
+    if (this.mys) {
+      const b = G.e.screenToPlane(this.mys[0], this.mys[1], 0);
+      if (b.distanceToSquared(V) > 1e-4) {
+        V.copy(b);
+        this.hni();
+      }
     }
   }
 }

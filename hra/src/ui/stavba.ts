@@ -1007,6 +1007,7 @@ export class Stavby {
       c.z += (-r - u) * v * 0.7;
       this.lim();
     }
+    this.dorovnej();
   }
   pan: [number, number] = [0, 0];
   private lim() {
@@ -1281,21 +1282,32 @@ export class Stavby {
       if (t) this.ghost(px, pz);
     }
   }
+  /** kde na obrazovce leží myš; na dotyku nikde */ private kurz: [number, number] | null = null;
+  /** Myš nad dvorem bez stisku: náhled stavby nebo popis toho, co pod ní je. */
+  private nad(c: [number, number]) {
+    const p = this.at(...c);
+    this.kurz = c;
+    this.G.mys = [p.x, p.z];
+    this.hx = Math.floor(p.x);
+    this.hz = Math.floor(p.z);
+    if (!this.tool) {
+      this.gx = p.x;
+      this.gz = p.z;
+      this.popis(p.x, p.z);
+    } else if (this.tool === 'bourat') this.popisBourani(p.x, p.z);
+    else if (!OBDEL.has(this.tool)) this.ghost(p.x, p.z);
+  }
+  /** Pohled se pod ležící myší pohnul (sklon, přiblížení, posun): náhled musí ukazovat místo, kam by se teď kliklo. */
+  private dorovnej() {
+    if (!this.kurz || this.pts.size || !this.G.mys) return;
+    const p = this.at(...this.kurz);
+    if (Math.abs(p.x - this.G.mys[0]) + Math.abs(p.z - this.G.mys[1]) > 0.01) this.nad(this.kurz);
+  }
   move(ev: PointerEvent) {
     const c: [number, number] = [ev.clientX, ev.clientY];
+    if (ev.pointerType === 'mouse') this.kurz = c;
     if (!this.pts.has(ev.pointerId)) {
-      if (ev.pointerType === 'mouse') {
-        const p = this.at(...c);
-        this.G.mys = [p.x, p.z];
-        this.hx = Math.floor(p.x);
-        this.hz = Math.floor(p.z);
-        if (!this.tool) {
-          this.gx = p.x;
-          this.gz = p.z;
-          this.popis(p.x, p.z);
-        } else if (this.tool === 'bourat') this.popisBourani(p.x, p.z);
-        else if (!OBDEL.has(this.tool)) this.ghost(p.x, p.z);
-      }
+      if (ev.pointerType === 'mouse') this.nad(c);
       return;
     }
     const o = this.pts.get(ev.pointerId)!;

@@ -11,9 +11,10 @@ import { mody } from './pas';
 import { bod, celkem, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
 import { ATTR, Attr, MOD } from '../data/rules';
 import { POV, STR, VLASTNOSTI, STUPNE, rodem } from '../data/postava';
-import { pokusu, zbyva } from '../core/stesti';
+import { jistota, pokusu, zbyva } from '../core/stesti';
 import { need } from '../core/state';
 import { predelOkno, predelTl } from './prerozdel';
+import { otisk } from '../game/prerozdel';
 import { dohotov } from '../game/vyzkum';
 import { STROP_VL } from '../data/postava';
 export function vyvojOkno(U: Panels) {
@@ -22,7 +23,8 @@ export function vyvojOkno(U: Panels) {
     v = '',
     /** cesta, kterou si hráč zrovna prohlíží; vybírá se natrvalo, tak až tlačítkem */ ces = '',
     /** vpravo je místo dovednosti přehled všech bonusů */ pre = false,
-    /** vpravo se přerozdělují body */ pred: ReturnType<typeof predelOkno> | null = null;
+    /** vpravo se přerozdělují body */ pred: ReturnType<typeof predelOkno> | null = null,
+    /** rozdělaný plán: odskočit si pro radu ho nesmí smazat */ plan: { p: NonNullable<typeof pred>; o: string } | null = null;
   const dov = (k: Dov) => {
     const x = S.dov[k],
       D = DOV[k];
@@ -73,7 +75,11 @@ export function vyvojOkno(U: Panels) {
       .filter(Boolean)
       .join(';')}|${pokusu() ? 'Počítá se, jen když opravdu pomůže.' : 'Dává ho Štěstí od šesti.'}"><span>druhý pokus</span><b>${
       pokusu() ? `dnes ${zbyva()} z ${pokusu()}` : 'nic navíc'
-    }</b></div>`;
+    }</b></div>${
+      S.a.ste >= 10
+        ? `<div data-tip="Jistota|Co by dnes poprvé nevyšlo, vyjde. Na tlačítku pak vidíš 100 %. V boji ne.|Štěstí 10=+1|Vrátí se každé ráno."><span>jistý úspěch</span><b>${jistota() ? 'dnes ještě máš' : 'dnes už padl'}</b></div>`
+        : ''
+    }`;
   /** Povolání a povaha: co si hráč vybral na začátku, to má být pořád vidět i s tím, co to dělá. */
   const povaha = () => {
     const P = POV[S.cls];
@@ -153,7 +159,7 @@ export function vyvojOkno(U: Panels) {
     ev.stopPropagation();
     const co = pred?.klik(q);
     if (co === 'hotovo') {
-      pred = null;
+      pred = plan = null;
       pre = true;
       dohotov();
       dozrajiPlany(U.G as any);
@@ -180,7 +186,8 @@ export function vyvojOkno(U: Panels) {
     } else if ((x = q('[data-x]'))) {
       if (x.disabled) return;
       if (x.dataset.x === 'pred') {
-        pred = pred ? null : predelOkno();
+        if (!pred && plan?.o !== otisk()) plan = { p: predelOkno(), o: otisk() };
+        pred = pred ? null : plan!.p;
         audio.sfx('paper');
         return draw();
       }

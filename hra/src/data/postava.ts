@@ -152,13 +152,13 @@ export const SCHOP: Schop[] = [
     ['Smir', 'Smírčí soudce', 'scales', 'Usmíříš dvě frakce. Přízeň jedné druhé nevadí, pašování ano.']
   ]),
   ...A('vel', [
-    ['Druhy', 'Ve třech', 'people', 'Vezmeš s sebou druhého parťáka.'],
+    ['Druhy', 'Ve třech', 'people', 'Vezmeš s sebou o jednoho parťáka víc.'],
     ['Cil', 'Na toho!', 'target', 'Koho máš vybraného, toho parťáci trefí o 15 % líp a bije o čtvrtinu silněji.'],
     ['Obrana', 'Zástupce', 'shield', 'Bez tebe brání parta domov o třetinu líp.'],
     ['Vyprava', 'Výprava', 'map', 'Pošleš partu na výpravu bez sebe.'],
-    ['Oddily', 'Dva oddíly', 'flag', 'Dvě výpravy naráz.'],
+    ['Oddily', 'Dva oddíly', 'flag', 'Venku můžou být o dvě výpravy víc.'],
     ['Zajatci', 'Práce místo cely', 'hammer', 'Zajatci si svobodu odpracují.'],
-    ['Ceta', 'Četa', 'people', 'V terénu vás může být šest.'],
+    ['Ceta', 'Četa', 'people', 'Vezmeš s sebou o čtyři parťáky víc.'],
     ['Mesto', 'Domobrana', 'home', 'Nájezdů je o 60 % míň a lidé se méně bojí.']
   ])
 ];
@@ -166,8 +166,6 @@ export const SCH: Record<string, Schop> = Object.fromEntries(SCHOP.map(s => [s.i
 export const PRAHY = [25, 50, 75, 100] as const;
 /** Co přidá schopnost tomu, komu totéž dává už jeho cesta: ani tady nesmí být volba do prázdna. */
 export const SPOLU: Record<string, [string, string]> = {
-  velVyprava: ['nacelnik', 'Ke své cestě máš o výpravu víc.'],
-  velOddily: ['nacelnik', 'Ke své cestě máš tři naráz.'],
   velZajatci: ['nacelnik', 'S tvou cestou pracují osm dní místo pěti.'],
   mecKulomet: ['inzenyr', 'S tvou cestou stačí pět.'],
   obcUplatek: ['kupec', 'S tvou cestou o třetinu levněji.'],

@@ -40,6 +40,7 @@ import { PASCSS, pasOkno } from './ui/pas';
 import { BOJCSS, bojKlavesa } from './ui/boj';
 import { DRZCSS } from './ui/drz';
 import { BYTCSS } from './ui/zarid';
+import { ODNCSS } from './ui/odnest';
 import { ULICECSS } from './ui/ulice';
 import * as MOJEU from './game/mojeulice';
 import * as STAN from './game/stanice';
@@ -199,6 +200,7 @@ st.textContent =
       BOJCSS +
       DRZCSS +
       BYTCSS +
+      ODNCSS +
       ULICECSS +
       UCHOCSS +
       PLIZCSS +

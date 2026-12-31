@@ -56,16 +56,22 @@ export function proc(p: Plan): string {
   if (stejne(p)) return 'Zatím je všechno, jak bylo.';
   return nanecisto(p, kolikParty) < Math.min(S.parta.length, kolikParty()) ? 'S tebou jde víc lidí, než by pak šlo.' : '';
 }
+/** Jak je hráč zraněný, tak zůstane: s jiným stropem zdraví se počítá stejný díl. */
+const stejneZraneny = (dil: number) => clamp(dil * maxHp(), 1, maxHp());
 /** Spočítá něco, jako by plán už platil. */
 export function nanecisto<X>(p: Plan, f: () => X): X {
-  const { a, perks, umi } = S;
+  const { a, perks, umi, hp } = S,
+    dil = hp / maxHp();
   Object.assign(S, { a: p.a, perks: p.perks, umi: p.umi });
+  S.hp = stejneZraneny(dil);
   try {
     return f();
   } finally {
-    Object.assign(S, { a, perks, umi });
+    Object.assign(S, { a, perks, umi, hp });
   }
 }
+/** Čím se postava liší od té, pro kterou plán vznikl: starý plán by jí vzal, co se mezitím naučila. */
+export const otisk = () => JSON.stringify([S.a, S.perks, S.umi]);
 export function predelej(p: Plan): boolean {
   if (!muzePredelat() || proc(p)) return false;
   const k = S.hp / maxHp();
@@ -73,7 +79,7 @@ export function predelej(p: Plan): boolean {
   S.perks = { ...p.perks };
   S.umi = [...p.umi];
   if (S.umi.includes('tezStroj')) S.stats.kladivo = 1;
-  S.hp = clamp(k * maxHp(), 1, maxHp());
+  S.hp = stejneZraneny(k);
   S.stats.predel = rok();
   return true;
 }

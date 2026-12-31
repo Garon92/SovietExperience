@@ -551,9 +551,12 @@ export class UliceE {
       this.lim();
     }
     // kamera dojíždí: věc se drží myši, i když se obraz pod ní hýbe
-    if (this.mys && !G.e.klidna && !V.equals(G.e.target)) {
-      V.copy(G.e.target);
-      this.hni();
+    if (this.mys) {
+      const b = G.e.screenToPlane(this.mys[0], this.mys[1], 0);
+      if (b.distanceToSquared(V) > 1e-4) {
+        V.copy(b);
+        this.hni();
+      }
     }
   }
 }

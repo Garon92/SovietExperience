@@ -795,6 +795,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ok = !c.ne && !malo && !smrt && !nal?.ne,
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
+      zas = ok ? D.zeZasoby(c, nal?.L) : [],
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
@@ -928,6 +929,15 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 ],
                 nal?.ne || undefined
               )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
+            : ''
+        }
+        ${
+          zas.length
+            ? `<div class="z" ${T(
+                'Sáhneš si na zásobu',
+                'Z toho, co přebývá, by to na cestu nestačilo.',
+                zas.map(([i, n]) => [`${it(i).cs}, co si necháváš`, kusu(n)] as [string, string])
+              )}>${ic('home')}<span>ze zásoby</span><b>${kusu(zas.reduce((n, q) => n + q[1], 0))}×</b></div>`
             : ''
         }
         ${

@@ -1653,10 +1653,10 @@ export class Yard {
     this.y.made['>' + i] = (this.y.made['>' + i] || 0) + n;
     this.pis('s', i, n);
   }
-  private zeSkladu(i: string, n: number, /** věže si náboje vezmou vždycky */ vse = false): boolean {
+  private zeSkladu(i: string, n: number): boolean {
     const u = n * kus(i);
     // pojmenovaný kus nikdo na pás nehodí: počítá se jen to, co jde opravdu vzít
-    if ((vse ? volne(S.store, i) : proStroje(this.c, S.store, i)) < u || !spend([S.store], i, u)) return false;
+    if (proStroje(this.c, S.store, i) < u || !spend([S.store], i, u)) return false;
     this.pis('s', i, -n);
     return true;
   }
@@ -1794,19 +1794,23 @@ export class Yard {
         const R = this.rec(m);
         return !!R && (R.out === i || R.b?.[0] === i);
       }));
+  /** Co si hráč nechává a ještě toho nemá dost, to jde ze stroje rovnou do skladu vedle. */
+  private doZasoby(L: (Mach | Belt)[], i: string): boolean {
+    if (!doplnuje(this.c, S.store, i)) return false;
+    const q = L.find(q => !this.isBelt(q) && q.k === 'sklad' && this.accept(q, i)) as Mach | undefined;
+    if (q) this.give(q, i);
+    return !!q;
+  }
   /** Zkusí dát jednu hotovou věc dál. */
   private push(m: Mach, i: string, r: Rt, zas?: 1): boolean {
-    if (r.tr.length && TEKUTE.includes(i) && this.nalij(r, i)) return true;
     const L = r.outs,
       n = L.length,
       sort = m.k === 'vyhybka' && n > 1,
       // přednostní směr jde první, ostatní až když je plno
       kola = sort ? 2 : 1;
-    // zásoba, kterou si hráč nechává, se doplní dřív, než dostanou sousedi
-    if (!sort && n > 1 && !zas && doplnuje(this.c, S.store, i)) {
-      const q = L.find(q => !this.isBelt(q) && (q as Mach).k === 'sklad' && this.accept(q as Mach, i));
-      if (q) return (this.give(q as Mach, i), true);
-    }
+    // zásoba, kterou si hráč nechává, se doplní dřív, než dostane potrubí a sousedi
+    if (!sort && !zas && this.doZasoby(L, i)) return true;
+    if (r.tr.length && TEKUTE.includes(i) && this.nalij(r, i)) return true;
     for (let j = 0; j < kola * n; j++) {
       const k = j % n,
         a = (r.rr + k) % n,
@@ -1842,6 +1846,7 @@ export class Yard {
   }
   /** Vedlejší produkt: potrubím, soused, nebo sklad hned vedle. */
   private pustB(m: Mach, r: Rt, i: string): boolean {
+    if (this.doZasoby(r.bo || [], i)) return true;
     if (r.tr.length && this.nalij(r, i)) return true;
     for (const q of r.bo || [])
       if (this.accept(q, i)) {
@@ -2575,7 +2580,7 @@ export class Yard {
   private chce(m: Mach, r: Rt): [string, number, number][] {
     if (m.k === 'kulomet') {
       // jakákoliv ráže, které je celá krabička; napřed ta, kterou mu nenosí nikdo jiný
-      const L = ['naboje762', 'naboje9', 'naboje12'].filter(i => skl(i) >= 1),
+      const L = ['naboje762', 'naboje9', 'naboje12'].filter(i => proStroje(this.c, S.store, i) >= kus(i)),
         i = L.find(i => !this.dostava(m, i)) || L[0];
       return i ? [[i, Math.floor(KULOMET.max / NABOJE[i]), 3]] : [];
     }
@@ -2610,7 +2615,7 @@ export class Yard {
         const ma = a.k === 'kulomet' ? (a.am || 0) / NABOJE[i] : a.in[i] || 0;
         if (ma >= max * 0.6 && ma >= nutne * 2) continue;
         const cek = ma + this.naCeste(a, i),
-          n = Math.min(this.uveze(m), Math.floor(max - cek), a.k === 'kulomet' ? skl(i) : Math.floor(proStroje(this.c, S.store, i) / kus(i)));
+          n = Math.min(this.uveze(m), Math.floor(max - cek), Math.floor(proStroje(this.c, S.store, i) / kus(i)));
         if (n < 1) continue;
         const p = (cek < nutne ? 4 : 1.4) + (s.st === 'ceka' && s.miss === i ? 1 : 0) - q.d * 0.04 + n * 0.02;
         if (p > best) [best, B] = [p, { m: a, i, n, c: q.c }];
@@ -2626,7 +2631,7 @@ export class Yard {
       }
     }
     if (!B) return false;
-    if (B.n && !this.zeSkladu(B.i, B.n, B.m.k === 'kulomet')) return false;
+    if (B.n && !this.zeSkladu(B.i, B.n)) return false;
     Object.assign(v, { st: 1, c: B.c, s: 0, i: B.i, n: B.n, zi: '', zn: 0, m: B.m });
     return true;
   }
@@ -2715,7 +2720,7 @@ export class Yard {
     let k = 0;
     const L = m.k === 'ustav' ? (cil() ? barvy(cil()!) : VYKRESY) : m.k === 'kulomet' ? Object.keys(NABOJE) : (this.rec(m)?.in || []).map(q => q[0]);
     for (const i of L)
-      while (this.accept(m, i) && this.zeSkladu(i, 1, m.k === 'kulomet')) {
+      while (this.accept(m, i) && this.zeSkladu(i, 1)) {
         this.give(m, i);
         k++;
       }

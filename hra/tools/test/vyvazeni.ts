@@ -1,11 +1,12 @@
 // Vyvážení: každá volba postavy něco dělá, říká to číslem a žádná není jen horší kopie jiné.
 import { over, konec, nova, boj, umi, pocet } from './svet';
 import { S, mk, mod } from '../../src/core/state';
-import { hod, pokusu, stesti, zbyva } from '../../src/core/stesti';
+import { hod, pokusu, sance, stesti, zbyva } from '../../src/core/stesti';
 import { ATTR, Attr, MOD, Mod, PERKS } from '../../src/data/rules';
 import { POVOLANI, PRAHY, SCHOP, STRANKY, CESTY, DOVN, dvojice } from '../../src/data/postava';
 import { SPOLU, SCH } from '../../src/data/postava';
 import { kolikVyprav } from '../../src/game/vyprava';
+import { kolikParty } from '../../src/game/parta';
 import { zajmi } from '../../src/game/umeni';
 import { dayN, spolu } from '../../src/core/state';
 import { ITEMS } from '../../src/data/items';
@@ -179,7 +180,17 @@ for (const [ste, kostky, ma, jiste] of [
   }
   const vyprav = (u: string[], c: string[]) => (nova(), u.forEach(umi), (S.cesty = c), kolikVyprav());
   over([vyprav([], []), vyprav(['velVyprava'], []), vyprav([], ['nacelnik']), vyprav(['velVyprava'], ['nacelnik'])].join() === '0,1,1,2', 'výpravy');
-  over(vyprav(['velVyprava', 'velOddily'], ['nacelnik']) === 3, 'tři výpravy naráz');
+  // každá naučená schopnost Velení něco přidá, ať už má hráč z ostatních cokoliv: žádná se neschová za jinou
+  const V = ['velVyprava', 'velOddily', 'velDruhy', 'velCeta'],
+    moznosti = (L: string[]) => Array.from({ length: 1 << L.length }, (_, i) => L.filter((_, j) => i & (1 << j)));
+  for (const c of [[], ['nacelnik']])
+    for (const u of moznosti(V))
+      for (const id of V.filter(x => !u.includes(x))) {
+        const kolik = (L: string[]) => (nova(), L.forEach(umi), (S.cesty = c), [kolikVyprav(), kolikParty()]),
+          a = kolik(u),
+          b = kolik([...u, id]);
+        over(b[0] + b[1] > a[0] + a[1] && b[0] >= a[0] && b[1] >= a[1], `${id} k [${u}] ${c}: ${a} → ${b}`);
+      }
   const dni = (c: string[]) => {
     const { G } = nova();
     umi('velZajatci');
@@ -222,4 +233,30 @@ for (const [ste, kostky, ma, jiste] of [
   }
   over(ran === 2, `Jistota šla ${ran}×`);
 }
+// ——— šance, kterou hráč vidí před volbou, je ta, kterou pak kostka drží ———
+for (const ste of [1, 6, 8, 10])
+  for (const p of [0, 2, 20, 33, 60, 97, 100])
+    for (const smula of [0, 3])
+      for (const dnes of [0, 1, 2]) {
+        nova();
+        S.a.ste = ste;
+        const priprav = () => {
+          S.smula = smula ? { zk: smula } : {};
+          S.dnes = { d: dayN(), jiste: dnes ? 1 : 0, znovu: dnes === 2 ? 2 : 0 } as any;
+        };
+        priprav();
+        const s = sance(p, 'zk'),
+          N = 2500;
+        let ok = 0;
+        for (let i = 0; i < N; i++) {
+          priprav();
+          if (hod(p, 'zk').ok) ok++;
+        }
+        const vyslo = (ok / N) * 100;
+        over(
+          Math.abs(vyslo - s.p) < 4.5,
+          `Štěstí ${ste}, základ ${p}, smůla ${smula}, dnes ${dnes}: ukazuje ${s.p} %, vychází ${vyslo.toFixed(1)} %`
+        );
+        over(s.p !== 100 || ok === N, `Štěstí ${ste}, základ ${p}: slíbená jistota nevyšla`);
+      }
 konec();

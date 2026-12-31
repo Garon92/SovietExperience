@@ -4,7 +4,8 @@ import { UliceE } from './ulice';
 import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
 import { prepniPlizeni } from '../game/plizeni';
-import { kOdneseni, odnes } from '../game/zarid';
+import { kOdneseni } from '../game/zarid';
+import { odnestPop } from './odnest';
 import { jeLuzko } from '../game/cinnost';
 import { uvodZnacky, uvodRadio, uvodTicho, zapalSvicku, krokU } from '../game/uvod';
 import { znackyVez } from '../game/moskva-vez';
@@ -28,7 +29,7 @@ import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
 import { setri, ZABRANY } from '../game/yard';
-import { stesti } from '../core/stesti';
+import { sance, stesti } from '../core/stesti';
 import { fk, hk } from '../game/game';
 import { hledany, nutne, proPin, shanim, stavHledaneho } from '../game/dilna';
 import { ITEMS } from '../data/items';
@@ -970,14 +971,17 @@ export class Ui extends Panels implements UI {
         f: r => G.search(b, r)
       });
     }
-    for (const b of kOdneseni(G as any))
+    // jedna značka u toho nejlepšího, co je na dosah; když je toho víc, vybírá se v okénku
+    const odn = kOdneseni(G as any),
+      b0 = odn[0];
+    if (b0)
       o.push({
-        k: 'odn' + b.id,
-        p: [b.x + b.w / 2, y + Math.min(b.h || 0.8, 1.5) + 1, b.z + b.d / 2],
+        k: 'odn' + b0.id,
+        p: [b0.x + b0.w / 2, y + Math.min(b0.h || 0.8, 1.5) + 1, b0.z + b0.d / 2],
         ic: 'presun',
         c: 'e s',
-        l: 'Odnést domů: ' + b.cs,
-        f: () => odnes(G as any, b)
+        l: 'Odnést domů: ' + b0.cs + (odn.length > 1 ? ` a další (${odn.length - 1})` : ''),
+        f: () => odnestPop(this)
       });
     for (const b of G.kRozebrani())
       o.push({
@@ -1052,7 +1056,7 @@ export class Ui extends Panels implements UI {
           p: [q.x + 0.5, y + 0.7, q.z + 0.5],
           ic: 'trap',
           c: 'x',
-          l: 'Zneškodnit ' + umim.sancePast() + ' %',
+          l: 'Zneškodnit ' + sance(umim.sancePast(), 'past').p + ' %',
           f: () => umim.zneskodni(G, q)
         });
     if (c.pasti?.length)

@@ -13,15 +13,31 @@ export const zbyva = () => Math.max(0, pokusu() - dnes('znovu'));
 export const stesti = { rekni: (_jiste: boolean) => {} };
 /** Kdo to nemá jisté, má nejvýš tolik: víc ukazovat by byl slib, který kostka nedrží. */
 export const STROP = 97;
+/** Jistota za Štěstí 10: první nezdar dne se obrátí. */
+export const jistota = () => S.a.ste >= 10 && !dnes('jiste');
+/** Na kolik to vyjde na první pokus: kdo už několikrát neuspěl, tomu to jde líp. */
+const napoprve = (p: number, klic: string) =>
+  p >= 100 ? 100 : p <= 0 ? 0 : Math.min(STROP, p + Math.max(0, ((klic && S.smula?.[klic]) || 0) - 1) * 9);
+export interface Sance {
+  /** na kolik to doopravdy vyjde */ p: number;
+  /** z toho na první pokus */ poprve: number;
+  /** čím pomůže štěstí */ stesti: '' | 'jiste' | 'znovu';
+}
+/** Šance, jak ji hráč vidí před volbou: i s druhým pokusem a jistotou, přesně podle toho, co pak udělá kostka. */
+export function sance(p: number, klic = ''): Sance {
+  const q = napoprve(p, klic),
+    s = q >= 100 || p <= 3 ? '' : jistota() ? 'jiste' : zbyva() > 0 ? 'znovu' : '';
+  return { p: s === 'jiste' || q >= 100 ? 100 : Math.min(99, Math.round(s ? 100 - (100 - q) ** 2 / 100 : q)), poprve: Math.round(q), stesti: s };
+}
 /** p = šance v %, klic = co se zkouší (třikrát nic, počtvrté to jde líp). */
 export function hod(p: number, klic = ''): Hod {
   const M = (S.smula ||= {}),
     k = klic ? M[klic] || 0 : 0,
-    q = p >= 100 ? 100 : Math.min(STROP, p + Math.max(0, k - 1) * 9),
+    q = napoprve(p, klic),
     zkus = () => R() * 100 < q;
   let ok = p > 0 && zkus(),
     znovu = false;
-  if (!ok && p > 3 && S.a.ste >= 10 && !dnes('jiste')) {
+  if (!ok && p > 3 && jistota()) {
     pouzij('jiste');
     ok = znovu = true;
     stesti.rekni(true);

@@ -12,7 +12,7 @@ import { AUT } from '../data/auta';
 import TRATE from '../../assets/trate.json';
 import { Zast, usekZ, zastM } from '../data/zastavky';
 import { IX } from './svaz';
-import { Auto, autaTu, plat, poRuce, skladMesta, smena, type Kam } from './obchod';
+import { Auto, autaTu, plat, poRuce, skladMesta, smena, zHromad, type Kam } from './obchod';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 
@@ -232,24 +232,20 @@ export function odkud(i: string, n: number): [Kam, number][] {
     }
     return o;
   }
-  for (const [k, l] of mistaM()) {
-    const m = Math.min(n, volne(l, i));
-    if (m > 0) (o.push([k, m]), (n -= m));
-  }
+  const M = mistaM();
+  for (const [l, m] of zHromad(
+    M.map(q => q[1]),
+    i,
+    n
+  ))
+    o.push([M.find(q => q[1] === l)![0], m]);
   return o;
 }
 /** Z ruky do ruky, ve stejném pořadí. */
 export function zMist(i: string, n: number) {
   // výbava není zboží na kila: vybírá se kus po kuse ze všech míst najednou
   if (ITEMS[i]?.slot) return void spend(zKterych(), i, n);
-  for (const l of zKterych()) {
-    if (n <= 0) return;
-    const m = Math.min(n, volne(l, i));
-    if (m > 0) {
-      spend([l], i, m);
-      n -= m;
-    }
-  }
+  for (const [l, m] of zHromad(zKterych(), i, n)) spend([l], i, m);
 }
 /** Rozpisy víc úseků sečtené do jednoho. */
 export function sectiRozpis(R: [string, number][][]): [string, number][] {

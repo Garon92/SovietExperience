@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { S } from '../core/state';
 import { SCH, dvojice, SPOLU } from '../data/postava';
 import { ATTR, Attr, Mod, PERKS } from '../data/rules';
-import { PREHLED, celkem } from '../game/bonusy';
+import { PREHLED, celkem, lepsi } from '../game/bonusy';
 import {
   Plan,
   druha,
@@ -22,7 +22,9 @@ import {
 } from '../game/prerozdel';
 import { doRoku, zaDni } from '../game/rok';
 import { stropVl } from '../game/vyvoj';
-import { cesta, mod } from '../core/state';
+import { cesta } from '../core/state';
+import { kolikParty } from '../game/parta';
+import { kolikVyprav } from '../game/vyprava';
 import { ic } from './kit';
 import { mody } from './pas';
 import { T } from './rozhovor';
@@ -36,18 +38,17 @@ export const predelTl = (on: boolean) => {
     jde ? [] : [['znovu na Nový rok', zaDni(doRoku())]]
   )}>${ic('swap')}Přerozdělit</button>`;
 };
-const VSE = PREHLED.flatMap(x => x[2]);
+const VSE = PREHLED.flatMap(x => x[2]),
+  LIDI: [string, () => number][] = [
+    ['parťáků s tebou', kolikParty],
+    ['výprav naráz', kolikVyprav]
+  ];
 /** Čísla, která by se změnila: jméno, teď, potom a jestli je to k lepšímu. */
 export function zmeny(p: Plan): [string, string, string, boolean][] {
-  const co = () => VSE.map(m => [celkem(m), mod(m)] as const),
+  const co = () => [...VSE.map((m: Mod) => [...celkem(m), lepsi(m)] as const), ...LIDI.map(([n, f]) => [n, String(f()), f()] as const)],
     a = co(),
     b = nanecisto(p, co);
-  // hlad a spotřeba jsou lepší menší, všechno ostatní větší
-  return VSE.flatMap((m: Mod, i) =>
-    a[i][0][1] === b[i][0][1]
-      ? []
-      : [[a[i][0][0], a[i][0][1], b[i][0][1], b[i][1] > a[i][1] !== (m === 'eat' || m === 'nafta')] as [string, string, string, boolean]]
-  );
+  return a.flatMap(([n, t, v], i) => (t === b[i][1] ? [] : [[n, t, b[i][1], b[i][2] > v] as [string, string, string, boolean]]));
 }
 export function predelOkno() {
   let p = jakJe();

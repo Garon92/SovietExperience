@@ -92,18 +92,81 @@ function kozenka(g: GB, c: string) {
   g.at(0.33, 0.98, 0.07, g => g.box(0.06, 0.16, 0.03, '#c9a24a'));
   g.at(0.29, 1.0, 0.1, g => g.box(0.15, 0.028, 0.022, '#e0bf66'));
 }
-/** Odřené dveře v chudém domě: loupe se barva, dole prkno přes díru. */
-function odrene(g: GB, h: number) {
-  for (let i = 0; i < 7; i++) {
-    const x = -0.36 + (((h >> i) % 13) / 13) * 0.6,
-      y = 0.12 + (((h >> (i + 3)) % 17) / 17) * 1.6;
-    Q(g, x, y, x + 0.05 + (h % 5) * 0.02, y + 0.09 + ((h >> i) % 4) * 0.05, 0.042, i & 1 ? '#8d7a5e' : '#3c3228');
+/** Oprýskané místo: pod barvou `c` je vidět dřevo, na okraji stín odchlíplého nátěru. */
+function supina(g: GB, r: Rng, c: string, drevo: string, x: number, y: number, w: number, v: number) {
+  const L: [number, number][] = [
+      [x, y + v * r.f(0.1, 0.4)],
+      [x + w * r.f(0.2, 0.5), y],
+      [x + w * r.f(0.75, 1), y + v * r.f(0, 0.2)],
+      [x + w, y + v * r.f(0.45, 0.75)],
+      [x + w * r.f(0.55, 0.8), y + v],
+      [x + w * r.f(0.05, 0.3), y + v * r.f(0.75, 0.95)]
+    ],
+    [mx, my] = [x + w / 2, y + v / 2],
+    vejir = (k: number, z: number, b: string, dy = 0) => {
+      const P = L.map(([a, q]) => [mx + (a - mx) * k, my + (q - my) * k + dy] as const);
+      for (let i = 1; i < P.length - 1; i++) g.tri([P[0][0], P[0][1], z], [P[i][0], P[i][1], z], [P[i + 1][0], P[i + 1][1], z], b, { j: 0.05 });
+    };
+  vejir(1.12, 0.0385, stin(c, 0.62), 0.006);
+  vejir(1, 0.04, drevo);
+  vejir(0.55, 0.0415, stin(drevo, 0.86), -v * 0.08);
+}
+/** Odřené dveře v chudém domě: z barvy zbyly cáry, dole prkno přes díru, po štítku a zvonku jen stopa a dráty. */
+function odrene(g: GB, h: number, c: string) {
+  const r = rng(h);
+  for (let i = 0; i < 9; i++)
+    supina(g, r, c, i % 3 ? '#8a7859' : '#6f6048', r.f(-0.39, 0.12), 0.5 + i * 0.15 + r.f(-0.05, 0.05), r.f(0.12, 0.27), r.f(0.1, 0.24));
+  // praskliny ve dřevě
+  for (let i = 0; i < 3; i++) {
+    const x = r.f(-0.3, 0.28),
+      y = r.f(0.55, 1.2);
+    g.tri([x, y, 0.043], [x + 0.016, y + 0.02, 0.043], [x + r.f(-0.03, 0.04), y + r.f(0.4, 0.7), 0.043], '#231c15');
   }
-  g.push()
-    .t(0, 0.34, 0.045)
-    .rz(((h % 7) - 3) * 0.03);
-  g.box(0.78, 0.12, 0.02, '#7a6546');
+  Q(g, -0.1, 1.53, 0.1, 1.63, 0.044, '#a6936c');
+  Q(g, 0.2, 1.36, 0.27, 1.43, 0.044, '#2b241d');
+  g.push().t(0.24, 1.33, 0.05).rz(0.2);
+  g.box(0.012, 0.12, 0.012, '#8a3a2a');
   g.pop();
+  for (const [y, u] of [
+    [0.12, r.f(-0.05, 0.05)],
+    [0.36, r.f(-0.07, 0.07)]
+  ]) {
+    g.push().t(0, y, 0.05).rz(u);
+    g.box(0.8, 0.14, 0.024, y < 0.2 ? '#7d6848' : '#8f7a57');
+    for (const x of [-0.35, 0.35]) Q(g, x - 0.013, 0.057, x + 0.013, 0.083, 0.014, '#2c2a28');
+    g.pop();
+  }
+}
+/** Skromný byt: barva se loupe kolem kliky a u spodního rohu, jinak drží. */
+function loupane(g: GB, h: number, c: string) {
+  const r = rng(h),
+    drevo = '#83704f';
+  supina(g, r, c, drevo, 0.12, 0.8, 0.19, 0.24);
+  supina(g, r, c, drevo, -0.41, 0.02, 0.24, 0.26);
+  supina(g, r, c, drevo, r.f(-0.3, 0), r.f(1.15, 1.35), 0.1, 0.12);
+  // okopaný spodek
+  Q(g, -0.12, 0.13, 0.16, 0.148, 0.043, stin(c, 0.5));
+  Q(g, 0, 0.19, 0.24, 0.205, 0.043, stin(c, 0.55));
+}
+/** Slušný byt: lakované dveře s lištami, mosazné kukátko, štítek a opečovávané kování. */
+function dobre(g: GB, c: string) {
+  const M = '#d2ab4e';
+  for (const [a, b] of [
+    [0.16, 0.87],
+    [1.03, 1.87]
+  ]) {
+    Q(g, -0.35, a, 0.35, a + 0.022, 0.046, stin(c, 1.7));
+    Q(g, -0.35, b - 0.022, 0.35, b, 0.046, stin(c, 1.9));
+    Q(g, -0.35, a, -0.328, b, 0.046, stin(c, 1.5));
+    Q(g, 0.328, a, 0.35, b, 0.046, stin(c, 0.7));
+  }
+  // mosazný plech dole, ať se neokopou
+  Q(g, -0.38, 0.03, 0.38, 0.13, 0.047, '#a98a45');
+  Q(g, -0.1, 1.62, 0.1, 1.72, 0.05, M);
+  Q(g, -0.045, 1.44, 0.045, 1.53, 0.05, M);
+  Q(g, -0.022, 1.463, 0.022, 1.507, 0.053, '#14110d');
+  g.at(0.335, 0.98, 0.06, g => g.box(0.06, 0.2, 0.025, M));
+  g.at(0.29, 1.0, 0.09, g => g.box(0.15, 0.028, 0.022, '#e0bf66'));
 }
 export interface Flat {
   n: number;
@@ -2166,7 +2229,7 @@ export class Floor {
     for (const d of L.doors) {
       if (d.brick) continue;
       const g = new GB(hash(d.id)),
-        /** dveře prozradí, jak se za nimi žilo: od odřených prken po koženku s mosaznými cvočky */
+        /** dveře prozradí, jak se za nimi žilo: odřená prkna, oloupaná barva, obyčejný nátěr, lakované dřevo s mosazí, koženka se cvočky */
         bl = (d.kind === 'byt' && this.byty && this.flat(d.flat)?.bl) ?? 2,
         c =
           d.kind !== 'byt'
@@ -2175,7 +2238,11 @@ export class Floor {
               ? ['#4a1f1c', '#2c2320', '#3b2a1c', '#23302a'][hash(d.id) % 4]
               : bl === 0
                 ? ['#6a5a48', '#5a5648', '#74634c'][hash(d.id) % 3]
-                : ['#5c3a24', '#4a4f3a', '#6b4a30', '#3f3a3c', '#6d2f26'][hash(d.id) % 5];
+                : bl === 1
+                  ? ['#4d5a48', '#5a4a3c', '#4a5560', '#6b5236'][hash(d.id) % 4]
+                  : bl === 3
+                    ? ['#5a2e1c', '#4a2a1a', '#3a2c20', '#4b3324'][hash(d.id) % 4]
+                    : ['#5c3a24', '#4a4f3a', '#6b4a30', '#3f3a3c', '#6d2f26'][hash(d.id) % 5];
       g.at(0.43, 0.02, 0, g => {
         g.box(0.86, 2.02, 0.05, c, { ao: 0.15 });
         if (d.kind === 'byt' && bl === 4) return kozenka(g, c);
@@ -2186,10 +2253,11 @@ export class Floor {
           Q(g, -0.32, a, 0.32, b, 0.031, c, [0.72, 0.72, 0.8, 0.8]);
           Q(g, -0.28, a + 0.04, 0.28, b - 0.04, 0.036, c, [0.95, 0.95, 1.1, 1.1]);
         }
-        if (d.kind === 'byt' && bl === 0) odrene(g, hash(d.id));
-        if (d.kind === 'byt' && bl > 0) {
-          Q(g, -0.1, 1.52, 0.1, 1.62, 0.045, '#b59a4a');
-          for (let i = 0; i < 9; i++) for (const s of [-0.36, 0.36]) Q(g, s - 0.012, 0.15 + i * 0.2, s + 0.012, 0.175 + i * 0.2, 0.04, '#a08a4a');
+        if (d.kind === 'byt') {
+          if (bl === 3) return dobre(g, c);
+          if (bl === 0) odrene(g, hash(d.id), c);
+          if (bl === 1) loupane(g, hash(d.id), c);
+          if (bl > 0) Q(g, -0.08, 1.54, 0.08, 1.62, 0.045, bl === 1 ? '#77736a' : '#b59a4a');
         }
         g.at(0.34, 0.98, 0.05, g => g.box(0.05, 0.05, 0.05, '#a8a08a'));
         g.at(0.3, 0.99, 0.075, g => g.box(0.13, 0.025, 0.02, '#a8a08a'));

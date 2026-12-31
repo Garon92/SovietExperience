@@ -933,6 +933,31 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
 export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${MESTO[z.kam].cs}`;
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);
+/** Kolik věci jde z hromady vzít, aniž by se sáhlo na to, co si hráč nechává doma. */
+export const nadNechane = (l: St[], i: string) => {
+  const v = volne(l, i),
+    k = l === S.store ? 'sklad' : l === skladMesta() ? 'mesto' : '';
+  return k ? clamp(naProdej(k, i), 0, v) : v;
+};
+/** Rozdělí `n` kusů mezi hromady: v jejich pořadí, a na nechanou zásobu až úplně nakonec. */
+export function zHromad(L: St[][], i: string, n: number): [St[], number][] {
+  const o = L.map(l => [l, 0] as [St[], number]);
+  for (const f of [nadNechane, volne])
+    for (const q of o) {
+      const m = Math.min(n, f(q[0], i) - q[1]);
+      if (m > 0) ((q[1] += m), (n -= m));
+    }
+  return o.filter(q => q[1] > 0);
+}
+/** Kolik z těch `n` kusů by padlo z nechané zásoby. */
+export const zNechane = (L: St[][], i: string, n: number) =>
+  Math.max(
+    0,
+    Math.min(
+      n,
+      L.reduce((a, l) => a + volne(l, i), 0)
+    ) - L.reduce((a, l) => a + nadNechane(l, i), 0)
+  );
 /** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
 export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
 /** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. */

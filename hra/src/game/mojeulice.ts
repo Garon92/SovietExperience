@@ -1,7 +1,8 @@
 // Vlastní ulice: hráč si před domem rozmístí lampy, lavičky, stromy a sochy. Čím hezčí ulice, tím víc lidí
 // přijde bydlet i nakupovat a tím líp se tam žije. Co tam kdysi přibylo samo, jde přestavět taky.
 import type { Hra } from './base';
-import { S, add, hour, mk, stat, type City } from '../core/state';
+import { S, add, mk, stat, type City } from '../core/state';
+import { tma } from './nebe';
 import { DLAZBY, STUPNE_U, ULICE, cenaU } from '../data/ulice';
 import { STROMY, UKLID } from '../data/vyroba';
 import { PROPS, propBox, type PropDef, type PropKind } from '../world/props';
@@ -66,12 +67,13 @@ export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU
 
 // ——— ve městě ———
 /** Elektrické lampy jsou natažené ze sklepa: svítí v noci a jen když je v domě proud a pojistky jsou nahozené. Lucerna si vystačí sama. */
-export const sviU = (c: City, k: string) => !ULICE[k]?.sv || (vnoci() && (k === 'lucerna' || proudDoma(c)));
+export const sviU = (c: City, k: string, ted = false) => !ULICE[k]?.sv || (jeTma(ted) && (k === 'lucerna' || proudDoma(c)));
 const proudDoma = (c: City) => {
   const h = c.houses[c.base.b + '/' + c.base.sec];
   return !!h?.el && !((h.tma || 0) > S.t);
 };
-const vnoci = () => hour() < 7.2 || hour() >= 16.6;
+/** Lampy se řídí světlem nad městem, ne hodinami: na severu svítí v zimě i dopoledne. Co už svítí, zhasne až za většího světla, takže neblikají. */
+const jeTma = (sviti: boolean) => tma() > (sviti ? 0.3 : 0.4);
 function vloz(c: City, E: Estate, v: VecU): Prop | null {
   if (!PROPS[v[0] as PropKind]) return null;
   const p = E.props[pridej(E, v[0], v[1], v[2], v[3], { on: sviU(c, v[0]) })];
@@ -115,7 +117,7 @@ export function svitUlice(G: G, dt: number) {
   if ((dalsiS -= dt) > 0 || !G.city || !G.c?.ulice?.length) return;
   dalsiS = 0.4;
   const o = dvereU(G.c, G.city),
-    L = G.city.props.filter(p => p.ul && !p.off && ULICE[p.k]?.sv && !!p.on !== sviU(G.c, p.k));
+    L = G.city.props.filter(p => p.ul && !p.off && ULICE[p.k]?.sv && !!p.on !== sviU(G.c, p.k, !!p.on));
   if (!L.length || !o) return;
   const p = L.reduce((a, b) => (Math.hypot(b.x - o[0], b.z - o[1]) < Math.hypot(a.x - o[0], a.z - o[1]) ? b : a));
   if (p.on) zhasniLampu(G.city, p);

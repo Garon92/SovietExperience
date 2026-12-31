@@ -5,6 +5,7 @@ import { kategorie, STUPNE_B } from '../data/bohatstvi';
 import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
+import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
 import { hlidkuji, jedlici } from '../game/domov';
@@ -76,7 +77,7 @@ const cas = (min: number) =>
   !isFinite(min) || min > 5760 ? 'dlouho' : min < 90 ? Math.max(1, Math.round(min)) + ' min' : Math.round(min / 60) + ' h';
 /** Předpověď ze sondy: na který den je. */
 const DNY3 = ['zítra', 'pozítří', 'za tři dny'];
-const hod = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const hod = (h: number) => hodCs(Math.round(h * 60));
 const key = (k: string) => `Klávesa ${k}`;
 
 /** Zhaslé tlačítko bez vlastní cedulky: co chybí, se pozná z ceny vedle něj. */
@@ -793,19 +794,14 @@ const znacka: Say = (e, t) => {
     };
   }
   if (k.startsWith('odn')) {
-    const b = kOdneseni(G as any).find(b => 'odn' + b.id === k);
+    const L = kOdneseni(G as any),
+      kolik = (b: (typeof L)[0]) => `útulno +${pridaUtulna(G.c, b.kind as string, false, podobaB(G, b))}, ${minutOdnest(b)} min`;
     return {
-      h: m.l || '',
-      p: 'Uložíš si ho doma do komory a klávesou Z ho postavíš.',
-      r: [
-        ...(b
-          ? [
-              ['trvá', minutOdnest(b) + ' min'] as Row,
-              ['útulno', '+' + pridaUtulna(S.cities[domov()] || G.c, b.kind as string, false, podobaB(G, b))] as Row
-            ]
-          : [])
-      ],
-      d: klik('dojít tam a odnést to', false)
+      h: L.length > 1 ? 'Odnést domů' : m.l || '',
+      // komora je v tom městě, kde kus stál: ve vedlejším domově ho hráč nenajde
+      p: `${domov() === S.city ? 'Půjde doma do komory' : `Půjde do komory ve městě ${MESTO[S.city]?.cs}`} a klávesou Z ho postavíš.`,
+      r: L.slice(0, 6).map(b => [b.cs, kolik(b)] as Row),
+      d: klik(L.length > 1 ? 'vybrat, co odnést' : 'dojít tam a odnést to', false)
     };
   }
   // sklad, ošetřovna a palanda ve vlastním bytě nejsou nic k prohledání

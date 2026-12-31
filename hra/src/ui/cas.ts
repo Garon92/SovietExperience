@@ -8,13 +8,26 @@ import { ic } from './kit';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
 import { OBDOBI, dayN, obdobi } from '../core/state';
-import { TYDEN, coDoba, denObdobi, doRoku, rok, zaDni } from '../game/rok';
+import { TYDEN, coDoba, denObdobi, doRoku, rok, svetloDne, zaDni } from '../game/rok';
+import { hodiny } from '../game/nebe';
 /** „2 h 30 min“ */
 export const trva = (h: number) => {
   const m = Math.round(h * 60);
   return [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ');
 };
 const st = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+/** Od kdy do kdy je dnes světlo, stejně jako na hodinách vedle mapy. */
+export function dnesSvetlo(): string {
+  const h = hodiny();
+  return h.up == null ? (svetloDne() ? 'celý den' : 'vůbec ne') : `${hodCs(Math.round(h.up * 60))}–${hodCs(Math.round(h.dark! * 60))}`;
+}
+/** „6 až 8 h“: nejkratší a nejdelší den období */
+export function delkaDne([a, b]: [number, number]): string {
+  const [x, y] = [Math.round(a), Math.round(b)];
+  if (y === 0) return b > 0 ? 'ani hodinu' : 'polární noc';
+  if (x === 24) return a === 24 ? 'polární den' : 'skoro celý den';
+  return x === y ? `${x} h` : `${x} až ${y} h`;
+}
 /** Celý rok na jednom řádku: čtyři období po sedmi dnech, kde v něm hráč je a co které znamená v tomhle městě. */
 function rokPas(): string {
   const ted = obdobi(),
@@ -27,7 +40,8 @@ function rokPas(): string {
       o === ted ? `Dnes je ${dn}. den ze ${TYDEN}.` : `Přijde ${zaDni(za)}, trvá ${TYDEN} dní.`,
       [
         ['teplota', `${st(D.od)} až ${st(D.do)} °C`],
-        ['světlo', D.svetlo === 24 ? 'celý den' : D.svetlo ? `${D.svetlo} h denně` : 'vůbec'],
+        ...(o === ted ? [['dnes světlo', dnesSvetlo()] as [string, string]] : []),
+        ['den trvá', delkaDne(D.svetlo)],
         ['cesty', D.cesty],
         ['pole', D.pole, D.pole === 'stojí' ? -1 : D.pole === 'dají víc' ? 1 : 0],
         ...(D.led ? [['řeky', 'zamrzlé'] as [string, string]] : []),

@@ -18,7 +18,7 @@ import { poRuce, procChybi } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
 import { cenaOpravy, coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim, zvenku } from '../game/misto';
-import { ic, im, dni, pct, por, coChybi } from './kit';
+import { ic, im, dni, pct, por, coChybi, stestiR } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { rozsvitLampu } from '../world/pridane';
@@ -251,7 +251,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       R.obchod.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any),
       R.obchod.ne
     )}>${ic('scales')}<b>${R.obchod.cs}</b><span class="ce">${ceny(R.obchod.zbo, R.obchod.rub)}</span></button>
-    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...(t.sance !== t.zaklad ? [['štěstí', `${t.sance > t.zaklad ? '+' : '−'}${Math.abs(t.sance - t.zaklad)} %`, t.sance > t.zaklad ? 1 : -1]] : []), ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
+    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...(t.sance !== t.zaklad ? [['štěstí', `${t.sance > t.zaklad ? '+' : '−'}${Math.abs(t.sance - t.zaklad)} %`, t.sance > t.zaklad ? 1 : -1]] : []), ...stestiR(t.sance, 'prihoda'), ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance, 'prihoda')}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
   };
   const jine = (m0: string) => {
     // otevřené město v seznamu zůstává: kdyby zmizelo, posunulo by se pod myš jiné

@@ -142,7 +142,13 @@ export const stupenB = (mesto: number, kdo: string, n: number, dum = ''): number
 export const blahoB = (s: number) => (s - 2) / 2;
 export const STUPNE_B = ['chudý', 'skromný', 'obyčejný', 'slušný', 'zámožný'];
 /** Co je vidět už na dveřích. */
-export const DVERE_B = ['Odřené dveře, zvonek utržený.', 'Obyčejné dveře, barva se loupe.', '', 'Dobré dveře s kukátkem.', 'Dveře obité koženkou.'];
+export const DVERE_B = [
+  'Odřené dveře, zvonek utržený.',
+  'Barva se loupe, roh je okopaný.',
+  '',
+  'Lakované dveře s mosazným kukátkem.',
+  'Dveře obité koženkou.'
+];
 const S = (s: string) => new Set(s.split(' '));
 /** Podoba nábytku z bohatého a z chudého bytu. Drží se kusu, i když si ho hráč odnese domů. */
 export const LUXUS = 'lux',

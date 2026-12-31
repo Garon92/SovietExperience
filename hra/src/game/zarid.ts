@@ -212,7 +212,7 @@ export const utulno = (c: City): number => STUPNE_UTULNA.filter(([n]) => bodyUtu
 // ——— z cizího bytu domů ———
 /** Doma je útulno: ráno se to pozná na hráči. */
 export const zUtulna = (G: G) => (G.isHome() ? utulno(G.c) : 0);
-/** Kusy na dosah, které stojí za to odnést domů. Skříň musí být napřed prázdná. */
+/** Kusy na dosah, které jde odnést domů, od toho, který tam přidá nejvíc útulna. Skříň musí být napřed prázdná. */
 export function kOdneseni(G: G): Box[] {
   const F = G.floor;
   if (!F || F.o?.zije || G.me.moving || G.isHome() || !maDomov(G.c)) return [];
@@ -224,8 +224,9 @@ export function kOdneseni(G: G): Box[] {
       .filter(b => !moje.includes(byt(G, { room: b.room! })))
       .filter(b => UTULNE[b.kind as string] && !PEVNE.has(b.kind as string) && G.visRooms.has(b.room!) && d(b) < 1.8)
       .filter(b => !F.puts.find(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)?.broken)
-      .sort((a, b) => d(a) - d(b))
-      .slice(0, 1)
+      .map(b => [b, pridaUtulna(G.c, b.kind as string, false, podobaB(G, b)), d(b)] as const)
+      .sort((a, b) => b[1] - a[1] || a[2] - b[2])
+      .map(q => q[0])
   );
 }
 /** Drahý nebo otlučený kus: tahle podoba jde s ním. */

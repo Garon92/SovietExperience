@@ -88,6 +88,7 @@ export interface Moz {
   cs: string;
   ic: string;
   p?: number;
+  /** pod čím si kostka pamatuje smůlu */ kl?: string;
   z?: [string, number][];
   im?: string;
   n?: number;
@@ -255,6 +256,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: 'Vyprosit něco',
         ic: 'conv',
         p: k.p,
+        kl: 'ukec',
         z: k.z,
         off: n.hot.ukecat ? 'podruhé ne' : undefined,
         t: 'Jednu věc zadarmo.'
@@ -268,12 +270,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: '„Kontrola!“',
         ic: 'badge',
         p,
+        kl: 'urad',
         zl: true,
         t: 'S odznakem vypadáš úředně. Odevzdá dvě věci.',
         off: n.hot.urad ? 'poznal by to' : undefined
       });
     }
-    if (smiOkrast(G, u)) o.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', p: sanceOkrast(G, u), zl: true, t: 'Když tě chytí, je zle.' });
+    if (smiOkrast(G, u))
+      o.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', p: sanceOkrast(G, u), kl: 'kapsa', zl: true, t: 'Když tě chytí, je zle.' });
     return o;
   }
   // parta je plná: hráč vybere, kdo novému uvolní místo, nebo ho pošle napřed domů
@@ -288,6 +292,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         por: q.por,
         ic: jak === 'domu' ? 'home' : 'exit',
         p: a?.p,
+        kl: 'nabor',
         z: a?.z,
         off,
         pod: `uvolní místo, ${jak === 'domu' ? 'jde domů' : 'odejde nadobro'}`,
@@ -306,6 +311,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         ic: 'home',
         pod: 'parta zůstane, jaká je',
         p: a?.p,
+        kl: 'nabor',
         z: a?.z,
         off,
         t: 'Půjde napřed k tobě domů a počká tam.'
@@ -335,6 +341,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       cs: `Vymáhat ${sm.kolik} ₽`,
       ic: 'coin',
       p: clamp(h.p + 22, 10, 96),
+      kl: 'vymahat',
       z: h.z,
       off: n.hot.vymahat ? 'dnes už ne' : undefined,
       t: 'Zaplatí všechno, nebo se začne prát.'
@@ -441,6 +448,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: 'Pojď se mnou',
         ic: 'people',
         p: a.p,
+        kl: 'nabor',
         z: a.z,
         off: kam || plna ? (n.hot.nabor ? 'dnes už ne' : undefined) : PLNO,
         t: (znaJmeno(n) ? `Umí: ${DOVCS[nej(c)[0]].toLowerCase()}. ` : 'Co umí, se teprve ukáže. ') + kamPujde,
@@ -453,6 +461,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: 'Pozvat domů',
         ic: 'home',
         p: clamp(a.p + 25, 10, STROP),
+        kl: 'nabor',
         z: [...a.z, ['svítí se tam', 25]],
         off: bydliDoma(c) ? 'už u tebe bydlí' : !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
         t: 'Bude u tebe bydlet a doma pomůže, s čím bude třeba.',

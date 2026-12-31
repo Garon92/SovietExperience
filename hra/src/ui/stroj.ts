@@ -7,6 +7,7 @@ import type { Stavba } from '../data/vyroba';
 import { S, JEN_RUKOU, cityS, has, spend, it, save, um } from '../core/state';
 import {
   KULOMET,
+  NABOJE,
   STAVBY,
   STUPNE,
   PRESTAVBY,
@@ -146,7 +147,15 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
       'no'
     ];
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
-  if (r.st === 'ceka' && m.k === 'kulomet') return [nabojiDo(ui, m) ? 'Prázdný. Nabij ho' : 'Prázdný. Sežeň nebo vyrob náboje', 'no'];
+  if (r.st === 'ceka' && m.k === 'kulomet')
+    return [
+      Object.keys(NABOJE).some(i => setri(Y.c, i))
+        ? 'Prázdný. Náboje doma si necháváš'
+        : nabojiDo(ui, m)
+          ? 'Prázdný. Nabij ho'
+          : 'Prázdný. Sežeň nebo vyrob náboje',
+      'no'
+    ];
   if (m.k === 'pochoden') return ['Čeká na přebytek', 'ok'];
   if (m.k === 'rampa' && r.st === 'plno') return ['Dnes už vzlétla, zítra znovu', 'ok'];
   if (m.k === 'elektrolyza' && r.miss === 'proud') return [m.p > 0 ? 'Málo proudu, lázeň tuhne' : 'Málo proudu, lázeň nejde rozehřát', 'no'];

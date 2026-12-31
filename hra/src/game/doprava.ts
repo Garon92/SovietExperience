@@ -79,7 +79,10 @@ import {
   volnoNa,
   vCisterne,
   tece,
-  zabira
+  zabira,
+  zHromad,
+  nadNechane,
+  zNechane
 } from './obchod';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
@@ -1082,6 +1085,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
     chybi -= dej(i, Math.min(chybi, kusu(sni.filter(s => s.i === i)), Math.floor(Math.max(0, misto) / objem(i) + 1e-6)));
   }
   // dojet s prázdným tendrem by znamenalo uvíznout: když je z čeho a kam, jede i rezerva. Půlka zásoby zůstane doma na topení
+  // a na to, co si hráč nechává, se kvůli rezervě nesahá nikdy
   if (c.pal && !ne) {
     const i = c.pal[0],
       ma = L.find(q => q[0] === i),
@@ -1089,6 +1093,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
       n = Math.min(
         Math.ceil(REZERVA * spalNaKm(a) * zaVlek(a) - zbude),
         Math.floor((venku(i) - (ma?.[1] || 0)) / 2),
+        Math.floor(naNadrazi(a).reduce((q, l) => q + nadNechane(l, i), 0) - (ma?.[1] || 0)),
         Math.floor((Math.max(0, misto) + (tece(i) ? nadrz : 0)) / objem(i) + 1e-6)
       );
     if (n > 0) ma ? (ma[1] += n) : L.push([i, n]);
@@ -1099,19 +1104,32 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
 export function naloz(a: Auto, L: [string, number][]) {
   for (const [i, n] of L) {
     let zb = n;
-    for (const l of naNadrazi(a)) {
+    const z = (l: St[], max: number) => {
       // po hromádkách, ať si vařené jídlo nechá svůj recept a sytost
       for (const s of [...l]) {
-        if (zb <= 0) break;
+        const m = Math.min(max, zb);
+        if (m <= 0) return;
         // z ešusů jen ty, ze kterých se cestou opravdu bude jíst
         if (s.i !== i || svoje(s) || (i === 'esus' && !sniSe(a, s))) continue;
-        const x = take(l, s, zb);
+        const x = take(l, s, m);
         if (!x) continue;
         add(a.nak, x);
         zb -= x.n;
+        max -= x.n;
       }
-    }
+    };
+    // napřed z přebytků, na nechanou zásobu až nakonec; co se z hromady vzít nedalo, doberou ostatní
+    for (const [l, m] of zHromad(naNadrazi(a), i, n)) z(l, m);
+    for (const l of naNadrazi(a)) z(l, zb);
   }
+}
+/** Co si hráč doma nechává, a tahle cesta si to přesto vezme, protože jinak by nedojel. */
+export function zeZasoby(c: Cesta, L?: [string, number][]): [string, number][] {
+  const a = c.auto,
+    // vlak s vagony si napřed nakládá, auto pálí rovnou, co je po ruce
+    H = L && a ? naNadrazi(a) : zKterych(),
+    co: [string, number][] = L || (c.pal ? cimTopi(c.pal[0], c.sucho ? 0 : c.pal[1], x => (it(x).food ? palivo(x) : poRuce(x)), a?.nad || 0).co : []);
+  return co.map(([i, n]) => [i, Math.ceil(zNechane(H, i, n))] as [string, number]).filter(q => q[1] > 0);
 }
 /** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
 export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV() * naftaV() * usporaU(a.up) * palivoVl(a);

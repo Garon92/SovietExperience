@@ -23,6 +23,7 @@ import { FRAKCE, HLAVNI } from '../../src/data/moc';
 import { SIT as SITUACE } from '../../src/data/situace';
 import { PROBL } from '../../src/data/problemy';
 import { nocT } from '../../src/game/tma';
+import { tma as tmaTed } from '../../src/game/nebe';
 import { zaNoci } from '../../src/game/noc';
 import { ubrani } from '../../src/game/obrana';
 import { vyber, ucin, smi, zaplat } from '../../src/game/rezie';
@@ -305,10 +306,30 @@ for (const el of [0, 1, 3])
       const { G } = naUlici();
       S.t = 1440 * 29 + h * 60;
       Object.assign(Object.values(G.c.houses)[0] as any, { el, tma: tma ? S.t + tma : 0 });
-      const noc = h < 7.2 || h >= 16.6;
+      const noc = tmaTed() > 0.4;
       over(U.sviU(G.c, 'lucerna') === noc, `lucerna v ${h}`);
       over(U.sviU(G.c, 'lampa_ulice') === (noc && el > 0 && tma <= 0), `lampa v ${h}, proud ${el}, pojistky ${tma}`);
     }
+
+// ═════════ ulice: dokud je tma, lampy svítí, a za světla ne. Platí i na severu, kde se rozednívá v poledne ═════════
+for (const mesto of ['vorkuta', 'dikson', 'saratov'])
+  for (const den of [1, 4, 11, 18, 25]) {
+    const { G } = naUlici();
+    G.c = S.cities[mesto] || G.c;
+    S.city = mesto;
+    let sviti = true,
+      zmen = 0;
+    for (let i = 0; i < 144; i++) {
+      S.t = den * 1440 + i * 10;
+      const n = U.sviU(G.c, 'lucerna', sviti);
+      if (n !== sviti) zmen++;
+      sviti = n;
+      const t = tmaTed();
+      over(t < 0.5 || n, `${mesto} den ${den}, ${(i / 6).toFixed(1)} h: tma ${t.toFixed(2)} a nesvítí`);
+      over(t > 0.25 || !n, `${mesto} den ${den}, ${(i / 6).toFixed(1)} h: za světla ${t.toFixed(2)} svítí`);
+    }
+    over(zmen <= 3, `${mesto} den ${den}: za den se lampy přepnuly ${zmen}×`);
+  }
 
 // ═════════ dostavěný dům: ví, co je zač, a co stálo na pozemku, je ve skladu ═════════
 for (const d of PR.STAVENI)
