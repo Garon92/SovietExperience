@@ -1099,6 +1099,8 @@ export const setS = (s: Save) => {
   zavesVlak(s);
   hook.nacteno();
 };
+/** Jako před prvním spuštěním: nová hra se staví bez ohledu na tu, která se nedala otevřít. */
+export const bezHry = () => void (S = null as any);
 /** Spočítá něco na kopii hry. Se skutečnou se nestane nic, ať se v ní děje cokoliv. */
 export function naKopii<T>(f: (s: Save) => T): T {
   const p = S;

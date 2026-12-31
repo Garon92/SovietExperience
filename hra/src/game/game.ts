@@ -55,6 +55,7 @@ import { prepravka } from './paluba';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
 import { PROPS, propBox, STAVI } from '../world/props';
+import { vyradNezname } from './nezname';
 import {
   ceka,
   S,
@@ -429,6 +430,7 @@ export class Game {
   /** město se právě staví, na postavu se zatím nedá spolehnout */ private nacita = false;
   load(first = false) {
     this.nacita = true;
+    vyradNezname();
     // hra zavřená, když hráč první noc omdlel: najdou ho i tak
     probral();
     // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky. Když se cestou už něco stalo, dojede se
@@ -476,7 +478,16 @@ export class Game {
     if (hb) this.view.reveal(hb.x + (hb.dir ? hb.D : hb.L) / 2, hb.z + (hb.dir ? hb.L : hb.D) / 2, 40);
     else this.view.reveal(...this.city.start!, 26);
     this.lit();
-    if (!this.naMisto()) this.domu();
+    if (!this.naMisto())
+      try {
+        this.domu();
+      } catch (x) {
+        // ani domů to nejde: začne se na ulici. Vlak žádnou nemá, tam to řekne titul
+        if (first || naVlaku()) throw x;
+        this.bezPatra(x);
+        this.naUlici(this.city.start!, 0.8);
+        this.look2();
+      }
     dokonciSestup(this as any);
     this.nacita = false;
   }
@@ -486,6 +497,13 @@ export class Game {
       F = this.floor;
     if (!m || this.nacita || (this.mode !== 'volno' && this.mode !== 'okno') || (!F && this.lvl !== this.city.lvl)) return;
     S.kde = { m: S.city, x: m.x, z: m.z, r: +m.ry.toFixed(2), ...(F ? { b: F.b.id, s: F.sec, f: F.f } : {}) };
+  }
+  /** Patro, které se nedalo postavit, nesmí zůstat napůl. */
+  private bezPatra(x: unknown) {
+    console.error(x);
+    this.floor?.dispose();
+    this.floor = null;
+    this.lvl = this.city.lvl;
   }
   /** Po načtení stojí hráč tam, kde hru nechal. Když to nejde, začne doma. */
   private naMisto(): boolean {
@@ -500,7 +518,13 @@ export class Game {
     }
     if (!this.city.entries.some(e => e.b === k.b && e.sec === k.s)) return false;
     this.spawnStreet();
-    this.enterFloor(k.b, k.s!, k.f!, 'zpet', k);
+    try {
+      this.enterFloor(k.b, k.s!, k.f!, 'zpet', k);
+    } catch (x) {
+      // patro ze starší hry se nedá postavit: hráč začne doma
+      this.bezPatra(x);
+      return false;
+    }
     return true;
   }
   /** Adresa na byt, který v domě není, vede vedle: starší hry takové v úzkých domech rozdávaly. */

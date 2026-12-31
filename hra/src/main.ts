@@ -177,7 +177,7 @@ import * as OB from './game/obyvatele';
 import * as OS from './game/osady';
 import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
-import { loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti, uschovej } from './core/state';
+import { bezHry, loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti, uschovej } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
@@ -480,8 +480,18 @@ hook.plno = nic => {
     -1
   );
 };
-/** Pozadí titulu: vlastní město v noci, z oken svítí jen to tvoje. */
-function backdrop(old = loadRaw()) {
+/** Pozadí titulu. Uložená hra, která se nedá postavit, ho nesmí zastavit: jinak by nešlo začít ani novou. */
+function pozadi(old = loadRaw()) {
+  try {
+    backdrop(old);
+  } catch (x) {
+    console.error(x);
+    bezHry();
+    backdrop(null);
+  }
+}
+/** Vlastní město v noci, z oken svítí jen to tvoje. */
+function backdrop(old: Save | null) {
   if (old) setS(old);
   else fresh(vychozi('hornik'), 777);
   G.load();
@@ -778,7 +788,8 @@ ui.stafeta = () => {
   });
 };
 async function start(t: HTMLElement, neu: boolean) {
-  let uvod = false;
+  let uvod = false,
+    nejde = false;
   started = true;
   if (cloud.on) cloudTake(Math.max(cloud.seen, ((await Promise.race([sky, wait(1)])) as Save | null)?.last || 0));
   else if (!neu) cloud.seen = S.last || 0;
@@ -792,9 +803,25 @@ async function start(t: HTMLElement, neu: boolean) {
     t.remove();
     G.view?.dispose();
     (G as any).view = undefined;
-    if (!neu)
-      (srovnejSane(), srovnejDily(), srovnejVyzkum(), srovnejDeti(), srovnejLidi(), srovnejHlasy(), srovnejStavby(), srovnejPristav(), srovnejVlek());
-    G.load(neu);
+    try {
+      if (!neu)
+        (srovnejSane(),
+          srovnejDily(),
+          srovnejVyzkum(),
+          srovnejDeti(),
+          srovnejLidi(),
+          srovnejHlasy(),
+          srovnejStavby(),
+          srovnejPristav(),
+          srovnejVlek());
+      G.load(neu);
+    } catch (x) {
+      // uložená hra se nedá postavit: nic se nepřepíše a titul nabídne novou
+      if (neu) throw x;
+      console.error(x);
+      title = nejde = true;
+      return;
+    }
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);
     KRM.stehujKram(G);
@@ -817,6 +844,10 @@ async function start(t: HTMLElement, neu: boolean) {
     if (neu && S.prolog) void zacniZac(G);
     if (off.length) ui.news(off, 'Mezitím');
   }, 520);
+  if (nejde) {
+    ui.onNew();
+    return void ui.toast('Tahle hra se nedá otevřít. Uložená zůstala, začni novou', 'save', -1);
+  }
   if (neu) {
     if (!uvod && !S.prolog) ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
     save();
@@ -826,7 +857,7 @@ async function start(t: HTMLElement, neu: boolean) {
 ui.odZnova = () => void start(document.createElement('i'), false);
 ui.onNew = () => {
   zaloha = loadIdb();
-  backdrop();
+  pozadi();
   e.fade.value = 1;
   titleScreen();
 };
@@ -1194,7 +1225,7 @@ if (P.has('auto')) {
   void (async () => {
     // v běžném úložišti nic není: na pozadí titulu má stát město ze zálohy, ne cizí
     const loc = loadRaw();
-    backdrop(loc || (await Promise.race([zaloha, wait(1500).then(() => null)])));
+    pozadi(loc || (await Promise.race([zaloha, wait(1500).then(() => null)])));
     void e.zahrej(5000);
     requestAnimationFrame(loop);
     void titleScreen();
