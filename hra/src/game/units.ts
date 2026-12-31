@@ -63,6 +63,7 @@ export class Unit {
   /** raněný z party: leží, i když není noc */ stune = false;
   /** odpočívá po směně: v podzemí není den, takže ho ráno ani kroky nevzbudí */ smena = false;
   /** přišel o zbraň */ bez = false;
+  /** … a tohle mu z ruky vypadlo: leží to u něj */ vypadlo: string | null = null;
   /** kouká na televizi: do příštího svého tahu je bezbranný */ kouka = false;
   /** přibila ho kotva: neuteče */ prib = false;
   /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;

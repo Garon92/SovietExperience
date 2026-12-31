@@ -13,6 +13,7 @@ import { cM, viM, vMoskve } from './moskva';
 import { mokro, tma } from './nebe';
 import type { Kde } from './zvuk';
 import { JDOU } from '../world/hodiny';
+import { hrajeZBaterie } from './venku';
 
 // ——— věci, které zní ———
 /** [zvuk, odkud je slyšet (m), podmínka, síla]; proud = jen když jde elektřina, hori = jen když v tom hoří. */
@@ -71,7 +72,9 @@ const VENKU: Partial<Record<PropKind, Zni>> = {
     hodiny_zed: ['hodiny', 7],
     hodinovy_stroj: ['hodiny', 13],
     hodinar_stul: ['hodiny', 6, undefined, 0.8],
-    akvarium: ['voda', 5, 'proud', 0.45]
+    akvarium: ['voda', 5, 'proud', 0.45],
+    automat_voda: ['neon', 5, 'proud', 0.7],
+    kasna: ['voda', 9, 'proud', 0.8]
   },
   /** Domácí hodiny visí nad tím, co v bytě stojí nejspíš. */
   HODINY: PropKind[] = ['stenka', 'knihovna', 'linka', 'truhla_malovana'];
@@ -140,7 +143,8 @@ export function kolem(G: Game, kde: Kde) {
       if (c === 'hori') return !z.p?.zhasle && (!!z.p?.on || (!F && !!G.city.ohen && z.p?.on !== false && z.zn[0] === 'ohen'));
       // agregát si proud dělá sám
       if (c === 'motor') return !!z.p?.on;
-      if (c === 'den') return proud && h > 6 && h < 21.5;
+      // na baterii hraje tlampač, i když město nesvítí
+      if (c === 'den') return (proud && z.p?.on !== false && h > 6 && h < 21.5) || (!F && hrajeZBaterie(+z.id.slice(1)));
       if (c === 'leto') return obdobi() === 2 && h > 7 && h < 20 && mokro() < 0.2;
       if (c === 'vecer') return (proud || doma) && h > 15 && h < 23;
       if (c === 'mraz') return T < -5;

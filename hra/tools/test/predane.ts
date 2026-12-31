@@ -598,7 +598,13 @@ await (async () => {
       d = it(zbr);
     dam('strLampa');
     postav1('medved', 5);
-    f.G.floor = { f: 1, lamps: [], b: { id: 0 }, sec: 0 };
+    f.G.floor = {
+      f: 1,
+      y: 0,
+      lamps: [{ x: f.G.me.x + 0.5, y: 2.4, z: f.G.me.z + 0.5, int: 12, color: 0xffe0b0, dist: 8, flicker: 0, room: 0 }],
+      b: { id: 0 },
+      sec: 0
+    };
     vyzbroj(holy(zbr, { z: d.mag ? 1 : undefined, ...(jm ? { jm } : {}) }));
     S.inv = d.mag ? [] : [kusy(d.ammo!, 1)];
     tah(f);

@@ -52,6 +52,8 @@ import { JDOU } from '../world/hodiny';
 import { odpracuj } from './prace';
 import { jeVidet, souper, ukaz, vystup } from './odpocinek';
 import { jeLed } from '../world/props-dvory';
+import { obytny } from '../world/domy';
+import { naVlaku } from './souprava';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -465,7 +467,8 @@ const telefon: VecV = {
       zvoni = (c.met.zvoni || 0) > S.t;
     delete c.met.zvoni;
     if (!zvoni && !R.ch(0.3)) return { t: 'Jen dlouhý tón' };
-    const v = vyber(G, 'mesto');
+    // ve vestibulu metra může zavolat kdokoli, jen se tam kvůli tomu nezačne bít
+    const v = vyber(G, 'mesto', G.floor ? { mirne: true } : {});
     if (!v) return { t: 'Někdo dýchá a zavěsí' };
     // dokud hovor nezačne, je zapsaný: zavřená hra ho nepoloží
     c.met.hovor = 1;
@@ -482,7 +485,8 @@ const telefon: VecV = {
 };
 /** Telefon zase čeká a na druhém konci někdo je. */
 function zavolaZnovu(G: Hra, p: Put) {
-  delete (cityS().venku ||= {})[klicVenku(G.city, G.city.props.indexOf(p as Prop), p as Prop)];
+  const i = G.city.props.indexOf(p as Prop);
+  if (i >= 0) delete (cityS().venku ||= {})[klicVenku(G.city, i, p as Prop)];
   cityS().met.zvoni = S.t + 720;
 }
 /** Do verze 2.2.1 boj hovor přerušil a telefon zůstal němý. Kdo má takový ve městě, tomu jednou zavolá znovu. */
@@ -497,6 +501,26 @@ export function vratTelefon(G: Hra) {
   S.stats.telefon221 = 1;
   G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(G, i, p) > S.t && zavolaZnovu(G, p));
 }
+/** Tlampač hraje z městské sítě: stejná podmínka, podle které je slyšet. */
+export const naSiti = (p: { on?: boolean }) => sviti() && p.on !== false;
+const NA_SITI: VecV = {
+  cs: 'Přidat hlasitost',
+  ic: 'tlampac',
+  t: 'Je na městské síti, baterii nechce. Lidem je pak veseleji.',
+  min: 4,
+  dny: 1,
+  f: () => (dejUc('hudba', 720), audio.sfx('radio'), { t: 'Hraje to po celé ulici', xp: 6 })
+};
+/** Tlampač na baterii hraje půl dne, i když město nesvítí. */
+function hrajDo(G: Hra, p: Put, t: number) {
+  const m = cityS().met;
+  m.hraje = t;
+  m.hrajeKde = G.city.props.indexOf(p as Prop);
+}
+export const hrajeZBaterie = (i: number) => {
+  const m = cityS()?.met;
+  return !!m && (m.hraje || 0) > S.t && m.hrajeKde === i;
+};
 export const VENKU_D: Record<string, VecV> = {
   studna: { ...voda, jinak: () => (S.studny?.includes(S.city) ? mojeVoda : undefined) },
   sut: {
@@ -990,8 +1014,10 @@ export const VENKU_D: Record<string, VecV> = {
     t: 'Tlampač na sloupu. Lidem je pak veseleji.',
     min: 4,
     dny: 1,
+    // co už hraje z městské sítě, tomu baterie nechybí
+    jinak: p => (naSiti(p) ? NA_SITI : undefined),
     ne: G => (has(S.inv, 'baterie') || G.yard.kw > 0 ? '' : 'Chce to baterii'),
-    f: G => {
+    f: (G, p) => {
       if (!(G.yard.kw > 0))
         take(
           S.inv,
@@ -1000,6 +1026,7 @@ export const VENKU_D: Record<string, VecV> = {
         );
       dejUc('hudba', 720);
       audio.sfx('radio');
+      hrajDo(G, p, S.t + 720);
       return { t: 'Hraje to po celé ulici', xp: 6 };
     }
   },
@@ -1020,11 +1047,11 @@ export const VENKU_D: Record<string, VecV> = {
     dny: 1,
     dela: 'Mířím přes roh',
     mozna: ['cigarety'],
-    f: () =>
+    f: G =>
       hod(0.35 + S.a.roz * 0.05, 'kulecnik')
         ? { dej: [['cigarety', 1]], t: 'Černá do rohu. Cigáro je tvoje', xp: 16 }
         : {
-            t: `Koule skončila ${sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.1 ? 'v závěji' : obdobi() === 3 ? 'v listí' : 'v trávě'}. I to se počítá`,
+            t: `Koule skončila ${G.floor ? 'pod topením' : sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.1 ? 'v závěji' : obdobi() === 3 ? 'v listí' : 'v trávě'}. I to se počítá`,
             xp: 6
           }
   },
@@ -1304,9 +1331,22 @@ export function dlazdice(p: Put): P2[] {
 export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
   const p = G.city.props[i],
     d = p && delat(p);
-  if (!d || G.mode !== 'volno' || G.lock) return;
-  // než sem hráč došel, mohlo to zmizet nebo už to vybral jinudy
-  if (p.off || p.broken || (p.k !== ('hrob' as string) && hotovo(G, i, p) > S.t)) return G.ui.toast('Tady už nic není', d.ic, -1);
+  if (!d) return;
+  return pouzijVec(G, p, d, {
+    // než sem hráč došel, mohlo to zmizet nebo už to vybral jinudy
+    neni: () => !!p.off || !!p.broken || (p.k !== ('hrob' as string) && hotovo(G, i, p) > S.t),
+    zapis: t => ((cityS().venku ||= {})[klicVenku(G.city, i, p)] = t),
+    po: () => {
+      if (d.pryc) G.dropProp(i, d.pryc === 'parez');
+      if (p.k === 'hodiny_ulice') hodinyUlice(G);
+      if (d.pole) urodaUlice(G);
+    }
+  });
+}
+/** Společné pro ulici i pokoje: práce trvá, něco stojí a něco dá. Kde je zapsaná, ví ten, kdo volá. */
+async function pouzijVec(G: Hra, p: Put, d: VecV, o: { neni(): boolean; zapis(t: number): void; po?(): void }): Promise<boolean | void> {
+  if (G.mode !== 'volno' || G.lock) return;
+  if (o.neni()) return G.ui.toast('Tady už nic není', d.ic, -1);
   const ne = d.ne?.(G, p);
   if (ne) return G.ui.toast(ne, d.ic, -1);
   if (d.hned) return d.hned(G);
@@ -1332,7 +1372,7 @@ export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
     else await vez.nahore(v.domy || []);
     G.lock = false;
   }
-  (cityS().venku ||= {})[klicVenku(G.city, i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
+  o.zapis(d.dny ? S.t + d.dny * 1440 : 1e9);
   stat('venku');
   if (v.min) G.pass(v.min);
   if (G.poSmrti()) return;
@@ -1349,13 +1389,100 @@ export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
   if (v.hp) v.hp < 0 ? G.hurt(-v.hp) : (S.hp = clamp(S.hp + v.hp, 0, maxHp()));
   if (v.t) G.ui.toast(v.t, d.ic, v.q ?? 1);
   if (v.xp) G.xp(v.xp);
-  if (d.pryc) G.dropProp(i, d.pryc === 'parez');
-  if (p.k === 'hodiny_ulice') hodinyUlice(G);
-  if (d.pole) urodaUlice(G);
+  o.po?.();
   G.checkGoals();
   G.ui.hud();
   G.save();
   return true;
+}
+/** Věc z ulice, která stojí v pokoji. Co je u ní napsané jinak, to pod střechou platí jinak: neprší, nemrzne a zásoba se nedoplní. */
+type Uvnitr = Partial<VecV> & {
+  /** jen kde nikdo nebydlí: v bytech patří stolek tomu, kdo tam sedí */ verejne?: 1;
+  /** hraje se i doma */ hra?: 1;
+  /** jednou a dost: nádoba potom zůstane prázdná */ zasoba?: 1;
+};
+const sedet = { t: 'Nohy si odpočinou.', f: () => ({ nrg: 6 }) };
+export const UVNITR: Record<string, Uvnitr> = {
+  stul_pingpong: { hra: 1 },
+  kulecnik: { hra: 1 },
+  sachy: { hra: 1 },
+  sachy_stolek: { ...VENKU_D.sachy, verejne: 1 },
+  telefon_boudy: {},
+  automat_voda: { ne: (_, p) => (p.on === false ? 'Nejde do toho proud' : '') },
+  kasna: { ne: undefined },
+  lavicka: { ...sedet, dela: 'Sedím a odpočívám' },
+  lavice_skolni: { ...sedet, dela: 'Sedím v lavici' },
+  tabule_cti: {},
+  stoh: {},
+  sudy_voda: {
+    zasoba: 1,
+    t: 'Někdo si ji sem nanosil. Víc jí tu nebude.',
+    trva: undefined,
+    ne: undefined,
+    f: () => ((S.water = clamp(S.water + 25, 0, 100)), { t: 'Na dně zůstala jen rez', dej: [['voda', 3]] })
+  },
+  ingoty: { zasoba: 1, t: 'Ještě od poslední tavby. Víc jich tu nebude.' }
+};
+const klicU = (F: NonNullable<Hra['floor']>, p: Put) => `${F.lvl.id}/${Math.round(p.x * 2)},${Math.round(p.z * 2)}`;
+/** Bydlí v tomhle bytě někdo, komu to patří? */
+const BYDLI = new Set(['lide', 'najemnik', 'najemnice', 'dva', 'domovnik']);
+export function ciziVec(G: Hra, p: Put): boolean {
+  const F = G.floor!,
+    byt = F.rooms[(p as unknown as { room: number }).room]?.flat;
+  return !!byt && F.f >= 0 && obytny(F.b) && BYDLI.has(G.occ(F.b.id, F.sec, F.f, byt));
+}
+/** Co jde s věcí dělat tady uvnitř. Ty samé hry, telefony a zásoby jako na ulici. */
+export function delatUvnitr(G: Hra, p: Put): VecV | undefined {
+  const U = UVNITR[p.k];
+  if (!U || !G.floor || (U.verejne && obytny(G.floor.b))) return undefined;
+  const d = { ...VENKU_D[p.k], ...U, ...(U.zasoba ? { dny: 0 } : {}) } as VecV;
+  // cizí zásoba se neschovává: hráč předem ví, komu ji bere
+  return U.zasoba && ciziVec(G, p)
+    ? { ...d, cs: d.cs === 'Nabrat vodu' ? 'Vzít cizí vodu' : 'Vzít cizí ingot', t: 'Patří tomu, kdo tu bydlí. Když tě uvidí, ozve se.' }
+    : d;
+}
+const vzato = (G: Hra, p: Put) => {
+  const k = klicU(G.floor!, p);
+  return !!G.c.gone?.['dno|' + k] || (p.k === 'telefon_boudy' && (G.c.met.zvoni || 0) > S.t ? 0 : G.c.uveci?.['v' + k] || 0) > S.t;
+};
+/** Věci v pokojích, na které je vidět: od každého druhu ta nejbližší. */
+export function vPokoji(G: Hra, r = 6): VenkuZn[] {
+  const F = G.floor;
+  if (!F || naVlaku()) return [];
+  const o = new Map<string, [number, VenkuZn]>(),
+    doma = G.isHome();
+  F.puts.forEach((q, i) => {
+    const p = q as unknown as Put,
+      d = UVNITR[p.k] && !q.broken && G.visRooms.has(q.room) && (!doma || UVNITR[p.k].hra) ? delatUvnitr(G, p) : undefined;
+    if (!d || vzato(G, p) || d.kdy?.(G, p) === false) return;
+    const v = Math.hypot(p.x - G.me.px, p.z - G.me.pz);
+    if (v <= r && !((o.get(p.k)?.[0] ?? 1e9) <= v)) o.set(p.k, [v, { i, p, d }]);
+  });
+  return [...o.values()]
+    .sort((a, b) => a[0] - b[0])
+    .map(q => q[1])
+    .slice(0, 4);
+}
+export async function pouzijUvnitr(G: Hra, i: number): Promise<boolean | void> {
+  const F = G.floor,
+    q = F?.puts[i],
+    p = q as unknown as Put,
+    d = q && delatUvnitr(G, p);
+  if (!F || !d) return;
+  const zasoba = !!UVNITR[p.k].zasoba;
+  return pouzijVec(G, p, d, {
+    neni: () => G.floor !== F || !!q!.broken || !F.puts.includes(q!) || vzato(G, p),
+    zapis: t => {
+      if (zasoba) (G.c.gone ||= {})['dno|' + klicU(F, p)] = 1;
+      else (G.c.uveci ||= {})['v' + klicU(F, p)] = t;
+    },
+    po: () => {
+      if (!zasoba || G.floor !== F) return;
+      // prázdný sud je prázdný i na pohled
+      G.rebuild();
+      G.svedek();
+    }
+  });
 }
 void um;
 void mod;

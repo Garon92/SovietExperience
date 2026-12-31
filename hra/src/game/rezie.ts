@@ -273,6 +273,8 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
       kdo = n.kdo ? (q ? { q } : S.lide[n.kdo] ? { c: S.lide[n.kdo] } : null) : obsad(k, s, kde);
     if (!kdo || (kdo.q && !muzeS(kdo.q, s))) continue;
     if (o.mirne && muzeBoj(s)) continue;
+    // pokračování počká, až se pojede něčím, v čem se může stát
+    if (kde === 'cesta' && !(s.cim || ['pesky', 'silnice']).includes(k.cim)) continue;
     return {
       s,
       k: kdo,
@@ -720,6 +722,13 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       L = kudy ? objevPobliz(kudy, f.mapa, !!f.nalez) : objevU(S.city, f.mapa);
     if (f.nalez && L[0]) nechNalez(L[0].id, f.nalez);
     if (L.length) pozn.push('Na mapě přibylo: ' + L.map(m => m.cs).join(', '));
+  }
+  if (f.svetla) {
+    const p = polohaTed();
+    if (p) {
+      (S.svetla ||= []).push([p[0], p[1], dayN()]);
+      pozn.push('Na mapě přibylo: světla pod křídlem');
+    }
   }
   if (f.poh) {
     const k = f.poh === 1 ? '' : f.poh,

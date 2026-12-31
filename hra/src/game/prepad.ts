@@ -205,9 +205,11 @@ export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
     vety: Record<string, string[]> = {
       ropa: ['Motor zakašlal a je ticho.', 'Něco pod kapotou zpívá. Falešně.', 'Kouř. Bílý. To je špatná barva.'],
       uhli: ['Lokomotiva syčí tam, kde nemá.', 'Tlak v kotli šel dolů. Rychle.'],
-      maso: ['Spřežení se zamotalo a pere se.']
+      maso: ['Spřežení se zamotalo a pere se.'],
+      rukou: ['Čep páky praskl. Pumpuješ naprázdno.', 'Osa se zadřela. Kolo jen klouže.', 'Povolil převod. Páka jde, drezína ne.']
     },
-    t = R.pick(vety[AUT[a.t].pali?.[0] || 'ropa'] || vety.ropa),
+    // co nemá motor, tomu nemá co zakašlat: ruční drezína má jen páku, převod a osy
+    t = R.pick(AUT[a.t].pali ? vety[AUT[a.t].pali![0]] || vety.ropa : vety.rukou),
     ub = (k: number) => () => {
       a.st = clamp(a.st - k, 3, 100);
       return `${AUT[a.t].cs} ${Math.round(a.st)} %`;
@@ -262,11 +264,13 @@ export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
 /** Led pod autem povolil. Kdo skočí včas, přijde jen o náklad. */
 export function ledPraskl(G: Hra, c: Cesta): { s: any; k: any } {
   const a = c.auto!,
+    // co půjde pod led, se spočítá stejně předem i doopravdy
+    pujde = (k: number) => a.nak.filter(s => val(s) > 0).map(s => [s, Math.ceil(s.n * k)] as const),
+    kusuPod = (k: number) => pujde(k).reduce((n, q) => n + q[1], 0),
+    lehci = kusuPod(0.35),
     pryc = (k: number) => () => {
-      const L = a.nak.filter(s => val(s) > 0);
       let n = 0;
-      for (const s of [...L]) {
-        const m = Math.ceil(s.n * k);
+      for (const [s, m] of pujde(k)) {
         take(a.nak, s, m);
         n += m;
       }
@@ -281,13 +285,23 @@ export function ledPraskl(G: Hra, c: Cesta): { s: any; k: any } {
         ok: F('Břeh. Za tebou jen voda.', { xp: 35, dov: ['riz', 4] as any }),
         no: F('Kola protočila vodu.', { warm: -45, fce: pryc(0.6) })
       } as Vol,
-      {
-        cs: 'Vyházet náklad',
-        ic: 'bag',
-        p: 88,
-        ok: F('Lehčí auto led unesl.', { fce: pryc(0.35) }),
-        no: F('Málo a pozdě.', { warm: -30, fce: pryc(0.7) })
-      } as Vol,
+      lehci
+        ? ({
+            cs: 'Vyházet náklad',
+            ic: 'bag',
+            p: 88,
+            vp: `−${ks(lehci)}`,
+            ok: F('Lehčí auto led unesl.', { fce: pryc(0.35) }),
+            no: F('Málo a pozdě.', { warm: -30, fce: pryc(0.7) })
+          } as Vol)
+        : // s prázdnou korbou není co vyhodit
+          ({
+            cs: 'Vyskočit a jít vedle',
+            ic: 'boots',
+            p: 88,
+            ok: F('Bez řidiče bylo o osmdesát kilo lehčí. Stačilo to.', { fce: pryc(0.35) }),
+            no: F('Došel jsi na břeh dřív než auto.', { warm: -30, fce: pryc(0.7) })
+          } as Vol),
       {
         cs: 'Lano a naviják',
         ic: 'rope',

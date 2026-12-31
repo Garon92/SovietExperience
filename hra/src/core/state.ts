@@ -896,6 +896,7 @@ export interface Save {
   /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
   /** obce, kde hráč opravil studnu: pije v nich zadarmo */ studny?: string[];
   /** co hráč zahlédl z cesty na místě, kde ještě nebyl: až tam přijde, najde to */ nalezy?: Record<string, string[]>;
+  /** město, které svítilo pod křídlem a na mapě není: délka, šířka a den */ svetla?: [lon: number, lat: number, den: number][];
   /** co si hráč při výjezdu odložil na cestu: odkud to vzal a co to je. Kdo nedojel, tomu se to vrátí */ nacestu?: {
     /** co s tělem udělaly příhody cestou: přičte se při příjezdu */ telo?: Partial<Record<'food' | 'water' | 'warm' | 'nrg', number>>;
     L: [string, St][];

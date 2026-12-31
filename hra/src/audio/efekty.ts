@@ -82,6 +82,18 @@ export function efektyKit(H: Dilna): Efekty {
   /** Zvuk venku: ozvěna mezi domy. */
   const ven = (x: Arr, k = 0.2, rt = 2.2, damp = 1500, tail = 1.1) => room(x, S, { rt, mix: k, size: 2.8, damp, tail, pre: 0.03, fade: 0.3 });
   const dil = (x: Arr, k = 0.12, rt = 0.4) => room(x, S, { rt, mix: k, size: 0.9, tail: rt * 0.7, damp: 3200 });
+  /** Klávesa starého pianina: pár harmonických, kladívko a rychlé utlumení. */
+  const klapka = (o: Arr, at: number, m: number, k: number, d: number) => {
+    const f = mtof(m);
+    for (const [q, a] of [
+      [1, 1],
+      [2, 0.55],
+      [3, 0.24],
+      [4.02, 0.12],
+      [5.05, 0.06]
+    ])
+      ring(o, (at * S) | 0, (TAU * f * q) / S, k * a, q, 0.002 * S, (d / q ** 0.6) * S, 5);
+  };
   /** Drnknutá struna kytary: vyšší harmonické hasnou dřív, dřevo zvedne spodek, na začátku cvakne trsátko. */
   const strun = (o: Arr, at: number, m: number, k: number, d: number, r: Rng) => {
     const f = mtof(m) * cents(r.f(-5, 5)),
@@ -409,6 +421,50 @@ export function efektyKit(H: Dilna): Efekty {
         return dil(o, 0.15, 0.7);
       },
       3
+    ],
+    // deska na rentgenu: jehla dosedne, praská to a zdálky hraje klavír s basou, chvíli a pryč
+    deska: [
+      3,
+      -19,
+      (r, v) => {
+        const o = N(4.6),
+          h = N(4.6),
+          // houpavá doba: osmina je třetina a dvě třetiny
+          D = 0.44,
+          B = [
+            [38, 41, 43, 45, 46, 45, 43, 40],
+            [43, 46, 45, 41, 40, 43, 45, 49],
+            [45, 43, 41, 40, 38, 40, 41, 43]
+          ][v], // prettier-ignore
+          // akordy se septimou a nónou, hrané po době
+          A = [
+            [[53, 57, 60, 64], [58, 62, 64, 67]],
+            [[58, 62, 65, 69], [55, 61, 64, 70]],
+            [[55, 60, 64, 67], [53, 57, 60, 64]]
+          ][v], // prettier-ignore
+          M = [
+            [[1, 69], [1.67, 72], [2, 74], [3.67, 72], [4, 69], [5, 67], [5.67, 65], [6, 64]],
+            [[0.67, 74], [1, 77], [2, 76], [2.67, 74], [3, 70], [4.67, 73], [5, 76], [6, 69]],
+            [[1, 76], [1.67, 74], [2.67, 72], [3, 67], [4, 69], [4.67, 72], [5, 74], [6.67, 76]]
+          ][v]; // prettier-ignore
+        B.forEach((m, i) => strun(h, 0.5 + i * D + r() * 0.01, m, 0.9, 0.34, r));
+        for (const [i, C] of A.entries()) for (const q of [0.67, 2]) for (const m of C) klapka(h, 0.5 + (i * 4 + q) * D + r() * 0.012, m, 0.17, 0.3);
+        for (const [q, m] of M) klapka(h, 0.5 + q * D + r() * 0.012, m, 0.42, 0.5);
+        // metličky na druhou a čtvrtou
+        for (let i = 1; i < 8; i += 2) sum(h, 0.5 + i * D, 0.12, r, [BP(4200, 0.7, S)], t => 0.35 * E(-t / 0.04));
+        // hraje to z žeber: úzké pásmo a deska je trochu vlnitá
+        const u = by(filt(h, [HP(420, 0.8, S), LP(2600, 0.8, S)]), t => up(t - 0.42, 0.25) * up(4.5 - t, 1.1) * (0.9 + 0.1 * sin(TAU * 1.3 * t)));
+        mix(o, u, 0, 1);
+        // jehla
+        clack(o, 0.06, r, 900, 0.5);
+        sum(o, 0.06, 0.3, r, [BP(1500, 0.7, S)], t => 0.4 * E(-t / 0.07));
+        // praskot, jednou za otáčku o něco hlasitější
+        sum(o, 0.1, 4.4, r, [HP(2200, 0.7, S)], t => 0.022 * up(t, 0.2) * up(4.3 - t, 0.5));
+        grit(o, 0.15, 4.2, 26, r, [1500, 6000], [0.0004, 0.0014], 0.32);
+        for (let t = 0.4; t < 4.3; t += 0.77) grit(o, t, 0.05, 40, r, [900, 3000], [0.001, 0.003], 0.5);
+        return dil(o, 0.13, 0.6);
+      },
+      2
     ],
     vrana: [
       3,

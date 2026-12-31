@@ -14,6 +14,7 @@ import { cz } from './obchod';
 import { cilPatro } from './obsazeni';
 import { maRys } from './lide';
 import * as THREE from 'three';
+import type { Lamp } from '../render/engine';
 import type { Game } from './game';
 import type { Dvur } from './dvur';
 import type { Mach } from '../core/state';
@@ -144,6 +145,14 @@ const skupina = (u: Unit) => u.id.replace(/:[^:]*$/, '');
 /** Rána kyselinou a kolik pancíře přitom rozežere. */
 const KYSELINA: [number, number] = [8, 16],
   LEPTA = 9;
+/** Kolik pancíře soupeři po kyselině zbude. */
+export const poKyseline = (u: Unit) => Math.max(0, u.foe!.arm - LEPTA);
+/** Kolik akcí přidá adrenalin, než se odečte podání. */
+export const ADRENALIN = 6;
+/** Teplé světlo, které se nízko mihotá, je oheň: ten zkrat nezhasne. `y` = podlaha patra. */
+const zOhne = (l: Lamp, y: number) => l.y - y < 2.2 && (l.flicker || 0) >= 0.2 && ((l.color >> 16) & 255) > (l.color & 255) * 1.3,
+  /** Pod stropem, nebo klidné světlo z proudu: do toho se dá trefit. Televize ani svíčka lampa není. */
+  jeLampa = (l: Lamp, y: number) => l.int > 0 && l.on !== false && (l.y - y >= 2.2 || (l.flicker || 0) < 0.2);
 
 /** Lup, který má zloděj ještě u sebe: tím, že padl nebo ho pustil, přestává být ukradený. */
 function lup(G: Game, u: Unit): St | undefined {
@@ -181,7 +190,7 @@ function stahni(G: Game, u: Unit, L: St[]) {
 }
 /** Co držel v ruce, to u něj zůstane: ohmatané a skoro vystřílené. Vrátí, která zbraň to byla. */
 function vRuce(u: Unit, L: St[]): string {
-  const i = u.a.look.hand as string | undefined;
+  const i = (u.vypadlo || u.a.look.hand) as string | undefined;
   if (!i || !ITEMS[i]?.dmg || L.some(s => s.i === i)) return '';
   const s = mk(i, 1);
   if (druhVeci(it(s))) s.o = R.int(55, 88);
@@ -1251,8 +1260,7 @@ export class Fight {
       if (k) G.ui.float(G.me.head, `+${k} zdraví`, '#a8d060', true);
     }
     if (cr && um('tezVyraz') && !d.ammo && !u.bez && !zvire(u)) {
-      u.bez = true;
-      G.ui.float(u.head, 'Bez zbraně!', '#ffd86a', true);
+      this.vyraz(u);
       // mířil a už nemá čím
       if (u.plan?.t === 'mir') {
         this.ef.zrusPlan(u);
@@ -1680,8 +1688,10 @@ export class Fight {
           G.ui.float(u.head, 'Leptá ti výstroj', '#c8f07a', true);
           this.meZasah(k * 0.6, null);
         } else if (moje) {
-          u.foe = { ...u.foe!, arm: Math.max(0, u.foe!.arm - LEPTA) };
-          G.ui.float(u.head, 'Pancíř pryč', '#c8f07a', true);
+          const pred = u.foe!.arm,
+            zb = poKyseline(u);
+          u.foe = { ...u.foe!, arm: zb };
+          G.ui.float(u.head, !pred ? 'Leptá' : zb ? `Pancíř −${pred - zb}, zbývá ${zb}` : 'Pancíř pryč', '#c8f07a', true);
           await this.harm(u, k);
         } else this.mateZasah(u, k * 0.6);
       }
@@ -1856,16 +1866,19 @@ export class Fight {
     if (um('strJiste') && jednou('jiste'))
       T('jiste', 'Jistota', 'target', 0, 'Příští rána nemine a bude kritická.', !this.used.has('+jiste'), `${this.used.has('jiste1') ? 1 : 2}×`);
     if (um('strLampa') && gun && !this.dark && G.floor) {
-      const nab = this.nabito(w!) >= 1;
+      const nab = this.nabito(w!) >= 1,
+        l = this.lampa();
       T(
         'lampa',
         'Zhasni',
         'bulb',
         3,
-        nab
-          ? `Ve tmě tě trefí mnohem hůř. ${w!.jm === 'septanda' ? 'Šipka se vrátí.' : 'Stojí náboj.'}${(it(w!).noise || 0) >= 12 ? ' Výstřel přivolá další.' : ''}`
-          : 'Není čím střelit. Napřed přebij.',
-        nab
+        !l
+          ? 'Tady žádná lampa nesvítí.'
+          : nab
+            ? `${Math.max(1, Math.round(Math.hypot(l.x - G.me.px, l.z - G.me.pz)))} m odsud, zkrat zhasne celé patro. Ve tmě tě trefí mnohem hůř. ${w!.jm === 'septanda' ? 'Šipka se vrátí.' : 'Stojí náboj.'}${(it(w!).noise || 0) >= 12 ? ' Výstřel přivolá další.' : ''}`
+            : 'Není čím střelit. Napřed přebij.',
+        nab && !!l
       );
     }
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
@@ -2064,9 +2077,11 @@ export class Fight {
       // jde to dvakrát za boj
       if (!this.used.has('jiste1')) (this.used.add('jiste1'), this.used.delete('jiste'));
     } else if (id === 'lampa') {
-      this.zhasni();
       const w = weapon()!,
-        d = it(w);
+        d = it(w),
+        l = this.lampa()!;
+      G.me.face(l.x, l.z);
+      this.zhasni(l);
       this.vystrel(w, d, 1);
       audio.sfx(zvukZbrane(d));
       audio.sfx('glass');
@@ -2181,11 +2196,48 @@ export class Fight {
     this.busy = false;
     return !this.over && S.hp > 0;
   }
-  private zhasni() {
+  /** Lampa, na kterou je odsud vidět a která opravdu svítí: nejbližší. Do kamen ani do svíčky se nestřílí. */
+  lampa(): Lamp | null {
+    const { floor: F, me, lvl } = this.G;
+    if (!F || this.dark) return null;
+    let b: Lamp | null = null,
+      bd = 1e9;
+    for (const l of F.lamps) {
+      if (!jeLampa(l, F.y)) continue;
+      const d = Math.hypot(l.x - me.x - 0.5, l.z - me.z - 0.5);
+      if (d < bd && lvl.los([me.x, me.z], [Math.floor(l.x), Math.floor(l.z)])) ((b = l), (bd = d));
+    }
+    return b;
+  }
+  /** Která to bude: nad lampou se ukáže značka. */
+  ukazLampu() {
+    const l = this.my && this.lampa();
+    if (l) this.G.ui.float([l.x, l.y - 0.2, l.z], 'Tahle lampa', '#ffd86a');
+  }
+  /** Jedna lampa praskne a zkrat vezme celé patro. Oheň hoří dál. */
+  private zhasni(l: Lamp) {
     const G = this.G;
     this.dark = true;
-    if (G.floor) for (const l of G.floor.lamps) l.int = 0;
-    G.ui.toast('Tma. Trefí tě mnohem hůř', 'dark', 1);
+    G.ui.float([l.x, l.y, l.z], 'Prásk!', '#ffe2b0', true);
+    if (G.floor) for (const q of G.floor.lamps) if (!zOhne(q, G.floor.y)) q.int = 0;
+    G.ui.toast('Zkrat, patro je potmě. Trefí tě mnohem hůř', 'dark', 1);
+  }
+  /** Zbraň letí z ruky: nemá čím střílet, nemá čím mířit a je to na něm vidět. */
+  vyraz(u: Unit) {
+    u.bez = true;
+    u.vypadlo = (u.a.look.hand as string) || null;
+    u.a.setLook({ hand: null });
+    audio.sfx('clank');
+    this.G.ui.float(u.head, 'Bez zbraně!', '#ffd86a', true);
+  }
+  /** Jakou část své rány teď dá: komu vyrazili zbraň, ten mlátí rukama. */
+  silaRany(u: Unit) {
+    return u.bez ? 0.6 * (u.foe!.ai === 'strelec' ? 0.75 : 1) : 1;
+  }
+  /** Kolik akcí stojí věc z batohu. */
+  cenaVeci(s: St): number {
+    const d = it(s);
+    return d.hod ? d.ap! : (d.cat === 'leky' || d.hp) && um('lecObvaz') ? 1 : 3;
   }
   /** Přivolaná pomoc do konce boje: skládací kulomet, nebo spojenci na světlici. */
   private spojenec(k: 'kulomet' | 'pomoc'): boolean {
@@ -2324,15 +2376,14 @@ export class Fight {
       this.G.ui.combat(true);
       return;
     }
-    const lek = d.cat === 'leky' || d.hp,
-      ap = lek && um('lecObvaz') ? 1 : 3;
+    const ap = this.cenaVeci(s);
     if (this.ap < ap) return this.G.ui.toast('Málo akcí', 'bolt', -1);
     this.ap -= ap;
     if (s.i === 'adrenalin') {
       take(S.inv, s);
-      this.ap += 6;
+      this.ap += ADRENALIN;
       // kolik jich přibylo doopravdy: podání samo něco stálo
-      this.G.ui.float(this.G.me.head, `+${mn(6 - ap, 'akce', 'akce', 'akcí')}`, '#ffd86a', true);
+      this.G.ui.float(this.G.me.head, `+${mn(ADRENALIN - ap, 'akce', 'akce', 'akcí')}`, '#ffd86a', true);
       audio.sfx('heal');
     } else if (!this.G.use(s)) {
       this.ap += ap;
@@ -3201,7 +3252,7 @@ export class Fight {
     await wait(130);
     const hit = R() * 100 < this.sanceNa(u, c, plus);
     await this.blow(u, c, { rng: 1 }, hit, this.G);
-    const sedla = this.rana(u, c, hit, k * (u.bez ? 0.6 : 1) * (u.foe!.ai === 'strelec' ? 0.75 : 1));
+    const sedla = this.rana(u, c, hit, k * (u.bez ? this.silaRany(u) : u.foe!.ai === 'strelec' ? 0.75 : 1));
     // krade jen ten, kdo opravdu trefil a sám to ustál
     if (sedla && c === this.G.me && S.hp > 0 && u.st !== 'mrtvy' && !u.fx.omracen) this.okrade(u);
   }

@@ -44,13 +44,13 @@ import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
-import { SKILL, KAM as MIR, Part, ranaPesti } from '../game/combat';
+import { SKILL, KAM as MIR, Part, ranaPesti, ADRENALIN, poKyseline } from '../game/combat';
 import { znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { TYDEN, denObdobi, doObdobi, zaDni } from '../game/rok';
 import { smiVic } from './vchod';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { delat, trvaV } from '../game/venku';
+import { delat, delatUvnitr, trvaV } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
 import { volby } from '../core/volby';
@@ -343,7 +343,10 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     kid = e.closest<HTMLElement>('[data-komu]')?.dataset.komu,
     komu = kid ? [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)].find(q => q.id === kid) : undefined,
     F = facts(s, komu).filter(f => (f !== d.hint && !/ kg$/.test(f)) || /nosnost/.test(f));
-  const r: Row[] = [];
+  const r: Row[] = [],
+    // v boji: kolik akcí ta věc opravdu stojí, spočítané stejně, jako se pak odečte
+    vBoji = t.G?.F && e.dataset.a?.startsWith('q:') ? t.G.F.cenaVeci(s) : 0;
+  if (vBoji) r.push([d.hod ? 'hod stojí' : 'stojí', mn(vBoji, 'akci', 'akce', 'akcí'), t.G!.F!.ap < vBoji ? -1 : 0]);
   for (const f of F) {
     const a = f.match(/^(\d+) akc[eí]$/),
       za = f.match(/^(\d+)× za tah$/),
@@ -430,7 +433,14 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     ic: `<i class="ti">${imK(s)}</i>`,
     h: d.cs + (s.n > 1 ? ` ×${s.n}` : ''),
     s: (s.jm ? 'má jméno ' : '') + (d.slot ? stitekQ(s) : ''),
-    p: s.jm ? cap(JM[s.jm].t) + '.' : d.hint ? cap(d.hint) + '.' : '',
+    p:
+      s.i === 'adrenalin' && vBoji
+        ? `Potřebuješ ${mn(vBoji, 'akci', 'akce', 'akcí')}. Po podání budeš mít o ${ADRENALIN - vBoji} víc.`
+        : s.jm
+          ? cap(JM[s.jm].t) + '.'
+          : d.hint
+            ? cap(d.hint) + '.'
+            : '',
     r: [
       // ve vlastním krámu leží vedle sebe zásoby domácí i ty na cestu
       ...(e.closest('.kxi') && maDomov(cityS()) ? [['vystavíš', k === 's' ? 'ze skladu' : 'z batohu'] as Row] : []),
@@ -577,7 +587,7 @@ const sance = (u: Unit, t: Tip): T => {
     f = u.foe!,
     r: Row[] = [
       ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
-      ['soupeřova rána', `${Math.round(f.dmg[0] * u.k)}–${Math.round(f.dmg[1] * u.k)}`],
+      ['soupeřova rána', `${Math.round(f.dmg[0] * u.k * F.silaRany(u))}–${Math.round(f.dmg[1] * u.k * F.silaRany(u))}`, u.bez ? 1 : 0],
       ['pancíř', f.arm]
     ];
   if (F.my && F.hazi) {
@@ -588,6 +598,7 @@ const sance = (u: Unit, t: Tip): T => {
     else {
       if (rana) r.push(['rána uprostřed', `${rana[0]}–${rana[1]}`]);
       r.push(['zasáhne', R > 10 ? 'celou místnost' : 'do ' + cs(R) + ' m']);
+      if (h.hod === 'kyselina' && f.arm) r.push(['pancíř potom', poKyseline(u) || 'pryč', 1]);
       // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
       if ((h.hod === 'ohen' || h.hod === 'vybuch') && F.dopadneNa(u.x, u.z, t.G.me, R)) r.push(['dosáhne i na tebe', '', -1]);
     }
@@ -606,9 +617,11 @@ const sance = (u: Unit, t: Tip): T => {
     h: u.name || f.cs,
     s: f.boss
       ? 'šéf'
-      : u.elite
-        ? 'silnější kus'
-        : { strelec: 'střílí', smecka: 'smečka', odstrel: 'odstřelovač', velitel: 'velí', zblizka: 'zblízka' }[f.ai],
+      : u.bez
+        ? 'beze zbraně'
+        : u.elite
+          ? 'silnější kus'
+          : { strelec: 'střílí', smecka: 'smečka', odstrel: 'odstřelovač', velitel: 'velí', zblizka: 'zblízka' }[f.ai],
     p: !u.vis ? 'Mimo dohled, prozradil se zvukem.' : f.hod ? 'Umí házet. Hlídej si červený kruh.' : '',
     r,
     d: F.coKlik(u)
@@ -906,9 +919,10 @@ const znacka: Say = (e, t) => {
       };
     }
   }
-  if (/^v\d+$/.test(k)) {
-    const p = t.G.city.props[+k.slice(1)],
-      d = p && delat(p),
+  if (/^[vw]\d+$/.test(k) && (k[0] === 'v' || t.G.floor)) {
+    const uvn = k[0] === 'w',
+      p = (uvn ? t.G.floor!.puts : t.G.city.props)[+k.slice(1)] as never as Parameters<typeof delat>[0],
+      d = p && (uvn ? delatUvnitr(t.G as never, p) : delat(p)),
       ne = d?.ne?.(t.G, p);
     if (d)
       return {
@@ -1503,8 +1517,7 @@ const RULE: [string, Say][] = [
       p: 'Co stihneš v jednom tahu.',
       r: [
         ['krok', 1],
-        ['rána', 'číslo vlevo na zbrani'],
-        ['věc z batohu', 3]
+        ['rána a věc z batohu', 'číslo vlevo nahoře']
       ]
     })
   ],

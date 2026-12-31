@@ -2112,34 +2112,38 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       };
     for (const z of [-0.33, 0.33]) kv(g, 0, 0, z, 1.92, 0.09, 0.12, drev('#5e4c38', s), { b: 0.015 });
     let k = 0;
-    for (let i = 0; i < 6; i++)
-      (g
-        .push()
-        .t(-0.8 + i * 0.32, 0.09, r.f(-0.02, 0.02))
-        .ry(PI / 2 + r.f(-0.03, 0.03)),
-        slitek(0.92, k++, false),
-        g.pop());
-    for (let i = 0; i < 3; i++)
-      (g
-        .push()
-        .t(r.f(-0.08, 0.04), 0.265, -0.3 + i * 0.31)
-        .ry(r.f(-0.03, 0.03)),
-        slitek(1.62, k++, false),
-        g.pop());
-    for (let i = 0; i < 4; i++)
-      (g
-        .push()
-        .t(-0.62 + i * 0.33, 0.44, r.f(-0.03, 0.03))
-        .ry(PI / 2 + r.f(-0.06, 0.06)),
-        slitek(0.88, k++, false),
-        g.pop());
-    (g.push().t(-0.22, 0.615, -0.02).ry(0.5), slitek(0.86, k++, true), g.pop());
+    // odnesené ingoty: zůstal podklad, řetěz a jeden přeražený
+    if (o.txt === 'dno') (g.push().t(-0.5, 0.09, 0.04).ry(0.3), slitek(0.5, k++, false), g.pop());
+    else {
+      for (let i = 0; i < 6; i++)
+        (g
+          .push()
+          .t(-0.8 + i * 0.32, 0.09, r.f(-0.02, 0.02))
+          .ry(PI / 2 + r.f(-0.03, 0.03)),
+          slitek(0.92, k++, false),
+          g.pop());
+      for (let i = 0; i < 3; i++)
+        (g
+          .push()
+          .t(r.f(-0.08, 0.04), 0.265, -0.3 + i * 0.31)
+          .ry(r.f(-0.03, 0.03)),
+          slitek(1.62, k++, false),
+          g.pop());
+      for (let i = 0; i < 4; i++)
+        (g
+          .push()
+          .t(-0.62 + i * 0.33, 0.44, r.f(-0.03, 0.03))
+          .ry(PI / 2 + r.f(-0.06, 0.06)),
+          slitek(0.88, k++, false),
+          g.pop());
+      (g.push().t(-0.22, 0.615, -0.02).ry(0.5), slitek(0.86, k++, true), g.pop());
+    }
     // řetěz přes hromadu
     for (let i = 0; i < 9; i++) {
       const t = i / 8,
         x = 0.52 + 0.1 * Math.sin(i),
         z = 0.42 - t * 0.2,
-        y = i < 5 ? 0.03 + i * 0.1 : 0.5 + (i - 5) * 0.02;
+        y = o.txt === 'dno' ? 0.12 : i < 5 ? 0.03 + i * 0.1 : 0.5 + (i - 5) * 0.02;
       g.push()
         .t(x, y, z + (i < 5 ? 0.05 : -0.08 * (i - 5)))
         .ry(i % 2 ? 1.2 : 0.2)

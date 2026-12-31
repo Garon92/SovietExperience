@@ -50,7 +50,7 @@ export const UCINEK: Record<Mod, Ucinek> = {
       return c ? obranaM(c) : mod('def');
     }
   },
-  oprava: { t: 'Opravy stojí míň, ze šrotu vytěžíš víc a co vyrobíš, je lepší.', n: 'vytěžený materiál', j: ' %', f: () => mod('oprava'), pr: 1 },
+  oprava: { t: 'Opravy stojí míň, z nábytku vytěžíš víc a co vyrobíš, je lepší.', n: 'materiál z nábytku', j: ' %', f: () => mod('oprava'), pr: 1 },
   chem: { t: 'Co hodíš, to zraní víc.', n: 'síla hodu', j: ' %', f: () => mod('chem'), pr: 1 },
   jidlo: { t: 'Každé jídlo víc zasytí.', n: 'sytost jídla', j: ' %', f: () => mod('jidlo'), pr: 1 },
   nafta: { t: 'Auto spálí míň.', n: 'spotřeba auta', j: ' %', f: () => 100 * (naftaV() - 1), pr: 1 },

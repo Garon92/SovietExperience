@@ -697,6 +697,14 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
           const cuka = o.stav === 'hrozi' && Math.sin(v.now / 90) * Math.sin(v.now / 217) > 0.55;
           zeton(x, o.stav === 'tma' ? 'moon' : 'bulb', X - 17, Y + 14, 11, o.stav === 'tma' ? '#9fb2cc' : cuka ? '#6b4a3a' : ZLE);
         }
+        // světla, která hráč viděl pod křídlem: ví kde, neví co
+        for (const [lon, lat] of S.svetla || []) {
+          const p = project(lat, lon),
+            X = v.X(p[0]),
+            Y = v.Y(p[1]);
+          kruzek(x, X, Y, 15, 1.2, ZAR, 0.22 + 0.14 * Math.sin(v.now / 900));
+          zeton(x, 'bulb', X, Y, 9.5, ZAR, 0.75);
+        }
         // zakázky a svěření lidé
         for (const id of cile()) {
           const p = bod(id);

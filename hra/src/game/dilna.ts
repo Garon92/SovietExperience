@@ -1,4 +1,5 @@
 // Co se dá v dílně dělat: vyrobit, vyměnit díl, přidat úpravu, opravit, rozebrat.
+import { mn } from '../core/rod';
 import { kdeCs, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
@@ -539,10 +540,10 @@ export function keOprave(G: Hra, V: St[]): St[] {
   });
 }
 /** Co z věci zbude. */
-export function zbytky(s: St): [string, number][] {
+export function zbytky(s: St, vic = um('mecBourat')): [string, number][] {
   const d = ITEMS[s.i],
     L: Record<string, number> = {},
-    u = um('mecBourat') ? 0.75 : 0.5;
+    u = vic ? 0.75 : 0.5;
   // i věc bez vlastního receptu si pamatuje, podle čeho ji hráč vyrobil
   if (ROZ[s.i] || RECM[s.i] || (s.rc && RECM[s.rc]?.out === s.i)) for (const [i, n] of zbude(s.i, u, s.rc)) L[i] = n;
   else if (d.slot) puvodni(d).forEach((m, j) => ITEMS[m] && dily(s)[j] === m && (L[m] = (L[m] || 0) + 1));
@@ -560,6 +561,19 @@ export function zbytky(s: St): [string, number][] {
   for (const k of Object.values(s.dil || {})) L[k.i] = (L[k.i] || 0) + 1;
   const V = Object.entries(L).filter(x => x[1] > 0 && ITEMS[x[0]]) as [string, number][];
   return V;
+}
+/** Co by „Bez ztráty kytičky“ udělala s tím, co hráč nese: nejdřív kde přidá, pak kde ne. */
+export function prikladSberu(): string[] {
+  const kusu = (s: St, vic: boolean) => zbytky(s, vic).reduce((a, x) => a + x[1], 0),
+    L = [...S.inv, ...S.store]
+      .filter((s, i, A) => !s.jm && A.findIndex(q => q.i === s.i) === i)
+      .map(s => ({ s: { ...s, n: 1 }, a: kusu(s, false), b: kusu(s, true) }))
+      .filter(q => q.a || q.b),
+    vic = L.filter(q => q.b > q.a).sort((x, y) => y.b - y.a - (x.b - x.a)),
+    nic = L.filter(q => q.b === q.a);
+  return [...vic.slice(0, 2), ...nic.slice(0, 1)].map(
+    q => `${it(q.s).cs}: ${q.b > q.a ? `${q.a} → ${mn(q.b, 'kus', 'kusy', 'kusů')}` : 'pořád ' + mn(q.a, 'kus', 'kusy', 'kusů')}`
+  );
 }
 export const jdeRozebrat = (s: St) => !s.jm && zbytky(s).length > 0;
 /** Plány, které hráč ještě nemá a které vedou k téhle věci. Jedna věc se dá dělat i víc způsoby. */

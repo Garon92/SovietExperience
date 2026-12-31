@@ -276,7 +276,13 @@ for (const [z, vBatohu] of [
   [4, 2]
 ]) {
   const { G, f } = souboj([3], false);
-  G.floor = { b: { id: 0 }, sec: 0, f: 0 };
+  G.floor = {
+    b: { id: 0 },
+    sec: 0,
+    f: 0,
+    y: 0,
+    lamps: [{ x: G.me.x + 0.5, y: 2.4, z: G.me.z + 0.5, int: 12, color: 0xffe0b0, dist: 8, flicker: 0, room: 0 }]
+  };
   S.umi = ['strLampa'] as any;
   S.eq = { zbran: { ...mk('revolver'), z } };
   S.hold = 'zbran';

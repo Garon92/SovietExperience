@@ -11,10 +11,25 @@ const kupe = (k: Kon) => k.vuz === 'spoj';
 const vlastni = (k: Kon) => k.vuz !== 'spoj';
 const strojem = (k: Kon) => vlastni(k) && k.vuz !== 'drezina';
 const parou = (k: Kon) => k.vuz === 'parni';
+/** Hráč řídí sám. V osobním vlaku a na přívozu rozhoduje strojvedoucí nebo kapitán: kvůli jednomu cestujícímu nestaví. */
+export const ridi = (k: Kon) => k.vuz !== 'spoj' && !(k.cim === 'voda' && k.vuz !== 'lod');
 const KOLEJ = { cim: ['koleje'] },
   VODA = { cim: ['voda'] },
   VZDUCH = { cim: ['vzduch'] };
 
+/** Kde jezera v létě vysychají až na dno. */
+const SUCHO = new Set(['asie', 'kazach']);
+const ticho = (id: string, kdy: (k: Kon) => boolean, no: Fx): Sit =>
+  C(
+    id,
+    'gear',
+    'Motor zakašlal a ztichl. Tak zní doopravdy ticho.',
+    [
+      V('Klouzat a startovat znova', 'wrench', 66, { t: 'Napotřetí naskočil. Srdce taky.', xp: 30, dov: ['mec', 3] }, no, { m: 'oprava' }),
+      V('Hned dosednout na silnici', 'dolu', 100, { t: 'Zastavilo ti auto. Řidič nic neřekl.', h: 4, nrg: -6 })
+    ],
+    { ...VZDUCH, kdy, nap: 2 }
+  );
 export const NA_CESTE: Sit[] = [
   // ——— v kupé ———
   C(
@@ -108,6 +123,53 @@ export const NA_CESTE: Sit[] = [
       V('Zůstat v teple', 'warm', 100, { t: 'Za hodinu se jelo dál. O jednoho míň.', h: 1 })
     ],
     { ...KOLEJ, kdy: kupe, nap: 1 }
+  ),
+  C(
+    't_navest',
+    'kolej',
+    'Vlak stojí v polích. Návěst svítí červeně už od války.',
+    [
+      V(
+        'Jít za strojvedoucím',
+        'wrench',
+        64,
+        { t: 'Ulomený drátek. Přepnula, než dokouřil.', xp: 20, dov: ['mec', 2] },
+        { t: 'Nešlo to. Ohřál[|a] ses aspoň u kotle.', h: 1, warm: 14 },
+        { m: 'oprava' }
+      ),
+      V('Počkat v kupé', 'wait', 100, { t: 'Za dvě hodiny přepnula sama.', h: 2, nrg: 8 })
+    ],
+    { ...KOLEJ, kdy: kupe }
+  ),
+  C(
+    't_pirozky',
+    'baby',
+    'Vlak stojí tři minuty. Na nástupišti prodává babka pirožky.',
+    [
+      V('Koupit tašku z okna', 'coin', 100, { t: 'Se zelím. A s knoflíkem.', food: 40, warm: 10 }, undefined, { rub: 6 }),
+      V('Jen se dívat', 'eye', 100, { t: 'Mávala šátkem i prázdným oknům.' })
+    ],
+    { ...KOLEJ, kdy: kupe, pro: 'jidlo' }
+  ),
+  C(
+    't_vyhybka',
+    'bulb',
+    'Vlak zastavil u výhybky. Strojvedoucí na ni svítí zápalkou.',
+    [
+      V('Podržet mu světlo', 'bulb', 100, { t: 'Cvaklo to. Směl[|a] jsi zahoukat.', nrg: 14, warm: -6, xp: 20 }),
+      V('Zůstat u okna', 'window', 100, { t: 'Zápalek měl plnou kapsu.', nrg: 4 })
+    ],
+    { ...KOLEJ, kdy: kupe }
+  ),
+  C(
+    't_halda',
+    'uhli',
+    'Za oknem hoří halda zevnitř. V kupé je najednou teplo.',
+    [
+      V('Stáhnout okno', 'fire', 100, { t: 'Dýchla dovnitř jako kamna.', warm: 30, nrg: 6 }),
+      V('Zeptat se průvodčí', 'talk', 100, { t: '„Dojít se k ní dá. Tudy.“ Prstem po mapě.', mapa: 1, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['ukraj', 'kazach', 'sever'], pro: 'teplo' }
   ),
   C(
     't_cisla',
@@ -313,7 +375,7 @@ export const NA_CESTE: Sit[] = [
       V('Proklouznout', 'volant', 56, { t: 'Škrábla jen barva.', xp: 25 }, { t: 'Sevřely loď. Praskala do rána.', h: 9, warm: -16, nrg: -10 }),
       V('Počkat na proud', 'wait', 100, { t: 'Rozešly se samy. Neomluvily se.', h: 5 })
     ],
-    { ...VODA, kdy: k => k.T < 2, nap: 1 }
+    { ...VODA, kdy: k => k.T < 2 && ridi(k), nap: 1 }
   ),
   C(
     'w_tulen',
@@ -340,7 +402,7 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Držet se od něj dál', 'volant', 100, { t: 'Proto tam přece svítí.', xp: 8 })
     ],
-    { ...VODA, kdy: k => k.noc && k.povrch === 'more' }
+    { ...VODA, kdy: k => k.noc && k.povrch === 'more' && ridi(k) }
   ),
   // na řece jsou břehy: maják ani tuleň tu nemají co dělat
   C(
@@ -367,7 +429,7 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Nechat ho plout', 'hand', 100, { t: 'Lampa svítila až za zákrut.', nrg: 8, xp: 10 })
     ],
-    { ...VODA, kdy: k => k.povrch === 'reka' }
+    { ...VODA, kdy: k => k.povrch === 'reka' && ridi(k) }
   ),
   C(
     'w_lucerna',
@@ -383,7 +445,7 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Zablikat zpátky', 'bulb', 100, { t: 'Lucerna se uklonila.', nrg: 8, xp: 10 })
     ],
-    { ...VODA, kdy: k => k.noc && k.povrch === 'reka' }
+    { ...VODA, kdy: k => k.noc && k.povrch === 'reka' && ridi(k) }
   ),
   C(
     'w_rez',
@@ -399,7 +461,34 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Popřát jí šťastnou plavbu', 'hand', 100, { t: 'Zahoukala.', nrg: -8, xp: 12 })
     ],
-    { ...VODA, nap: 2 }
+    { ...VODA, kdy: ridi, nap: 2 }
+  ),
+  // ——— na palubě, kde velí kapitán ———
+  C(
+    'w_bidla',
+    'cold',
+    'Kapitán zastavil stroje. Před přídí se zavírají kry.',
+    [
+      V(
+        'Vzít si bidlo',
+        'hand',
+        66,
+        { t: 'Povolily. Lodník ti půjčil rukavice, obě levé.', nrg: -6, xp: 20 },
+        { t: 'Bidlo zůstalo v ledu. Ty naštěstí ne.', warm: -18, nrg: -8 }
+      ),
+      V('Zůstat u kamen', 'fire', 100, { t: 'Za dvě hodiny je rozvezl proud.', h: 2, warm: 12 })
+    ],
+    { ...VODA, kdy: k => k.T < 2 && !ridi(k), nap: 1 }
+  ),
+  C(
+    'w_kormidlo',
+    'volant',
+    'Kapitán pouští děti ke kormidlu. Loď kreslí osmičky.',
+    [
+      V('Postavit se do řady', 'volant', 100, { t: 'Na tebe vyšly dvě zatáčky. A čepice.', nrg: 18, xp: 15 }),
+      V('Držet se zábradlí', 'hand', 100, { t: 'Nikdo nespěchal. Ani loď.', nrg: 6, xp: 8 })
+    ],
+    { ...VODA, kdy: k => k.T >= 2 && !k.noc && !ridi(k), nap: -1 }
   ),
   // ——— ve vzduchu ———
   C(
@@ -454,23 +543,15 @@ export const NA_CESTE: Sit[] = [
     ],
     { ...VZDUCH }
   ),
-  C(
-    'a_ticho',
-    'gear',
-    'Motor zakašlal a ztichl. Tak zní doopravdy ticho.',
-    [
-      V(
-        'Klouzat a startovat znova',
-        'wrench',
-        66,
-        { t: 'Napotřetí naskočil. Srdce taky.', xp: 30, dov: ['mec', 3] },
-        { t: 'Dosedlo na zamrzlé jezero. Led držel.', h: 7, warm: -16, nrg: -14 },
-        { m: 'oprava' }
-      ),
-      V('Hned dosednout na silnici', 'dolu', 100, { t: 'Zastavilo ti auto. Řidič nic neřekl.', h: 4, nrg: -6 })
-    ],
-    { ...VZDUCH, nap: 2 }
-  )
+  // kam letadlo bez motoru dosedne, to záleží na podnebí: zamrzlé jezero jen v pořádném mrazu
+  ticho('a_ticho', k => k.T <= -8, { t: 'Dosedlo na zamrzlé jezero. Led držel.', h: 7, warm: -16, nrg: -14 }),
+  ticho('a_ticho_pisek', k => k.T > -8 && SUCHO.has(k.kraj), {
+    t: 'Dosedlo na vyschlé jezero. Z motoru se ještě hodinu sypal písek.',
+    h: 7,
+    water: -10,
+    nrg: -14
+  }),
+  ticho('a_ticho_pole', k => k.T > -8 && !SUCHO.has(k.kraj), { t: 'Dosedlo do pole. Vrány se zvedly a zase sedly.', h: 7, warm: -6, nrg: -14 })
 ];
 
 /** Nabídka bydlení na lepším místě: proč (větší město, nebo trať) a co se stane po „ano“. Přijde jednou, a kdo nechce, tomu už to nikdo nepřipomene. */

@@ -118,14 +118,17 @@ export function tadyUdela(G: Hra, s: St): [string, string, (0 | 1 | -1)?][] {
   return [];
 }
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
-const hudba = (G: Hra, sila: number, cs: string, s?: St) => {
+const hudba = (G: Hra, sila: number, cs: string, zvuk: () => void, s?: St) => {
   const F = G.floor,
     k = kdeHraje(G);
   if (F && !podZemi(G) && !G.isHome()) {
+    // kde to už znají, tam nástroj ani necekne
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
+    zvuk();
     if (!dozil(G, 20, s)) return true;
     G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
   } else {
+    zvuk();
     if (!dozil(G, 20, s)) return true;
     dejUc('hudba', povol('hudebnik') ? 880 : 460);
     if (G.isHome() && !dnes('hudbadoma')) {
@@ -201,17 +204,14 @@ const POUZIJ: Record<string, Fn> = {
     return true;
   },
   magnetofon: G => {
-    if (S.pasky?.length) audio.kazeta(R.pick(S.pasky));
-    else audio.sfx('radio');
-    return hudba(G, 35, 'Hudba');
+    return hudba(G, 35, 'Hudba', () => (S.pasky?.length ? audio.kazeta(R.pick(S.pasky)) : audio.sfx('radio')));
   },
   harmonika: (G, s) => {
-    if (s.jm !== 'sirena') audio.sfx('harmonika');
-    else {
+    const zvuk = () => audio.sfx('harmonika');
+    if (s.jm === 'sirena') {
       if (dnes('sirena')) return chyba(G, 'Dnes už hrála', 'music');
       // kde se dnes hrálo, tam už ani Siréna nikoho neuspí: nesmí se kvůli tomu vyčerpat
       if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
-      audio.sfx('harmonika');
       pouzij('sirena');
       for (const u of G.units)
         if (u.side === 'zly' && u.st !== 'mrtvy' && !u.foe?.stroj) {
@@ -219,16 +219,15 @@ const POUZIJ: Record<string, Fn> = {
         }
       G.ui.toast('Dům usnul', 'sleep', 2);
     }
-    return hudba(G, 24, 'Harmonika');
+    return hudba(G, 24, 'Harmonika', zvuk);
   },
   kytara: G => {
-    audio.sfx('kytara');
-    return hudba(G, 28, 'Písnička');
+    return hudba(G, 28, 'Písnička', () => audio.sfx('kytara'));
   },
   deska: (G, s) => {
     if (!naCemHraje(G)) return chyba(G, 'Není na čem pustit. Chce to gramofon', 'music');
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
-    return hudba(G, 40, 'Jazz na rentgenu', take(S.inv, s));
+    return hudba(G, 40, 'Jazz na rentgenu', () => audio.sfx('deska'), take(S.inv, s));
   },
   kazeta: (G, s) => {
     if (!prehravac(G)) return chyba(G, 'Chce to magneťák', 'music');

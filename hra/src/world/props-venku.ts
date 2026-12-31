@@ -9884,7 +9884,14 @@ export const VENKU: Record<VecVenku, Kresli> = {
       MO,
       { seg: 14 }
     );
-    hlad(0.302, 0.82);
+    // vybraný sud: dole jen rezavé dno
+    if (o.txt === 'dno') {
+      g.push()
+        .t(0, 0.66, 0)
+        .rx(-PI / 2);
+      disc(g, 0.302, '#1c1512', { seg: 12, mid: '#4a2c1c', e: -0.95 });
+      g.pop();
+    } else hlad(0.302, 0.82);
     napis(g, 'ВОДА', 0.18, '#e6e2d0', { t: 0.036, f: (x, y) => [sin(x / 0.33) * 0.335, 0.38 + y, cos(x / 0.33) * 0.335], n: 2 });
     pipe(
       g,

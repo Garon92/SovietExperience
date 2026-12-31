@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: situace s podmínkami: kdo, kde, co komu chybí. Vybírá je režisér (game/rezie.ts). Obsah hráč číst nemá, ať na něj narazí až ve hře.
 // {jm} jméno člověka z příhody, {jm2} druhého, {muž|žena} podle něj, [muž|žena] podle hráče.
 import { DAL } from './situace-dal';
-import { NA_CESTE } from './cesta';
+import { NA_CESTE, ridi } from './cesta';
 import { Ev, Fx, Vol, ROAD, HOUSE, LIFT, HOME } from './events';
 import type { City, Crew } from '../core/state';
 export type Kde = 'cesta' | 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur' | 'hlas';
@@ -2439,7 +2439,7 @@ const JINAK: Sit[] = [
       V('Počkat na zelenou', 'wait', 54, { t: 'Přepnula. Nikdo u ní není.', h: 3, xp: 15 }, { t: 'Nepřepnula.', h: 9, food: -10 }),
       V('Rozbít žárovku', 'hammer', 100, { t: 'Tma znamená volno.', xp: 10 })
     ],
-    { cim: ['koleje'] }
+    { cim: ['koleje'], kdy: ridi }
   ),
   S(
     'j_babka',
@@ -2451,7 +2451,7 @@ const JINAK: Sit[] = [
       V('Svézt ji', 'people', 100, { t: 'Vystoupila uprostřed lesa. Poděkovala.', food: 25, xp: 15 }),
       pryc('Mávala šátkem.', 'Nezastavovat')
     ],
-    { cim: ['koleje'], pro: 'jidlo' }
+    { cim: ['koleje'], pro: 'jidlo', kdy: ridi }
   ),
   S(
     'j_vyhybka',
@@ -2468,7 +2468,7 @@ const JINAK: Sit[] = [
         { t: 'Konec trati. Couvalo se dlouho.', h: 8 }
       )
     ],
-    { cim: ['koleje'] }
+    { cim: ['koleje'], kdy: ridi }
   ),
   S(
     'j_boje',
@@ -2485,7 +2485,7 @@ const JINAK: Sit[] = [
       ),
       pryc('Zhasla, až když ses otočil.', 'Obeplout')
     ],
-    { cim: ['voda'] }
+    { cim: ['voda'], kdy: ridi }
   ),
   S(
     'j_mlha',
@@ -2533,7 +2533,7 @@ const JINAK: Sit[] = [
     'Pod tebou svítí město. Na mapě žádné není.',
     [
       V('Sletět níž', 'dolu', 52, { t: 'Zamávali baterkami. A něco shodili nahoru, asi.', kod: 1, xp: 30 }, { t: 'Zhaslo. Celé naráz.', nrg: -8 }),
-      V('Zakreslit si ho', 'note', 100, { t: 'Křížek do prázdna.', xp: 20 })
+      V('Zakreslit si ho', 'note', 100, { t: 'Křížek do prázdna.', svetla: 1, xp: 20 })
     ],
     { cim: ['vzduch'] }
   ),
@@ -2558,7 +2558,7 @@ const JINAK: Sit[] = [
 ];
 /** Příhody na cestě, které jdou zažít i jinak než pěšky a po silnici. */
 const CIM: Record<string, string[]> = {
-  c6: ['pesky', 'silnice', 'koleje', 'voda', 'vzduch'],
+  c6: ['pesky', 'silnice', 'koleje'],
   c7: ['pesky'],
   c9: ['pesky', 'silnice', 'koleje'],
   c12: ['silnice'],
@@ -2599,7 +2599,7 @@ const SMYSL: Record<string, (k: Kon) => boolean> = {
   r_sever1: k => k.noc,
   r_sever2: k => k.mraz,
   r_stred1: k => vMeste(k) && k.tag('velkomesto'),
-  r_povolzi2: k => !k.mraz,
+  r_povolzi2: k => !k.mraz && ridi(k),
   r_ural2: k => !vMeste(k) || k.tag('ocel'),
   r_zsibir1: k => k.mraz,
   r_jakut1: k => k.T <= -42,
@@ -2608,11 +2608,14 @@ const SMYSL: Record<string, (k: Kon) => boolean> = {
   r_asie1: den,
   // na cestě
   c7: k => k.snih && k.mraz,
-  c9: k => ['sever', 'jakut', 'dalny'].includes(k.kraj),
+  c9: k => ridi(k) && ['sever', 'jakut', 'dalny'].includes(k.kraj),
   c15: k => k.mraz,
   c_letadlo: k => !['asie', 'kazach'].includes(k.kraj),
   c_pohadka: k => k.auto,
-  c6: k => k.radio,
+  c6: k => k.radio && ridi(k),
+  // kvůli haldě ani vraku spoj nezastaví
+  r_ukraj2: ridi,
+  r_dalny2: ridi,
   // cizí byt
   d20: k => k.mraz,
   // doma v noci

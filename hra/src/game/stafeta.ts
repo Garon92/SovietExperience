@@ -71,6 +71,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   vezu: 0,
   nacestu: 0,
   nalezy: 0,
+  svetla: 0,
   studny: 0,
   // ——— přenáší se zvlášť ———
   parta: 0,

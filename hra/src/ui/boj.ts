@@ -73,7 +73,7 @@ const stitky = (ui: Ui, u: Unit) => {
   for (const [k, n] of Object.entries(u.fx) as [Fx, number][])
     o.push(`<span style="color:${FX[k].col}" ${T(FX[k].cs, FX[k].t, 'ještě kol=' + n)}>${ic(FX[k].ic)}${n}</span>`);
   if (u.slow) o.push(`<span style="color:var(--t1)" ${T('Vleče se', 'Má o tři akce míň.')}>${ic('leg')}${u.slow}</span>`);
-  if (u.bez) o.push(`<span style="color:var(--zar2)" ${T('Bez zbraně', 'Mlátí jen rukama.')}>${ic('fist')}</span>`);
+  if (u.bez) o.push(`<span style="color:var(--zar2)" ${T('Bez zbraně', 'Mlátí jen rukama a nemá čím střílet.')}>${ic('fist')}</span>`);
   if (u.uteka) o.push(`<span style="color:#e0b0ff" ${T('Utíká', 'Má dost.')}>${ic('flee')}</span>`);
   if (F.cover(u)) o.push(`<span style="color:var(--chlad)" ${T('Je krytý', 'Výstřel má o 18 % menší šanci.')}>${ic('shield')}</span>`);
   if (F.zeSlabina(u)) {
@@ -99,6 +99,17 @@ const hodUdela = (F: NonNullable<Ui['G']['F']>, u: Unit): string => {
   if (u.foe!.stroj || (h === 'plyn' && u.a.look.face === 'gp5')) return '–';
   return ic(FX[h === 'plyn' ? 'spi' : 'oslepen'].ic);
 };
+/** Kdo najede na „Zhasni“, tomu se ukáže, do které lampy půjde kulka. */
+let naLampe = 0;
+const ukazLampu = (ui: Ui) => {
+  if (ui.cb.dataset.lampa) return;
+  ui.cb.dataset.lampa = '1';
+  ui.cb.addEventListener('pointerover', e => {
+    if (!(e.target as HTMLElement).closest?.('[data-a="u:lampa"]') || performance.now() - naLampe < 1200) return;
+    naLampe = performance.now();
+    ui.G.F?.ukazLampu();
+  });
+};
 /** Všechno rychlé, nebo jen to, co se vejde do řádku. */
 let vic = false;
 export function boj(ui: Ui, on: boolean) {
@@ -117,6 +128,7 @@ export function boj(ui: Ui, on: boolean) {
     ui.cb.innerHTML = '';
     return;
   }
+  ukazLampu(ui);
   const sk = SKILL[S.cls] || SKILL.hornik,
     vse = rychle(),
     vejde = small() ? 3 : 6,
@@ -167,7 +179,7 @@ export function boj(ui: Ui, on: boolean) {
       )
       .join(
         ''
-      )}${quick.map(s => `<div class="it s ${F.hazi === s ? 'sel' : ''}" data-a="q:${S.inv.indexOf(s)}" data-i="${s.i}" data-n="${s.n}" data-q="0">${imK(s)}<span class="n">${s.n}</span></div>`).join('')}${
+      )}${quick.map(s => `<div class="it s ${F.hazi === s ? 'sel' : ''}" data-a="q:${S.inv.indexOf(s)}" data-i="${s.i}" data-n="${s.n}" data-q="0">${imK(s)}<span class="n">${s.n}</span><span class="cak ${F.my && F.ap < F.cenaVeci(s) ? 'm' : ''}">${F.cenaVeci(s)}</span></div>`).join('')}${
       vse.length > vejde
         ? `<button class="ub" data-a="vic" ${T(
             vic ? 'Méně' : 'Další věci',

@@ -667,7 +667,11 @@ export class Floor {
     // za modrým oknem bývala televize: postaví se dřív, než se odečte, co si hráč odnesl, jinak by tam pořád dorůstala nová
     const okna = f >= 0 && o.svetlo ? [1, 2].filter(n => !o.own?.has(n)).map(n => [n, o.svetlo!(n)] as const) : [];
     for (const [n, w] of okna) if (w === MODRA) this.telka(n);
-    if (o.gone) this.strip(o.gone);
+    if (o.gone) {
+      this.strip(o.gone);
+      // z čeho si hráč vzal poslední, to je prázdné i na pohled
+      for (const p of this.puts) if (o.gone[`dno|${L.id}/${Math.round(p.x * 2)},${Math.round(p.z * 2)}`]) p.txt = 'dno';
+    }
     if (o.vytah !== undefined && f >= 0 && !this.puts.some(p => p.k === 'vytah')) this.naPodestu('vytah', 'v', !!o.vytah);
     if (o.tv) this.naPodestu('tv_vchod', 'tv', true);
     if (o.sklizen) for (const p of this.puts) if ((p.k as string) === 'bedna_sklizne') p.txt = o.sklizen;

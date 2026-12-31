@@ -184,7 +184,11 @@ export function vystup(G: Game, p: Put): { nahore(domy: Bld[]): Promise<void>; d
 }
 /** S kým se dá hrát: kdo stojí poblíž, jinak doma ten, kdo má zrovna čas. */
 export function souper(G: Game): { u?: Unit; q?: Crew; jm: string } | null {
+  const F = G.floor,
+    // přes zeď se nehraje
+    vidi = (u: Unit) => !F || G.visRooms.has(F.room(u.x, u.z)?.id ?? -1);
   const u = G.units
+    .filter(vidi)
     .filter(u => u.st !== 'mrtvy' && !(u as any).kulomet && !u.stune && u.dist(G.me) < 14 && u.cin !== 'spi' && (u.npc || (u.crew && zdravy(u.crew))))
     .sort((a, b) => a.dist(G.me) - b.dist(G.me))[0];
   if (u) return { u, jm: (u.crew?.name || u.npc?.name || '').split(' ')[0] };

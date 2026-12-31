@@ -124,7 +124,7 @@ import type { Crew, Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
 import { rozsvit } from '../game/ucinky';
-import { okolo, dlazdice, pouzijVenku, sklidRadu, VENKU_D } from '../game/venku';
+import { okolo, dlazdice, pouzijUvnitr, pouzijVenku, sklidRadu, VENKU_D, vPokoji } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
 import { hlidejCestu, znackyZast } from './zastavka';
@@ -1355,6 +1355,16 @@ export class Ui extends Panels implements UI {
           c: q.jde ? 'p l' : 'e',
           l: q.cs,
           f: r => G.act(dlazdiceVeci(q.p), true, () => q.f(G as any), r)
+        });
+      for (const v of vPokoji(G))
+        o.push({
+          k: 'w' + v.i,
+          p: [v.p.x, y + Math.min(2, Math.max(1.3, PROPS[v.p.k].h * 0.7 + 0.5)), v.p.z],
+          ic: v.d.ic,
+          // lavice jen naznačit, hra a telefon mají být v pokoji vidět
+          c: /lavic/.test(v.p.k) ? 'e' : '',
+          l: v.d.cs,
+          f: r => G.act(dlazdiceVeci(v.p), true, () => void pouzijUvnitr(G, v.i), r)
         });
       const jde = rm?.flat && !G.isHome() ? G.canSettle(F.b.id, F.sec, F.f, rm.flat) : '',
         vadi = jde === 'Někdo tu je' ? kdoVadi(G, rm!.flat) : null;

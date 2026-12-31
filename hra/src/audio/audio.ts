@@ -109,6 +109,7 @@ export type Sfx =
   | 'zvon'
   | 'harmonika'
   | 'kytara'
+  | 'deska'
   | 'vrana'
   | 'vyti'
   | 'medved'
@@ -628,7 +629,7 @@ const LATE: Record<string, number> = {
     vytah: 2
   },
   /** Znělé efekty jsou v d moll; kde hudba hraje v tónině kraje, doladí se k ní. */
-  LADENE = ['loot', 'loot_rare', 'light_on', 'level_up', 'heal', 'sleep', 'gong', 'harmonika', 'kytara', 'dal_gong', 'ukolebavka', 'objev'],
+  LADENE = ['loot', 'loot_rare', 'light_on', 'level_up', 'heal', 'sleep', 'gong', 'harmonika', 'kytara', 'deska', 'dal_gong', 'ukolebavka', 'objev'],
   /** Co bude potřeba k leknutí, které hlas chystá: musí to být po ruce dřív, než k němu hráč dojde. */
   LEKY: Partial<Record<string, Sfx[]>> = {
     zhasne: ['pojistky', 'lek_zarovka'],

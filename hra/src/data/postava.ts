@@ -53,7 +53,7 @@ export const SCHOP: Schop[] = [
   ]),
   ...A('str', [
     ['Prvni', 'První rána', 'target', 'První výstřel z krytu nikdy nemine.'],
-    ['Lampa', 'Zhasni', 'bulb', 'Sestřelíš lampu. Ve tmě tě hůř trefí.'],
+    ['Lampa', 'Zhasni', 'bulb', 'Sestřelíš svítící lampu a patro zhasne. Ve tmě tě hůř trefí.'],
     ['Kryci', 'Krycí palba', 'gun', 'Zásah vezme soupeři dvě akce.'],
     ['Stin', 'Rána ze stínu', 'moon', 'První výstřel ze zálohy bolí dvakrát tolik.'],
     ['Dva', 'Dva jednou ranou', 'burst', 'Kulka proletí i do dalšího za ním.'],
@@ -85,7 +85,7 @@ export const SCHOP: Schop[] = [
     ['Levne', 'Něco z ničeho', 'wrench', 'Výbavu, vozidla i stroje opravíš za polovic. Vozidla stavíš o 30 % levněji.'],
     ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán. Výzkum stojí o třetinu míň.'],
     ['Dalka', 'Dálkové ovládání', 'antena', 'Kulomety na dvoře pálí na tvůj povel a domov se líp ubrání.', { def: 20 }],
-    ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z rozebraných věcí zbude o polovinu víc.'],
+    ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z větších věcí zbude při rozebrání až o polovinu víc.'],
     ['Kulomet', 'Skládací kulomet', 'turret', 'V boji si postavíš kulomet. Chce 10 nábojů 7,62.'],
     ['Trikrat', 'Mazlíček', 'bolt', 'Jeden stroj jede třikrát rychleji.'],
     ['Dilna', 'Pojízdná dílna', 'truck', 'Vyrábíš kdekoliv.'],
@@ -251,7 +251,7 @@ export interface Stranka {
 }
 export const STRANKY: Stranka[] = [
   { id: 'nocni', s: 1, cs: ['Noční pták', 'Noční pták'], ic: 'moon', t: 've tmě vidíš dál a střílíš jako ve dne', m: { light: 5 } },
-  { id: 'ruce', s: 1, cs: ['Zlaté ruce', 'Zlaté ruce'], ic: 'wrench', t: 'z vraku dostaneš víc', m: { oprava: 20 } },
+  { id: 'ruce', s: 1, cs: ['Zlaté ruce', 'Zlaté ruce'], ic: 'wrench', t: 'víc z nábytku, levnější opravy a lepší výrobky', m: { oprava: 20 } },
   { id: 'zaludek', s: 1, cs: ['Železný žaludek', 'Železný žaludek'], ic: 'food', t: 'zkažené ti neublíží, jíš a piješ míň', m: { eat: -15 } },
   { id: 'otuzilec', s: 1, cs: ['Otužilec', 'Otužilkyně'], ic: 'cold', t: 'mráz tě nechává v klidu', m: { heat: 6 } },
   { id: 'dvojite', s: 1, cs: ['Široká ramena', 'Široká ramena'], ic: 'bag', t: 'uneseš o deset kilo víc', m: { kg: 10 } },
