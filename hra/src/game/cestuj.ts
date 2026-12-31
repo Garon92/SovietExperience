@@ -31,7 +31,7 @@ import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
 import { uklidilCs } from './tuning';
 import { zacniStat } from './stojan';
 import { AUT, poKoleji } from '../data/auta';
-import { Auto, autoJm, denSvazu, zapisCeny, svaz, smena } from './obchod';
+import { Auto, autoJm, beden, denSvazu, naplneno, zapisCeny, svaz, smena } from './obchod';
 import { denTras } from './trasy';
 import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
@@ -473,13 +473,16 @@ export interface CestaCast {
   /** v Moskvě se dole platí pětníky */ pet?: number;
   ne?: string;
   t: string;
+  /** který z vozů to je */ vuz?: string;
+  /** co veze */ nak?: string;
 }
-/** Vůz, kterým se jede přes město: první, který jede, a když nejede žádný, první, který tu stojí. */
-function voz(kam: string): Auto | undefined {
+/** Čím se dá jet přes město: všechno, co tu stojí a má kola. Napřed to, co opravdu pojede, a z toho to, na čem je náklad. */
+function vozy(kam: string): { a: Auto; ne: string }[] {
   const A = ((S.auta || []) as Auto[]).filter(a => a.kde === S.city && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t));
-  // napřed ten, do kterého se vejde celá parta
-  const V = A.filter(vejdeSe);
-  return V.find(a => !pocastiNe(a, S.city, kam || S.city)) || V[0] || A[0];
+  return A.map(a => ({
+    a,
+    ne: vejdeSe(a) ? pocastiNe(a, S.city, kam || S.city) : `Místo je pro ${AUT[a.t].mist}, je vás ${1 + S.parta.length}`
+  })).sort((p, q) => +!!p.ne - +!!q.ne || naplneno(q.a.nak) - naplneno(p.a.nak));
 }
 const vejdeSe = (a: Auto) => AUT[a.t].mist > S.parta.length;
 /** Kde se tu vychází z metra: před stanicí, na Výstavišti před vestibulem. Odtud se jezdí i zpátky. */
@@ -492,7 +495,6 @@ export function uMetra(G: Hra): [number, number] | undefined {
 /** Čím se dá dostat do jiné čtvrti a co to stojí. */
 export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
   const o: CestaCast[] = [],
-    a = voz(kam),
     metro = !!uMetra(G),
     moje = metro && Object.entries(G.c.houses).some(([k, h]) => h.mine && G.city.blds[+k.split('/')[0]]?.kind === 'metro'),
     cena = moje ? 0 : 15;
@@ -507,26 +509,34 @@ export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
       ne: S.rub < cena ? `chybí ${Math.ceil(cena - S.rub)} ₽` : '',
       t: moje ? 'Stanice je tvoje.' : 'Metraři chtějí mýto.'
     });
-  if (a)
+  for (const { a, ne } of vozy(kam))
     o.push({
       id: 'auto',
+      vuz: a.id,
+      nak: a.nak.length ? beden(naplneno(a.nak)) : undefined,
       cs: autoJm(a),
       ic: AUT[a.t].ic,
       min: 14,
       cena: 0,
-      ne: vejdeSe(a) ? pocastiNe(a, S.city, kam || S.city) : `Místo je pro ${AUT[a.t].mist}, je vás ${1 + S.parta.length}`,
-      t: 'Zůstane pak s tebou tam.'
+      ne,
+      t: a.nak.length ? 'Jede i s nákladem a zůstane pak s tebou tam.' : 'Zůstane pak s tebou tam.'
     });
   o.push({ id: 'pesky', cs: 'Pěšky', ic: 'boots', min: 48, cena: 0, t: 'Cestou se může něco stát.' });
   return o;
 }
 /** `zdola`: hráč vychází z moskevského metra v jiné čtvrti, než kde do něj sešel. */
-export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra nahoru: co se zaplatí, až když se opravdu jede */ zdola?: () => void) {
-  const J = zdola ? { min: 4, cena: 0, ne: '', pet: 0 } : doCastiJak(G, id).find(j => j.id === jak);
+export async function doCasti(
+  G: Hra,
+  id: string,
+  jak: JakCast,
+  /** z metra nahoru: co se zaplatí, až když se opravdu jede */ zdola?: () => void,
+  /** kterým z vozů; jinak tím prvním */ vuz?: string
+) {
+  const J = zdola ? { min: 4, cena: 0, ne: '', pet: 0 } : doCastiJak(G, id).find(j => j.id === jak && (!vuz || j.vuz === vuz));
   if (!J || J.ne || id === S.city || G.mode !== 'volno' || G.lock) return;
   if (G.rd) return void G.ui.toast('Na dvoře se bojuje', 'sirena', -1);
   const od = S.t,
-    auto = jak === 'auto' ? voz(id) : undefined;
+    auto = jak === 'auto' ? (S.auta as Auto[]).find(a => a.id === (J as CestaCast).vuz) : undefined;
   G.lock = true;
   await G.dim(1, 420);
   if (G.floor) G.packSeen();

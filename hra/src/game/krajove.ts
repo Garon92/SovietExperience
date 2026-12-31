@@ -22,6 +22,7 @@ import { zKterych } from './koleje';
 import { odpracuj, stranou } from './prace';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
+import { mn } from '../core/rod';
 type Z = import('../core/state').St[];
 // ——— co hráč zná ———
 const maKraj = (kraj: string) => S.krj?.[kraj] != null;
@@ -169,7 +170,7 @@ export const nalevaSe = (c: City | undefined = cityS()) => (c?.krs && palivo(c, 
 export const stozarKm = () => (cityS()?.krs?.s ? 1100 : Object.values(S.cities).some(c => c.krs?.s && maDomov(c)) ? 450 : 0);
 /** Kolik lidí v městě má teplý kabát: 0 až 1. */
 export const kabatu = (c: City | undefined = cityS()) => {
-  return c?.kab ? clamp(c.kab / Math.max(3, zije(c)), 0, 1) : 0;
+  return c?.kab ? clamp(c.kab / Math.max(1, zije(c)), 0, 1) : 0;
 };
 /** V mrazu jde práce oblečeným líp od ruky. */
 export const kabatyV = (T: number) => (T < 0 ? 1 + 0.15 * kabatu() : 1);
@@ -182,16 +183,25 @@ export function denKrajove(_G: Hra, N: string[]) {
     const lidi = zije(c);
     if (!maDomov(c) || !lidi) continue;
     const L = skladV(c.id);
+    // přes léto visí na věšáku; na podzim se ukáže, kolik jich dožralo moly
+    if (obdobi() === 2) c.vesak = 1;
+    else if (c.vesak && zima) {
+      delete c.vesak;
+      const pryc = Math.min(Math.round((c.kab || 0) / 4), (c.kab || 0) - 1);
+      if (pryc > 0) ((c.kab! -= pryc), N.push(`Moli přes léto sežrali ${mn(pryc, 'zimník', 'zimníky', 'zimníků')}`));
+    }
+    // kdo odešel, odešel v kabátě
+    if (c.kab) c.kab = Math.min(c.kab, lidi);
     if (zima && L) {
       const pred = c.kab || 0;
-      // po pár za den: na ulici je to vidět, jak přibývají
-      for (let n = 0; n < Math.max(2, lidi / 12) && (c.kab || 0) < Math.max(3, lidi); n++) {
+      // po pár za den, každému jeden: na ulici je to vidět, jak přibývají
+      for (let n = 0; n < Math.max(2, lidi / 12) && (c.kab || 0) < lidi; n++) {
         const i = ['kabat', 'vatnik'].find(i => volne(L, i) > 0);
         if (!i || !spend([L], i, 1)) break;
         c.kab = (c.kab || 0) + 1;
       }
-      if (!pred && c.kab) N.push('Lidé si ze skladu vzali první teplé kabáty');
-    } else if (obdobi() === 2) delete c.kab;
+      if (!pred && c.kab) N.push('Lidé si ze skladu vzali první teplé kabáty. Každému stačí jeden na víc zim');
+    }
     // v kontejnerech z přístavu vždycky něco zapadne do rohu
     if (L && c.yard?.m.some(m => m.k === 'prekladiste' && m.hp > 0) && R.ch(0.3)) {
       const i = R.w({ kava: 5, cokolada: 3, kazeta: 2, cigarety: 3, dziny: 1 }),

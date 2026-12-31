@@ -16,7 +16,9 @@ import { DRUHY_V, druhyV, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { filtrHtml } from './vyber';
 import * as P from '../game/pult';
 import { cz } from '../game/obchod';
-import { platny } from '../game/domov';
+import { kdyVstane, platny } from '../game/domov';
+import { lezi } from '../game/parta';
+import { jinaSmena } from '../game/sousede';
 import { nadZasobu } from '../game/dvory';
 import { maDomov } from '../game/svet';
 import { drz } from './drz';
@@ -187,21 +189,29 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     return `<div class="kxk"><section class="pp"><img class="kxo1" src="${foto(ui, k.l, `${k.jm}|${k.b}|${K.regaly(k).join()}`)}" alt="">
       <div class="kxj">${JMENA_K.map(([j, cs]) => `<button class="${k.jm === j ? 'on' : ''}" data-j="${j}" ${T(cs, '')}>${j}</button>`).join('')}</div>
       <div class="kxj">${BARVY_K.map((b, i) => `<button class="kxba ${k.b === i ? 'on' : ''}" data-b="${i}" style="--p:${b[1]};--n:${b[3]}" ${T(b[0] + ' štít', '')}></button>`).join('')}<span class="gap"></span><button class="bt sm" data-x="zav" ${T(k.zav ? 'Otevřít' : 'Zavřít', k.zav ? '' : 'Světla zhasnou a nikdo nepřijde. Zboží zůstane. Když si stoupneš za pult, otevře se jen na tu chvíli.')}>${ic(k.zav ? 'door' : 'zamek')}${k.zav ? 'Otevřít krám' : 'Zavřít krám'}</button></div></section>
-      <section class="pp"><h4>${ic('people')}Kdo stojí u pultu<small ${T('Místa u pultu', 'Ve stánku jedno, v krámu dvě, v univermagu tři. Každý další obslouží o pětinu lidí víc.')}>${lidi.filter(q => q.job === 'prodava').length} z ${K.mistUPultu(k)}</small></h4><div class="kxq">${
+      <section class="pp"><h4>${ic('people')}Kdo stojí u pultu<small ${T('Místa u pultu', 'Ve stánku jedno, v krámu dvě, v univermagu tři. Každý další obslouží o pětinu lidí víc.')}>${K.prodavaci(k).length} z ${K.mistUPultu(k)}</small></h4><div class="kxq">${
         lidi
           .map(q => {
             const on = q.job === 'prodava',
               u = platny(q, 'prodava'),
-              ven = on ? undefined : K.vystrida(k);
-            return `<button class="${on ? 'on' : ''}" data-lid="${q.id}" ${T(
+              stune = lezi(q) && `leží ještě ${mn(Math.max(1, Math.ceil((kdyVstane(q) - S.t) / 60)), 'hodinu', 'hodiny', 'hodin')}`,
+              ven = on ? undefined : K.vystrida(k),
+              za = K.stunou(k)[0];
+            return `<button class="${on ? 'on' : ''} ${stune ? 'st' : ''}" data-lid="${q.id}" ${stune && !on ? 'disabled' : ''} ${T(
               q.name,
-              on
-                ? `Klik ${q.f ? 'ji' : 'ho'} pošle zpátky k ${q.f ? 'její' : 'jeho'} práci.`
-                : ven
-                  ? `U pultu vystřídá: ${ven.name}. ${ven.f ? 'Ta' : 'Ten'} se vrátí ke své práci.`
-                  : 'Postavit k pultu. Nechá kvůli tomu dosavadní práce.',
-              [['prodavačský um', '×' + u.toFixed(1).replace('.', ',')]]
-            )}>${por(q.por, true)}<b>${q.name}</b>${on ? ic('check') : ''}</button>`;
+              stune
+                ? on
+                  ? `Teď ${stune}, pak se k pultu vrátí. Zatím může zaskočit někdo jiný. Klik ${q.f ? 'jí' : 'mu'} místo vezme.`
+                  : `Teď ${stune}. K pultu až potom.`
+                : on
+                  ? `${q.zas ? 'Zaskakuje za toho, kdo stůně. ' : ''}Klik ${q.f ? 'ji' : 'ho'} pošle zpátky k ${q.f ? 'její' : 'jeho'} práci.`
+                  : ven
+                    ? `U pultu vystřídá: ${ven.name}. ${ven.f ? 'Ta' : 'Ten'} se vrátí ke své práci.`
+                    : za
+                      ? `Zaskočí, než ${za.name} vstane. Pak se vrátí ke své práci.`
+                      : 'Postavit k pultu. Nechá kvůli tomu dosavadní práce.',
+              stune ? [] : [['prodavačský um', '×' + u.toFixed(1).replace('.', ',')]]
+            )}>${por(q.por, true)}<b>${q.name}</b>${stune ? ic('bandage') : on ? ic('check') : ''}</button>`;
           })
           .join('') || '<p class="kxp">Zatím tu s tebou nikdo nežije. U pultu stojí kasička.</p>'
       }</div>${
@@ -338,6 +348,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     if ((x = q('[data-lid]'))) {
       const c = S.cities[k.m]!.crew.find(q => q.id === x.dataset.lid)!;
       K.kPultu(k, c);
+      jinaSmena(ui.G);
       audio.sfx('click');
       return draw();
     }
@@ -548,7 +559,7 @@ export const KRAMCSS = `
 .kxz{display:grid;grid-template-columns:44px 1fr auto auto;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid #7a653640;color:var(--t1)}.kxz .por{width:42px;height:42px}.kxz b{font:400 16px 'PT Sans Narrow'}.kxz b:first-child{grid-column:1/3}.kxz small{display:block;font:13px 'PT Mono';color:var(--t2)}.kxz span{display:flex;align-items:center;gap:3px;font:16px 'PT Mono'}.kxz .im{width:32px;height:32px}
 .kxo1{display:block;width:100%;max-height:310px;object-fit:contain;background:radial-gradient(ellipse at 50% 70%,#46402f 0,#1b1a14 72%);border-radius:4px;margin-bottom:10px}
 .kxj{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;align-items:center}.kxj button:not(.bt){padding:6px 11px;border-radius:3px;background:#1d1a12e0;color:#e6d5a8;font:400 15px 'Russo One';letter-spacing:1px;cursor:pointer}.kxj button.on:not(.bt){background:var(--zar);color:#241a0a}.kxj .kxba{width:44px;height:32px;background:var(--p)!important;box-shadow:inset 0 0 0 2px #0005,inset 0 -5px 0 var(--n)}.kxj .kxba.on{outline:2px solid var(--t1);outline-offset:2px}.kxj .gap{flex:1}
-.kxq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kxq button{display:flex;gap:7px;align-items:center;padding:4px 11px 4px 4px;border-radius:24px;background:#1d1a12d8;color:#e6d5a8;font:15px 'PT Sans Narrow';cursor:pointer}.kxq button.on{box-shadow:0 0 0 2px var(--zar)}.kxq .por{width:38px;height:38px}
+.kxq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kxq button{display:flex;gap:7px;align-items:center;padding:4px 11px 4px 4px;border-radius:24px;background:#1d1a12d8;color:#e6d5a8;font:15px 'PT Sans Narrow';cursor:pointer}.kxq button.on{box-shadow:0 0 0 2px var(--zar)}.kxq button.st .por{filter:grayscale(.7) brightness(.7)}.kxq button.st{color:#a99c80}.kxq button:disabled{cursor:default}.kxq .por{width:38px;height:38px}
 .kxv{display:grid;grid-template-columns:210px 1fr;gap:12px}.kxv img{width:100%;background:radial-gradient(ellipse at 50% 70%,#46402f 0,#1b1a14 72%);border-radius:4px}.kxv p{margin:0 0 5px;color:var(--t1);font:16px 'PT Sans Narrow'}.kxv .bt{margin-top:9px}.kxv .cst{margin:6px 0}.kxv>div>span{display:flex;gap:5px;font:16px 'PT Mono';color:var(--t2)}.kxv .kxne{color:var(--zle)}
 .kx0{grid-row:1/-1;display:grid;justify-items:center;align-content:center;gap:10px;text-align:center}.kx0 img{height:min(300px,40vh)}.kx0 h2{margin:0;font:400 27px 'Russo One';color:var(--t1)}.kx0 p{margin:0;max-width:520px;color:var(--t2);font:17px/1.35 'PT Sans Narrow'}
 #wn.kxdole{place-items:end center}.w.kxw{padding:10px 12px;max-width:min(1040px,97vw)}

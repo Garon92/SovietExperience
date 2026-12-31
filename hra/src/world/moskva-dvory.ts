@@ -123,7 +123,7 @@ export const DVORY_M: Record<string, Vyjev>[] = [
   {
     kuchyne: V(17, 12, (m, x, z, s) => {
       m.vec('stan_voj', x - s * 5, z - 3, 0, { on: true });
-      m.vec('polni_kuchyne', x + s * 1.5, z - 3, 0, { on: true });
+      m.kuchyne(x + s * 1.5, z - 3);
       m.vec('fronta_vedra', x + s * 2, z + 0.5);
       m.vec('stul_dlouhy', x - s * 4, z + 2);
       m.vec('stul_dlouhy', x - s * 0.5, z + 3.5);

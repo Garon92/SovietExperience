@@ -354,7 +354,34 @@ export const NA_CESTE: Sit[] = [
       ),
       V('Prokopat se', 'hammer', 100, { t: 'Dvě stě lopat. Někdo je počítal.', h: 3, nrg: -16, warm: 6, xp: 12 })
     ],
-    { ...KOLEJ, kdy: k => vlastni(k) && k.snih }
+    { ...KOLEJ, kdy: k => vlastni(k) && k.snih && !k.pluh }
+  ),
+  // s pluhem na předku se závěj projede: kvůli tomu si ho hráč pořídil
+  C(
+    'k_zavej_pluh',
+    'snow',
+    'Trať končí v závěji. Tvůj vlak má čím ji otevřít.',
+    [
+      V(
+        'Vzít ji pluhem',
+        'snow',
+        90,
+        { t: 'Sníh letěl přes komín. Vlak ani nezpomalil.', xp: 20 },
+        { t: 'Byla hlubší, než vypadala. Hodina se zpátečkou.', h: 1, nrg: -4 }
+      ),
+      V('Projet krokem', 'boots', 100, { t: 'Bílé stěny po obou stranách. Šlo to.', h: 1, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: k => vlastni(k) && k.snih && k.pluh > 0 && k.pluh < 3 }
+  ),
+  C(
+    'k_zavej_freza',
+    'snow',
+    'Trať končí v závěji. Fréza vepředu se dá sama do řeči.',
+    [
+      V('Pustit frézu', 'snow', 100, { t: 'Bílý oblouk letí nad lesem. Za tebou zůstala čistá trať.', xp: 24, nrg: 4 }),
+      V('Zastavit a chvíli koukat', 'eye', 100, { t: 'Takové ticho je jen ve sněhu. Pak ho fréza rozsekala.', h: 1, nrg: 10, xp: 24 })
+    ],
+    { ...KOLEJ, kdy: k => vlastni(k) && k.snih && k.pluh > 2 }
   ),
   // ——— na vodě ———
   C(

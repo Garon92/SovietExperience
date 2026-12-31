@@ -23,6 +23,7 @@ import {
   LAZEN,
   jdeNaplno,
   PORADI,
+  slotu,
   type Rec
 } from '../data/vyroba';
 import { POR } from '../data/poruchy';
@@ -563,7 +564,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         : '') +
       (m.hp > 0 && m.hp < max ? `<div class="hp" style="margin:4px 0"><i style="width:${(m.hp / max) * 100}%"></i></div>` : '') +
       (up && m.hp > 0 && maVyz(up.v)
-        ? `<div class="ac3 lep"><button class="bt" data-m="up" ${G.can(up.cena) ? '' : 'disabled'} ${T('Vylepšit', lazenT(dopUp()), [...dopUp().r, ...(maVyz('moduly') ? [['místo na modul', '+1'] as [string, string]] : [])])}>${ic('stupen')}Vylepšit</button><div class="cst">${ui.cost(up.cena)}</div></div>`
+        ? `<div class="ac3 lep"><button class="bt" data-m="up" ${G.can(up.cena) ? '' : 'disabled'} ${T('Vylepšit', lazenT(dopUp()), [...dopUp().r, ...(maVyz('moduly') && slotu(m.k, (m.lv || 0) + 1) > slotu(m.k, m.lv) ? [['místo na modul', '+1'] as [string, string]] : [])])}>${ic('stupen')}Vylepšit</button><div class="cst">${ui.cost(up.cena)}</div></div>`
         : '') +
       (um('mecTrikrat') && muzeMazlit(m.k) && m.hp > 0
         ? `<div class="ac3 lep"><button class="bt ${m.obl ? 'g' : ''}" data-m="obl" ${T('Mazlíček', 'Jeden stroj na dvoře jede třikrát rychleji.')}>${ic('heart')}${m.obl ? 'Tvůj mazlíček' : 'Vybrat za mazlíčka'}</button></div>`

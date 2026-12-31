@@ -254,7 +254,7 @@ export const DEF_DVORY = slovnik({
   kocarky: { w: 4, d: 1, h: 1.2, solid: true, cs: 'Kočárky' },
   kolejnice: { w: 2, d: 1, h: 2.4, solid: true, cs: 'Poplašná kolejnice' },
   autobus_dum: { w: 10, d: 4, h: 3.6, solid: true, box: 'autobus', cs: 'Obydlený autobus' },
-  polni_kuchyne: { w: 3, d: 2, h: 2.3, solid: true, box: 'kuchyn', cs: 'Polní kuchyně' },
+  polni_kuchyne: { w: 3, d: 2, h: 2.3, solid: true, cs: 'Polní kuchyně' },
   zed_hledani: { w: 10, d: 1, h: 2.7, solid: true, cs: 'Zeď hledaných' },
   ledova_zena: { w: 1, d: 1, h: 2.1, solid: true, cs: 'Ledová socha' },
   ledova_rodina: { w: 2, d: 1, h: 2.1, solid: true, cs: 'Ledová socha' },

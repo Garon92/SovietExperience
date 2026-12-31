@@ -193,7 +193,7 @@ export const DILA: Dilo[] = [
     cs: 'Letadlo',
     kos: n('letmotor ocel:8 prkna:10'),
     dil: n('hlinik:16 dlbavlna:24 krystal'),
-    p: 'Motor z Ukrajiny, hliník ze Sibiře, plátno z jihu a krystal od Baltu. Přes celou mapu za den.'
+    p: 'Motor z Ukrajiny, hliník ze Sibiře, plátno z jihu a krystal od Baltu. Letí rovnou, kam chceš.'
   }
 ];
 export const DILO: Record<string, Dilo> = Object.fromEntries(DILA.map(d => [d.t, d]));

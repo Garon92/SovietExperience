@@ -81,7 +81,7 @@ function domuJde(): { min: number; jed(G: Hra): Promise<void> | void } | null {
         const J = doCastiJak(G, d)
           .filter(j => !j.ne)
           .sort((a, b) => a.min - b.min)[0];
-        if (J) await doCasti(G, d, J.id);
+        if (J) await doCasti(G, d, J.id, undefined, J.vuz);
       }
     };
   return null;

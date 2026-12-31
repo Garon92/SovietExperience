@@ -36,6 +36,7 @@ import type { P2 } from '../world/level';
 import { PROPS, type PropKind } from '../world/props';
 import { nasobek, naCenu, obrat } from './obchod';
 import { naCo, platny } from './domov';
+import { lezi, zdravy } from './parta';
 import { oken } from './obyvatele';
 import { kPrevozu, nadZasobu } from './dvory';
 import { trate } from './koleje';
@@ -160,6 +161,8 @@ export function presunKram(G: Hra, p: [number, number, number] | null) {
   G.outLamps();
 }
 export const kdeKram = (c: City) => uKramu(c)?.p;
+/** Stojí na ulici? Když ho hráč zrovna přenáší, tak ne. */
+export const stojiKram = (G: Hra) => !!G.city && !!najdi(G.city);
 /** Regály, štít nebo světla se změnily: krám se překreslí tam, kde stojí. */
 export function prekresliKram(G: Hra, vzdy = false) {
   const k = uKramu(G.c),
@@ -421,26 +424,33 @@ export function navstevnost(k: Kram, t = S.t, /** za pultem stojí hráč sám *
 }
 /** Kolik lidí se u pultu uživí: ve stánku jeden, v univermagu tři. */
 export const mistUPultu = (k: Kram) => k.l;
-/** Kdo prodává: nejšikovnější první, ten je v záhlaví, na ulici i ve výpočtu. */
-export const prodavaci = (k: Kram): Crew[] =>
-  (S.cities[k.m]?.crew || [])
-    .filter(q => q.job === 'prodava' && platny(q, 'prodava') > 0)
-    .sort((a, b) => platny(b, 'prodava') - platny(a, 'prodava'))
-    .slice(0, mistUPultu(k));
-/** Kdo by musel od pultu, kdyby si tam stoupl další. Nejdřív ten, kdo stůně, pak ten, komu to jde nejhůř. */
+/** Koho hráč k pultu postavil a není mu nic: nejšikovnější první, při stejném umu ten, kdo tu je déle. */
+const uPultu = (k: Kram): Crew[] =>
+  (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava' && zdravy(q)).sort((a, b) => platny(b, 'prodava') - platny(a, 'prodava'));
+/** Kdo prodává: první je v záhlaví, na ulici i ve výpočtu. */
+export const prodavaci = (k: Kram): Crew[] => uPultu(k).slice(0, mistUPultu(k));
+/** Komu místo u pultu patří, ale teď stůně. Vrátí se, až vstane. */
+export const stunou = (k: Kram): Crew[] => (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava' && lezi(q));
+/** Kdo by musel od pultu, kdyby si tam stoupl další: napřed záskok, pak ten, komu to jde nejhůř. */
 export function vystrida(k: Kram): Crew | undefined {
-  const L = (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava');
-  return L.length < mistUPultu(k) ? undefined : L.sort((a, b) => platny(a, 'prodava') - platny(b, 'prodava'))[0];
+  const L = uPultu(k);
+  return L.length < mistUPultu(k) ? undefined : L.findLast(q => q.zas) || L.at(-1);
 }
-/** Pošle od pultu ty, na které tam nezbylo místo. */
-function uvolni(k: Kram, mist = mistUPultu(k) - 1) {
-  const L = (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava').sort((a, b) => platny(b, 'prodava') - platny(a, 'prodava'));
-  for (const q of L.slice(mist)) q.job = naCo(q.dov, 'obc');
+const odPultu = (q: Crew) => {
+  q.job = naCo(q.dov, 'obc');
+  delete q.zas;
+};
+/** Pošle od pultu ty, na které tam nezbylo místo: záskok za toho, kdo se uzdravil, nebo když je krám menší. */
+export function srovnejPult(k: Kram) {
+  while (uPultu(k).length > mistUPultu(k)) odPultu(vystrida(k)!);
 }
-/** Postaví člověka k pultu, nebo ho odvolá. Kdo tam už nemá místo, vrátí se ke své práci. */
+/** Postaví člověka k pultu, nebo ho odvolá. Kdo tam už nemá místo, vrátí se ke své práci. Kdo stůně, ten prodávat nejde. */
 export function kPultu(k: Kram, q: Crew) {
-  if (q.job === 'prodava') return void (q.job = naCo(q.dov, 'obc'));
-  uvolni(k);
+  if (q.job === 'prodava') return odPultu(q);
+  if (!zdravy(q)) return;
+  const ven = vystrida(k);
+  if (ven) odPultu(ven);
+  if (stunou(k).length) q.zas = 1;
   q.job = 'prodava';
 }
 /** Víc lidí u pultu obslouží víc zákazníků, než stihnou odejít: za každého dalšího o pětinu. */
@@ -580,6 +590,7 @@ export function behKramu(vid?: (n: Navsteva) => void) {
   if (!k || S.t <= k.t) return;
   // domov je už jinde a krám ještě nemá kde stát: zboží čeká a neprodává se
   if (k.m !== domov()) return void (k.t = S.t);
+  srovnejPult(k);
   const r = nahoda();
   let i = 0;
   while (k.t < S.t && i++ < 900) {
@@ -609,7 +620,7 @@ function uzaverka(k: Kram, den: number) {
   if (k.D.length > 14) k.D.shift();
   k.dn = [0, 0, 0, 0];
   k.spv = k.sp;
-  uvolni(k, mistUPultu(k));
+  srovnejPult(k);
   delete k.sp;
   k.den = den;
   k.ch = {};

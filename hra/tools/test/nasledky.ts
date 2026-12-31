@@ -196,7 +196,9 @@ for (const k of ['zastavka', 'mozaika_zast']) {
   S.nrg = 40;
   over((VENKU_D[k] as any)?.kdy?.({}) !== false, `${k}: unavený člověk si nesedne`);
   Object.assign(S, { nrg: 100, t: dayN() * 1440 + 17 * 60 + 40 });
-  over((VENKU_D[k] as any)?.kdy?.({}), `${k}: před šestou se nedá počkat na autobus`);
+  // odpočatý člověk místo sezení čeká, a to přesně do šesti
+  const ceka = (VENKU_D[k] as any)?.jinak?.();
+  over(ceka?.trva?.() === 20, `${k}: před šestou se nedá počkat na autobus`);
 }
 
 // ——— kdo jede s hráčem, ten je za jízdy vidět ———

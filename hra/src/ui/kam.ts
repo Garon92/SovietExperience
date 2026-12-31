@@ -32,6 +32,7 @@ import { CITIES, MESTO } from '../data/cities';
 import { odVlaku } from '../data/mista';
 import { kmM } from '../game/doprava';
 import { ks } from '../game/obchod';
+import { uOhnu } from '../world/hori';
 import { prehledOkno } from './prehled';
 export interface Kam {
   ic: string;
@@ -539,7 +540,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
   }
   if (id === 'sud' || id === 'clovek') {
     // k sudu, u kterého zrovna někdo stojí; když nikde nikdo, tak k nejbližšímu člověku venku
-    const sudy = G.city.spots.filter(s => s.t === 'barel'),
+    const sudy = uOhnu(G.city),
       lide = G.street.filter(u => u.side === 'npc' && u.npc && !u.crew && u.st !== 'mrtvy' && u.cin !== 'spi'),
       u = nejbliz(
         ui,

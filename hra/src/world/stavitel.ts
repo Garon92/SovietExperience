@@ -8,6 +8,7 @@ import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
 import { entU, Estate, HaldaDruh, MrtvaVoda, Prop } from './estate';
 import { KRATER_VAL } from './kratery';
 import { naKolejich } from './trat-mesta';
+import { jeOhen } from './hori';
 export interface Ctv {
   x0: number;
   z0: number;
@@ -25,6 +26,7 @@ export interface VecO {
   /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
   /** svítí samo a nezhasne ani tam, kde po hlasu zůstala tma */ vl?: boolean;
   /** souprava uvízlá na trati */ stoji?: 1;
+  /** co je uvnitř a jak se to jmenuje, když to není obyčejná krabice */ obsah?: [string, string];
 }
 const PI = Math.PI,
   PROPS = PR as Record<string, PropDef>,
@@ -368,9 +370,37 @@ export class Stavitel {
         flicker: l.flicker,
         od
       });
-    const box = d.box;
+    // v ohni se nehrabe
+    const box = q.obsah?.[0] || (q.on && jeOhen(k) ? undefined : d.box);
     if (box)
-      this.lvl.boxes.push({ id: 'u' + this.lvl.boxes.length, kind: k as PropKind, cs: d.cs, x: x0, z: z0, w, d: h, tbl: box, seed: s, h: d.h });
+      this.lvl.boxes.push({
+        id: 'u' + this.lvl.boxes.length,
+        kind: k as PropKind,
+        cs: q.obsah?.[1] || d.cs,
+        x: x0,
+        z: z0,
+        w,
+        d: h,
+        tbl: box,
+        seed: s,
+        h: d.h
+      });
+    return true;
+  }
+  /** Polní kuchyně: u kotle se vaří a zásoby jsou v bedně vedle něj. */
+  kuchyne(x: number, z: number, on = true, ry = 0): boolean {
+    if (!this.vec('polni_kuchyne', x, z, ry, { on })) return false;
+    for (const [a, b] of [
+      [-2.5, 0.5],
+      [2.5, 0.5],
+      [-2.5, -0.5],
+      [2.5, -0.5],
+      [-1, -1.6],
+      [1, -1.6],
+      [-3.5, 0],
+      [3.5, 0]
+    ])
+      if (this.vec('krabice', x + a, z + b, 0, { obsah: ['kuchyn', 'Zásoby kuchyně'] })) break;
     return true;
   }
   /** Rozhází n věcí v okruhu; vyhýbá se cestám a vchodům. */

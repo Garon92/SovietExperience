@@ -473,7 +473,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const CO: Record<string, [string, string, string]> = {
   food: ['Jídlo', 'Ubývá pořád, spánkem pomaleji.', 'Sněz něco z batohu.'],
   water: ['Voda', 'Ubývá rychleji než jídlo.', 'Napij se. Tavič na dvoře ji dělá ze sněhu.'],
-  warm: ['Teplo', 'Rozhoduje oblečení a to, kde stojíš.', 'Ohřej se u sudu, kamen, kotle nebo pece.'],
+  warm: ['Teplo', 'Rozhoduje oblečení a to, kde stojíš.', 'Ohřej se u ohně, kamen, kotle nebo pece.'],
   nrg: ['Odpočinek', 'Ubývá, dokud jsi vzhůru.', 'Vyspi se doma. Pomůže i sgušonka nebo čaj.'],
   rad: ['Záření', 'Přibývá v kráterech, samo nezmizí.', 'Pomůže jód. Plynovka ho zastaví skoro celé.']
 };
@@ -995,7 +995,7 @@ const znacka: Say = (e, t) => {
     (k.startsWith('sud')
       ? ['Oheň', 'Ohřeje tě, trvá to 20 minut. Dá se na něm i vařit.']
       : k.startsWith('svar')
-        ? ['Oheň v sudu', 'Uvaříš na něm jako doma na kamnech.']
+        ? ['Vařit na ohni', 'Uvaříš na něm jako doma na kamnech.']
         : k.startsWith('nas')
           ? ['Nástěnka', 'Úkoly za odměnu, každý den nové.']
           : k.startsWith('hrnec')

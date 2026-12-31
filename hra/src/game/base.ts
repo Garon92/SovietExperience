@@ -158,6 +158,7 @@ import { denVanice, krokVanice } from './vanice';
 import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
+import { uOhne } from './ohen';
 import { nacekani } from './sila-vlaku';
 import { poSnidani, ranoVeVlaku, sklizenVeVlaku } from './paluba';
 export interface Goal {
@@ -389,13 +390,9 @@ export class Hra extends Dvur {
   snez(s: St): boolean {
     return snezEsus(this, s);
   }
-  /** Hoří kousek ode mě sud nebo ohniště? */
+  /** Hoří kousek ode mě oheň? */
   fireNear(): boolean {
-    if (this.floor) return false;
-    if (this.warmSpot()) return true;
-    return this.city.props.some(
-      p => (p.k === 'barel' || p.k === 'ohniste') && p.on && !p.off && Math.hypot(p.x - this.me.x - 0.5, p.z - this.me.z - 0.5) < 3.4
-    );
+    return this.warmSpot() || !!uOhne(this);
   }
   videl(u: Unit) {
     if (!u.npc || u.npc.trait === 'drsny') return;
@@ -1904,7 +1901,9 @@ export class Hra extends Dvur {
     // u cizího ohně se nepřikládá, u svých kamen ano
     if (!this.fireNear() && !zatop(this)) return this.ui.toast('Není čím topit. Chce to dřevo nebo uhlí', 'fire', -1);
     this.lock = true;
-    this.me.play('sit');
+    const o = uOhne(this);
+    if (o) this.me.face(Math.floor(o.x), Math.floor(o.z));
+    this.me.play(o ? 'hreje' : 'sit');
     audio.sfx('breath');
     const cele = await this.ui.busy(1300, 'Ohřívám se');
     this.lock = false;

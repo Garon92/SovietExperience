@@ -695,6 +695,7 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
     }
     const s = ZARE[q];
     if (s) return void m.E.lamps.push({ x: X + x, y: 3.4, z: Z + z, color: s[0], int: s[1], dist: s[2], flicker: s[3] });
+    if (q === 'polni_kuchyne') return void m.kuchyne(X + x, Z + z, on, ry);
     m.vec(q, X + x, Z + z, ry, on === undefined ? {} : { on });
   }, r);
   for (const q of m.E.props.slice(n)) q.vl = true;

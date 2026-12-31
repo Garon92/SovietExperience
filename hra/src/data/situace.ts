@@ -32,6 +32,7 @@ export interface Kon {
   /** po čem se právě jede: zem, more, reka, jezero */ povrch: string;
   /** hráč tu opravil studnu */ studna: boolean;
   /** na čem přesně: id vozidla, prázdné = pěšky */ vuz: string;
+  /** co má lokomotiva na předku: 0 nic, 1 pluh, 2 klín, 3 fréza */ pluh: number;
   /** doma: svítí se tu, hraje rádio, topí se, kolik má dům vchodů a jestli nade mnou ještě někdo je */ proud: boolean;
   radio: boolean;
   kamna: boolean;

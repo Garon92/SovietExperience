@@ -102,7 +102,7 @@ const JAK: Record<string, (me: P2, p: Put, G: Game) => Misto> = {
   }
 };
 /** U ohně a u trubky se stojí s rukama nad teplem. */
-const HREJE = new Set(['trubka', 'trubka_brana', 'horak', 'ohniste']);
+const HREJE = new Set(['trubka', 'trubka_brana', 'horak', 'ohniste', 'barel']);
 /** Dá se tu odpočívat tak, aby to bylo vidět? */
 export const jeVidet = (k: string) => !!(JAK[k] || SEDADLA[k] || HREJE.has(k) || mistaKSezeni({ k, x: 0, z: 0, ry: 0 } as never).length);
 /** Kde se na vyhlídku leze: jak daleko od středu je žebřík a kam až po něm je vidět. Kde se chodí vnitřkem, tam hráč zmizí ve dveřích. */

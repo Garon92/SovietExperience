@@ -162,7 +162,7 @@ export const STOPY: Record<string, Vyjev> = {
     v: m => 6 + m.ruin * 4,
     f(m, x, z, s) {
       const on = m.r.ch(0.5);
-      m.vec('polni_kuchyne', x - s * 2.5, z - 1, 0, { on });
+      m.kuchyne(x - s * 2.5, z - 1, on);
       m.vec('stul', x + s * 1.5, z - 1);
       m.vec('lavicka', x + s * 1.5, z + 0.5, PI);
       m.vec('stul', x + s * 3.5, z - 1);
@@ -352,7 +352,7 @@ export const DVORY: Record<string, Vyjev> = {
     d: 11,
     v: m => 7 + m.ruin * 8,
     f(m, x, z, s) {
-      m.vec('polni_kuchyne', x - s * 5, z - 2, 0, { on: true });
+      m.kuchyne(x - s * 5, z - 2);
       m.vec('stan', x + s * 6, z - 3);
       m.vec('fronta_vedra', x - s * 4, z + 1.5, s > 0 ? 0 : PI);
       for (let i = 0; i < 3; i++) {

@@ -124,6 +124,7 @@ import type { Crew, Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
 import { rozsvit } from '../game/ucinky';
+import { znackyOhne } from './ohen';
 import { okolo, dlazdice, pouzijUvnitr, pouzijVenku, sklidRadu, trvaV, VENKU_D, vPokoji } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
@@ -139,6 +140,7 @@ import type { P2 } from '../world/level';
 import { POCASI, obloha } from '../game/nebe';
 import { TYDEN, denObdobi } from '../game/rok';
 import { PROPS } from '../world/props';
+import { uOhnu } from '../world/hori';
 import { MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { CITIES } from '../data/cities';
@@ -1568,16 +1570,8 @@ export class Ui extends Panels implements UI {
           l: hz.l,
           f: r => G.act(G.around1(hs.x, hs.z), false, () => void otevriHlas(G as any), r)
         });
-      for (const s of G.city.spots)
-        if (s.t === 'barel' && G.city.ohen && D(s.x, s.z) < 15 && !G.city.props.some(p => p.zhasle && Math.hypot(p.x - s.x, p.z - s.z) < 1.5)) {
-          // stejně jako u kamen: komu je zima, ohřeje se, a vařit se tu dá vždycky
-          const u = (pak: () => unknown) => (r?: boolean) => G.act([[Math.floor(s.x), Math.floor(s.z)]], true, () => void pak(), r),
-            zima = S.warm < 97;
-          if (zima) o.push({ k: 'sud' + s.x + ',' + s.z, p: [s.x + 0.5, 1.9, s.z + 0.5], ic: 'fire', c: 'p', l: 'Ohřát se', f: u(() => G.warmUp()) });
-          if (!zima || D(s.x, s.z) < 7)
-            o.push({ k: 'svar' + s.x + ',' + s.z, p: [s.x + 0.9, 1.4, s.z + 0.2], ic: 'kotlik', c: '', l: 'Vařit', f: u(() => this.hrnec()) });
-        }
     }
+    o.push(...znackyOhne(this, F ? y : 0));
     o.push(...(F ? pohDoma(this) : pohZnacky(this)));
     if (G.city.vyst && !F) o.push(...znackyVystavy(G as any));
     if (F?.b.kind === 'nadrazi') znackyKasy(this, o);
@@ -1786,7 +1780,7 @@ export class Ui extends Panels implements UI {
       }
       const dal = (q: [number, number, ...any[]]) => Math.hypot(q[0] - G.me.x, q[1] - G.me.z);
       L.push(...kam.sort((a, b) => dal(a) - dal(b)).slice(0, 3));
-      const sp = !S.stats.mluvil && G.city.spots.find(s => s.t === 'barel');
+      const sp = !S.stats.mluvil && uOhnu(G.city)[0];
       if (sp) L.push([sp.x, sp.z, 'fire', '#ff9a4a']);
       if (G.rd) {
         L.length = Math.min(L.length, 1);

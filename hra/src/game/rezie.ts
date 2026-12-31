@@ -1,4 +1,5 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
+import { stupen } from '../data/tuning';
 import { vahaZ } from '../data/bohatstvi';
 import { zajizdi } from './nadrazi';
 import { dejPohlednici } from './pohlednice';
@@ -183,6 +184,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     T: temp(),
     snih: sezona(c.kraj || 'sever', obdobi()).snih > 0.2,
     cim: cesta ? cim() : 'pesky',
+    pluh: cesta && CESTA?.auto && !jeSpoj(CESTA.auto) ? stupen(CESTA.auto.up, 'pluh') : 0,
     vuz: (cesta && (jeSpoj(CESTA?.auto) ? 'spoj' : CESTA?.auto?.t)) || '',
     povrch: cesta ? povrchTed() : 'zem',
     studna: !cesta && !!S.studny?.includes(S.city),

@@ -101,6 +101,13 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       ]
     ];
   };
+  /** Letadlo se vyplatí na dálku: jak dlouho by odsud letělo napříč zemí. */
+  const napric = (t: string, up: string[]): [string, string, string, string, string?][] => {
+    const [m, cs] = kMestu(S.city) === 'moskva' ? ['vladivostok', 'do Vladivostoku'] : ['moskva', 'do Moskvy'];
+    if (AUT[t].kudy !== 'vzduch') return [];
+    const h = D.planCesty(G, m, { id: '~', t, kde: S.city, st: 100, up, nak: [] } as O.Auto).den * 24;
+    return [['clock', cs, h < 48 ? Math.round(h) + ' h' : dni(Math.round(h / 24)), 'Letem odsud, bez zastávky a s plnou nádrží.']];
+  };
   const fakta = (
     t: string,
     st: number,
@@ -155,7 +162,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
         A = AUT[s.t],
         dil = D.cenaVraku({ t: s.t, kde: S.city, dil: s.dil } as O.Auto),
         L = [...s.kos, ...dil];
-      return `<div class="aft">${autoIm(s.t, true)}</div><h3>${s.cs}</h3><p>${s.p}</p>${fakta(s.t, D.stavPoVraku(s), s.up || [])}<h4 class="stv">Kostra</h4>${zdrojeHtml(s.kos)}<h4 class="stv">Potom ještě</h4>${zdrojeHtml(dil)}
+      return `<div class="aft">${autoIm(s.t, true)}</div><h3>${s.cs}</h3><p>${s.p}</p>${fakta(s.t, D.stavPoVraku(s), s.up || [], napric(s.t, s.up || []))}<h4 class="stv">Kostra</h4>${zdrojeHtml(s.kos)}<h4 class="stv">Potom ještě</h4>${zdrojeHtml(dil)}
       <div class="bts"><button class="bt" data-zaloz ${staciV(s.kos) ? '' : 'disabled'} ${T(
         'Založit kostru',
         staciV(s.kos) ? `Bude stát venku a dodělá se jako vrak: ${A.cs.toLowerCase()} od prvního šroubu.` : 'Na kostru ještě něco chybí.',

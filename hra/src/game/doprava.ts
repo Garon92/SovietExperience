@@ -1301,7 +1301,8 @@ export const spotreba = (t: string, up: string[] = []): [string, string, string,
   if (!p) return ['fuel', 'palivo', 'žádné', t === 'sobi' ? 'Sobi si potravu vyhrabou pod sněhem.' : 'Šlapeš, jak ti síly stačí.'];
   const n = p[1] * palivoV() * naftaV() * usporaU(up);
   return p[0] === 'kanystr'
-    ? ['fuel', 'na kanystr', Math.round(10 / n) * 10 + ' km', 'Jezdí na benzín. Co nedohoří, zůstane v nádrži.']
+    ? // dolů: kdo si vezme tolik kanystrů, kolik mu z toho vyjde, ten opravdu dojede
+      ['fuel', 'na kanystr', Math.floor(100 / n) + ' km', 'Jezdí na benzín. Co nedohoří, zůstane v nádrži.']
     : [
         { uhli: 'uhli', maso: 'meat' }[p[0]] || 'fuel',
         'na 100 km',

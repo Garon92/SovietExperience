@@ -20,7 +20,7 @@ const Z_JIDLA = ['maso', 'koren', 'zrno', 'koreni', 'ryba', 'sladke', 'borsc', '
 /** Na čem se dá vařit: kamna doma, oheň v sudu, nebo lihový vařič. */
 export function ohen(G: Hra): 'kamna' | 'sud' | 'varic' | '' {
   if (jdeTopit(G)) return 'kamna';
-  if (!G.floor && G.fireNear()) return 'sud';
+  if (G.fireNear()) return 'sud';
   if (has(S.inv, 'varic')) return 'varic';
   return '';
 }

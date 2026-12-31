@@ -266,6 +266,11 @@ export function srovnejDvur(G: Game) {
   }
   G.schovani = G.schovani.filter(o => !o.u.crew || o.u.docasny || muzeVen(G.c, o.u.crew) || (o.u.dispose(), false));
 }
+/** Hráč někoho poslal za jinou prací: kdo odešel od domu, je hned u ní, a kdo se vrátil, je zase na dvoře. */
+export function jinaSmena(G: Game) {
+  srovnejDvur(G);
+  if (!G.floor) partaNaDvore(G, G.street);
+}
 /** Ve dne jsou tvoji lidé venku a pracují: kdo opravuje, ten je u stroje, kdo vaří, nosí vodu. Večer jdou domů. */
 export function partaNaDvore(G: Game, L: Unit[]) {
   const c = G.c,

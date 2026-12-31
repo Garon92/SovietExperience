@@ -91,6 +91,8 @@ export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null)
     // u cíle se bojuje jednou: komu už někdo jde po stopě, toho nepotká nikdo další, kdo by se chtěl prát
     jina = () => sit(vyber(G, 'cesta', { mirne: bude() })),
     lupici = () => (bude() ? jina() : sit(prepadeni(G, c)));
+  // na ranveji se čeká u cíle: letadlo přistává jednou, a to až tam
+  const pristani = !!c.auto && AUT[c.auto.t].kudy === 'vzduch';
   if (R.ch(c.neb / 100)) naZemi(lupici);
   if (c.led && R.ch(c.led / 100)) naZemi(() => sit(ledPraskl(G, c)));
   if (c.por && R.ch(c.por / 100)) naZemi(() => sit(porucha(G, c)));
@@ -99,7 +101,8 @@ export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null)
   // rozloží se po celé cestě, ne na jednu hromadu
   R.shuf(F);
   const L: Zastavka[] = F.map((f, i) => {
-    const k = c.noc && f === lupici ? nocNaCeste(c.den, c.ceka) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
+    const k =
+      pristani && f === lupici ? 0.97 : c.noc && f === lupici ? nocNaCeste(c.den, c.ceka) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
     return { k: zem.has(f) ? naSouS(U, k) : k, f, zem: zem.has(f) };
   });
   return L;

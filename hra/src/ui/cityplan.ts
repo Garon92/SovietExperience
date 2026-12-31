@@ -13,6 +13,7 @@ import type { Tip } from './tip';
 import { mista, dojdi, keDverim, znamDum, Misto } from '../game/misto';
 import { naUliciBy } from '../game/podzemi';
 import { IC } from './icons.gen';
+import { hori } from '../world/hori';
 import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV, ucelDomu } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { bytCs, cilePodleVchodu, MIN_KROK, napis, radkyCilu } from '../game/adresa';
@@ -312,7 +313,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           x.moveTo(X, Y - 7 * u);
           x.lineTo(X + 3 * u, Y - 12 * u);
           x.stroke();
-        } else if ((p.k === 'barel' || p.k === 'ohniste') && p.on) {
+        } else if (hori(p)) {
           x.save();
           x.shadowColor = '#ff8a36';
           x.shadowBlur = 12;
@@ -841,7 +842,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
             ? `<div class="jak">${doCastiJak(G, kam)
                 .map(
                   j =>
-                    `<button data-j="${j.id}" ${j.ne ? 'disabled' : ''} ${T(j.cs, j.ne ? 'Nejde to: ' + j.ne : j.t)}>${ic(j.ic)}<b>${j.cs}</b><small>${j.min} min${j.pet ? ` · ${petCs(j.pet)}` : ''}${j.cena ? ` · ${j.cena} ₽` : ''}</small></button>`
+                    `<button data-j="${j.id}" ${j.vuz ? `data-v="${j.vuz}"` : ''} ${j.ne ? 'disabled' : ''} ${T(j.cs, j.ne ? 'Nejde to: ' + j.ne : j.t, j.nak ? [['veze', j.nak]] : [])}>${ic(j.ic)}<b>${j.cs}</b><small>${j.min} min${j.pet ? ` · ${petCs(j.pet)}` : ''}${j.nak ? ` · ${ic('crate')}` : ''}${j.cena ? ` · ${j.cena} ₽` : ''}</small></button>`
                 )
                 .join('')}</div>`
             : '');
@@ -861,7 +862,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         const kdo = G.hrozi();
         if (kdo) return G.ui.toast(`Teď ne, je tu ${kdo.name || kdo.foe!.cs}`, 'threat', -1);
         G.ui.close();
-        void doCasti(G, kam, j.dataset.j as JakCast);
+        void doCasti(G, kam, j.dataset.j as JakCast, undefined, j.dataset.v);
       }
     });
     host.parentElement!.append(e);

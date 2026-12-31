@@ -140,6 +140,7 @@ export interface Crew {
   eq?: Partial<Record<Slot, St>>;
   hp?: number;
   /** zraněný do */ zran?: number;
+  /** u pultu jen zaskakuje za toho, kdo stůně */ zas?: 1;
   xp?: number;
   kraj?: string;
   fr?: string;
@@ -337,6 +338,7 @@ export interface City {
   /** co má hráč ve městě, když je jinde */ sklad?: St[];
   /** co krajové stroje dávají městu: čím se topí domům, co se nalévá, stožár vysílá */ krs?: { t?: string; c?: 'caj' | 'vino' | 'bylinky'; s?: 1 };
   /** kolik lidí tu dostalo teplý kabát */ kab?: number;
+  /** kabáty visí přes léto na věšáku */ vesak?: 1;
   /** účet v místě, kde neplatí peníze */ ucet?: number;
   /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
   /** věci v domech, u kterých se už sedělo nebo hřálo: odkdy to jde zase */ uveci?: Record<string, number>;

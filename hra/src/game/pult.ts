@@ -827,6 +827,7 @@ interface Fig {
 }
 let FIG: Fig[] = [],
   KDO = '',
+  /** kde krám stál naposled */ KDE = '',
   zprava = 0;
 export let zaPultem = false;
 export function rozpustKram() {
@@ -894,19 +895,30 @@ export function kramTick(G: Hra, dt: number) {
         audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', { vol: clamp(0.4 - d * 0.012, 0, 0.32), pan: clamp((k.p[0] - G.me.px) / 18, -0.8, 0.8) });
     }
   } else k.t = Math.max(k.t, S.t);
-  // prodavač stojí za pultem, dokud je otevřeno
-  const q = K.prodavaci(k)[0],
-    kl = q && blizko && K.otevreno(k) && !zaPultem ? q.id + q.por : '';
+  // prodavači stojí za pultem, dokud je otevřeno, a stěhují se s ním: jinam, jinak natočeni i do většího krámu
+  const P = blizko && K.otevreno(k) && !zaPultem && K.stojiKram(G) ? K.prodavaci(k) : [],
+    kde = K.stojiKram(G) ? k.p.join() + '/' + k.l : '',
+    kl = P.map(q => q.id + q.por).join() + (P.length ? '|' + kde : '');
   if (kl !== KDO) {
-    const i = FIG.findIndex(f => f.co === 'prodavac');
-    if (i >= 0) (FIG[i].u.dispose(), FIG.splice(i, 1));
+    for (const f of FIG.filter(f => f.co === 'prodavac')) (f.u.dispose(), FIG.splice(FIG.indexOf(f), 1));
     KDO = kl;
-    if (kl) {
-      const u = postava(G, 'prod:' + q.id, q, K.zaPult(k));
+    P.forEach((q, i) => {
+      const u = postava(G, 'prod:' + q.id, q, K.zaPult(k, i));
       u.a.setLook(podobaParty(q));
-      naMisto(u, K.zaPult(k), K.uhelKramu(k), K.vyskaPult(k));
+      naMisto(u, K.zaPult(k, i), K.uhelKramu(k), K.vyskaPult(k));
       FIG.push({ u, co: 'prodavac', t: 0 });
-    }
+    });
+  }
+  if (KDE !== kde) {
+    // kdo šel nakoupit, jde za krámem; když se k němu nedostane, nechá to být
+    if (KDE)
+      for (const f of FIG.filter(f => f.co === 'jde' || f.co === 'stoji')) {
+        const [x, z] = K.predPult(k),
+          c = kde && G.city.lvl.path([f.u.x, f.u.z], [Math.floor(x), Math.floor(z + 0.4)], { near: true, max: 9000 });
+        if (c) ((f.co = 'jde'), f.u.goto(c));
+        else (f.u.dispose(), FIG.splice(FIG.indexOf(f), 1));
+      }
+    KDE = kde;
   }
   for (const f of [...FIG]) {
     const u = f.u;

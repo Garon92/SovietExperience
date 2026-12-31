@@ -7,6 +7,7 @@ import { PORTRAITS } from '../data/rules';
 import { tvarLidi } from '../render/portret/lide';
 import type { Podoba } from '../render/portret/slozit';
 import { it, Crew, temp, S, Tvar } from '../core/state';
+import { kabatu } from './krajove';
 /** Čepice z portrétu, které mají postavy pod jiným jménem. */
 const HLAVA: Partial<Record<NonNullable<Podoba['cepice']>, Head>> = {
   papacha: 'papacha',
@@ -157,10 +158,7 @@ function doKabatu(l: Look, seed: number, kolik: number): Look {
   return { ...l, body: 'vatnik', rukavice: true, col: { ...l.col, body: PROSIVANE[(seed >>> 2) % PROSIVANE.length] } };
 }
 /** Kolik lidí v tomhle městě má nový kabát: 0 až 1. */
-const kabatuTu = () => {
-  const c = S?.cities?.[S.city];
-  return c?.kab ? Math.min(1, c.kab / Math.max(3, (c.lidi || 0) + c.crew.length)) : 0;
-};
+const kabatuTu = () => (S?.cities?.[S.city] ? kabatu(S.cities[S.city]) : 0);
 /** Soused, kterého nikdo nezná jménem: kabát ze skladu má taky. */
 export const vKabatu = (l: Look, seed: number) => doKabatu(l, seed, kabatuTu());
 /** Kolemjdoucí na ulici: v domě s kabáty se obléklo celé okolí. */

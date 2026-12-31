@@ -133,6 +133,9 @@ const ROZDELAT: VecV = {
   min: 20,
   dny: 0.02,
   dela: 'Rozdělávám oheň',
+  kdy: (_, p) => !p.on && (!!p.zhasle || jeZima()),
+  // komu zima není, tomu se to připomene, až když u sudu stojí: může si chtít vařit
+  jinak: p => (p.on || p.zhasle || jeZima() ? undefined : ROZDELAT_VARIT),
   // co si hráč zamkl, to se nespálí, když je po ruce i něco jiného
   ne: () => (has(S.inv, 'drevo') + has(S.inv, 'uhli') ? '' : 'Chce to dřevo nebo uhlí'),
   f: (G, p) => {
@@ -142,6 +145,12 @@ const ROZDELAT: VecV = {
     G.rozdelejOhen(p);
     return { warm: 40, xp: 4 };
   }
+};
+const ROZDELAT_VARIT: VecV = {
+  ...ROZDELAT,
+  t: 'Stačí dřevo nebo uhlí. Dá se na něm vařit.',
+  dosah: 2.4,
+  kdy: () => has(S.inv, 'drevo') + has(S.inv, 'uhli') > 0
 };
 /** Pouliční hodiny ve městě; seznam se hledá jen jednou. */
 const HODINY = new WeakMap<Estate, { n: number; L: [number, Prop][] }>();
@@ -392,29 +401,41 @@ const strom = (n: number): VecV => ({
   ne: () => (sekera() || ma('pila') ? unaven(10)() : 'Chce to sekeru nebo pilu'),
   f: () => (sila(10), cvic('mec', 10, 'stipani'), { dej: [['drevo', ma('pila') ? n + 1 : n]], xp: 3 })
 });
-const lavice = (cs: string): VecV => ({
+const lavice = (cs: string, dny = () => 0.1): VecV => ({
   cs,
   ic: 'nrg',
   get t() {
     return temp() < 0 ? 'Nohy si odpočinou. V mrazu na to moc času není.' : 'Nohy si odpočinou.';
   },
   min: 20,
-  dny: 0.1,
+  get dny() {
+    return dny();
+  },
   dela: 'Sedím a koukám',
   kdy: () => S.nrg < 75,
   f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0 })
 });
 const NEJEDE = ['Šest hodin. Nikde nic.', 'Šest. Zase nejel.', 'V jízdním řádu stojí šestá. Na silnici nikdo.'];
+/** Kolik minut zbývá do šesté, ranní nebo večerní. */
+const doSesti = () => Math.ceil(((18 - (hour() % 12)) % 12 || 12) * 60);
 /** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. */
-const predSestou = () => {
-  const h = hour() % 12;
-  return h > 5.2 && h < 6;
+const predSestou = () => doSesti() <= 48;
+/** Zastávka: kdo na ní vydrží do šesti, ten se aspoň dozví, jak to s autobusem je. */
+// chvilka na lavičce nesmí zabrat místo tomu, kdo si pak počká do šesti
+const zastavkaV: VecV = Object.assign(
+  lavice('Posadit se na zastávce', () => (doSesti() < 200 ? 0.01 : 0.1)),
+  { jinak: () => (predSestou() ? DO_SESTI : undefined) }
+);
+const DO_SESTI: VecV = {
+  cs: 'Počkat do šesti',
+  ic: 'clock',
+  t: 'V jízdním řádu stojí šestá.',
+  min: 20,
+  trva: doSesti,
+  dny: 0.1,
+  dela: 'Čekám na autobus',
+  f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0, t: R.pick(NEJEDE), q: 0 })
 };
-/** Zastávka: kdo na ní sedí v šest, ten se aspoň dozví, jak to s autobusem je. */
-const zastavkaV: VecV = Object.assign(lavice('Počkat na autobus'), {
-  kdy: () => S.nrg < 75 || predSestou(),
-  f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0, ...(Math.abs((hour() % 12) - 6) < 0.4 ? { t: R.pick(NEJEDE), q: 0 } : {}) })
-});
 const trubky: VecV = {
   cs: 'Ohřát se u trubky',
   ic: 'warm',
@@ -1110,17 +1131,9 @@ export const VENKU_D: Record<string, VecV> = {
     kdy: jeZima,
     f: () => ({ warm: 34 })
   },
-  ohniste: {
-    cs: 'Ohřát se',
-    ic: 'fire',
-    t: 'Oheň je oheň, i cizí.',
-    min: 20,
-    dny: 0.04,
-    kdy: jeZima,
-    ne: (_, p) => (p.on === false ? 'Je vyhaslé' : ''),
-    f: () => ({ warm: 40 }),
-    jinak: p => (p.zhasle ? ROZDELAT : undefined)
-  },
+  // hořící oheň má nabídku u sebe (src/ui/ohen.ts), vyhaslý se dá rozdělat
+  ohniste: ROZDELAT,
+  barel: ROZDELAT,
   stul_hostina: {
     cs: 'Přisednout ke stolu',
     ic: 'pot',

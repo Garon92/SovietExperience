@@ -291,7 +291,7 @@ export const TRATOVA: Record<string, Def> = {
         m.vec('lavicka', x, y);
       oprava(m, cx + 24, z - 6.5, 2.8);
       ohen(m, cx - 17, z - 5, 'ves');
-      m.vec('polni_kuchyne', cx + 9, z - 5, 0, { on: true });
+      m.kuchyne(cx + 9, z - 5);
       m.vec('vuz', cx - 28, z - 4);
       m.vec('studna', cx + 32, z - 12);
       m.vec('kadibudka', m.w - 8, z - 24);
