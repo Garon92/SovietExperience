@@ -14,6 +14,8 @@ export interface Komin {
 }
 /** číslo domu pro chladicí věž: jde z ní bílá pára, a pořád */
 export const PARA = -9;
+/** číslo domu pro vagon, ve kterém se bydlí: topí se v něm, dokud v něm někdo spí */
+export const VAGON = 9999;
 const VS = `attribute vec4 aP; attribute vec3 aS; uniform float uDum; uniform vec3 uViewDir; varying vec2 U; varying float S,K,B; varying vec3 W;
 void main(){ B=step(aS.y,-5.); K=aS.z*(abs(aS.y-uDum)<.5?0.:1.); S=aS.x; U=position.xy; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
   float k=aP.w*mix(.55,1.,K); W=aP.xyz+R*(U.x+.72)*3.1*k+vec3(0.,U.y*6.6*k,0.)+uViewDir*.35; gl_Position=K<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(W,1.); }`;
@@ -90,7 +92,7 @@ export class Kour {
   }
   /** Kde se topí: dům, vchod a jak moc (1 = jen v kamínkách, 2 = naplno i ve velkém komíně). `hned`: bez náběhu, třeba po načtení. */
   topi(kde: Iterable<[number, number, number]>, hned = false) {
-    this.L.forEach((q, i) => (this.cil[i] = q.dum === PARA ? 1 : 0));
+    this.L.forEach((q, i) => (this.cil[i] = q.dum === PARA || q.dum === VAGON ? 1 : 0));
     for (const [d, sec, on] of kde) {
       const I = this.L.map((q, i) => ({ q, i })).filter(({ q }) => q.dum === d && (on > 1 || q.k < 1.35)),
         blizko = Math.min(...I.map(({ q }) => Math.abs(q.sec - sec))),

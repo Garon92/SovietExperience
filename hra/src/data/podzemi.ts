@@ -41,7 +41,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [2, 3],
     teplo: 6,
     zv: 'kapky',
-    dar: { cs: 'Hlívy', ic: 'cook', tx: 'V teplých komorách rostou hlívy', den: ['houby', 4] },
+    dar: { cs: 'Hlívy', ic: 'cook', tx: 'V teplých komorách rostou hlívy. Denně jich pár přijde domů', den: ['houby', 4] },
     srdce: {
       cs: 'Podzemní přístav',
       tx: 'Loďky u mola, na každé lampa a jméno. Někdo tu převážel lidi, když nahoře hořelo.',
@@ -129,7 +129,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [2, 3],
     teplo: 14,
     zv: 'pruvan',
-    dar: { cs: 'Sůl', ic: 'krystal', tx: 'Solné krumpáče zase klepou', den: ['sul', 6] },
+    dar: { cs: 'Sůl', ic: 'krystal', tx: 'Solné krumpáče zase klepou. Sůl chodí denně domů', den: ['sul', 6] },
     srdce: { cs: 'Solný sál', tx: 'Lustr vytesaný ze soli. Havíři ho dělali po šichtě, čtyřicet let.', xp: 460, vec: [['krumpac', 1]] }
   },
   karez: {
@@ -150,7 +150,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [1, 2],
     teplo: 18,
     zv: 'kapky',
-    dar: { cs: 'Živá voda', ic: 'water', tx: 'Čistá voda teče až domů', den: ['voda', 8] },
+    dar: { cs: 'Živá voda', ic: 'water', tx: 'Čistá voda teče každý den až domů', den: ['voda', 8] },
     srdce: {
       cs: 'Zahrada v šachtě',
       tx: 'Dole pod šachtou roste granátovník. Slunce k němu přijde na hodinu denně.',
@@ -176,7 +176,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [1, 2],
     teplo: -16,
     zv: 'led',
-    dar: { cs: 'Mrazírna', ic: 'meat', tx: 'Lovci sem svážejí maso', den: ['maso', 3] },
+    dar: { cs: 'Mrazírna', ic: 'meat', tx: 'Lovci sem svážejí maso. Denně ho kus pošlou domů', den: ['maso', 3] },
     srdce: { cs: 'Ledová síň', tx: 'Mamut. Stojí tu třicet tisíc let a vypadá, že se jen zadíval.', xp: 500, vec: [['kozesina', 3]] }
   },
   kolektor: {
@@ -196,7 +196,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [1, 2],
     teplo: 27,
     zv: 'para',
-    dar: { cs: 'Teplo z trubek', ic: 'teplo', tx: 'Domov v tomhle městě spálí o třetinu míň topiva' },
+    dar: { cs: 'Teplo z trubek', ic: 'teplo', tx: 'Sousedé v tomhle městě spálí o třetinu míň topiva. Tvoje kamna topí dál po svém' },
     srdce: { cs: 'Skleník na trubkách', tx: 'Rajčata, citroník a lehátko. Někdo si tu udělal jih.', xp: 430, vec: [['kompot', 6]] }
   },
   sklepeni: {
@@ -216,7 +216,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     slepi: [1, 2],
     teplo: 10,
     zv: 'kapky',
-    dar: { cs: 'Vinný sklep', ic: 'flask', tx: 'V sudech pořád zraje víno', den: ['vino', 1] },
+    dar: { cs: 'Vinný sklep', ic: 'flask', tx: 'V sudech pořád zraje víno. Láhev denně chodí domů', den: ['vino', 1] },
     srdce: { cs: 'Hodovní síň', tx: 'Prostřeno pro dvanáct. Židle v čele je odsunutá.', xp: 440, vec: [['zlato', 2]] }
   },
   lazne: {

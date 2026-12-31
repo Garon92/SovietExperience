@@ -128,7 +128,8 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
   if (k === 'rampa' && !stavi) uRampy(E, p);
   if (o.on) svetlo(E, p);
   // co k městu přibylo, se pozná podle místa: v pořadí by po něm klíč zdědilo něco jiného
-  if (d.box && !stavi)
+  // do vagonu, kde se bydlí, se po kapsách nechodí
+  if (d.box && !stavi && !/^byd/.test(o.txt || ''))
     L.boxes.push({
       id: ['u', k, x.toFixed(1), z.toFixed(1)].join('@'),
       bylo: 'u' + L.boxes.length,
@@ -197,7 +198,7 @@ export function zapal(E: Estate, k: string): Prop | undefined {
   svetlo(E, p);
   return p;
 }
-const bezSvetla = (E: Estate, p: Prop) => {
+export const bezSvetla = (E: Estate, p: Prop) => {
   const l = svetloVeci(p);
   if (!l) return;
   const [x, z] = kde(p, l);
@@ -473,6 +474,19 @@ export function parcela(E: Estate, k: string, vyhni?: (x: number, z: number) => 
   }
   return null;
 }
+/** Z místa, kde bude velká věc stát, zmizí stromy, vraky a drobnosti. Vrátí, co muselo ustoupit. */
+export function ustup(E: Estate, k: string, px: number, pz: number, ry: number): Prop[] {
+  const { x, z, w, h } = propBox({ k: k as PropKind, x: px, z: pz, ry }),
+    pryc: Prop[] = [];
+  E.props.forEach((p, i) => {
+    if (p.off || !(USTOUPI.test(p.k) || !PROPS[p.k]?.solid)) return;
+    const b = propBox(p);
+    if (b.x >= x + w || b.x + b.w <= x || b.z >= z + h || b.z + b.h <= z) return;
+    dropProp(E, i);
+    pryc.push(p);
+  });
+  return pryc;
+}
 /** Postaví velkou stavbu v její etapě. Vrátí ji a s ní i to, co jí muselo ustoupit; když pro ni není místo, tak nic. */
 export function stavbaNaMisto(E: Estate, q: Nove, vyhni?: (x: number, z: number) => boolean): { p: Prop; pryc: Prop[] } | null {
   const st = STAVI.test(q[4] || ''),
@@ -491,14 +505,6 @@ export function stavbaNaMisto(E: Estate, q: Nove, vyhni?: (x: number, z: number)
     if (!m) return null;
     [q[0], q[1], q[2], q[3]] = m;
   }
-  const { x, z, w, h } = propBox({ k: q[0] as PropKind, x: q[1], z: q[2], ry: q[3] }),
-    pryc: Prop[] = [];
-  E.props.forEach((p, i) => {
-    if (p.off || !(USTOUPI.test(p.k) || !PROPS[p.k]?.solid)) return;
-    const b = propBox(p);
-    if (b.x >= x + w || b.x + b.w <= x || b.z >= z + h || b.z + b.h <= z) return;
-    dropProp(E, i);
-    pryc.push(p);
-  });
+  const pryc = ustup(E, q[0], q[1], q[2], q[3]);
   return { p: E.props[pridej(E, q[0], q[1], q[2], q[3], { on: true, txt: q[4] })], pryc };
 }

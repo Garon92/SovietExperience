@@ -389,6 +389,7 @@ export class Floor {
       /** veřejný dům, který postavili hráčovi lidé: je zařízený a uklizený, nic se v něm nerozpadá a není v něm co hledat */ zije?: boolean;
       /** hráč dal vchodu televizor */ tv?: boolean;
       /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
+      /** co na chodbě zůstalo po lidech z vlaku */ poVlaku?: { lucerna?: boolean; krida?: boolean };
       /** stupeň vybavení domova, které hráč postavil: od druhého je na něm vidět, co přibylo */ stupen?: (flat: number, p: Put) => number;
       /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
       bydli?: (flat: number) => boolean;
@@ -1558,6 +1559,8 @@ export class Floor {
             P(R, 'radiator', { walls: 'NW' });
             maybe(0.4, () => P(R, 'krabice'));
           } else maybe(0.25, () => P(R, r.pick(['kvetina', 'krabice', 'kufr'] as PropKind[])));
+          if (this.o.poVlaku?.krida) P(R, 'krida_zed', { walls: 'NW', r: rng(904) }) || P(R, 'krida_mala', { walls: 'NW', r: rng(906) });
+          if (this.o.poVlaku?.lucerna) P(R, 'lucerna_hak', { walls: 'NW', on: true, r: rng(905) });
           break;
         case 'trida': {
           for (let i = 0; i < 6; i++) P(R, 'kuch_stul', { mid: true });

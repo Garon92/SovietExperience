@@ -3,7 +3,7 @@ import { dilySednou, druhVeci } from '../data/dilna';
 import { zapisDobro } from './oziveni';
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
-import { darPodz, vMetru } from './podzemi';
+import { darPodz, podMestem, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
@@ -98,7 +98,7 @@ import { krajVeci } from './dojem';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova, zTruhliku } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
-import { jeMale, misto, hlasMista, odVlaku } from '../data/mista';
+import { jeMale, misto, hlasMista, obecM, odVlaku } from '../data/mista';
 import { JOBF, FOES } from '../data/rules';
 import { pouzijVec } from './pouziti';
 import * as drob from './drobnosti';
@@ -523,6 +523,8 @@ export class Hra extends Dvur {
   prihoda(kde: 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur', p = 1, zpozdeni = 480): boolean {
     // ve věži se děje jen to, co patří věži, a v moskevském metru jen to, co metru
     if (this.floor?.b.vez != null || (this.floor?.b.stanic != null && this.floor.f < 0) || !R.ch(p)) return false;
+    // ve stokách a sklepeních nikdo nebydlí: příhody z bytů tam nepatří
+    if (podMestem(this.floor) && ['dum', 'vytah'].includes(kde)) return false;
     // co patří k jednomu místu, to by po chvíli klidu přišlo jinde: hned po jiném okně se radši nestane nic
     if (['ulice', 'dum', 'vytah'].includes(kde) && !oddech()) return false;
     const v = vyber(this, kde);
@@ -566,7 +568,7 @@ export class Hra extends Dvur {
   entered(k: string) {
     const c = this.c;
     this.vByte(k);
-    if (c.own.includes(k) || c.met['ev:' + k] || this.mode !== 'volno') return;
+    if (podMestem(this.floor) || c.own.includes(k) || c.met['ev:' + k] || this.mode !== 'volno') return;
     c.met['ev:' + k] = 1;
     if (this.hrozi()) return;
     this.prihoda('dum', S.stats.prihody ? 0.24 : 1);
@@ -922,7 +924,12 @@ export class Hra extends Dvur {
     const c = this.c,
       // co hráč dokázal doma, platí i na cestách: počítá se nejlepší z jeho měst
       M = Object.values(S.cities),
-      nej = (f: (x: City) => number) => Math.max(0, ...M.map(f)),
+      // čtvrti Moskvy jsou jedno město: co hráč dokázal v jedné, to platí i ve vedlejší
+      nej = (f: (x: City) => number) => {
+        const m: Record<string, number> = {};
+        for (const x of M) m[obecM(x.id)] = (m[obecM(x.id)] || 0) + f(x);
+        return Math.max(0, ...Object.values(m));
+      },
       w = nej(oken),
       opraveno = (co: 'el' | 'top') => nej(x => Object.values(x.houses).filter(h => h[co]).length),
       G: Goal[] = [
@@ -1047,7 +1054,7 @@ export class Hra extends Dvur {
           xp: 50,
           h: 'chce cihly, pak uhlí a šrot'
         },
-        { id: 'ocel', cs: 'Vyrob ocel', ic: 'pec', n: 10, have: () => this.mades('ocel'), xp: 70, h: 'uhlí a šrot na pásu do pece' },
+        { id: 'ocel', cs: 'Vyrob ocel', ic: 'pec', n: 10, have: () => this.kusu('ocel'), xp: 70, h: 'uhlí a šrot na pásu do pece' },
         {
           id: 'proud',
           cs: 'Zapoj stroj na proud',
@@ -1070,7 +1077,7 @@ export class Hra extends Dvur {
         { id: 'najezd', cs: 'Přežij noční nájezd', ic: 'sirena', n: 1, have: () => S.stats.najezdy || 0, xp: 120 },
         {
           id: 'cesta',
-          cs: 'Podívej se do jiného města',
+          cs: 'Vydej se na první cestu',
           ic: 'map',
           n: 1,
           have: () => ((S.stats.km || 0) > 0 ? 1 : 0),
@@ -1105,7 +1112,7 @@ export class Hra extends Dvur {
           h: 'výkresy do něj veď pásem'
         },
         { id: 'vyzkum', cs: 'Vyzkoumej něco nového', ic: 'vyzkum', n: 1, have: () => S.stats.vyzkumu || 0, xp: 90, h: 'Stavět, tlačítko Výzkum' },
-        { id: 'zarovky', cs: 'Vyráběj žárovky', ic: 'bulb', n: 10, have: () => this.mades('zarovka'), xp: 150, h: 'na nich stojí další okna' },
+        { id: 'zarovky', cs: 'Vyráběj žárovky', ic: 'bulb', n: 10, have: () => this.kusu('zarovka'), xp: 150, h: 'na nich stojí další okna' },
         {
           id: 'clovek',
           cs: 'Najdi si parťáka',
@@ -1125,7 +1132,15 @@ export class Hra extends Dvur {
           xp: 120
         },
         { id: 'dilna', cs: 'Postav ponk', ic: 'hammer', n: 1, have: () => nej(x => (x.stations.ponk ? 1 : 0)), xp: 60 },
-        { id: 'domy', cs: 'Ovládni tři vchody', ic: 'flag', n: 3, have: () => nej(x => Object.values(x.houses).filter(h => h.mine).length), xp: 250 },
+        {
+          id: 'domy',
+          cs: 'Ovládni tři vchody',
+          ic: 'flag',
+          n: 3,
+          have: () => M.reduce((a, x) => a + Object.values(x.houses).filter(h => h.mine).length, 0),
+          xp: 250,
+          h: 'počítají se ze všech měst'
+        },
         { id: 'stupen', cs: 'Vylepši tři stroje', ic: 'stupen', n: 3, have: vylepsenych, xp: 180, h: 'výzkum Mazání, pak klik na stroj' },
         {
           id: 'hala',
@@ -1141,7 +1156,7 @@ export class Hra extends Dvur {
           cs: 'Smontuj první přístroj',
           ic: 'radio',
           n: 1,
-          have: () => this.mades('radio') + this.mades('televizor') + this.mades('motor'),
+          have: () => this.kusu('radio') + this.kusu('televizor') + this.kusu('motor'),
           xp: 300,
           h: 'v montážní hale: rádio, televizor nebo motor'
         },
@@ -1262,6 +1277,10 @@ export class Hra extends Dvur {
   /** Kolik čeho vyrobily stroje a kolik toho přijelo do skladu. */
   mades(i: string) {
     return Object.values(S.cities).reduce((a, x) => a + (x.yard?.made[i] || 0), 0);
+  }
+  /** Kolik kusů hráč vyrobil celkem: ve strojích i vlastníma rukama v dílně. */
+  kusu(i: string) {
+    return this.mades(i) + (S.stats['v:' + i] || 0);
   }
   del(i: string) {
     return this.mades('>' + i);

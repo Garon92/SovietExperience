@@ -1,4 +1,5 @@
 import { PROPS } from './world/props';
+import { stopaOpravy } from './game/okoli';
 import { novyCrew } from './game/domov';
 import { rng as rngX } from './core/rng';
 import { VZTCSS } from './ui/vztahy';
@@ -164,7 +165,7 @@ import { OBYCSS } from './ui/obyvatele';
 import { SILCSS } from './ui/silueta';
 import { UVOCSS } from './ui/uvod';
 import { ZACCSS } from './ui/zacatky';
-import { zacniZac, zacTu, zalozZac } from './game/zacatky';
+import { vyberOkno, zacniZac, zacTu, zalozZac } from './game/zacatky';
 import { ZAC } from './data/zacatky';
 import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
@@ -339,6 +340,10 @@ ui.G = G;
   },
   /** cesty zvenku: koleje, vlaky ve městě a doprava pro zkoušky a fotky */ cesta: { koleje, nadr, doprava, steh, stehfilm, obchod: OBCH },
   T: {
+    stopaOpravy,
+    vyberOkno: (G: any, z: any) => vyberOkno.f(G, z),
+    ZAC,
+    prepocti: OB.prepocti,
     VYZKUM,
     PR,
     OB,

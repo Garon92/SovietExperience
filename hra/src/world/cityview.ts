@@ -15,7 +15,7 @@ import { pust, pustMat } from '../render/uklid';
 import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
-import { Kour, Komin, PARA } from '../render/kour';
+import { Kour, Komin, PARA, VAGON } from '../render/kour';
 import { JDOU, Rucicky } from './hodiny';
 import { HYBE_SE, Hybe } from './hybe';
 import { HRAJE } from './props-street';
@@ -175,6 +175,16 @@ export class CityView {
     const P = this.s.props.filter(p => !p.off);
     return [
       ...P.filter(p => p.kour).map(p => ({ x: p.x, y: PROPS[p.k].h - 0.1, z: p.z, dum: p.kour![0], sec: p.kour![1], k: 0.8, stale: true })),
+      // vagon, ve kterém se bydlí, má v kamínkách oheň
+      ...P.filter(p => p.on && /^byd[1-9]/.test(p.txt || '')).map(p => ({
+        x: p.x - Math.cos(p.ry) * 6.1,
+        y: 4.3,
+        z: p.z + Math.sin(p.ry) * 6.1,
+        dum: VAGON,
+        sec: 0,
+        k: 0.7,
+        stale: true
+      })),
       // nad novou elektrárnou stojí bílý mrak, dokud jde proud
       ...P.filter(p => p.on && p.txt === 'cele' && /^chladici_vez/.test(p.k)).map(p => ({
         x: p.x,

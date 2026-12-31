@@ -30,7 +30,7 @@ export const VECI: Item[] = [
   I('hrozny', 'Hrozny', 'jidlo', 0.5, 10, 1, { food: 9, water: 12, druh: 'sladke', kr: ['kavkaz', 'asie'], hint: 'na víno jich chce hodně' }),
   I('seminka', 'Semínka', 'jidlo', 0.1, 5, 0, { food: 7, druh: 'tuk', hint: 'louskají se u každého hovoru' }),
   I('kumys', 'Kumys', 'jidlo', 0.7, 12, 1, { water: 26, food: 8, nrg: 8, druh: 'alkohol', kr: ['kazach'] }),
-  I('vino', 'Gruzínské víno', 'jidlo', 1, 32, 2, { water: 10, warm: 14, druh: 'alkohol', kr: ['kavkaz', 'pobalti'] }),
+  I('vino', 'Láhev vína', 'jidlo', 1, 32, 2, { water: 10, warm: 14, druh: 'alkohol', kr: ['kavkaz', 'pobalti'] }),
   I('kaviar', 'Kaviár', 'jidlo', 0.2, 60, 3, { food: 18, druh: 'ryba', zb: 'ryby', hint: 'pod pultem platí jako peníze', kr: ['povolzi', 'dalny'] }),
   I('kava', 'Rozpustná káva', 'jidlo', 0.1, 26, 2, { nrg: 26, water: 4, druh: 'koreni', zb: 'caj' }),
   I('sul', 'Sůl', 'jidlo', 1, 5, 0, { druh: 'koreni', zb: 'sul', hint: 'do hrnce i do konzervy' }),

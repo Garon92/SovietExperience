@@ -213,7 +213,10 @@ export function nalada(c: Clovek): string {
     ],
     s = w.reduce((a, x) => a + x[1], 0);
   let k = (h >>> 8) % s;
-  for (const [n, v] of w) if ((k -= v) < 0) return n;
+  for (const [n, v] of w)
+    if ((k -= v) < 0)
+      // komu hráč dneska dal najíst, ten hlad nemá
+      return n === 'hlad' && c.pam.some(([co, t]) => co === 'dal' && dayN(t) === dayN()) ? '' : n;
   return '';
 }
 /** Co nálada udělá s tím, o co hráč žádá. */
@@ -247,6 +250,9 @@ const PAM: Record<string, number> = {
   lhal: -16,
   zradil: -60,
   zahral: 5,
+  caj: 5,
+  hudba: 5,
+  sachy: 5,
   pil: 9,
   dopis: 14,
   slysel: 14,

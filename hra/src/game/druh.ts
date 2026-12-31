@@ -659,7 +659,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   audio.sfx(jidlo ? 'eat' : 'loot');
   const pozn = pridej(q, v, v / 12);
   return {
-    t: veta(jinak(DAREK[nepije ? 'nepije' : kolik > 1 ? 'dost' : jidlo ? 'jidlo' : 'dar'], bylo), q.f),
+    t: veta(jinak(DAREK[nepije ? 'nepije' : kolik > 1 ? 'treti' : jidlo ? 'jidlo' : 'dar'], bylo), q.f),
     pozn,
     rys: nepije ? zjisti(q, 1, 'stridmy') : zjisti(q, 1.2),
     ok: true
@@ -688,7 +688,7 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
     // slyší to všichni kolem, i ti, kdo zrovna nemluví
     for (const x of new Set([...S.parta, ...G.c.crew])) if (x !== q && !daleko(G, x)) x.mood = clamp(x.mood + 0.2, -3, 3);
   }
-  if (S.lide[q.id]) pamatuj(k, id === 'vodka' ? 'pil' : 'zahral', false);
+  if (S.lide[q.id]) pamatuj(k, id === 'vodka' ? 'pil' : id, false);
   cvic('rec', 14, 'sedet' + q.id);
   const t = veta(jinak(POSEZENI[id], bylo), q.f),
     rys = zjisti(q, 3);

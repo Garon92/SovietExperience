@@ -19,6 +19,7 @@ import { objednany } from './people';
 import { novyCrew } from './domov';
 import { dorazil, nove, objevU, prestup } from './cestuj';
 import { zapis } from './denik';
+import { prijelVlak } from './vagon';
 import { domuPak } from './misto';
 import { kroky } from './otisky';
 import { uklidZac, vratVeci } from './stafeta';
@@ -245,7 +246,12 @@ export function mluvZac(G: G, u: Unit): boolean {
     u.face(G.me.x, G.me.z);
     u.play('talk');
     audio.sfx('click', { vol: 0.5 });
-    G.ui.float((u as any).head, rodZ(HLASKY[u.id.slice(4)] || '…', !!S.zena), '#f4ead0', false);
+    G.ui.float(
+      (u as any).head,
+      rodZ((S.prolog?.z.kluk && HLASKY[u.id.slice(4) + '_kluk']) || HLASKY[u.id.slice(4)] || '…', !!S.zena),
+      '#f4ead0',
+      false
+    );
     setTimeout(() => u.st !== 'mrtvy' && u.play('idle'), 1800);
   });
   return true;
@@ -487,6 +493,7 @@ export const AKCE: Record<string, (G: G) => Promise<void>> = {
       h: 13 * 60 + 10,
       zvuk: 'vlece',
       veta: S.prolog!.z.pes ? 'Pes běží vepředu a zná cestu' : 'Sáně táhneš {sám|sama}',
+      zprava: S.prolog!.z.pes ? undefined : 'Soused ti k saním půjčil psy. Za kus masa potáhnou dál, než dojdeš {sám|sama}',
       naMiste: () => {
         const id = 'z' + S.seed;
         if (!S.auta?.some(a => a.id === id)) (S.auta ||= []).push({ id, t: 'sane', kde: S.prolog!.d, st: 90, nak: [], up: [], bp: 0 } as any);
@@ -589,11 +596,15 @@ export const AKCE: Record<string, (G: G) => Promise<void>> = {
     await odjezd(G, V, {
       h: 11 * 60 + 50,
       zvuk: 'dal_vlak',
-      veta: lide ? 'Ve vagonu někdo poprvé po dnech zpívá' : 'Zbytek vlaku zůstává ve sněhu. Díváš se, dokud jde',
-      zprava: lide ? 'S tebou přijelo pět lidí. Bydlí ve tvém domě' : undefined,
+      veta: lide
+        ? 'Ve vagonu někdo poprvé po dnech zpívá'
+        : S.prolog!.z.slib
+          ? 'Někdo ještě běží podél kolejí. {Slíbil|Slíbila} jsi jim střechu'
+          : 'Zbytek vlaku zůstává ve sněhu. Díváš se, dokud jde',
       naMiste: () => {
-        const d = S.cities[S.prolog!.d];
-        d.lidi = (d.lidi || 0) + (lide ? 5 : 0) + (S.prolog!.z.kluk ? 1 : 0);
+        const z = S.prolog!,
+          t = prijelVlak(S.cities[z.d], { lide, kluk: !!z.z.kluk, slib: !!z.z.slib });
+        if (t) G.vzkazy.push(t);
       }
     });
   },

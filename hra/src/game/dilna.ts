@@ -316,7 +316,7 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
   }
   cvic(DOVM[r.st], 14 + r.lvl * 12 + (r.plan ? 30 : 0), 'v:' + r.id);
   stat('vyrobeno', k);
-  S.stats['v:' + r.out] = (S.stats['v:' + r.out] || 0) + k;
+  S.stats['v:' + r.out] = (S.stats['v:' + r.out] || 0) + r.n * k;
   audio.sfx(r.st === 'kamna' ? 'ohen' : r.lvl >= 2 && r.st === 'ponk' ? 'svar' : r.st === 'ponk' ? 'pila' : 'build');
   // zkušenost dá jen něco nového, ne stý hřebík za den
   if (dnes('vyr:' + r.id) < 3) G.xp(4 + r.lvl * 4);

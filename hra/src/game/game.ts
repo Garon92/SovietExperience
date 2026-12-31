@@ -24,6 +24,7 @@ import { vratVklady } from './karty';
 import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
+import { poVlaku } from './vagon';
 import { tikPockej } from './pockej';
 import { bydli, oken, patraHaly, svetloOkna } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
@@ -1185,6 +1186,7 @@ export class Game {
       zije: !!verejnaStavba(this.c, b),
       tv: this.c.houses[hk(b, sec)]?.tv === f + 1,
       vytah: this.vytahTu(b, sec),
+      poVlaku: f === 0 ? poVlaku(this.c, hk(b, sec)) : undefined,
       svetlo: (n: number) => this.svetloBytu(b, sec, f, n),
       palandy: this.c.stations.palanda,
       stupen: (n: number, p: Put) => stupenKusu(this.c, fk(b, sec, f, n), p),

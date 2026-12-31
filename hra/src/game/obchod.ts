@@ -1027,6 +1027,8 @@ export function predejZak(G: Hra, z: Zak): boolean {
   if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(ITEMS[z.i], z.n));
   kapsa(z.cena);
   stat('zakazky');
+  // za vlastní zboží i za odvoz cizího se počítá to, co hráč opravdu dostal na ruku
+  obrat('prodano', z.cena);
   povest('m', z.typ === 'staly' ? 3 : 5);
   povest('k', 1);
   if (z.typ === 'tajny') {

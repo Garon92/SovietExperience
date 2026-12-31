@@ -6,6 +6,7 @@ import { S, City, add, dar, dayN, it, kusy, stat } from '../core/state';
 import { rng, hash } from '../core/rng';
 import { misto, jeMale, DRUH, Male } from '../data/mista';
 import { ZB } from '../data/zbozi';
+import { DRUHY_P, podzemiM } from '../data/podzemi';
 import { SPRAVCI } from '../data/spravci';
 import { jmenoDomu } from '../world/domy';
 import { poRuce, vejde } from './obchod';
@@ -121,11 +122,12 @@ export function vynosOsady(id: string): [string, number] | null {
 }
 // ——— týden ———
 // první den se počítá do týdne taky
-const tyden = () => (S.osy ||= { od: dayN() - 1, rub: 0, v: {} });
-/** Co osada vyrobila nebo prodala, sečte se do nedělní zprávy. */
-export function doTydne(i: string, n: number) {
+const tyden = () => (S.osy ||= { od: dayN() - 1, rub: 0, v: {}, p: {} });
+/** Co osada vyrobila nebo prodala, sečte se do nedělní zprávy. `z` = město, z jehož podzemí to přišlo. */
+export function doTydne(i: string, n: number, z?: string) {
   const T = tyden();
-  if (i === 'rub') T.rub += n;
+  if (z) (T.p ||= {})[z] = (T.p[z] || 0) + n;
+  else if (i === 'rub') T.rub += n;
   else T.v[i] = (T.v[i] || 0) + n;
 }
 /**
@@ -163,12 +165,12 @@ function vyuctujPrebytky(N: string[]) {
   );
 }
 /** Dodávka domů odjinud, v kusech. Uloží se, co se vejde, zbytek se prodá; co už doma leží, to zůstane. */
-export function domuPrijde(i: string, n: number) {
+export function domuPrijde(i: string, n: number, z?: string) {
   const d = S.cities[domov()],
     m = d ? Math.min(n, volnoV(d.id, i), d.id === S.city ? vejde('sklad', i) : Infinity) : 0;
   if (m > 0) {
     add(skladV(d!.id)!, kusy(i, m));
-    doTydne(i, m);
+    doTydne(i, m, z);
   }
   if (n > m) prodejPrebytek(i, n - m);
 }
@@ -190,5 +192,12 @@ export function denOsad(N: string[]) {
     .map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`);
   if (T.rub >= 1) V.unshift(`+${Math.round(T.rub)} ₽`);
   if (V.length) N.push(`${S.zast && Object.keys(S.zast).length ? (osady().length ? 'Osady a trať' : 'Trať') : 'Osady'} za týden: ${V.join(', ')}`);
-  S.osy = { od: dayN(), rub: 0, v: {} };
+  // z podzemí chodí věci pod vlastním jménem, ať je jasné, kde se berou
+  const P = Object.entries(T.p || {}).flatMap(([id, n]) => {
+    const d = podzemiM(id),
+      q = d && DRUHY_P[d].dar;
+    return q?.den ? [`${q.cs} (${misto(id)!.cs}): ${n}× ${it(q.den[0]).cs.toLowerCase()}`] : [];
+  });
+  if (P.length) N.push(`Z podzemí domů za týden: ${P.slice(0, 3).join(', ')}${P.length > 3 ? ' a další' : ''}`);
+  S.osy = { od: dayN(), rub: 0, v: {}, p: {} };
 }

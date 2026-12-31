@@ -34,6 +34,7 @@ import type { Put } from '../world/interior';
 import { domov, maDomov, postav } from './svet';
 import { staneSeDomovem } from './osady';
 import { prepocti, mista, V_MARINGOTCE } from './obyvatele';
+import { zVagonu } from './vagon';
 import { hodiny } from './nebe';
 import { dozenDoOdjezdu, prestup } from './cestuj';
 import { zapis } from './denik';
@@ -457,6 +458,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   });
   hosteJedou(o.id, P.kam, H.lidi, o.lidi || 0);
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
+  if (o.vagon) o.vagon.n = Math.min(o.vagon.n, o.lidi);
   // kdo odjel, po tom tu prázdná maringotka nezůstane
   srovnejMaringotky(o);
   if (jede('vybava')) {
@@ -753,7 +755,12 @@ function srovnejMaringotky(c: City): boolean {
 }
 /** Maringotky se vyprazdňují, jak přibývá opravených domů, doma i v osadě. Volá se jednou za den. */
 export function denStehovani(N: string[]) {
-  for (const c of Object.values(S.cities)) if (srovnejMaringotky(c) && c.id === domov()) N.push('Z maringotek se všichni nastěhovali do bytů');
+  for (const c of Object.values(S.cities)) {
+    const n = zVagonu(c),
+      doma = c.id === domov();
+    if (n && doma) N.push(c.vagon!.n ? 'Část lidí z vagonu už bydlí v domě' : 'Vagon je prázdný. Lidé z vlaku už bydlí v domě');
+    if (srovnejMaringotky(c) && doma) N.push('Z maringotek se všichni nastěhovali do bytů');
+  }
 }
 /** Co se stěhuje vždycky a nic neváží. */
 export const vzdycky = () => {

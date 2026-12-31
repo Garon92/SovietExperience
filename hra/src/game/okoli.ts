@@ -9,7 +9,8 @@ import type { Estate, Entry, Prop } from '../world/estate';
 import type { P2 } from '../world/level';
 import { soused, uzPracuje, zije } from './sousede';
 import { PROPS, PropDef, PropKind, propBox } from '../world/props';
-import { najdiMisto, pridej } from '../world/pridane';
+import { bezSvetla, najdiMisto, pridej, svetlo, ustup, USTOUPI } from '../world/pridane';
+import { kVagonu, vagonStoji, zVagonu } from './vagon';
 import { opraveny, bydli, oken } from './obyvatele';
 import { domov, maDomov } from './svet';
 import { klicPristavu } from './pristav';
@@ -99,6 +100,7 @@ export const klicOkoli = (c: City): string =>
           .join(),
         klicPristavu(c),
         c.vag || 0,
+        vagonStoji(c) ? 'v' + c.vagon!.n : '',
         ...(chysta(c) ? ['ch'] : [])
       ].join('|');
 const vchodDomu = (c: City, E: Estate) => E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
@@ -195,6 +197,22 @@ export function oblecDomov(c: City, E: Estate) {
     // tudy přicházejí noví lidé a tudy se chodí ven z města
     if (E.start) cesticka(E, en.out, [Math.round(E.start[0]), Math.round(E.start[1])]);
   }
+  // vagon s prvními sousedy: svítí v něm tolik oken, kolik lidí v něm spí; prázdný tu tmavý postojí ještě den
+  if (vagonStoji(c)) {
+    if (!K.vagon) {
+      const a = [ox + Math.cos(smer) * 15, oz + Math.sin(smer) * 15],
+        u = (x: number, z: number) => Math.hypot(x - ox, z - oz) < 8 || stroje(x, z),
+        L = [0, Math.PI / 2].flatMap(ry => {
+          const p = najdiMisto(E, 'vagon_osobni', a[0], a[1], { max: 60, ry, vyhni: u, ustoupi: USTOUPI });
+          return p ? [[p[0], p[1], ry] as [number, number, number]] : [];
+        });
+      L.sort((p, q) => Math.hypot(p[0] - ox, p[1] - oz) - Math.hypot(q[0] - ox, q[1] - oz));
+      if (L[0]) K.vagon = L[0];
+    }
+    const p = K.vagon as [number, number, number] | undefined;
+    if (p) ustup(E, 'vagon_osobni', p[0], p[1], p[2]);
+    if (p) E.props[pridej(E, 'vagon_osobni', p[0], p[1], p[2], { on: c.vagon!.n > 0, sta: true, txt: 'byd' + c.vagon!.n })].okl = 'vagon';
+  } else if (c.vagon) delete K.vagon;
   // kdo se přistěhoval a ještě na něj nezbyl byt, bydlí v maringotce kousek od domu
   for (let i = 0; i < Math.min(c.vag || 0, 7); i++) {
     const a = smer + [0.95, -0.95, 0.35, -0.35, 1.5, -1.5, 0][i],
@@ -277,8 +295,21 @@ function cesticka(E: Estate, a: P2, b: P2) {
   E.splat.line(L, 0.8, 1, 175);
   (E.cesty ||= []).push(L);
 }
+/** Kdo se odstěhoval, tomu ve vagonu hned zhasne okno; na příští obchůzku města se nečeká. */
+function zhasniVagon(G: Game) {
+  const p = G.city.props.find(q => q.okl === 'vagon' && !q.off),
+    n = G.c.vagon?.n || 0;
+  if (!p) return;
+  bezSvetla(G.city, p);
+  p.txt = 'byd' + n;
+  p.on = n > 0;
+  if (p.on) svetlo(G.city, p);
+  G.view?.rechunk?.(p);
+}
 /** Oprava je znát hned: cvakne to, na schodech se rozsvítí a v komíně chytne tah. */
 export function stopaOpravy(G: Game, b: number, s: number, co: 'el' | 'top') {
+  const slo = zVagonu(G.c, b + '/' + s);
+  if (slo) zhasniVagon(G);
   G.lit();
   if (SPD.sim) return;
   const F = G.floor;
@@ -287,11 +318,24 @@ export function stopaOpravy(G: Game, b: number, s: number, co: 'el' | 'top') {
     setTimeout(() => audio.sfx('light_on'), 260);
     if (F && F.b.id === b && F.sec === s) G.rebuild();
   } else {
+    // na chodbu přibyde, co si noví nájemníci přinesli
+    if (slo && F && F.b.id === b && F.sec === s && F.f === 0) G.rebuild();
     audio.sfx('steam', { vol: 0.7 });
     setTimeout(() => audio.sfx('ohen', { vol: 0.6 }), 420);
   }
   const h = G.c.houses[b + '/' + s];
   G.ui.banner(co === 'el' ? 'Svítí se' : 'Topí se', opraveny(h) ? 'Dá se tu bydlet' : co === 'el' ? 'Teď ještě topení' : 'Teď ještě proud');
+  if (!slo) return;
+  const v = G.c.vagon!;
+  setTimeout(() => {
+    audio.sfx('klepani', { vol: 0.5 });
+    G.ui.banner(
+      v.slib ? 'Slíbená střecha' : 'Z vagonu do bytů',
+      v.n
+        ? `Nastěhovali se ${slo}. Ve vagonu ještě svítí ${v.n === 1 ? 'jedno okno' : v.n < 5 ? v.n + ' okna' : v.n + ' oken'}`
+        : 'Lidé z vlaku už nesou kufry po schodech'
+    );
+  }, 3200);
 }
 // ——— lidé, kteří na dvoře jen jsou ———
 interface Fig {
@@ -361,6 +405,7 @@ export function zivyDvur(G: Game) {
     .forEach((q, i) => prisedni(postav(G, `c${dayN()}:${i}`, [Math.floor(q[0]), Math.floor(q[1])], i === 4, 'host', false, CAJ_Y), q));
   // kdo dnes přišel, ten teprve jde od silnice s tím, co unesl
   const S1 = (c.stopy ||= {});
+  zVlakuDomu(G);
   if (S1.prisli === dayN() && S1.videl !== dayN() && hour() > 6 && hour() < 21) {
     S1.videl = dayN();
     const od = zdaleka(G, en.out, 15);
@@ -374,6 +419,28 @@ export function zivyDvur(G: Game) {
         setTimeout(() => FIG.some(f => f.u === u) && u.goto(p.slice()), 300 + i * 900);
       }
     }
+  }
+}
+/** Den stěhování: od vagonu ke dveřím jdou jeden za druhým, s kufry, a kluk poslední. */
+function zVlakuDomu(G: Game) {
+  const v = G.c.vagon,
+    S1 = (G.c.stopy ||= {}),
+    w = v?.den === dayN() && v.slo && S1.vlakem !== dayN() && G.city.props.find(p => p.okl === 'vagon' && !p.off),
+    en = w && G.city.entries.find(e => e.b + '/' + e.sec === v!.dum);
+  if (!w || !en) return;
+  S1.vlakem = dayN();
+  const L = G.city.lvl,
+    P = kVagonu(G.city, w);
+  P.sort((p, q) => Math.hypot(p[0] - en.out[0], p[1] - en.out[1]) - Math.hypot(q[0] - en.out[0], q[1] - en.out[1]));
+  for (let i = 0; i < Math.min(v!.slo!, 6); i++) {
+    const od = P[i * 2] || P[i],
+      c = od && L.path(od, en.out, { near: true, max: 40000 });
+    if (!c?.length) continue;
+    const dite = !!v!.kluk && !v!.n && i === v!.slo! - 1,
+      u = postav(G, `vl${dayN()}:${i}`, od, dite, 'kufr', !dite);
+    FIG[FIG.length - 1].kde = { id: 'vl' + i, p: od, ry: 0, dv: en.out };
+    u.spd = 1.45 - i * 0.07;
+    setTimeout(() => FIG.some(f => f.u === u) && u.goto(c.slice()), 600 + i * 1300);
   }
 }
 let cekaT = 0;

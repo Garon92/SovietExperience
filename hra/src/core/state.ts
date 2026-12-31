@@ -375,6 +375,7 @@ export interface City {
   /** kolik lidí tu bydlí; jména mají jen ti z party */ lidi?: number;
   /** nejvíc, kolik jich tu kdy bylo */ lidiMax?: number;
   /** kolik maringotek tu po stěhování stojí, než budou domy */ vag?: number;
+  /** vagon, ve kterém přijeli první sousedé */ vagon?: import('../game/vagon').VagonD;
   /** den, kdy přišli první */ lidiOd?: number;
   /** kolik dní jim chybí jídlo nebo teplo */ zle?: {
     jidlo?: number;
@@ -805,7 +806,12 @@ export interface Save {
   rub: number;
   // ——— lidé a svět ———
   parta: Crew[];
-  /** co osady poslaly od poslední zprávy */ osy?: { od: number; rub: number; v: Record<string, number> };
+  /** co osady poslaly od poslední zprávy */ osy?: {
+    od: number;
+    rub: number;
+    v: Record<string, number>;
+    /** z podzemí kterého města kolik kusů */ p?: Record<string, number>;
+  };
   /** kde je hráč v úvodu; hotový úvod tu není */ uvod?: UvodS;
   lide: Record<string, Clovek>;
   /** pověst: k:kraj, f:frakce, m:město → −100 až 100 */ pov: Record<string, number>;

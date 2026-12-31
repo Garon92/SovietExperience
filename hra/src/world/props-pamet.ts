@@ -7,8 +7,8 @@ import { CTVRTI_M } from '../data/moskva';
 import { HLAVNI } from '../data/moc';
 import { MESTO } from '../data/cities';
 import { obrysSvazu, project } from '../map/worldmap';
-import { C, V2, V3, Cl, PI, TAU, mx, dk, lp, patch, pipe, crv, ext, disc, blob, chunk } from './props-street';
-import { Kresli, slovnik, zar, nos, rot, valec, kv } from './dominanty';
+import { C, V2, V3, Cl, PI, TAU, mx, dk, lp, patch, pipe, crv, ext, disc, blob, chunk, q4 } from './props-street';
+import { Kresli, slovnik, zar, napis, nos, rot, valec, kv } from './dominanty';
 
 const MOS = '#b8903c',
   OCEL = '#8d9296',
@@ -18,7 +18,10 @@ export const DEF_PAMET = slovnik({
   trofej: { w: 1, d: 1, h: 2.3, solid: false, cs: 'Trofej' },
   zbran_zed: { w: 2, d: 1, h: 2, solid: false, cs: 'Zbraň na zdi' },
   koutek: { w: 1, d: 1, h: 0.9, solid: true, cs: 'Koutek' },
-  mapa_svaz: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Světelná mapa' }
+  mapa_svaz: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Světelná mapa' },
+  lucerna_hak: { w: 1, d: 1, h: 2, solid: false, cs: 'Lucerna' },
+  krida_zed: { w: 2, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' },
+  krida_mala: { w: 1, d: 1, h: 1.9, solid: false, cs: 'Kresba křídou' }
 });
 /** Kruh z bodů. */
 const kruh = (r: number, n: number, z = 0, a = 0): V3[] =>
@@ -639,7 +642,195 @@ function svetelnaMapa(g: GB, txt: string) {
   valec(g, [0.7, 1.15, z + 0.012], [0.7, 1.15, z + 0.03], 0.016, '#5c5f60', 9);
   nos(g, [0.7, 1.15, z + 0.03], [0.715, 1.18, z + 0.055], 0.008, 0.008, '#8a2f22');
 }
+/** Čára křídou: trochu křivá a místy přerušená. */
+const krida = (g: GB, L: V2[], c: Cl, t = 0.016) => {
+  for (let i = 1; i < L.length; i++)
+    nos(g, [L[i - 1][0], L[i - 1][1], 0], [L[i][0], L[i][1], 0], t, 0.004, c, { up: [0, 0, 1], cap: false, e: -0.2 });
+};
+/** Dům, kde se svítí, a vagon, ze kterého se do něj šlo. */
+function dumKridou(g: GB, k: number) {
+  const B = '#d9d4c4',
+    Z = '#e0b95a',
+    M = '#8fb0c0';
+  g.push()
+    .t(0, 1.2 * (1 - k), -0.488)
+    .s(k, k, 1);
+  krida(
+    g,
+    [
+      [0.12, 0.72],
+      [0.13, 1.5],
+      [0.72, 1.52],
+      [0.71, 0.72]
+    ],
+    B
+  );
+  krida(
+    g,
+    [
+      [0.08, 1.49],
+      [0.42, 1.72],
+      [0.77, 1.5]
+    ],
+    B
+  );
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 2; j++) {
+      const x = 0.21 + j * 0.25,
+        y = 0.84 + i * 0.22;
+      q4(
+        g,
+        [x, y, 0.001],
+        [x + 0.14, y + 0.004, 0.001],
+        [x + 0.135, y + 0.13, 0.001],
+        [x + 0.004, y + 0.126, 0.001],
+        Z,
+        undefined,
+        undefined,
+        undefined,
+        0.12
+      );
+      krida(
+        g,
+        [
+          [x, y],
+          [x + 0.14, y + 0.004],
+          [x + 0.135, y + 0.13],
+          [x + 0.004, y + 0.126],
+          [x, y]
+        ],
+        B,
+        0.01
+      );
+    }
+  krida(
+    g,
+    [
+      [-0.82, 0.86],
+      [-0.81, 1.12],
+      [-0.16, 1.1],
+      [-0.15, 0.86],
+      [-0.82, 0.86]
+    ],
+    M
+  );
+  for (let i = 0; i < 3; i++)
+    krida(
+      g,
+      [
+        [-0.72 + i * 0.18, 0.95],
+        [-0.6 + i * 0.18, 0.95],
+        [-0.6 + i * 0.18, 1.04],
+        [-0.72 + i * 0.18, 1.04],
+        [-0.72 + i * 0.18, 0.95]
+      ],
+      M,
+      0.01
+    );
+  for (const x of [-0.68, -0.3])
+    krida(
+      g,
+      kruh(0.05, 9).map(([a, b]) => [x + a, 0.8 + b] as V2),
+      B,
+      0.012
+    );
+  // lidé mezi vagonem a domem, nejmenší nese světlo
+  for (const [x, h] of [
+    [-0.09, 0.2],
+    [0.0, 0.17],
+    [0.07, 0.11]
+  ] as V2[]) {
+    krida(
+      g,
+      [
+        [x, 0.72],
+        [x + 0.004, 0.72 + h]
+      ],
+      B,
+      0.012
+    );
+    krida(
+      g,
+      kruh(0.022, 7).map(([a, b]) => [x + a, 0.745 + h + b] as V2),
+      B,
+      0.009
+    );
+  }
+  napis(g.push().t(-0.45, 1.3, 0.002), 'МЫ ДОМА', 0.085, B, { t: 0.011 });
+  g.pop();
+  g.pop();
+}
 export const PAMETNI: Record<string, Kresli> = {
+  /** plechová lucerna na háku, kterou si kluk přinesl z lesa */
+  lucerna_hak(g, _r, o) {
+    const [c, e] = zar('#ffb84e', 1.1),
+      P = '#4a4f4c';
+    g.push().t(0, 0, -0.46);
+    kv(g, 0, 1.72, 0, 0.12, 0.16, 0.03, DREVO, { b: 0.01 });
+    pipe(
+      g,
+      [
+        [0, 1.84, 0.02],
+        [0, 1.88, 0.12],
+        [0, 1.85, 0.2],
+        [0, 1.79, 0.2]
+      ],
+      0.009,
+      OCEL,
+      { seg: 5 }
+    );
+    pipe(
+      g,
+      kruh(0.085, 14, 0.2, 0)
+        .slice(0, 8)
+        .map(([x, y, z]) => [x, y + 1.7, z] as V3),
+      0.005,
+      OCEL,
+      { seg: 4 }
+    );
+    g.push().t(0, 1.34, 0.2);
+    rot(
+      g,
+      [
+        [0, 0],
+        [0.085, 0],
+        [0.09, 0.05],
+        [0.06, 0.07]
+      ],
+      P,
+      { seg: 10 }
+    );
+    rot(
+      g,
+      [
+        [0.055, 0.07],
+        [0.07, 0.14],
+        [0.065, 0.23],
+        [0.045, 0.27]
+      ],
+      o.on === false ? '#7d8f94' : c,
+      { seg: 10, e: o.on === false ? -0.6 : e }
+    );
+    for (const x of [-0.082, 0.082]) nos(g, [x, 0.04, 0], [x, 0.31, 0], 0.012, 0.012, P, { cap: false });
+    rot(
+      g,
+      [
+        [0.075, 0.27],
+        [0.05, 0.31],
+        [0.05, 0.34],
+        [0.02, 0.37],
+        [0, 0.375]
+      ],
+      P,
+      { seg: 10 }
+    );
+    g.pop();
+    napis(g.push().t(0, 1.08, 0.012), 'МИША', 0.1, '#d8d3c2', { t: 0.012 });
+    g.pop();
+    g.pop();
+  },
+  krida_zed: g => dumKridou(g, 1),
+  /** tatáž kresba tam, kde je zdi málo */ krida_mala: g => dumKridou(g, 0.56),
   mapa_svaz: (g, _r, o) => svetelnaMapa(g, o.txt || 'stred'),
   trofej(g, r, o) {
     const k = o.txt || 'sever',
@@ -940,4 +1131,5 @@ export const PAMETNI: Record<string, Kresli> = {
     g.pop();
   }
 };
-export const NA_ZDI_PAMET = ['trofej', 'zbran_zed', 'mapa_svaz'];
+export const NA_ZDI_PAMET = ['trofej', 'zbran_zed', 'mapa_svaz', 'lucerna_hak', 'krida_zed', 'krida_mala'];
+export const SVETLA_PAMET = { lucerna_hak: { color: 0xffb45c, int: 5, dist: 6, y: 1.5, flicker: 0.3 } };

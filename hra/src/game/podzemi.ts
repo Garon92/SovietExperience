@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: podzemí velkých měst. Kudy se dolů leze, co se tam dá spravit, kdo tam žije a co z toho má hráč napořád.
+import { mista } from './misto';
 import * as THREE from 'three';
 import type { Hra } from './base';
 import type { City } from '../core/state';
@@ -27,6 +28,7 @@ export interface Pz {
   sec: number;
   /** poklopy na ulici */ p: P2[];
   /** které poklopy jdou zvednout i shora */ o: number[];
+  /** kolikátý zkoušený plán chodeb sedí k tomuhle městu */ j?: number;
   /** hráč tam už byl */ byl?: number;
   sv?: 1;
   vo?: 1;
@@ -50,6 +52,50 @@ export const darPodz = (d: DruhP, mesto = S.city) => {
 
 // ——— postavit do města ———
 const PLANY = new Map<string, ReturnType<typeof pudorysP>>();
+/** Kolikrát je město větší než chodby pod ním. */
+const ZVETSI = 4;
+/** Kde je v plánu schodiště a tři šachty, v pořadí, v jakém dostanou žebříky čísla. */
+function sachtyP(t: NonNullable<ReturnType<typeof pudorysP>>): P2[] {
+  const m: Record<string, [number, number, number]> = {};
+  t.rows.forEach((q, z) =>
+    [...q].forEach((ch, x) => {
+      if (ch !== '0' && (t.map as Record<string, string>)[ch] !== 'p_sachta') return;
+      const a = (m[ch] ||= [0, 0, 0]);
+      ((a[0] += x), (a[1] += z), a[2]++);
+    })
+  );
+  const { 0: sch, ...L } = m as any;
+  // místnosti se číslují po řádcích, takže i šachty jdou podle toho, která začíná výš
+  const poradi = Object.keys(L).sort((a, b) => prvni(t.rows, a) - prvni(t.rows, b));
+  return [sch, ...poradi.map(k => L[k])].filter(Boolean).map(([x, z, n]: number[]) => [x / n, z / n]);
+}
+const prvni = (R: string[], ch: string) => {
+  const z = R.findIndex(q => q.includes(ch));
+  return z * 1000 + R[z].indexOf(ch);
+};
+/**
+ * Podzemí je zmenšený obraz města: kam vede šachta dole, tam vyleze poklop nahoře, a čím dál, tím dál. Ze zkoušených plánů se vezme
+ * ten, který se do města nejlíp vejde a nemá šachty na jedné hromadě.
+ */
+function planKMestu(d: DruhP, seed: number, E: Estate, od: P2): { j: number; K: P2[] } {
+  let naj: { j: number; K: P2[]; s: number } | undefined;
+  for (let j = 0; j < 10; j++) {
+    const t = planP(d, seed + j * 7919);
+    if (!t) continue;
+    const [s, ...L] = sachtyP(t);
+    if (!s || L.length < 3) continue;
+    const V = L.map(q => [q[0] - s[0], q[1] - s[1]] as P2),
+      // co by vyšlo za okraj města, to se zastaví u něj: směr zůstane
+      K = V.map(([x, z]) => [clamp(od[0] + x * ZVETSI, 7, E.w - 7), clamp(od[1] + z * ZVETSI, 7, E.h - 7)] as P2),
+      mimo =
+        V.reduce((a, [x, z], i) => a + Math.hypot(K[i][0] - od[0] - x * ZVETSI, K[i][1] - od[1] - z * ZVETSI) / (Math.hypot(x, z) * ZVETSI), 0) / 3,
+      B = [[0, 0] as P2, ...V],
+      mezi = Math.min(...B.flatMap((a, i) => B.slice(i + 1).map(b => Math.hypot(a[0] - b[0], a[1] - b[1])))),
+      sk = Math.min(mezi, 14) * (1.05 - mimo);
+    if (!naj || sk > naj.s) naj = { j, s: sk, K };
+  }
+  return naj || { j: 0, K: [] };
+}
 const planP = (d: DruhP, seed: number) => {
   const k = d + seed;
   let t = PLANY.get(k);
@@ -83,17 +129,17 @@ export function postavPodzemi(c: City, E: Estate) {
   const B = E.blds[pz.b];
   if (!B?.pod || !maSklep(pz.b)) return;
   B.podz = { sec: pz.sec, d };
-  B.pod = [B.pod[0], planP(d, c.seed)];
-  const vch = E.entries.find(e => e.b === pz!.b && e.sec === pz!.sec)?.out || [E.w / 2, E.h / 2],
-    kotvy: P2[] = [
-      [E.w / 2, E.h / 2],
-      // na opačném konci města než dům se sklepem
-      [E.w - vch[0], E.h - vch[1]],
-      [vch[0] + 6, vch[1] + 5]
-    ];
+  const vch = E.entries.find(e => e.b === pz!.b && e.sec === pz!.sec)?.out || [E.w / 2, E.h / 2];
+  let kotvy: P2[] = [];
+  if (pz.p.length < 3) {
+    const v = planKMestu(d, c.seed, E, vch);
+    pz.j = v.j;
+    kotvy = v.K;
+  }
+  B.pod = [B.pod[0], planP(d, c.seed + (pz.j || 0) * 7919)];
   for (let i = 0; i < 3; i++) {
-    const [x, z] = pz.p[i] || kotvy[i],
-      jiny = (a: number, b: number) => pz!.p.some((q, j) => j !== i && Math.hypot(q[0] - a, q[1] - b) < 16),
+    const [x, z] = pz.p[i] || kotvy[i] || [E.w / 2, E.h / 2],
+      jiny = (a: number, b: number) => pz!.p.some((q, j) => j !== i && Math.hypot(q[0] - a, q[1] - b) < 10),
       m = najdiMisto(E, 'p_poklop', x, z, { max: 90, vyhni: pz.p[i] ? undefined : jiny });
     if (!m) continue;
     pz.p[i] = m;
@@ -553,11 +599,35 @@ export function projdi(G: Hra, i: number) {
     G.save();
   });
 }
-/** Kam který poklop vede, řečeno podle toho, co je kolem. */
+const U_MISTA: Record<string, string> = { trh: 'U tržiště', nadrazi: 'U nádraží', auta: 'U autoplacu', nastenka: 'U nástěnky' };
+let POPIS: { k: string; L: string[] } = { k: '', L: [] };
+/** Kam který poklop vede, řečeno podle toho, co je nahoře nejblíž. Dva poklopy se nikdy nejmenují stejně. */
 export function kamPoklop(G: Hra, i: number): string {
-  if (i === 0) return 'Střed města';
-  if (i === 2) return pzTady()?.b === G.c.base.b && maDomov(G.c) ? 'U domu' : `U domu ${G.city.blds[pzTady()!.b]?.no ?? ''}`;
-  return 'Druhý konec města';
+  const pz = pzTady(),
+    E = G.city;
+  if (!pz) return '';
+  const k = [S.city, S.seed, G.c.base.b, maDomov(G.c), pz.p.join()].join('|');
+  if (POPIS.k !== k) {
+    const znama = mista(G).filter(m => U_MISTA[m.id]),
+      kam = (m: [number, number], q: [number, number]) => Math.hypot(q[0] - m[0], q[1] - m[1]),
+      // tržiště nebo nádraží zná každý; má ho v názvu jen poklop, který je k němu nejblíž
+      misto = pz.p.map(m => {
+        const u = znama.map(q => ({ q, d: kam(m, q.p) })).sort((x, y) => x.d - y.d)[0],
+          dum = Math.min(...E.entries.map(e => kam(m, e.out)));
+        return u && (u.d < 24 || u.d < dum) && pz.p.every(n => kam(n, u.q.p) >= u.d) ? U_MISTA[u.q.id] : '';
+      }),
+      // jinak nejbližší dům, pro každý poklop jiný vchod
+      V: ((typeof E.entries)[number] | undefined)[] = [];
+    pz.p.forEach((m, j) => {
+      V[j] = misto[j] ? undefined : [...E.entries].filter(e => !V.includes(e)).sort((x, y) => kam(m, x.out) - kam(m, y.out))[0];
+    });
+    const dum = (e: (typeof E.entries)[number]) => (maDomov(G.c) && e.b === G.c.base.b ? 'U tvého domu' : `U domu ${E.blds[e.b].no}`),
+      L = V.map((e, j) =>
+        e ? dum(e) + (V.some((f, i) => i !== j && f && dum(f) === dum(e)) ? `, vchod ${e.sec + 1}` : '') : misto[j] || `Poklop ${j + 1}`
+      );
+    POPIS = { k, L };
+  }
+  return POPIS.L[i] || 'Na ulici';
 }
 
 // ——— každý snímek ———
@@ -620,7 +690,7 @@ export function denPodz() {
   for (const c of Object.values(S.cities)) {
     const k = c.pz?.x && !jeMale(c.id) ? podzemiM(c.id) : undefined,
       v = k && DRUHY_P[k].dar.den;
-    if (v) domuPrijde(...v);
+    if (v) domuPrijde(...v, c.id);
   }
 }
 export const chybiPodz = (pz: Pz) => (pz.x ? 0 : !pz.sv ? 1 : !pz.vo ? 2 : 3);

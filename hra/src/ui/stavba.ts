@@ -116,6 +116,8 @@ const stavS = (m: Mach): Partial<Mach> => ({
 });
 const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [], uv: [], na: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
+/** Proč tu věc musí zůstat stát. */
+const procStoji = (p: { txt?: string }) => (/^byd/.test(p.txt || '') ? 'bydlí v něm lidé' : 'patří to na stavbu');
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 export class Stavby {
@@ -806,7 +808,7 @@ export class Stavby {
     if (i < 0) return '';
     const p = this.Y.E.props[i],
       k = p.k;
-    return `<b>${PROPS[k].cs}</b> · ${p.sta ? 'patří to na stavbu' : p.ul ? 'klikni a rozeber · přenést jde v ulici (Z)' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
+    return `<b>${PROPS[k].cs}</b> · ${p.sta ? procStoji(p) : p.ul ? 'klikni a rozeber · přenést jde v ulici (Z)' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
   }
   /** Materiál, který se v téhle záložce hodí: napřed to, co chce nejvíc strojů. */
   private maty(): string[] {
@@ -1133,7 +1135,7 @@ export class Stavby {
       if (E.blds.some(d => a >= d.x && b >= d.z && a < d.x + (d.dir ? d.D : d.L) && b < d.z + (d.dir ? d.L : d.D))) return 'Tady stojí dům';
       if (this.Y.heaps.some(h => a >= h.x && a < h.x + 3 && b >= h.z && b < h.z + 3)) return 'Tady je halda, tu jen vykopeš';
       const i = this.vec(a, b);
-      if (i >= 0) return `${PROPS[E.props[i].k].cs}: ${E.props[i].sta ? 'patří to na stavbu' : procZustane(E.props[i].k)}`;
+      if (i >= 0) return `${PROPS[E.props[i].k].cs}: ${E.props[i].sta ? procStoji(E.props[i]) : procZustane(E.props[i].k)}`;
     }
     return 'Tady je překážka';
   }
@@ -1940,7 +1942,7 @@ export class Stavby {
         `<h3>${ic('bourat')}${PROPS[p.k].cs}</h3>${
           jde
             ? `<div class="cst pp" style="padding:8px 10px;margin-bottom:8px">${jde.map(([k, n]) => `<span class="c1">${im(k)}+${n}</span>`).join('')}</div><button class="bt r" style="width:100%"${c.ne ? ' disabled' : ''}>${ic(STROMY.has(p.k) ? 'sekera' : 'bourat')}${STROMY.has(p.k) ? 'Pokácet' : 'Uklidit'}<small>${minuty(c.min)}</small></button><small style="display:block;margin-top:6px;text-align:center">${c.ne || 'odpočinek −' + c.nrg}</small>`
-            : `<p style="margin:0">Nechám to tak: ${p.sta ? 'patří to na stavbu' : procZustane(p.k)}.</p>`
+            : `<p style="margin:0">Nechám to tak: ${p.sta ? procStoji(p) : procZustane(p.k)}.</p>`
         }`,
         'uklid'
       );

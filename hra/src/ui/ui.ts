@@ -1,4 +1,5 @@
 import { kramOkno, znackyKram } from './kram';
+import { znackaVagonu } from '../game/vagon';
 import { Zarid } from './zarid';
 import { UliceE } from './ulice';
 import { krokVeTme, uchoFrame } from './ucho';
@@ -1517,6 +1518,7 @@ export class Ui extends Panels implements UI {
             return L;
           })
         );
+      o.push(...(znackaVagonu(G as any, D) as Mk[]));
       const hz = znacka(G as any),
         hs = hz && G.city.spots.find(s => (s.t as string) === 'hlas');
       if (hz && hs && D(hs.x, hs.z) < 24)

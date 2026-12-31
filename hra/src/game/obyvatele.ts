@@ -21,6 +21,7 @@ import { odstehovany } from './adresa';
 import { domov, maDomov } from './svet';
 import { hlavniZ } from './moc';
 import { zapis } from './denik';
+import { veVagonu } from './vagon';
 import { zDaru } from './dary';
 import { verejnych } from './pristav';
 import { lakaU } from './mojeulice';
@@ -116,11 +117,12 @@ export const mista = (c: City) => {
   const b = Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? (h.byt || 0) * NA_BYT : 0), 0);
   // vagon nebo autobus přivezený od hlasů je taky střecha nad hlavou
   // a kdo přijel se stěhováním, bydlí v maringotce, než se pro něj opraví dům
-  return (b && b + [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0)) + (c.vag || 0) * V_MARINGOTCE;
+  return (b && b + [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0)) + (c.vag || 0) * V_MARINGOTCE + veVagonu(c);
 };
 /** Kolik bytů svítí: hráčovy a obydlené. */
 export const oken = (c: City) => {
-  let zb = Math.min(c.lidi || 0, mista(c)),
+  // kdo spí ve vagonu, ten v domě nesvítí
+  let zb = Math.max(0, Math.min(c.lidi || 0, mista(c)) - veVagonu(c)),
     n = c.own.length;
   for (const [, h] of zabydlene(c)) {
     const v = Math.min(zb, (h.byt || 0) * NA_BYT);

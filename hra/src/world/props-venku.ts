@@ -9014,6 +9014,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     const s = r.f(0, 40),
       on = !!o.on,
       /** hráčův vagon si řekne o délku, barvy, okna a nápis */ V = (o as { vuz?: VuzO }).vuz,
+      /** bydlí se v něm: kolik oken svítí */ byd = /^byd(\d+)$/.exec(o.txt || '')?.[1],
       L = V?.L ?? 14.9,
       W = 1.42,
       Y0 = 1.12,
@@ -9070,9 +9071,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
         // okna: rám, záclonky, světlo; některá vytlučená nebo zatlučená
         OX.forEach((x, i) => {
           const n = nz(i * 3.7 + S * 5, s, 2),
-            sv = on && n > 0.2,
+            sv = on && (byd ? [4, 2, 6, 3, 5, 1, 7, 0, 8].indexOf(i) < +byd : n > 0.2),
             // depo prodává vagony se skly, jen něco potáhl mráz
-            roz = !V && n < (o.broken ? 0.45 : 0.1),
+            roz = !V && !byd && n < (o.broken ? 0.45 : 0.1),
             [c, e] = zar(i % 3 == 1 ? '#ffc98a' : '#ffb35a', 0.55);
           q4(
             g,

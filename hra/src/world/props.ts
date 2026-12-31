@@ -27,7 +27,7 @@ import { DEF_KRAM, KRAMOVE, SVETLA_KRAM } from './props-kram';
 import { DEF_OBCHOD, OBCHODNI, SVETLA_OBCHOD } from './props-obchod';
 import { DEF_ULICE, SVETLA_ULICE, ULICNI } from './props-ulice';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
-import { DEF_PAMET, PAMETNI } from './props-pamet';
+import { DEF_PAMET, PAMETNI, SVETLA_PAMET } from './props-pamet';
 import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
 
 export interface PropDef {
@@ -173,6 +173,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_VEREJNE,
   ...SVETLA_ZAST,
   ...SVETLA_SNIH,
+  ...SVETLA_PAMET,
   ...SVETLA_PODZ,
   ...SVETLA_KRAM,
   ...SVETLA_OBCHOD,

@@ -1,4 +1,5 @@
 // Místa ve městě, kam se dá poslat jedním klikem z mapy: tržiště, auta, nádraží, nádrž…
+import { kVagonu, lideVeVagonu, veVagonu, zaklepej } from './vagon';
 import type { Hra } from './base';
 import { S, cityS, dayN } from '../core/state';
 import type { P2 } from '../world/level';
@@ -76,6 +77,15 @@ export function mista(G: Hra): Misto[] {
         p: [s.x, s.z],
         t: s.t.startsWith('trafo') ? txTrafa(opravenaT(+s.t.slice(5))) : (s as any).tx || ''
       });
+  const v = veVagonu(G.c) && C.props.find(p => p.okl === 'vagon' && !p.off);
+  if (v)
+    o.push({
+      id: 'vagon',
+      cs: 'Vagon z vlaku',
+      ic: 'train',
+      p: kVagonu(C, v)[0] || [Math.floor(v.x), Math.floor(v.z) + 2],
+      t: `${lideVeVagonu(G.c)} na opravený vchod.`
+    });
   // pavilony výstaviště: dovnitř se nechodí, ale ke každému se dá dojít
   for (const q of C.vyst?.pav || [])
     o.push({
@@ -328,6 +338,7 @@ export function otevri(G: Hra, id: string) {
   else if (id === 'nastenka') G.ui.board();
   else if (id === 'nadrazi') G.ui.nadrazi();
   else if (id === 'hlas') void otevriHlas(G);
+  else if (id === 'vagon') zaklepej(G);
   else if (id === 'rampa') G.ui.rampa();
   else if (id.startsWith('trafo')) G.ui.trafo(+id.slice(5));
   else if (id.startsWith('poh')) G.ui.pohled(id.slice(3));

@@ -232,7 +232,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: 'Šachy',
         ic: 'sachy',
         im: 'sachy',
-        t: 'Hodina ticha a jste přátelé.',
+        t: 'Hodina ticha. Poznáte se líp.',
         off: !sach ? 'máš je doma' : n.hot.sachy ? 'dnes už ne' : undefined
       });
     if (['harmonika', 'kytara'].some(i => has(S.inv, i)))
@@ -761,7 +761,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (id === 'vodka' || id === 'caj') zaplat([S.inv], [[id, 1]]);
     if (!hrej(id === 'sachy' ? 60 : id === 'vodka' ? 40 : 20)) return PADL;
     n.mood += id === 'vodka' ? 2.5 : id === 'hudba' ? 1.5 : 1.3;
-    pamatuj(c, id === 'vodka' ? 'pil' : 'zahral', false);
+    pamatuj(c, id === 'vodka' ? 'pil' : id, false);
     c.vz = clamp(c.vz + (id === 'sachy' ? 14 : 9) + (id === 'vodka' && maRys(c, 'opilec') ? 16 : 0), -100, 100);
     // komu je smutno, ten si společnost zapamatuje
     if (nalada(c) === 'smutek') c.vz = clamp(c.vz + 10, -100, 100);

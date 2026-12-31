@@ -42,10 +42,11 @@ export const NAZOR: Record<string, string[]> = {
   nepratele: ['Nenech nás spolu o samotě.', 'Radši hlad než večeře s <ním|ní>.', '{co}? O <něm|ní> nemluvím.']
 };
 /** Dostali dárek nebo jídlo. */
-export const DAREK: Record<'jidlo' | 'dar' | 'dost' | 'nepije', string[]> = {
+export const DAREK: Record<'jidlo' | 'dar' | 'treti' | 'dost' | 'nepije', string[]> = {
   jidlo: ['Pro mě? Rozdělíme se.', 'Opravdové jídlo. Zavřu oči a jsem doma.', 'Dneska budu spát s plným břichem.'],
   dar: ['Ty sis vzpomněl{o}.', 'Dlouho mi nikdo nic nedal.', 'Schovám si to.'],
-  dost: ['Dneska už ne. Nech si taky něco.', 'Zase? Zkazíš mě.'],
+  treti: ['Zase? Zkazíš mě.', 'Děkuju. Ale další už si nech.'],
+  dost: ['Dneska už ne. Nech si taky něco.', 'Mám dost. Vážně.'],
   nepije: ['Díky, nepiju. Ale vyměním to za něco, uvidíš.']
 };
 /** Posezení: čaj, vodka, šachy, hudba. */

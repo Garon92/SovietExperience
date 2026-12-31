@@ -652,6 +652,9 @@ export const PAMET: Record<string, string[]> = {
   lhal: ['Tvoje slovo znám.', 'Tobě už neskočím.'],
   zradil: ['Jak se můžeš podívat do zrcadla?'],
   zahral: ['Příště vyhraju já.', 'Kostky mám s sebou!'],
+  caj: ['Dneska už cukr mám.', 'Konvice je na plotně. Jen říct.'],
+  hudba: ['Tu tvoji písničku si broukám celý den.', 'Máš to s sebou? Zahraj.'],
+  sachy: ['Celou noc jsem táhl{|a} tím koněm znova.', 'Odvetu. Dneska mám bílé já.'],
   pil: ['Hlava mě bolela dva dny!', 'Ještě kapku?'],
   dopis: ['Ten dopis čtu každý večer.', 'Náš pošťák! Pojď dál.'],
   zil: ['Mohl{o} jsi mě dorazit. A nic.', 'To jsi ty. Ještě mě bolí žebra.'],
@@ -682,10 +685,10 @@ export const ODP: Record<string, string[]> = {
   vyhra: ['Do háje. Ber.', 'Ty máš ale štěstí.'],
   prohra: ['Haha! Sem s tím.', 'Štěstí chodí k chudým.'],
   remiza: ['Nikdo. Ještě?', 'Kostky spí.'],
-  dost: ['Nech si to. Vážně.', 'Dneska už ne. Zbylo by ti prázdno.'],
+  dost: ['Děkuju. Další už si nech.', 'Dík. Ale zítra jez taky ty.'],
   dal: ['Tak co dál?', 'Ještě něco?', 'No?', 'Poslouchám.'],
   napil: ['Na ty, co tu nejsou.', 'Hřeje to až v botách.', 'Aby bylo zítra.'],
-  hra: ['Šach. Mat. Ještě jednu?', 'Hraješ jako můj bratr. Špatně.']
+  hra: ['Šach. Mat. Zítra odvetu?', 'Hraješ jako můj bratr. Špatně.']
 };
 /** Co řekne ten, komu hráč právě přinesl dopis. */
 export const PO_DOPISE: string[] = [

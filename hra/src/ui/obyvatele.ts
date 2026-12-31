@@ -1,4 +1,5 @@
 // Okno Domov: kolik lidí tu žije, kolik by jich mohlo a co jediné chybí. A domy: kde už se dá bydlet a co chtějí ostatní.
+import { veVagonu } from '../game/vagon';
 import { maSiluetu, oblohaS, silueta } from './silueta';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
@@ -142,6 +143,7 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
           p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
           r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
         if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
+        if (x.k === 'misto' && veVagonu(c)) r.push(['z toho spí ve vagonu', veVagonu(c)]);
         if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(strachM(c))]);
         if (x.k === 'teplo' && !topiSe(c)) r.push(['teď je teplo', 'netopí se']);
         else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);

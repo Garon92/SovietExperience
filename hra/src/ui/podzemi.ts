@@ -3,6 +3,8 @@ import type { Mk, Ui } from './ui';
 import type { Hra } from '../game/base';
 import { dnes, it } from '../core/state';
 import { DRUHY_P } from '../data/podzemi';
+import { misto } from '../data/mista';
+import { domov } from '../game/svet';
 import * as P from '../game/podzemi';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
@@ -45,12 +47,25 @@ export function pruhPodz(ui: Ui) {
   const D = DRUHY_P[q.d];
   N.innerHTML = `${ic(D.ic)}<b>${D.cs}</b>${
     pz.x
-      ? `<span class="hot" ${T(D.dar.cs, D.dar.tx)}>${ic(D.dar.ic)}${D.dar.cs}</span>`
+      ? `<span class="hot" ${darT(D.dar)}>${ic(D.dar.ic)}${D.dar.cs}</span>`
       : `<span class="kr">${KROKY.map(
           ([k, i, cs, tx], n) => `<i class="${pz[k] ? 'h' : ted === n + 1 ? 't' : ''}" ${T(cs, pz[k] ? 'Hotovo' : tx)}>${ic(pz[k] ? 'check' : i)}</i>`
         ).join('')}</span><span class="co">${q.cerpa > 0 ? 'Čerpadlo běží' : KROKY[ted - 1][3]}</span>`
   }<button ${T('Plán chodeb', 'Kreslí se podle toho, kde už jsi byl. Klikem na něm dojdeš, kam chceš.', [['klávesa', 'M']])}>${ic('map')}</button>`;
 }
+
+/** Dar podzemí: co dělá, a u dodávek kolik čeho a kam. */
+const darT = (d: { cs: string; tx: string; den?: [string, number] }) =>
+  T(
+    d.cs,
+    d.tx,
+    d.den
+      ? [
+          ['denně', `${d.den[1]}× ${it(d.den[0]).cs}`],
+          ['do skladu', misto(domov())?.cs || 'doma']
+        ]
+      : []
+  );
 
 // ——— plán chodeb ———
 /** Obrys všech prozkoumaných místností jako jedna cesta na místnost. */
@@ -146,7 +161,7 @@ export function planPodz(ui: Ui): boolean {
 <div class="pdm" style="aspect-ratio:${W}/${H};--la:${lampa}"><svg viewBox="${x0 - 2} ${z0 - 2} ${W} ${H}"><g class="ob">${zname.map(R => `<path d="${cesta(R.cells)}"/>`).join('')}</g>${zname
       .map(R => `<path class="mi" d="${cesta(R.cells)}" fill="${barva(R.type)}" ${T(RT_CS[R.type] || '', '', [], 'Klik: dojdeš tam.')}/>`)
       .join('')}<polyline class="pdc"/><circle class="cil" r=".62"/></svg>${zn.join('')}</div>
-<footer>${KROKY.map(([k, i, cs]) => `<span class="${pz[k] ? 'h' : ''}">${ic(pz[k] ? 'check' : i)}${cs}</span>`).join('')}<span class="d ${pz.x ? 'h' : ''}" ${T(D.dar.cs, D.dar.tx)}>${ic(D.dar.ic)}${D.dar.cs}</span></footer></div>`
+<footer>${KROKY.map(([k, i, cs]) => `<span class="${pz[k] ? 'h' : ''}">${ic(pz[k] ? 'check' : i)}${cs}</span>`).join('')}<span class="d ${pz.x ? 'h' : ''}" ${darT(D.dar)}>${ic(D.dar.ic)}${D.dar.cs}</span></footer></div>`
   );
   // ——— kam se klikne, tam postava dojde ———
   const plan = e.querySelector<HTMLElement>('.pdm')!,
