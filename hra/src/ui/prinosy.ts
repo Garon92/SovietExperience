@@ -1,5 +1,5 @@
 // Co který vagon vlaku přidá, v číslech. Jeden seznam pro obchod, pro kartu vagonu i pro pruh uvnitř vlaku.
-import { VAG, type Dava } from '../data/vagony';
+import { VAG, nejV, type Dava } from '../data/vagony';
 import { MISTA, type Misto } from '../data/kraft';
 import { mn } from '../core/rod';
 
@@ -34,17 +34,25 @@ const STAN: Record<string, (l: number) => Prinos> = {
   vysilacka: () => ['radio', '', 'vysílačka', 'Volá se z ní domů i do okolí, odkudkoliv.'],
   kamna: () => ['fire', '', 'kamna a vaření', 'Hřeje, vaří se na nich a suší.']
 };
-/** Co vagon dává, od nejdůležitějšího. */
-export function prinosy(id: string): Prinos[] {
+/** Tohle platí jen jednou, z nejlepšího vagonu. */
+const JEDNOU: (keyof Dava)[] = ['odp', 'koupel', 'syti', 'vcas', 'nocni', 'ruce', 'teplo', 'proud'];
+/** Co vagon dává, od nejdůležitějšího. `ostatni` = vagony, které už vlak má: co umí i bez něj, to se řekne a jde až na konec. */
+export function prinosy(id: string, ostatni: string[] = []): Prinos[] {
   const v = VAG[id];
   if (!v) return [];
   const S = Object.entries(v.st || {}).map(([k, l]): Prinos => {
       const m = MISTA[k as Misto];
       return STAN[k]?.(l) || [m?.[1] || 'check', '', (m?.[0] || k).toLowerCase(), m?.[2] || ''];
     }),
-    D = P.flatMap(([k, f]) => (v.d[k] ? [f(v.d[k]!)] : []));
+    uz = (k: keyof Dava) => JEDNOU.includes(k) && nejV(ostatni, k) >= v.d[k]!,
+    D = P.filter(([k]) => v.d[k])
+      .sort(([a], [b]) => +uz(a) - +uz(b))
+      .map(([k, f]): Prinos => {
+        const p = f(v.d[k]!);
+        return uz(k) ? [p[0], 'už máš', p[2], 'Dělá to už jiný vagon ve vlaku. Další k tomu nic nepřidá.'] : p;
+      });
   // vagon s ošetřovnou nebo dílnou je hlavně kvůli ní; u služebního vozu jsou na prvním místě kamna
   return [...S, ...D];
 }
 /** Dvě nejdůležitější čísla na dlaždici. */
-export const hlavni = (id: string) => prinosy(id).slice(0, 2);
+export const hlavni = (id: string, ostatni?: string[]) => prinosy(id, ostatni).slice(0, 2);

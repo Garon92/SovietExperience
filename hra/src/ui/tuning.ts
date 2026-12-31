@@ -20,7 +20,9 @@ import {
   type Ctyri,
   type Kam
 } from '../data/nater';
-import { VAG } from '../data/vagony';
+import { VAG, nejV } from '../data/vagony';
+import { kapacita } from '../game/obchod';
+import { jePancir } from '../game/sila-vlaku';
 import { ic, U, vh, vw } from './kit';
 import { T } from './rozhovor';
 import { fotoVylep, type Zaber } from './vagon3d';
@@ -84,6 +86,21 @@ const obr = (a: Auto, up: string[], zb: Zaber, mat: THREE.Material, kde = 0, sir
 };
 const puntiky = (n: number, z: number) =>
   `<span class="pt">${Array.from({ length: z }, (_, i) => `<i class="${i < n ? 'm' : ''}"></i>`).join('')}</span>`;
+const cislo = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+/** Co ten stupeň udělá s tímhle vlakem, když to z popisu není poznat: vagony, pancíř a ostatní výbava to mění. */
+export function proTebe(a: Auto, s: SlotD, n: number): string {
+  if (n <= stupen(a.up, s.id)) return '';
+  const pak = { ...a, up: sNahledem(a, s, n) };
+  if (s.id === 'korba') return `Celá souprava uveze ${cislo(kapacita(a))} → ${cislo(kapacita(pak))} beden.`;
+  if (s.id === 'svetla' && jePancir(a.t))
+    return n > 2
+      ? 'Přepadení na cestě ti brání už pancíř. Tobě přidá jen první tah v noci.'
+      : 'Tvůj pancíř už přepadením na cestě brání. Nic navíc nepřidá.';
+  if (s.id === 'svetla' && !a.vag?.length) return 'Bez vagonů tě po opravené trati nepřepadá nikdo. Pomůže, až nějaké připojíš.';
+  if (s.id === 'kamna' && n > 2)
+    return nejV(a.vag, 'odp') ? 'Parta má díky spacímu vozu navíc +0,3 nálady denně.' : 'Se spacím vozem by parta měla navíc +0,3 nálady denně.';
+  return '';
+}
 /** Záložka Výbava: vlevo místa na vlaku, vpravo velký náhled a tři stupně vybraného místa. */
 export function htmlVybava(a: Auto, q: TunSt, mat: THREE.Material): string {
   const L = slotyPro(a.t),
@@ -103,7 +120,7 @@ export function htmlVybava(a: Auto, q: TunSt, mat: THREE.Material): string {
       dalsi = n === ma + 1,
       ne = dalsi ? nejdeSt(a, s.id) : '',
       zdr = dalsi ? vetaZdroju(c.c) : '';
-    return `<div class="stk ${n <= ma ? 'ma' : ''} ${n === q.n ? 'on' : ''}" data-nh="${n}"><h4><s>${n}</s>${d.cs}${n > ma ? `<b class="${pl.jde ? '' : 'z'}">${castka(c.rub)}</b>` : ''}</h4><p>${d.t}</p>${
+    return `<div class="stk ${n <= ma ? 'ma' : ''} ${n === q.n ? 'on' : ''}" data-nh="${n}"><h4><s>${n}</s>${d.cs}${n > ma ? `<b class="${pl.jde ? '' : 'z'}">${castka(c.rub)}</b>` : ''}</h4><p>${d.t}</p>${proTebe(a, s, n) ? `<p class="zdo">${proTebe(a, s, n)}</p>` : ''}${
       n <= ma
         ? `<span class="hot">${ic('check')}Je na vlaku</span>`
         : `${veciHtml(c.c)}${

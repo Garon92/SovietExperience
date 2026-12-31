@@ -1,8 +1,9 @@
 // Dvůr ve hře: opravy, kopání, úklid a noční nájezdy. Když u nájezdu jsi, běží živě; když ne, dopočítá se podle obrany.
 import { darPodz } from './podzemi';
-import { naHlidce, hlidaci, lakadlo } from './obyvatele';
+import { naHlidce, hlidaci, lakadlo, bydli } from './obyvatele';
 import { zuri } from './vanice';
 import { vejdeSe } from './obchod';
+import { fk } from './klice';
 import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
@@ -45,6 +46,9 @@ import { oddech } from './oddech';
 import { hlidkuji, platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
+import { Hlidka, STANOVISTE, oknaDomu, rozestav, zOkna } from './hlidky';
+import { key as oknoKlic } from '../world/cityview';
+import type { Win } from '../world/panelak';
 import { ZABRANY, rozeberStroj, spravStroje, vystrel } from './yard';
 import { kresliPasti } from './umim';
 import { poruchaSit } from './tovarna';
@@ -111,6 +115,7 @@ export interface Raid {
 }
 /** Koho hráč pozná podle vlastního oblečení, tomu se látka nemění. */
 const SVOJE = new Set(['vojak', 'velitel', 'snajpr', 'omrzlik', 'stalker', 'basmac', 'horal', 'kozak', 'jezdec', 'partyzan']);
+const kdeStoji = (g: Unit) => (g.vez ? 'vez' : g.okno ? 'okno' : 'brana');
 export class Dvur extends Game {
   rd: Raid | null = null;
   guards: Unit[] = [];
@@ -549,6 +554,7 @@ export class Dvur extends Game {
     r.ticho = false;
     if (r.tah !== 'zvedove')
       for (const [i, u] of rozprchni(this, r.stred[0], r.stred[1], 34).entries()) if (i < 4) this.guards.push(najezdPomoc(this, u));
+    this.doOken();
     audio.sfx('horn', { vol: r.tah === 'zvedove' ? 0.25 : 1 });
     this.ui.banner(
       maly && r.f !== 'kouka' ? 'V domě je zloděj' : Q.kdo,
@@ -566,11 +572,15 @@ export class Dvur extends Game {
     const g = this.gate();
     if (!g) return;
     const V = this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0),
-      Q = [...hlidkuji(this.c), ...hlidaci(this.c)].slice(0, 4 + V.length);
-    for (const [i, q] of Q.entries()) {
+      O = this.oknaHlidky();
+    for (const { q, kde, i } of rozestav(this.c, V.length, O.length)) {
+      if (kde === 'zaloha') continue;
       let p: P2 | null = null;
-      const vez = V[i];
+      const vez = kde === 'vez' ? V[i] : undefined,
+        okno = kde === 'okno' ? O[i] : undefined;
       if (vez) p = [vez.x + (vez.r % 2), vez.z + 1];
+      // políčko za zdí: v okně nikomu nepřekáží
+      if (okno) p = [Math.floor(okno.x - (okno.n ? 0.6 : 0)), Math.floor(okno.z - (okno.n ? 0 : 0.6))];
       for (let r = 1; r < 6 && !p; r++)
         for (let a = -r; a <= r && !p; a++)
           for (let b = -r; b <= r && !p; b++)
@@ -582,6 +592,17 @@ export class Dvur extends Game {
         this.street,
         vez ? 4.05 : 0
       );
+      if (okno) {
+        // boky má na parapetu, nohy za zdí
+        u.okno = okno;
+        u.px = okno.x + (okno.n ? 0.14 : 0);
+        u.pz = okno.z + (okno.n ? 0 : 0.14);
+        u.y = okno.y - okno.h / 2 - 0.8;
+        u.ry = u.tr = okno.n ? Math.PI / 2 : 0;
+        u.a.setPul?.(true);
+        u.zatim = true;
+        u.place();
+      }
       if (vez) {
         const [vx, vz] = this.yard.mid(vez);
         u.px = vx;
@@ -624,13 +645,79 @@ export class Dvur extends Game {
         this.guards.push(u);
       }
   }
+  /** Kdo by kde stál, kdyby přišli teď. */
+  hlidkaTed(): Hlidka[] {
+    return rozestav(this.c, this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0).length, this.oknaHlidky().length);
+  }
+  /** Okna domova, do kterých se při nájezdu postaví hlídka. */
+  oknaHlidky(): Win[] {
+    const { b, sec } = this.c.base,
+      g = this.gate(),
+      s = this.view?.shells?.find(q => q.b.id === b);
+    return s && g ? oknaDomu(s.wins, sec, w => this.mujByt(w.b, w.sec, w.floor, w.flat), g) : [];
+  }
+  private mujByt(b: number, s: number, f: number, n: number) {
+    const k = fk(b, s, f, n);
+    return this.c.own.includes(k) || bydli(this as any, k);
+  }
+  /** Která okna domova při nájezdu svítí: jen ta, kde někdo stojí. null = nikdo na nás nejde, svítí se jako vždycky. */
+  private bojSvit: Set<string> | null = null;
+  protected upravSvetla(L: Map<string, number>) {
+    if (!this.bojSvit) return null;
+    const { b, sec } = this.c.base,
+      sv = this.tece(b, sec) ? 0xffb35a : 0xe08a3c;
+    for (const k of [...L.keys()]) {
+      const [B, s, f, n] = k.split('/').map(Number);
+      if (B === b && s === sec && this.mujByt(b, s, f, n)) L.delete(k);
+    }
+    for (const k of this.bojSvit) L.set(k, sv);
+    return this.bojSvit;
+  }
+  /** Poplach v domě: zhasne se, a pak se jedno okno po druhém rozsvítí. V každém stojí někdo s puškou. */
+  private doOken() {
+    const V = this.guards.filter(g => g.okno && g.zatim);
+    if (!V.length) return;
+    const S = (this.bojSvit = new Set<string>()),
+      ukaz = (g: Unit) => {
+        g.zatim = false;
+        g.play('aim');
+        S.add(oknoKlic(g.okno!));
+      };
+    if (SPD.sim) return void V.forEach(ukaz);
+    this.lit();
+    audio.sfx('clank', { vol: 0.25 });
+    for (const [i, g] of V.entries())
+      setTimeout(
+        () => {
+          if (this.bojSvit !== S || !this.guards.includes(g)) return;
+          ukaz(g);
+          this.lit();
+          audio.sfx('light_on', { vol: 0.4 });
+        },
+        900 + i * 420
+      );
+  }
+  /** Je po všem: nejdřív ještě chvíli koukají, pak se v domě svítí jako předtím. */
+  private zOken() {
+    const S = this.bojSvit;
+    if (!S) return;
+    if (SPD.sim) return void (this.bojSvit = null);
+    setTimeout(() => {
+      if (this.bojSvit !== S) return;
+      this.bojSvit = null;
+      this.lit();
+    }, 1600);
+  }
   private unguard() {
+    this.zOken();
     for (const u of this.guards) {
       if (u.docasny) {
         najezdKonec(u);
         continue;
       }
-      u.dispose();
+      // kdo stojí v okně, ten tam zůstane, dokud se v něm nezhasne
+      if (u.okno && !u.zatim && !SPD.sim) setTimeout(() => u.dispose(), 1600);
+      else u.dispose();
       for (const L of [this.street, this.units]) {
         const i = L.indexOf(u);
         if (i >= 0) L.splice(i, 1);
@@ -1284,37 +1371,54 @@ export class Dvur extends Game {
     }
     for (const g of this.guards) {
       g.t -= dt;
-      if (g.t > 0) continue;
+      if (g.t > 0 || g.zatim) continue;
       if (g.vez && g.vez.hp <= 0) {
         // věž spadla i s ním: dál střílí ze země
         g.vez = undefined;
         g.a.root.position.y = 0;
       }
-      let b: Unit | null = null,
-        bd = g.vez ? VEZ.dost * zbranV(g.vez).dost : 11;
-      for (const u of r.foes) {
-        const d = Math.hypot(u.px - g.px, u.pz - g.pz);
-        if (u.st !== 'mrtvy' && d < bd && (g.vez || this.lvl.los([g.x, g.z], [u.x, u.z]))) {
-          bd = d;
-          b = u;
-        }
-      }
+      const b = this.naMusce(g, r.foes);
       if (!b) {
         g.t = 0.4;
         continue;
       }
       // Palba posílí věž jen s tím, kdo z ní střílí; hlídka na zemi střílí po svém
-      g.t = g.vez ? (VEZ.cad * R.f(0.85, 1.2)) / (1 + silaN('n_palba')) : R.f(1, 1.5);
-      g.face(b.x, b.z);
-      g.play('shoot');
-      const hit = R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05;
-      this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
+      const M = STANOVISTE[kdeStoji(g)];
+      g.t = R.f(...M.cad) / (g.vez ? 1 + silaN('n_palba') : 1);
+      const hit = R() < M.tref + g.k * 0.05;
+      this.vypali(g, b);
       if (this.boom <= 0) {
         this.boom = 0.07;
         audio.sfx(g.str?.sfx || 'rifle', { vol: 0.5 });
       }
       if (hit) this.wound(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
     }
+  }
+  /** Koho má hlídač na mušce: nejbližšího, na kterého odtud vidí a dostřelí. */
+  private naMusce(g: Unit, F: Unit[]): Unit | null {
+    let b: Unit | null = null,
+      bd = STANOVISTE[kdeStoji(g)].dost * (g.vez ? zbranV(g.vez).dost : 1);
+    const dum = (x: number, z: number) =>
+      this.city.blds.find(q => x >= q.x && z >= q.z && x < q.x + (q.dir ? q.D : q.L) && z < q.z + (q.dir ? q.L : q.D));
+    for (const u of F) {
+      const d = Math.hypot(u.px - g.px, u.pz - g.pz);
+      if (u.st === 'mrtvy' || d >= bd) continue;
+      if (!(g.vez || (g.okno ? zOkna(g.okno, u.px, u.pz, this.city.blds[g.okno.b], this.lvl, dum) : this.lvl.los([g.x, g.z], [u.x, u.z])))) continue;
+      bd = d;
+      b = u;
+    }
+    return b;
+  }
+  /** Hlídač se otočí a vystřelí. V okně se natočí jen tak, aby hlaveň nešla do zdi. */
+  private vypali(g: Unit, b: Unit) {
+    g.face(b.x, b.z);
+    if (g.okno) {
+      const o = g.okno.n ? Math.PI / 2 : 0,
+        d = Math.atan2(Math.sin(g.tr - o), Math.cos(g.tr - o));
+      g.tr = o + clamp(d, -1.15, 1.15);
+    }
+    g.play('shoot');
+    this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : g.y + 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
   }
   /** Vodní dělo: hasí, v mrazu přimrazí k zemi, jinak odhodí. Bere vodu ze zásob. */
   private delo(m: Mach, dt: number, r: Raid) {
@@ -1422,20 +1526,11 @@ export class Dvur extends Game {
     // hlídka a kamarádi nestojí s rukama v kapsách
     for (const g of this.guards) {
       if (F.over) return;
-      const b = F.foes
-        .filter(
-          u =>
-            u.st !== 'mrtvy' &&
-            Math.hypot(u.px - g.px, u.pz - g.pz) < (g.vez ? VEZ.dost * zbranV(g.vez).dost : 11) &&
-            (g.vez || this.lvl.los([g.x, g.z], [u.x, u.z]))
-        )
-        .sort((a, c) => a.dist(g) - c.dist(g))[0];
+      const b = g.zatim ? null : this.naMusce(g, F.foes);
       if (!b) continue;
-      g.face(b.x, b.z);
-      g.play('shoot');
-      this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
+      this.vypali(g, b);
       audio.sfx(g.str?.sfx || 'rifle', { vol: 0.6 });
-      if (R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05)
+      if (R() < STANOVISTE[kdeStoji(g)].tref + g.k * 0.05)
         await F.harm(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg * (1 + silaN('n_palba')) : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
       else this.ui.float(b.head, 'vedle', '#b9b29c');
       await wait(160);

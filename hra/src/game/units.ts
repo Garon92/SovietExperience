@@ -5,6 +5,7 @@ import type { Clovek, Mach, St, Crew } from '../core/state';
 import type { Fx } from '../data/boj';
 import type { Foe } from '../data/rules';
 import type { Npc } from './people';
+import type { Win } from '../world/panelak';
 import { lerp } from '../core/rng';
 export type USt = 'klid' | 'sedi' | 'bloudi' | 'zira' | 'zly' | 'mrtvy';
 export class Unit {
@@ -106,6 +107,8 @@ export class Unit {
   /** patří k hlasu z rádia */ hlas?: string;
   /** známý mezi soupeři: id člověka */ znamy?: string;
   /** hlídač stojí na téhle věži */ vez?: Mach;
+  /** hlídač střílí z tohohle okna */ okno?: Win;
+  /** v okně je ještě tma: není ho vidět a nestřílí */ zatim = false;
   /** zůstal na ulici a hráč je pod zemí nebo ve vlaku: nekreslí se */ skryt = false;
   constructor(
     public id: string,
@@ -182,7 +185,7 @@ export class Unit {
     while (d < -Math.PI) d += 2 * Math.PI;
     this.ry += d * Math.min(1, dt * 11 * vBoji());
     this.place();
-    this.a.root.visible = this.vis && !this.skryt;
+    this.a.root.visible = this.vis && !this.skryt && !this.zatim;
     this.a.pliz = this.pliz;
     if (this.vis) this.a.update(dt * vBoji());
   }

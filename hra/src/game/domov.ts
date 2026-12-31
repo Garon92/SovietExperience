@@ -136,6 +136,8 @@ export function platny(q: Crew, job = q.job): number {
 /** Co z něj doma opravdu je i s proudem z generátoru. Obranu násobí proud až vcelku a krám na něm nestojí, tam se nepočítá podruhé. */
 const pomaha = (job: string, c: City): number => (job === 'hlida' || (job === 'prodava' && S.kram?.m === c.id) ? 1 : proud(c));
 export const seProudem = (q: Crew, job = q.job, c: City = bydli(q)): number => platny(q, job) * pomaha(job, c);
+/** Kolikrát rychleji se učí svoje dovednosti, doma i venku. */
+export const uciSe = (q: Crew) => (maRys(q, 'chytry') || povol('ucitel') ? 2 : 1);
 /** O kolik minut léčení ráno zkrátí doktor, který je platný na `k`. */
 const LECI = 1440 * 0.5;
 /**
@@ -143,21 +145,45 @@ const LECI = 1440 * 0.5;
  * počítá to stejně jako samotné ráno, jen nanečisto.
  */
 export function variRano(c: City): number {
-  const pulnoc = dayN() * 1440,
-    bylo = c.crew.map(q => q.zran),
-    lezet = (q: Crew) => (q.zran || 0) > pulnoc,
+  return nanecisto(c, () => {
+    pulnocDoma(c, dayN() * 1440);
+    return c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + seProudem(q), 0);
+  });
+}
+/** Zkusí něco s ležením lidí a pak je vrátí, jak byli. */
+function nanecisto<V>(c: City, f: () => V): V {
+  const bylo = c.crew.map(q => q.zran);
+  try {
+    return f();
+  } finally {
+    c.crew.forEach((q, i) => (q.zran = bylo[i]));
+  }
+}
+/** Půlnoc doma pro ležící: napřed ošetřovna, pak doktoři. */
+function pulnocDoma(c: City, pulnoc: number) {
+  const lezet = (q: Crew) => (q.zran || 0) > pulnoc,
     vstan = (q: Crew, o: number) => {
       if (q.zran && !lezet({ ...q, zran: q.zran - o })) q.zran = undefined;
       else if (q.zran) q.zran -= o;
     };
-  try {
-    for (const q of c.crew) vstan(q, q.vyp ? 0 : naLuzku(c));
-    const D = c.crew.filter(q => q.job === 'leci').map(q => [q, seProudem(q)] as const);
-    for (const [q, k] of D) if (k) for (const x of c.crew) if (x !== q && !x.vyp && lezet(x)) vstan(x, LECI * k);
-    return c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + seProudem(q), 0);
-  } finally {
-    c.crew.forEach((q, i) => (q.zran = bylo[i]));
-  }
+  for (const q of c.crew) vstan(q, q.vyp ? 0 : naLuzku(c));
+  const D = c.crew.filter(q => q.job === 'leci').map(q => [q, seProudem(q)] as const);
+  for (const [q, k] of D) if (k) for (const x of c.crew) if (x !== q && !x.vyp && lezet(x)) vstan(x, LECI * k);
+}
+/** Kdy opravdu vstane i s ošetřovnou a doktorem, kteří pomáhají o půlnoci. `zran` = kdyby se mu léčení zkrátilo. */
+export function kdyVstane(q: Crew, zran = q.zran || 0): number {
+  const c = Object.values(S.cities).find(c => c.crew?.includes(q));
+  if (!c || q.vyp || zran <= S.t) return zran;
+  return nanecisto(c, () => {
+    q.zran = zran;
+    for (let p = dayN() * 1440, i = 0; i < 60; i++, p += 1440) {
+      const z = q.zran!;
+      if (z <= p) return z;
+      pulnocDoma(c, p);
+      if (!q.zran) return p;
+    }
+    return q.zran!;
+  });
 }
 export const smir = (a: Crew, b: Crew) => !!(a.rysy || []).some(x => RYS[x]?.ne?.some(y => b.rysy?.includes(y)));
 const HLEDA: [string, number][] = [
@@ -187,15 +213,13 @@ const zHledani = () => {
 };
 /** Pes jí jednou denně: s hráčem, když má ve městě byt, jinak u lidí doma. Tady je napsané, že už dnes jedl jinde. */
 let pesJinde = false;
+/** Kolik porcí za den tihle lidi snědí spolu: střídmý půlku, kuchař jim třetinu ušetří. Doma i na výpravě stejně. */
+export const porceLidi = (L: Crew[]): number =>
+  L.reduce((a, q) => a + (maRys(q, 'stridmy') ? 0.5 : 1), 0) * (L.some(q => maRys(q, 'kuchar')) ? 0.68 : 1);
 /** Kolik porcí ráno padne: kuchař ušetří třetinu, střídmý jí za půl a pes si vezme svoje. Z jídelního vozu (`syti`) vydrží každá porce déle. */
 const porceRano = (naj: Crew[], vari: number, doma: boolean, syti = 1): number =>
   Math.round(
-    ((naj.reduce((a, q) => a + (maRys(q, 'stridmy') ? 0.5 : 1), 0) *
-      (naj.some(q => maRys(q, 'kuchar')) ? 0.68 : 1) *
-      (vari ? Math.max(0.5, 1 - vari * 0.22) : 1)) /
-      syti +
-      (doma && !pesJinde && S.zver?.includes('pes') ? 0.4 : 0)) *
-      1e6
+    ((porceLidi(naj) * (vari ? Math.max(0.5, 1 - vari * 0.22) : 1)) / syti + (doma && !pesJinde && S.zver?.includes('pes') ? 0.4 : 0)) * 1e6
   ) / 1e6;
 /** Kolik porcí ráno padne doma, i se psem a s tím, co ušetří kuchař. */
 export function snidaniDen(c: City): number {
@@ -322,7 +346,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   for (const q of lidi) {
     const k = smena.get(q)!,
       /** kolik z toho je on sám: proud pomáhá rukám, ne hlavě */ sam = k / pomaha(q.job, c),
-      ch = maRys(q, 'chytry') || povol('ucitel') ? 2 : 1;
+      ch = uciSe(q);
     // učí se ten, kdo pracuje. Zajatý a zraněný ne, a kdo je na výpravě, má zkušenosti z ní
     if (!k) continue;
     roste(G, [q], Math.round(9 + 4 * sam));

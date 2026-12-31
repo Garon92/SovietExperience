@@ -8,6 +8,7 @@ import { STUPNE_UTULNA } from '../data/nabytek';
 import { STUPNE_U } from '../data/ulice';
 import { krasa, stupenU } from '../game/mojeulice';
 import { mista } from '../game/obyvatele';
+import { poctyHlidky } from '../game/hlidky';
 import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
@@ -347,7 +348,7 @@ export class Panels {
         e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} ${vlak ? 'PARTA' : 'DOMOV'}</h2>${
           !dom
             ? ''
-            : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.')} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
+            : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.', poctyHlidky(G.hlidkaTed()))} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
                 'Jídlo ve skladu',
                 ji
                   ? dnu < 1

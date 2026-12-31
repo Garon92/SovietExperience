@@ -161,6 +161,7 @@ export interface Actor {
   setRim(v: number): void;
   /** Kde má zrovna hlavu, v metrech ve světě. */ hlava?(): V;
   /** Jde přikrčená. */ pliz?: boolean;
+  /** Je vidět jen od pasu nahoru: stojí v okně a nohy má za parapetem. */ setPul?(on: boolean): void;
   /** Tmavá linka kolem postavy, tloušťka v metrech; 0 = žádná. */
   setLinka(w: number): void;
   /** Barva, kterou postava prosvítá skrz to, co stojí před ní; null = neprosvítá. */
@@ -5354,6 +5355,9 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       dress();
     },
     hlava: () => (root.updateWorldMatrix(true, true), bones[quad ? bHEA : HEA].getWorldPosition(V3())),
+    setPul(on: boolean) {
+      if (!quad) for (let i = THR; i < NB; i++) bones[i].scale.setScalar(on ? 0.001 : 1);
+    },
     setDim(v: number) {
       mat.u.uDim.value = v;
     },

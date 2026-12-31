@@ -3,7 +3,8 @@
 // Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus a při držení jede dál; stejně to platí ve všech oknech s věcmi.
 import { coObleci, vymena } from './porovnej';
 import { dojem, DOJEM } from '../game/dojem';
-import { ucinkyJidla, jidloZ } from '../game/hrnec';
+import { prijdesO, ucinkyJidla, jidloZ } from '../game/hrnec';
+import { UCINKY } from '../data/ucinky';
 import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
 import type { St } from '../core/state';
@@ -39,7 +40,7 @@ import { hledaSe, uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
-import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pouzijZ } from '../game/pouziti';
+import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pomocZdravi, pouzijZ, spravi } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { jeZasoba, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
@@ -131,7 +132,18 @@ export function doplnOkno(ui: Ui, k: string) {
   const otev = ui.cur === 'dopl:' + k;
   ui.close();
   if (otev) return;
-  const kolik = (s: St) => kolikDa(G, s, k as 'food') * (k === 'rad' ? -1 : 1),
+  const zdravi = k === 'hp',
+    kolik = (s: St) => (zdravi ? pomocZdravi(G, s) : kolikDa(G, s, k as 'food') * (k === 'rad' ? -1 : 1)),
+    ztraty = (s: St) => (s.i === 'esus' && !s.jm ? prijdesO(jidloZ(s)) : []),
+    /** číslo pod věcí: na zdraví co spraví a kolik životů opravdu přidá */ cislo = (s: St) => {
+      if (!zdravi) return '+' + Math.round(kolik(s));
+      const h = Math.round(Math.min(kolikDa(G, s, 'hp'), maxHp() - S.hp));
+      return (
+        spravi(s)
+          .map(u => `<span data-tip="${UCINKY[u].cs}|Tohle to spraví.">${ic(UCINKY[u].ic)}</span>`)
+          .join('') + (h > 0 ? '+' + h : '') || '<span style="color:var(--t3)">teď ne</span>'
+      );
+    },
     e = document.createElement('div');
   e.className = 'pop2 pl dopl';
   ui.cur = 'dopl:' + k;
@@ -141,17 +153,27 @@ export function doplnOkno(ui: Ui, k: string) {
   const kresli = () => {
     const kol = k === 'water' ? kolemVoda(G) : null;
     const zle = (s: St) => hroziZle(G, s),
-      { L, dal } = coDoplni(S.inv, G.isHome() ? S.store : [], kolik, zle, vse),
+      { L, dal } = coDoplni(S.inv, G.isHome() ? S.store : [], kolik, zle, vse, 8, s => ztraty(s).length),
       zeSkladu = L.some(s => !S.inv.includes(s));
     e.innerHTML = `<h3>${ic(N[0])}${N[1]}</h3>${
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.map(
             (s, i) =>
-              `<div style="text-align:center">${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
+              `<div style="text-align:center${zdravi && kolik(s) < 0.1 ? ';opacity:.45' : ''}">${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">${cislo(s)}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
                 zle(s)
                   ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
                   : ''
-              }</div>`
+              }${ztraty(s)
+                .map(
+                  ([u, m]) =>
+                    `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="${UCINKY[u].cs} přestane|Platí jen poslední jídlo z hrnce.|${(
+                      Object.entries(UCINKY[u].m || {}) as [Mod, number][]
+                    )
+                      .map(([k, v]) => `${MOD[k][0]}=${hodnota(k, -v)}=-1`)
+                      .concat(`platilo by ještě=${m < 90 ? Math.max(1, Math.round(m)) + ' min' : Math.round(m / 60) + ' h'}`)
+                      .join(';')}">−${ic(UCINKY[u].ic)}</b>`
+                )
+                .join('')}</div>`
           ).join('')}</div>`
         : `<div class="mono" style="font-size:15px;color:var(--t2);max-width:250px">${N[2]}</div>`
     }${dal ? `<button class="o" data-dalsi="1" style="margin-top:9px;width:100%">${ic('dolu')}${mn(dal, 'další druh', 'další druhy', 'dalších druhů')}</button>` : ''}${

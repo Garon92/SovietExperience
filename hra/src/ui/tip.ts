@@ -24,12 +24,15 @@ import type { Ui } from './ui';
 import { plnovous } from '../game/tvar';
 import { jeFiltr, ochranaKusu } from '../game/vystroj';
 import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
+import { priplatky } from '../game/obchod';
 import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
 import { JM, JM_DRUH, LEDOVKA_OD } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
-import { jidloZ, ucinkyJidla, zlePoBrecce } from '../game/hrnec';
+import { jidloZ, prijdesO, ucinkyJidla } from '../game/hrnec';
+import { hroziZle, spravi } from '../game/pouziti';
+import { UCINKY } from '../data/ucinky';
 import { bod, hodnota, zdroje } from '../game/bonusy';
 import { dalekKrok } from '../game/plizeni';
 import { ATTR, BEH_NRG, Attr, FOES, MOD, Mod, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
@@ -378,7 +381,13 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   // výkup platí jen část hodnoty, tak ať je vidět, kolik doopravdy
   const vyk = e.querySelector('.hdn')?.textContent;
   if (vyk && tr && k) s.n > 1 && r.push(['další kus', vyk + ' ₽', k === 'a' || k === 'x' ? 1 : 0]);
-  else if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
+  else if (vyk) {
+    if (e.closest('[data-of]')) r.push(...priplatky(s));
+    const [n, za] = (e.querySelector<HTMLElement>('.hdn')!.dataset.vse || '').split('|').map(Number);
+    r.push([s.n > 1 ? 'další kus' : 'dají za to', vyk + ' ₽', 1]);
+    if (za) r.push([n < s.n ? `Shift: ${cs(n)} ks, zbytek si necháváš` : `Shift: všech ${cs(n)}`, cs(Math.round(za * 10) / 10) + ' ₽', 1]);
+    else if (n === 0) r.push(['na prodej', 'nic, tolik si necháváš', -1]);
+  }
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;
   if (komu && jeZam(s) && mam !== s) r.push(['zamčené', 'odemkneš v batohu', -1]);
@@ -402,7 +411,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   } else if (d.ochr) r.push(['proti záření', ochranaKusu(s) + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
-  if (radsiNe(s) && zlePoBrecce()) r.push(['může ti být zle', Math.round(zlePoBrecce() * 100) + ' %', -1]);
+  if (jidlo)
+    for (const [u, m] of prijdesO(jidlo))
+      r.push(['přijdeš o', `${UCINKY[u].cs.toLowerCase()}, ještě ${m < 90 ? Math.max(1, Math.round(m)) + ' min' : Math.round(m / 60) + ' h'}`, -1]);
+  const zle = t.G ? hroziZle(t.G, s) : 0;
+  if (zle) r.push(['může ti být zle', Math.round(zle * 100) + ' %', -1]);
+  if (!e.closest('.pas,.trd')) for (const u of spravi(s)) r.push(['teď spraví', UCINKY[u].cs.toLowerCase(), 1]);
   const U = uziti(s.i).filter((x, _, A) => !A.some(y => y !== x && y.includes(x))),
     kde = odkudKratce(s.i, true),
     z = s.jm || d.slot || jidlo || !maDomov(cityS()) ? undefined : vazne(s.i);

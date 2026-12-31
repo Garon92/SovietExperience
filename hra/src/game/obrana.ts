@@ -1,5 +1,6 @@
 // Nájezd v číslech: kolik jich přijde, co udrží dvůr a co se stane, když to neudrží.
 // Počítá se jen z toho, co je v uložené hře, takže stejně platí doma, z cizího města, na cestě i v testu.
+import { rozestav } from './hlidky';
 import { darPodz } from './podzemi';
 import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, nahravka, prizen, spend, take, um } from '../core/state';
@@ -88,7 +89,7 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
     // na věž někdo musí: obsadí se první, stejně jako když se hlídka rozbíhá
     V = stroje(c)
       .filter(m => m.k === 'vez' && m.hp > 0)
-      .slice(0, H.length + dum),
+      .slice(0, rozestav(c, stoji(c, 'vez')).filter(h => h.kde === 'vez').length),
     zespod = t === 'zespoda',
     atk = Math.round(n * (9 + Math.min(40, dayN()) * 0.3 + silaNajezdu(c) * 2.4) * (VAHA[Q.jak] || 1));
   // malý domov nemá dvůr, zato dveře a zámek

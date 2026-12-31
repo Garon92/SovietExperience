@@ -40,7 +40,7 @@ import type { Prisel } from '../core/state';
 import { R } from '../core/rng';
 import { DOVN, DOV } from '../data/postava';
 import { audio } from '../audio/audio';
-import { dejUc, zrusUc, vylec, ucin } from './ucinky';
+import { chranen, dejUc, zrusUc, vylec, ucin } from './ucinky';
 import { cvic, uc } from './vyvoj';
 import { jedlici } from './domov';
 import { podNohama } from './zivot';
@@ -401,11 +401,11 @@ export function kolikDa(G: Hra, s: St, k: 'food' | 'water' | 'warm' | 'nrg' | 'h
 export function hroziZle(G: Hra, s: St): number {
   if (s.jm) return 0;
   if (s.i === 'esus') return radsiNe(s) ? zlePoBrecce() : 0;
-  return !RISK[s.i] || stranka('zaludek') || (SYROVE.has(s.i) && jdeTopit(G)) ? 0 : Math.min(0.9, RISK[s.i] * nemocV());
+  return !RISK[s.i] || stranka('zaludek') || chranen('otrava') || (SYROVE.has(s.i) && jdeTopit(G)) ? 0 : Math.min(0.9, RISK[s.i] * nemocV());
 }
 /**
  * Co nabídnout, když hráč klikne na hlad nebo žízeň: každý druh jednou, ať dvojí chleba nevytlačí jablka.
- * Napřed to, po čem nic nehrozí, a z batohu dřív než ze skladu. `dal` = kolik druhů se do prvního pohledu nevešlo.
+ * Napřed to, po čem nic nehrozí a co nepřebije dobré jídlo předtím, a z batohu dřív než ze skladu. `dal` = kolik druhů se do prvního pohledu nevešlo.
  */
 export function coDoplni(
   batoh: St[],
@@ -413,14 +413,15 @@ export function coDoplni(
   kolik: (s: St) => number,
   zle: (s: St) => number,
   vse = false,
-  vejde = 8
+  vejde = 8,
+  ztrata: (s: St) => number = () => 0
 ): { L: St[]; dal: number } {
   const D = new Map<string, St>();
   for (const s of [...batoh, ...sklad]) {
     const k = s.i + '|' + it(s).cs;
     if (kolik(s) > 0 && !D.has(k)) D.set(k, s);
   }
-  const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || kolik(b) - kolik(a));
+  const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || ztrata(a) - ztrata(b) || kolik(b) - kolik(a) || it(a).val - it(b).val);
   return vse || L.length <= vejde ? { L, dal: 0 } : { L: L.slice(0, vejde), dal: L.length - vejde };
 }
 /** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
@@ -579,6 +580,16 @@ const pomuze = (s: St) => {
     S.uc.some(u => u.do > S.t && lecitelne(s, u.id))
   );
 };
+/** Které účinky, co hráč právě má, tahle věc spraví. */
+export const spravi = (s: St): string[] => (s.jm ? [] : S.uc.filter(u => u.do > S.t && lecitelne(s, u.id)).map(u => u.id));
+/** Bez čeho se dá ještě chvíli být: rána z boje má přednost. */
+const LEHKE = ['nachlaz', 'kocovina', 'abstak'];
+/** Jak moc teď pomůže na zdraví: napřed vážná zranění, pak kolik životů opravdu přidá. Co je zrovna k ničemu, zůstane na konci. */
+export function pomocZdravi(G: Hra, s: St): number {
+  const h = kolikDa(G, s, 'hp'),
+    v = spravi(s).reduce((a, u) => a + (LEHKE.includes(u) ? 25 : 1000), 0) + (h > 0 ? Math.min(h, Math.max(0, maxHp() - S.hp)) : 0);
+  return v || (h > 0 ? 0.01 : 0);
+}
 const lecitelne = (s: St, id: string) => !!UCINKY[id]?.lek?.includes(s.i);
 export { hour, krajS, mk, ucin };
 
@@ -610,7 +621,7 @@ export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () =>
     return {
       cs: reka ? 'Pít z řeky' : 'Pít z kaluže',
       ic: 'water',
-      t: '+16 voda, občas otrava',
+      t: stranka('zaludek') || chranen('otrava') ? '+16 voda' : '+16 voda, občas otrava',
       f: () => {
         audio.sfx('drink');
         G.pass(6);

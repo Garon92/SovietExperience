@@ -8,6 +8,7 @@ import { zapis } from '../game/denik';
 import { audio } from '../audio/audio';
 import { jeMale, misto, odVlaku } from '../data/mista';
 import { MAX_LOK, TAH_NAVIC, VAG, VAGONY, vykupVagonu, type VagonD } from '../data/vagony';
+import { ITEMS } from '../data/items';
 import { AUT, NEJEDE } from '../data/auta';
 import { naterV, rozloz, sloz, type Ctyri } from '../data/nater';
 import * as D from '../game/doprava';
@@ -163,8 +164,20 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   const B = (d: string, i: string, cs: string, tip: string, ne = '', cls = '') =>
     `<button class="bt ${cls}" ${d} ${ne ? 'disabled' : ''} ${T(cs || tip, cs ? ne || tip : ne)}>${/^[a-z]/.test(i) ? ic(i) : i}${cs}</button>`;
   /** Co vagon přidá, řádek po řádku. */
-  const cisla = (id: string) => `<div class="vcs">${prinosy(id).map(p => `<div ${T(p[2], p[3])}>${ic(p[0])}<b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>`; // prettier-ignore
-  const navic = (t: string) => `Utáhne o ${mn(TAH_NAVIC[t], 'vagon', 'vagony', 'vagonů')} víc, vlak zrychlí o 5 % a spálí o třetinu víc.`;
+  const cisla = (id: string, i = -1) => `<div class="vcs">${prinosy(id, (a.vag || []).filter((_, j) => j !== i)).map(p => `<div ${T(p[2], p[3])}>${ic(p[0])}<b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>`; // prettier-ignore
+  const desetinne = (n: number) => (n < 9.95 ? (Math.round(n * 10) / 10).toString().replace('.', ',') : String(Math.round(n)));
+  /** Co druhý stroj udělá s celým vlakem: kolik utáhne a kolik čeho spálí. Jede se pořád na to, co pálí ten hlavní. */
+  const navic = (t: string, i = -1) => {
+    const bez = { ...a, lok: (a.lok || []).filter((_, j) => j !== i) },
+      s = i < 0 ? { ...a, lok: [...(a.lok || []), { t, st: ST_DEPA }] } : a,
+      pal = AUT[a.t].pali?.[0],
+      jine = AUT[t].pali?.[0];
+    return `Utáhneš ${vagTah(bez)} → ${mn(vagTah(s), 'vagon', 'vagony', 'vagonů')}, vlak zrychlí o 5 %.${
+      pal
+        ? ` ${jine && jine !== pal ? `Pálí to samé co ${AUT[a.t].cs}` : 'Vlak spálí'}: ${desetinne(D.spalNaKm(bez) * 100)} → ${desetinne(D.spalNaKm(s) * 100)}× ${ITEMS[pal].cs.toLowerCase()} na 100 km.`
+        : ''
+    }`;
+  };
   /** Co oprava udělá s kterým strojem. U jediného to říká už tlačítko. */
   const opravy = (a: Auto, mam: number) => {
     if (!a.lok?.length || !mam) return '';
@@ -216,7 +229,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       const i = vyb.v,
         v = VAG[V[i]],
         vykup = vykupVagonu(v.id);
-      return `<div class="vkd"><h3>${v.cs}<small>${i + 1}. vagon</small></h3><p>${v.t}</p>${cisla(v.id)}
+      return `<div class="vkd"><h3>${v.cs}<small>${i + 1}. vagon</small></h3><p>${v.t}</p>${cisla(v.id, i)}
       <div class="vkb">${B('data-po="1"', '◀', '', 'O jedno dozadu', S.vlak?.j ? 'Vlak jede' : i === V.length - 1 ? 'Je poslední' : '', 'uz')}${B('data-po="-1"', '▶', '', 'O jedno dopředu', S.vlak?.j ? 'Vlak jede' : i ? '' : 'Je první', 'uz')}${B('data-barva', 'barva', 'Barva', 'Natřít jen tenhle vagon.')}${B(
         'data-ven',
         'coin',
@@ -229,7 +242,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     if (jeL(vyb) && a.lok?.[vyb.l]) {
       const l = a.lok[vyb.l],
         c = cenaVymeny(a, l.t);
-      return `<div class="vkd"><h3>${l.jm || AUT[l.t].cs}<small>${l.zad ? 'tlačí zezadu' : 'táhne s hlavním strojem'}</small></h3><p>${l.st < NEJEDE ? 'Rozbitá, jen se veze. Oprav vlak a začne táhnout.' : navic(l.t)}</p>
+      return `<div class="vkd"><h3>${l.jm || AUT[l.t].cs}<small>${l.zad ? 'tlačí zezadu' : 'táhne s hlavním strojem'}</small></h3><p>${l.st < NEJEDE ? 'Rozbitá, jen se veze. Oprav vlak a začne táhnout.' : navic(l.t, vyb.l)}</p>
       ${fakta([['wrench', 'stav', Math.round(l.st) + ' %', 'Opravuje se s celým vlakem u hlavního stroje.', l.st < 35]])}
       <div class="vkb">${B('data-strana', l.zad ? '▶' : '◀', l.zad ? 'Dopředu' : 'Dozadu', l.zad ? 'Bude táhnout hned za hlavním strojem.' : 'Bude tlačit zezadu.', S.vlak?.j ? 'Vlak jede' : '')}${B('data-lven', 'kolej', 'Odpojit', 'Zůstane stát v depu a je pořád tvůj.', tu)}${B(
         'data-celo1',
@@ -295,7 +308,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         !!ne && !vyk,
         mam ? mam + '×' : '',
         v.t,
-        hlavni(v.id)
+        hlavni(v.id, a.vag)
       );
     }).join('');
   const nabidkaLok = () => {

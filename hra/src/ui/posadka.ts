@@ -1,4 +1,5 @@
 // Kdo s hráčem jede a kdo zůstal doma. Koho není potřeba, tomu se dá odkudkoliv říct, ať jede domů, a uvolní místo někomu jinému.
+import { kdyVstane } from '../game/domov';
 import type { Hra } from '../game/base';
 import { S, clamp, type Crew } from '../core/state';
 import { mn } from '../core/rod';
@@ -66,7 +67,7 @@ export function htmlPosadka(G: Hra, a: Auto, ptam: string): string {
       (d?.crew || []).reduce<Record<string, number>>((o, q) => (q.vyp && (o[kdePryc(q)] = (o[kdePryc(q)] || 0) + 1), o), {})
     ),
     lezici = (q: Crew) =>
-      `<span class="z">${ic('bandage')}leží, ještě ${mn(Math.max(1, Math.ceil((q.zran! - S.t) / 60)), 'hodinu', 'hodiny', 'hodin')}</span>`,
+      `<span class="z">${ic('bandage')}leží, ještě ${mn(Math.max(1, Math.ceil((kdyVstane(q) - S.t) / 60)), 'hodinu', 'hodiny', 'hodin')}</span>`,
     zdr = (q: Crew) => {
       const [h, m] = stavZdravi(G as any, q);
       return lezi(q) ? lezici(q) : `<div class="zvt" ${T('Životy', '', [['má', `${h} z ${m}`]])}><u style="width:${(h / m) * 100}%"></u></div>`;

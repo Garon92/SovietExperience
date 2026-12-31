@@ -62,6 +62,7 @@ import { cenaK, pultVsem, slevaPult, rodak } from './pravidla';
 import { pojmenovana, ziskana, MISTNI } from './nalezy';
 import { dovezl } from './dalsikraj';
 import { UPR } from '../data/dilna';
+import { RECEPTY, type Recept } from '../data/kraft';
 import { kupciDoma, VYS } from './vysilani';
 import type { Hra } from './base';
 
@@ -150,22 +151,34 @@ export function cenaKoupe(i: string, n: number, mesto = S.city): number {
   return (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], q) / ITEMS[ZB[d.zb].i].val) * d.val * n * x;
 }
 /** Znak kvality z výzkumu: co umí tvoje továrna, prodáš dráž. */
-export const znakKvality = (i: string) => (VYRABI.has(i) ? 1 + silaN('n_znak') : 1);
+export const znakKvality = (i: string) =>
+  VYRABI.has(i) || RUKAMA[i]?.some(r => (!r.plan || S.plany.includes(r.id)) && (!r.dov || S.dov[r.dov[0]] >= r.dov[1])) ? 1 + silaN('n_znak') : 1;
+/** Co jde udělat v dílně vlastníma rukama. Plán, který hráč nemá, se nepočítá. */
+const RUKAMA: Record<string, Recept[]> = {};
+for (const r of RECEPTY) (RUKAMA[r.out] ||= []).push(r);
+/** Kolik oken musí ve městě svítit, aby platil Monopol. */
+export const MONOPOL = 12;
+const monopol = () => (um('obcJediny') && oken(cityS()) >= MONOPOL ? 1.25 : 1);
+/** Čím je tahle věc tady dražší: pro bublinu u výkupu. Říká to jen, co se opravdu počítá. */
+export function priplatky(s: St): [string, string, 1][] {
+  const o: [string, string, 1][] = [];
+  if (s.i !== 'zlato' && monopol() > 1) o.push(['z toho Monopol', 'až +25 %', 1]);
+  if (s.i !== 'zlato' && znakKvality(s.i) > 1) o.push(['z toho Znak kvality', `+${Math.round((znakKvality(s.i) - 1) * 100)} %`, 1]);
+  return o;
+}
 const VYRABI = new Set(Object.values(STAVBY).flatMap(d => (d.recs || []).map(r => r.out)));
 export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
   const d = it(s),
     // koho hráč pozval rádiem, ten u něj doma platí líp
     kupci = kupciDoma(mesto) ? 1 + VYS.drazsi : 1,
     // koupit a hned tady prodat se nikdy nevyplatí, ať má hráč jakékoli slevy
-    x = Math.min(
-      (1 - prirazka()) * vykupV() * kupci * neurodaV(d.zb) * (um('obcJediny') && oken(cityS()) >= 12 ? 1.25 : 1) * znakKvality(s.i),
-      (1 + prirazka()) * nakupV(d.zb) * 0.98
-    ),
+    x = Math.min((1 - prirazka()) * vykupV() * kupci * neurodaV(d.zb) * monopol() * znakKvality(s.i), (1 + prirazka()) * nakupV(d.zb) * 0.98),
     v = val({ ...s, n });
   if (s.i === 'zlato') return v * 0.9;
   // z katakomb jde zboží mimo celnici
   const pod = darPodz('kata', mesto) ? 1.08 : 1;
-  if (!d.zb) return v * nasobek(s.i, mesto) * zaVybavu() * vykupV() * kupci * pod * znakKvality(s.i);
+  // ani s Monopolem nikdo nedá za výbavu tolik, kolik stojí nová
+  if (!d.zb) return v * nasobek(s.i, mesto) * Math.min(0.9, zaVybavu() * monopol()) * vykupV() * kupci * pod * znakKvality(s.i);
   return (
     (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) *
     v *
@@ -684,6 +697,22 @@ export function kamS(zb: string, prodej = 1, nakup = prodej): KamS | null {
   }
   if (!hi || !lo) return hi || lo;
   return hi.tam / hi.tu >= lo.tu / Math.max(1e-6, lo.tam) ? hi : lo;
+}
+/**
+ * Jedna bedna mezi tímhle městem a jiným, jak ji trh opravdu zaplatí: nákup i s přirážkou, výkup i s tím, jak větší dávka srazí cenu.
+ * `sem` = koupit tam a prodat tady. Cizí cena platí tak, jak ji hráč zná.
+ */
+export function bedna(zb: string, mesto: string, sem: boolean): { n: number; koupe: number; prodej: number } | null {
+  const i = ZB[zb].i,
+    z = znama(mesto, zb),
+    zde = obecM(S.city);
+  if (!z || pevna(zb) != null) return null;
+  const n = Math.min(ZB[zb].ks, naSklade(i, sem ? mesto : zde)),
+    stara = z.c / Math.max(1e-6, ITEMS[i].val * svaz().nas(mesto, zb));
+  if (n < 1) return { n: 0, koupe: 0, prodej: 0 };
+  const koupe = cenaKoupe(i, n, sem ? mesto : zde) * (sem ? stara : 1),
+    prodej = cenaProdeje(kusy(i, n), n, sem ? zde : mesto) * (sem ? 1 : stara);
+  return { n, koupe: naCenu(koupe), prodej: naCenu(prodej) };
 }
 /** Ceny za posledních 30 dní tady: z paměti, u známých měst i ze zápisu. */
 export function krivka(mesto: string, zb: string): number[] {

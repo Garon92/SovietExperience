@@ -4,11 +4,12 @@ import { UCINKY } from '../data/ucinky';
 import type { UI } from './game';
 /** Co se chytí z jídla, vody, zimy a od lidí. */
 export const NEMOCI = ['nakaza', 'otrava', 'nachlaz'];
+/** Karanténa: na koho nemoci nemůžou, na toho nemůžou odnikud. Totéž pravidlo platí pro předpověď i pro samotné jídlo. */
+export const chranen = (id: string) => NEMOCI.includes(id) && um('lecNakaza');
 /** Přidá účinek na počet herních minut. Stejný účinek se jen prodlouží. */
 export function dejUc(id: string, min: number, n?: number) {
   if (!UCINKY[id]) return false;
-  // Karanténa: na koho nemoci nemůžou, na toho nemůžou odnikud
-  if (NEMOCI.includes(id) && um('lecNakaza')) return false;
+  if (chranen(id)) return false;
   // po čemkoliv, co se motá v hlavě, už dnes další láhev neláká
   if (id === 'opily' && !dnes('pil')) pouzij('pil');
   const u = S.uc.find(x => x.id === id);

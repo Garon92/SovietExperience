@@ -193,7 +193,7 @@ export const RYSY: Rys[] = [
     ic: 'brain',
     p: { obch: 6 },
     rec: ['Tři možnosti. Dvě jsou špatné.', 'Četl{|a} jsem o tom.'],
-    t: 'Učí se dvakrát rychleji.',
+    t: 'V tom, co dělá, se zlepšuje dvakrát rychleji.',
     ne: ['prostoduchy'],
     um: { mec: 8, che: 10 }
   },
@@ -301,7 +301,7 @@ export const RYSY: Rys[] = [
     ic: 'snow',
     p: { odv: 8 },
     rec: ['Kabát? Ten nosím jen na fotku.', 'Ráno se myju studenou. Vždycky.'],
-    t: 'Zatopí až po půlnoci. Doma v kamnech všechno vydrží dvakrát déle.',
+    t: 'Hlídá kamna: doma v nich všechno vydrží dvakrát déle.',
     ne: ['zimomrivy']
   },
   {

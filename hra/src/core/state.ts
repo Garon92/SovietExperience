@@ -145,6 +145,7 @@ export interface Crew {
   /** recept, který uměl, už řekl */ rec?: 1;
   zaj?: 1;
   /** na která místa už od hráče dostal výbavu */ obl?: string[];
+  /** kde má při nájezdu stát; jinak si vybere */ stoji?: 'vez' | 'brana' | 'okno';
   /** co se s ním dneska dělo: [den, kolikrát co] */ dnes?: [number, Record<string, number>];
 }
 export interface House {

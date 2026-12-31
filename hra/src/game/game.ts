@@ -1264,9 +1264,14 @@ export class Game {
             const w = this.svetloBytu(b.id, s, f, n);
             if (w !== undefined && !(tma && this.c.own.includes(fk(b.id, s, f, n)))) L.set(fk(b.id, s, f, n), w);
           }
-    this.view.setLit(L);
+    this.view.setLit(L, this.upravSvetla(L));
     this.proudDomu();
     this.kouri(true);
+  }
+  /** Při nájezdu svítí domov jinak, viz dvůr. */
+  protected upravSvetla(L: Map<string, number>): Set<string> | null {
+    void L;
+    return null;
   }
   private kourT = -1;
   /** Z komína se kouří tam, kde opravdu někdo topí. V teple se jen ráno a večer vaří. */
@@ -2327,8 +2332,9 @@ export class Game {
         }
     }
   }
-  sees(u: { x: number; z: number }) {
-    return this.lvl.in(u.x, u.z) && !!this.vis[this.lvl.i(u.x, u.z)];
+  sees(u: { x: number; z: number; okno?: unknown }) {
+    // kdo stojí v rozsvíceném okně, toho je vidět vždycky
+    return !!u.okno || (this.lvl.in(u.x, u.z) && !!this.vis[this.lvl.i(u.x, u.z)]);
   }
   packSeen() {
     const M = this.view.mask,
@@ -4491,6 +4497,8 @@ export class Game {
   /** Co dělají ostatní, když se nebojuje. */
   private idle(u: Unit, dt: number) {
     u.vis = this.sees(u);
+    // hlídač na věži a v okně zůstane, kde je
+    if (u.vez || u.okno) return;
     if (u.crew && this.druzi.includes(u)) {
       if (this.volam === u && this.goalAct) return;
       if (!naVlaku()) return zaMnou(this, u);

@@ -211,8 +211,19 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   /** co hráč u tohohle pultu prodal, od posledního */
   const zpet: O.Prodano[] = [],
     kamIc = (k: O.Kam) => ic(k === 'batoh' ? 'bag' : k === 'sklad' ? 'sklad' : AUT[S.auta!.find(a => a.id === k).t].ic),
-    cenovka = (s: St, k: string, c: number) =>
-      itm(s, k, jeZam(s) ? 'no' : '', zamek(s) + `<i class="hdn">${c < 10 ? c.toFixed(1).replace('.', ',') : Math.round(c)}</i>`),
+    cenovka = (s: St, k: string, c: number, vse?: [number, number]) =>
+      itm(
+        s,
+        k,
+        jeZam(s) ? 'no' : '',
+        zamek(s) + `<i class="hdn" ${vse ? `data-vse="${vse.join('|')}"` : ''}>${c < 10 ? c.toFixed(1).replace('.', ',') : Math.round(c)}</i>`
+      ),
+    /** Co udělá Shift a klik: kolik kusů opravdu půjde, když si hráč něco nechává, a kolik za ně dají dohromady. */
+    najednou = (s: St, k: O.Kam, cena: (s: St) => number): [number, number] | undefined => {
+      if (s.n < 2 || jeZam(s)) return undefined;
+      const n = Math.max(0, Math.min(s.n, svoje(s) ? s.n : O.naProdej(k, s.i)));
+      return [n, n ? O.naCenu(cena({ ...s, n })) : 0];
+    },
     /** Cennosti, které hráč nezamkl, neupravil ani je nechce nosit: ty jdou prodat naráz. */
     cennosti = () => V.filter(q => it(q.s).cat === 'cennost' && !jeZam(q.s) && !svoje(q.s) && !nosit(q.s.i)),
     /** Výbava slabší než ta, co má hráč na sobě. Zamčenou, pojmenovanou a tu, kterou chce nosit, nechá být. */
@@ -281,7 +292,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
                 .sort((a, b) => cena({ ...b, n: 1 }) - cena({ ...a, n: 1 }))
             );
             return l.length
-              ? `<h3 class="vkn">${kamIc(k)}${kamJm(k)}</h3><div class="vyk">${l.map(s => (s.n > 0 ? cenovka(s, 'v' + (V.push({ s, k }) - 1), cena({ ...s, n: 1 })) : `<div class="it pra">${im(s.i)}</div>`)).join('')}</div>`
+              ? `<h3 class="vkn">${kamIc(k)}${kamJm(k)}</h3><div class="vyk" ${hromadne ? 'data-of="1"' : ''}>${l.map(s => (s.n > 0 ? cenovka(s, 'v' + (V.push({ s, k }) - 1), cena({ ...s, n: 1 }), najednou(s, k, cena)) : `<div class="it pra">${im(s.i)}</div>`)).join('')}</div>`
               : '';
           })
           .join(''),

@@ -7,7 +7,7 @@ import { addStroj } from '../world/stroje';
 import type { Game } from './game';
 import { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, Crew, City, St, mod, um, cesta, clamp, cityS, stat, stranka, dar, it, take, jeZam, hojeniV } from '../core/state';
+import { S, Crew, City, St, mod, um, cesta, clamp, cityS, stat, stranka, dar, it, take, jeZam, hojeniV, dayN } from '../core/state';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { soucetV } from '../data/vagony';
@@ -17,6 +17,7 @@ import { R } from '../core/rng';
 import { podobaParty } from './podoba';
 import { domov } from './svet';
 import { nadosah } from './druh';
+import { kdyVstane } from './domov';
 import { sledujDruzinu } from './pamet';
 import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
@@ -122,21 +123,43 @@ const LEKY = ['zelenka', 'obvaz', 'penicilin', 'lekarnicka'];
 /** Odkud se bere: u sebe, a kde je sklad na dosah, i z něj. V boji není čas pro ně běžet přes dvůr. */
 export const kdeLeky = (G: Game) => (G.isHome() || (G.mode !== 'boj' && nadosah(G as any)) ? [S.inv, S.store] : [S.inv]);
 /** Co by ošetření udělalo: komu ležícímu ubere hodiny v posteli, komu na nohou přidá životy. Nic, když mu nic není. */
-export function osetreni(G: Game, q: Crew): { s?: St; hp: number; hod: number } | null {
+export interface Osetreni {
+  s?: St;
+  hp: number;
+  /** o kolik hodin dřív opravdu vstane, i s ošetřovnou a doktorem */ hod: number;
+  /** o kolik hodin se zkrátí léčení */ kratsi: number;
+  /** proč by to nepomohlo */ zbyt?: string;
+}
+export function osetreni(G: Game, q: Crew): Osetreni | null {
   const [h, m] = stavZdravi(G, q),
     l = lezi(q);
   if (!l && h >= m) return null;
-  const s = lekPro(l ? (q.zran! - S.t) / 36 : m - h, kdeLeky(G)),
-    k = s ? ulevi(s.i) : 0;
-  return { s, hp: l ? 0 : Math.min(m - h, k), hod: l ? Math.min(Math.ceil((q.zran! - S.t) / 60), Math.round(k * 0.6)) : 0 };
+  if (!l) {
+    const s = lekPro(m - h, kdeLeky(G));
+    return { s, hp: Math.min(m - h, s ? ulevi(s.i) : 0), hod: 0, kratsi: 0 };
+  }
+  // ležící: ošetřovna i doktor pomáhají o půlnoci, tak se počítá, kdy opravdu vstane. Bere se nejmenší lék, který ušetří nejvíc
+  const bez = kdyVstane(q),
+    zbyva = Math.ceil((q.zran! - S.t) / 60);
+  let o: Osetreni = { hp: 0, hod: 0, kratsi: 0 };
+  for (const s of kdeLeky(G)
+    .flat()
+    .filter(s => LEKY.includes(s.i) && !jeZam(s))
+    .sort((a, b) => ulevi(a.i) - ulevi(b.i) || it(a).val - it(b).val)) {
+    const kratsi = Math.min(zbyva, Math.round(ulevi(s.i) * 0.6)),
+      hod = Math.max(0, Math.round((bez - Math.max(S.t, kdyVstane(q, q.zran! - kratsi * 60))) / 60));
+    if (!o.s || hod > o.hod) o = { s, hp: 0, hod, kratsi };
+  }
+  if (o.s && !o.hod) o.zbyt = bez === dayN() * 1440 ? 'o půlnoci vstane i bez toho' : 'vstane stejně brzy i bez toho';
+  return o;
 }
 /** Ošetří parťáka. Vrátí, co to udělalo, nebo nic. */
 export function osetri(G: Game, q: Crew): string {
   const o = osetreni(G, q);
-  if (!o?.s) return '';
+  if (!o?.s || o.zbyt) return '';
   const z = kdeLeky(G).find(L => L.includes(o.s!))!;
   take(z, o.s);
-  if (o.hod) q.zran! -= o.hod * 60;
+  if (o.kratsi) q.zran! -= o.kratsi * 60;
   else pridejZdravi(G, q, o.hp);
   cvic('lec', 40, 'osetrit' + q.id);
   audio.sfx('heal');
@@ -156,9 +179,9 @@ export function domu(G: Game, q: Crew): boolean {
 function cestujeDal(q: Crew) {
   if ((S.vezu || []).some(v => v.id === q.id && v.jede)) q.vyp = 'cesta';
 }
-/** Jak dlouho zraněný ještě poleží. */
+/** Jak dlouho zraněný ještě poleží, i s ošetřovnou a doktorem doma. */
 export const jakDlouho = (q: Crew) => {
-  const d = ((q.zran || 0) - S.t) / 1440;
+  const d = (kdyVstane(q) - S.t) / 1440;
   return d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
 };
 /** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */

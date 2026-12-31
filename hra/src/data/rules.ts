@@ -864,7 +864,7 @@ export const PORTRAITS: Record<string, { f: boolean; look: Look }> = {
 /** Práce doma: jméno, ikona a co z ní je. */
 export const JOBS: Record<string, [string, string, string]> = {
   hleda: ['Hledá', 'search', 'Nosí domů materiál a jídlo, občas i něco vzácného.'],
-  hlida: ['Hlídá', 'gun', 'Při nájezdu střílí z okna a chrání dvůr.'],
+  hlida: ['Hlídá', 'gun', 'Při nájezdu střílí a chrání dvůr.'],
   pestuje: ['Pěstuje', 'plant', 'Stará se o zahrádku.'],
   leci: ['Léčí', 'plus', 'Ráno ti vrátí zdraví a zraněné postaví na nohy dřív.'],
   opravuje: ['Opravuje', 'hammer', 'Přes noc spraví stojící stroje, pak opotřebené věci ve skladu.'],

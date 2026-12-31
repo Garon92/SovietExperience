@@ -14,7 +14,7 @@ import { UCINKY } from '../data/ucinky';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
 import { cvic } from './vyvoj';
-import { dejUc, zrusUc } from './ucinky';
+import { chranen, dejUc, zrusUc } from './ucinky';
 /** Účinky jídla se nesčítají: platí poslední jídlo. */
 const Z_JIDLA = ['maso', 'koren', 'zrno', 'koreni', 'ryba', 'sladke', 'borsc', 'hostina'];
 /** Na čem se dá vařit: kamna doma, oheň v sudu, nebo lihový vařič. */
@@ -141,7 +141,14 @@ export const jidloZ = (s: St): Jidlo => receptZ(s.u?.[0]);
 export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100) * sytiV());
 export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));
 /** Jaká je šance, že bude po Břečce zle. */
-export const zlePoBrecce = () => (stranka('zaludek') ? 0 : Math.min(0.9, 0.5 * nemocV()));
+export const zlePoBrecce = () => (stranka('zaludek') || chranen('otrava') ? 0 : Math.min(0.9, 0.5 * nemocV()));
+/** O které účinky minulého jídla hráč tímhle přijde: [účinek, kolik minut by ještě trval]. Co jídlo samo zase dá, to se nepočítá. */
+export const prijdesO = (j: Jidlo): [string, number][] =>
+  j === BRECKA
+    ? []
+    : S.uc
+        .filter(u => u.do > S.t && Z_JIDLA.includes(u.id) && !j.e.some(x => x[0] === u.id) && !(u.id === 'borsc' && um('varBorsc')))
+        .map(u => [u.id, u.do - S.t]);
 /** Co po jídle z hrnce určitě začne a co přestane. Totéž čeká i předpověď spánku ve vlaku. */
 export function poEsusu(j: Jidlo) {
   if (j.lek) zrusUc(j.lek);

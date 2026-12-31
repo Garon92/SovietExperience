@@ -58,9 +58,9 @@ export const SLOTY: SlotD[] = [
     ic: 'krabice',
     kde: 'lok',
     L: [
-      { id: 'korba', cs: 'Nástavby', t: 'Uveze o třetinu víc.', rub: 700, c: c('prkna:14 ocel:6 hrebiky:12'), h: 3 },
-      { id: 'korba2', cs: 'Vysoké bočnice', t: 'Uveze o 60 % víc.', rub: 5600, c: c('prkna:60 ocel:40 hrebiky:60'), h: 7 },
-      { id: 'korba3', cs: 'Kontejnery a jeřáb', t: 'Uveze o 90 % víc.', rub: 19000, c: c('motor:2 ocel:100 lano:20 lozisko:10'), h: 12 }
+      { id: 'korba', cs: 'Nástavby', t: 'Do stroje se vejde o třetinu víc.', rub: 700, c: c('prkna:14 ocel:6 hrebiky:12'), h: 3 },
+      { id: 'korba2', cs: 'Vysoké bočnice', t: 'Do stroje se vejde o 60 % víc.', rub: 5600, c: c('prkna:60 ocel:40 hrebiky:60'), h: 7 },
+      { id: 'korba3', cs: 'Kontejnery a jeřáb', t: 'Do stroje se vejde o 90 % víc.', rub: 19000, c: c('motor:2 ocel:100 lano:20 lozisko:10'), h: 12 }
     ]
   },
   {
@@ -211,7 +211,7 @@ export const SLOTY: SlotD[] = [
       {
         id: 'kamna3',
         cs: 'Dvojitý plášť',
-        t: 'O 34 stupňů tepleji i v největším mrazu. Parta má lepší náladu.',
+        t: 'O 34 stupňů tepleji i v největším mrazu.',
         rub: 14000,
         c: c('latka:40 hlinik:16 kozesina:8 trubka:12'),
         h: 10

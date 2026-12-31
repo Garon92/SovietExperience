@@ -737,14 +737,39 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         .slice(0, 4)
         .filter(q => Math.abs(Math.log(q.k)) > 0.16);
     if (!R2.length) return '';
-    return `<div class="zb">${R2.map(
-      q =>
-        `<span class="${q.k > 1 ? 'd' : 'z'}" ${T(q.z.cs, q.k > 1 ? 'Tam to vezmou dráž než tady.' : 'Tam je to levnější, přivez to sem.', [
+    return `<div class="zb">${R2.map(q => {
+      const sem = q.k < 1,
+        B = O.bedna(q.z.id, id, sem),
+        zisk = B ? B.prodej - B.koupe : 0;
+      return `<span class="${sem ? 'z' : 'd'}" ${T(
+        q.z.cs,
+        sem
+          ? !B
+            ? 'Tam je to levnější.'
+            : !B.n
+              ? 'Tam je to levnější, ale teď nic neprodají.'
+              : zisk > 0
+                ? zisk > B.koupe * 0.1
+                  ? 'Tam je to levnější, přivez to sem.'
+                  : 'Tam je to levnější pro tebe. Na prodeji tady vyděláš jen drobné.'
+                : 'Tam je to levnější pro tebe. Na prodej to nevoz, výkup tady nákup nezaplatí.'
+          : B?.n && zisk > B.koupe * 0.1
+            ? 'Tam to vezmou dráž než tady. Vyplatí se to tam vozit.'
+            : 'Tam to vezmou dráž než tady. Vyplatí se to, jen když to už máš.',
+        [
           ['tady', cz(q.a!) + ' ₽'],
           ['tam', cz(q.b!.c) + ' ₽'],
+          ...(B?.n
+            ? ([
+                [`koupíš ${sem ? 'tam' : 'tady'} ${O.ks(B.n)}×`, cz(B.koupe) + ' ₽'],
+                [`prodáš ${sem ? 'tady' : 'tam'} za`, cz(B.prodej) + ' ₽'],
+                [zisk > 0 ? 'vyděláš' : 'proděláš', cz(Math.abs(zisk)) + ' ₽', zisk > 0 ? 1 : -1]
+              ] as any)
+            : []),
           ['zpráva', q.b!.stari ? dni(q.b!.stari) + ' stará' : 'dnešní']
-        ])}>${im(q.z.i)}${q.k > 1 ? '×' : '÷'}${(q.k > 1 ? q.k : 1 / q.k).toFixed(1).replace('.', ',')}</span>`
-    ).join('')}</div>`;
+        ]
+      )}>${im(q.z.i)}${q.k > 1 ? '×' : '÷'}${(q.k > 1 ? q.k : 1 / q.k).toFixed(1).replace('.', ',')}</span>`;
+    }).join('')}</div>`;
   };
   /** Trať před vlakem: co se spraví cestou, i když to má hráč zrovna vypnuté, a co by stály čety. */
   const oKolejich = (c: D.Cesta, id: string): string =>

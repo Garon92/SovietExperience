@@ -136,7 +136,7 @@ export const SCHOP: Schop[] = [
     ['Sekera', 'Na dluh', 'note', 'Koupíš, i když nemáš. Stačí třetina ceny.'],
     ['Uplatek', 'Všimné', 'coin', 'Nepřítele jde uplatit.'],
     ['Pevna', 'Pevná cena', 'lock', 'Měsíc máš u pultu jedno zboží za stejnou cenu. Řidiči jezdí za tržní.'],
-    ['Jediny', 'Monopol', 'crown', 'Kde ti patří dvanáct bytů, prodáš všechno o čtvrtinu dráž.'],
+    ['Jediny', 'Monopol', 'crown', 'Kde ve městě svítí dvanáct tvých oken, prodáš všechno až o čtvrtinu dráž.'],
     ['Radio', 'Burza po rádiu', 'radio', 'Obchoduješ na dálku. Stačí vysílačka doma nebo v autě.'],
     ['Penize', 'Tvoje tvář na bankovce', 'coin', 'Rubly ti vezmou i tam, kde se jen mění věc za věc.', { trade: 5 }],
     ['Vchod', 'Beru celé', 'keys', 'Koupíš celý vchod bez boje.']

@@ -457,7 +457,8 @@ export class CityView {
     return (this.maOkno ||= new Set(this.shells.flatMap(q => q.wins.map(w => [w.b, w.sec, w.floor, w.flat].join('/')))));
   }
   /** Rozsvítí okna; klíč = b/sec/floor/flat/ch, hodnota = barva. */
-  setLit(l: Map<string, number>) {
+  /** `lide` = okna, ve kterých někdo stojí: záře před nimi je slabší, ať je proti světlu vidět. */
+  setLit(l: Map<string, number>, lide?: Set<string> | null) {
     this.lit = l;
     for (const x of this.litG.values()) {
       x.removeFromParent();
@@ -518,7 +519,7 @@ export class CityView {
           g.quad([x - 0.035, -h, z + 0.02], [x + 0.035, -h, z + 0.02], [x + 0.035, h, z + 0.02], [x - 0.035, h, z + 0.02], d);
         g.quad([-a, h * 0.42, z + 0.02], [a * 0.02, h * 0.42, z + 0.02], [a * 0.02, h * 0.42 + 0.06, z + 0.02], [-a, h * 0.42 + 0.06, z + 0.02], d);
         g.pop();
-        const s = new THREE.Sprite(sm(c, warm ? 0.3 : 0.15));
+        const s = new THREE.Sprite(sm(c, lide?.has(key(w)) ? 0.07 : warm ? 0.3 : 0.15));
         s.scale.set(warm ? 7.5 : 5, warm ? 6.5 : 4.4, 1);
         s.position.set(w.x + (w.n ? 0.8 : 0), w.y, w.z + (w.n ? 0 : 0.8));
         G.add(s);

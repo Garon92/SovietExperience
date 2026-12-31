@@ -394,7 +394,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       cs: 'Ošetřit',
       ic: 'bandage',
       im: os.s?.i,
-      off: os.s ? undefined : 'chybí obvaz nebo lék',
+      off: os.s ? os.zbyt : 'chybí obvaz nebo lék',
       t: lezi(q) ? `Vstane dřív, o ${mn(os.hod, 'hodinu', 'hodiny', 'hodin')}.` : `Přidá ${os.hp} životů.`
     });
   o.push({ id: '>ptat', cs: 'Zeptat se', ic: 'talk', sub: 'ptat', t: 'Jak je, co si myslí o ostatních a co má za sebou. Jednou denně to potěší.' });

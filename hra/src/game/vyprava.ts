@@ -8,7 +8,7 @@ import { misto } from '../data/mista';
 import { JOBS } from '../data/rules';
 import { R } from '../core/rng';
 import type { Dov } from '../data/postava';
-import { jinaPrace, platny, proLidi } from './domov';
+import { jinaPrace, platny, porceLidi, proLidi, uciSe } from './domov';
 import { roste, ulehl } from './parta';
 import { objevU, zbyvaMist } from './cestuj';
 import { cvic } from './vyvoj';
@@ -66,6 +66,8 @@ export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
 }
 /** Komu hráč slíbil odvoz, ten se nikam nerozejde: jede s ním, jakmile hráč vyrazí. */
 export const slibena = (id: string) => !!S.vezu?.some(v => v.id === id);
+/** Kolik jídla si vezmou s sebou. Střídmý sní půlku a kuchař ušetří třetinu, stejně jako doma. */
+export const jidloVypravy = (t: TypV, L: Crew[]): number => Math.max(1, Math.ceil(porceLidi(L) * VYPRAVY[t].dni - 1e-6));
 export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   srovnejVypravy();
   if (vypravy().length >= kolikVyprav()) return 'Už jsou venku';
@@ -73,7 +75,7 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   if (L.some(q => !platny(q))) return 'Někdo stůně';
   const s = L.find(q => slibena(q.id));
   if (s) return `${s.name.split(' ')[0]} čeká, až ${s.f ? 'ji' : 'ho'} odvezeš`;
-  const jidla = L.length * VYPRAVY[t].dni,
+  const jidla = jidloVypravy(t, L),
     f = proLidi().sort((a, b) => it(a).val - it(b).val);
   if (f.reduce((a, s) => a + s.n, 0) < jidla) return `Na cestu chtějí ${jidla}× jídlo`;
   let n = jidla;
@@ -147,7 +149,7 @@ export function denVyprav(G: Hra, N: string[]) {
     }
     for (const q of L) {
       q.mood = clamp(q.mood + (zle ? -0.5 * naladaV() : 0.35), -3, 3);
-      if (q.dov) q.dov[V.dov] = Math.min(100, (q.dov[V.dov] || 0) + 2.4);
+      if (q.dov) q.dov[V.dov] = Math.min(100, (q.dov[V.dov] || 0) + 2.4 * uciSe(q));
       if (jinaPrace(q)) N.push(`${q.name.split(' ')[0]} teď doma ${JOBS[q.job][0].toLowerCase()}, jde ${q.f ? 'jí' : 'mu'} to líp`);
     }
     if (zle) {
