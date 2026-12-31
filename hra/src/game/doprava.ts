@@ -85,7 +85,8 @@ import {
   zHromad,
   nadNechane,
   zNechane,
-  zeZasilky
+  zeZasilky,
+  tuSverene
 } from './obchod';
 import { sverene } from './dvory';
 import { IX, M as MZ } from './svaz';
@@ -1103,7 +1104,7 @@ export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
 export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? 1.3 : 1);
 const d1 = (x: number) => Math.round(x * 10) / 10;
 /** Kolik kusů téhle věci se bez dovolení nespálí: patří zákazníkovi. */
-const cizi = (i: string) => (S.topSv ? 0 : sverene(i));
+const cizi = (i: string) => (S.topSv ? 0 : tuSverene(i));
 /** Kolik jí smí shořet cestou. Zamčené maso psi nedostanou, to je pořád jídlo. */
 export const doPece = (i: string) => Math.max(0, (it(i).food ? zRuky([...new Set(zKterych())], i) : poRuce(i)) - cizi(i));
 /** Kolik paliva je po ruce. K benzínu patří zbytek v nádrži a pálenka, když ji umíš. Svěřený náklad se do toho nepočítá, dokud to hráč nedovolí. */

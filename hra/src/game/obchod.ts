@@ -4,7 +4,7 @@ import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, jeDomov, domov, domovMesto } from './svet';
-import { drzi, nadZasobu, sverene } from './dvory';
+import { drzi, hromady, nadZasobu, sverene } from './dvory';
 import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
@@ -998,10 +998,17 @@ export function prodatK(G: Hra, kam: Kam, i: string, n: number): number {
   }
   return n - zb;
 }
+/** Kolik svěřených kusů může být tady po ruce. Co leží doma nebo ve voze jinde, to tu nikomu nechybí. */
+export const tuSverene = (i: string): number => {
+  const n = sverene(i);
+  if (!n) return 0;
+  const tu = new Set(kamy().map(nakladK));
+  return Math.max(0, n - hromady(i).reduce((a, l) => a + (tu.has(l) ? 0 : volne(l, i)), 0));
+};
 /** Kolik ze svěřeného nákladu by odešlo, kdyby hráč dal pryč `n` kusů. */
-export const zeZasilky = (i: string, n: number) => clamp(sverene(i) - (poRuce(i) - n), 0, Math.min(sverene(i), n));
+export const zeZasilky = (i: string, n: number) => clamp(tuSverene(i) - (poRuce(i) - n), 0, Math.min(tuSverene(i), n));
 /** Kolik kusů jde prodat naráz jedním tlačítkem: svěřený náklad mezi ně nepatří, ať leží kdekoli. */
-export const bezSverenych = (i: string) => Math.max(0, poRuce(i) - sverene(i));
+export const bezSverenych = (i: string) => Math.max(0, poRuce(i) - tuSverene(i));
 export { sverene };
 const veze = (z: Zak) => z.typ === 'odvoz' || z.typ === 'tajny';
 /** Proč se věc teď nevejde, kam míří nákup. */

@@ -59,11 +59,17 @@ export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.wind
 /** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené a svěřené nechají být a Břečku taky. */
 export const proLidi = (z: St[] = S.store): St[] =>
   z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s) && vedleHrnce(z, s.i) >= 1 && svych(z, s.i) >= 1);
-/** Kolik porcí to dohromady je. */
-export const porciVeSkladu = (z: St[] = S.store): number => {
-  const L = proLidi(z);
-  return L.reduce((a, s) => a + s.n, 0) - [...new Set(L.map(s => s.i))].reduce((a, i) => a + drzi(z, i), 0);
+/** Totéž bez svěřeného nákladu: hromádky jen s tím, co z nich doopravdy smí na talíř. */
+const naTalir = (z: St[]): St[] => {
+  const cizi: Record<string, number> = {};
+  return proLidi(z).flatMap(s => {
+    const k = Math.min((cizi[s.i] ??= drzi(z, s.i)), s.n);
+    cizi[s.i] -= k;
+    return s.n > k ? [{ ...s, n: s.n - k }] : [];
+  });
 };
+/** Kolik porcí to dohromady je. */
+export const porciVeSkladu = (z: St[] = S.store): number => naTalir(z).reduce((a, s) => a + s.n, 0);
 /** Kdo si ráno vezme jídlo ze skladu: lidé doma i ti, co jdou s hráčem a doma spí. Kdo je na výpravě, má svoje. */
 export const jedlici = (c = cityS()): Crew[] => [...c.crew.filter(q => !q.vyp), ...(maDomov(c) ? S.parta : [])];
 /** Která dovednost se k jaké práci hodí. */
@@ -262,7 +268,7 @@ export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co 
   const doma = maDomov(c),
     vari = variRano(c),
     sklenik = vlak ? uroda(vlakJa()).reduce((a, [i, n]) => a + (proLidi([mk(i, n)]).length ? Math.min(n, vejde('sklad', i)) : 0), 0) : 0,
-    jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, sklenik + dozraje);
+    jidla = zas.flatMap(naTalir).reduce((a, s) => a + s.n, sklenik + dozraje);
   return Math.min(naj.length, Math.max(0, porceRano(naj, vari, doma, vlak ? sytiV() : 1) - jidla));
 }
 /** Jak může snídaně dopadnout: na kolik lidí nezbyde a kolik porcí bude teplých i bez kuchaře. Půlka porce navíc dá dvě možnosti. */
@@ -271,7 +277,7 @@ export function snidane(c: City, naj: Crew[], zas: St[][], vlak = false, dozraje
     vari = variRano(c),
     P = porceRano(naj, vari, maDomov(c), vlak ? sytiV() : 1),
     // jí se od nejlevnějšího, stejně jako ráno
-    L = [...zas.flatMap(proLidi), ...(dozraje > 0 ? [mk('brambory', dozraje)] : [])].sort((a, b) => it(a).val - it(b).val);
+    L = [...zas.flatMap(naTalir), ...(dozraje > 0 ? [mk('brambory', dozraje)] : [])].sort((a, b) => it(a).val - it(b).val);
   return [...new Set([Math.floor(P), Math.ceil(P)])].map((porci, i) => {
     let z = porci,
       tepla = 0;
@@ -478,8 +484,9 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     if ((maRys(q, 'vypocitavy') || maRys(q, 'dlouhoprsty') || maRys(q, 'lhar')) && S.store.length) {
       let vzal = false;
       for (let i = 0; i < 3; i++) {
-        const s = R.pick(S.store.filter(s => !it(s).slot && !s.jm));
-        if (s) vzal = !!take(S.store, s, Math.ceil(s.n / 3)) || vzal;
+        // svěřený náklad nechá ležet: za ten by platil hráč
+        const s = R.pick(S.store.filter(s => !it(s).slot && !s.jm && svych(S.store, s.i) >= 1));
+        if (s) vzal = !!take(S.store, s, Math.min(Math.ceil(s.n / 3), svych(S.store, s.i))) || vzal;
       }
       if (vzal) N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
     }

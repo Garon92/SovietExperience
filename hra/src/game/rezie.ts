@@ -64,7 +64,7 @@ import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
 import { AUT, naSkluz, veVete } from '../data/auta';
 import { maDomov, domov, jeOsada, skladDoma } from './svet';
-import { Auto, autaTu, cz, poRuce, sverene, vejde } from './obchod';
+import { Auto, autaTu, cz, poRuce, tuSverene, vejde } from './obchod';
 import { novaIdA, poloha, povrchV, usekyCesty, type Povrch } from './doprava';
 import { jeSpoj } from './koleje';
 import { naVlaku } from './souprava';
@@ -375,7 +375,7 @@ const jidlo = (L: St[][]) =>
     .sort((a, b) => it(a).val - it(b).val);
 /** Kolik té věci smí odejít, aby zbylo na svěřenou zásilku. */
 const mimoZasilku = (L: St[][], i: string) => {
-  const sv = sverene(i),
+  const sv = tuSverene(i),
     v = sv ? L.reduce((a, l) => a + volne(l, i), 0) : 0;
   return sv ? clamp(Math.max(v, poRuce(i)) - sv, 0, v) : 1e9;
 };

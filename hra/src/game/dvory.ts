@@ -35,19 +35,25 @@ export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.
 export const necha = (m: string, i: string) => (S.cities[m]?.min?.[i] || 0) * kus(i);
 /** Kolik kusů má hráč jen svěřených: má je někam dovézt a kdo je nedoveze, platí. Hromadně se neprodají ani neodvezou. */
 export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny') ? z.n : 0), 0);
-/** Kolik svěřených kusů leží právě v téhle hromadě: co má hráč u sebe nebo v autě, to ve skladu nechybí. Domů může být víc, napřed platí ten, kam náklad složil. */
+/**
+ * Kde všude může svěřená věc ležet a v jakém pořadí se jí tam přičítá: napřed vozy, ať stojí kdekoli, pak batoh, pak sklad, kam ji
+ * hráč složil, a nakonec ostatní sklady. Každá hromada je tu jednou: ve vlaku je sklad totéž co jeho náklad.
+ */
+export function hromady(i: string): St[][] {
+  const sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad),
+    slozil = (S.zak || []).flatMap(z => (z.i === i && z.sk ? [z.sk] : []));
+  return [
+    ...new Set([...(S.auta || []).filter(a => !a.trasa).map(a => a.nak), S.inv, ...[...slozil, S.city, ...Object.keys(S.cities)].map(sklad)])
+  ].filter((l): l is St[] => !!l);
+}
+/** Kolik svěřených kusů leží právě v téhle hromadě. Dohromady jich všechny hromady drží přesně tolik, kolik je svěřeno. */
 export function drzi(L: St[], i: string): number {
   let n = sverene(i);
-  if (!n) return 0;
-  const zbude = (l?: St[]) => void (l && l !== L && (n -= Math.min(n, volne(l, i)))),
-    sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad);
-  zbude(S.inv);
-  for (const a of S.auta || []) if (a.kde === S.city) zbude(a.nak);
-  if (L === S.inv) zbude(S.store);
-  else if (n)
-    for (const m of new Set([...(S.zak || []).flatMap(z => (z.i === i && z.sk ? [z.sk] : [])), S.city, ...Object.keys(S.cities)])) {
-      if (sklad(m) === L) break;
-      zbude(sklad(m));
+  if (n)
+    for (const l of hromady(i)) {
+      const m = Math.min(n, volne(l, i));
+      if (l === L) return m;
+      n -= m;
     }
   return Math.min(n, volne(L, i));
 }
@@ -207,6 +213,8 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
     }
     // zásoby v kopii jsou jen na oko: buď se právě doplňuje, co si hráč nechává, a nikdo jiný nic nedostane, nebo na tom nezáleží
     c.min = Object.fromEntries(spori(c, s.store).map(i => [i, 1e9]));
+    // a svěřené v nich není nic: kolik z toho patří zákazníkovi, hlídá ten, kdo počítá, co ve skladu došlo
+    s.zak = [];
     const strop = (i: string) => limV(c, i) ?? kapDvora(c),
       ma = (i: string) => has(s.store, i) / kus(i),
       dej = (i: string, n: number) => {
