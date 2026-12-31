@@ -31,9 +31,10 @@ import { JEN_Z } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import { jedeTed } from '../game/planovac';
+import { dovazi } from '../game/trasy';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, vKrabici } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, TEZBA, vKrabici } from '../game/yard';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -243,7 +244,7 @@ export function takt(
     z.push(['kusy navíc', '+' + Math.round(nav * 100) + ' %']);
     z.push(['další zadarmo', `hotovo ${Math.round((m.vbp?.[q.out] || 0) * 100)} %`]);
   }
-  const vy = silaN('n_tempo') + (m.k === 'rypadlo' || m.k === 'vrt' ? silaN('n_tezba') : 0);
+  const vy = silaN('n_tempo') + (TEZBA.has(m.k) ? silaN('n_tezba') : 0);
   if (vy) z.push(['výzkum', '+' + Math.round(vy * 100) + ' %']);
   if (r.b) z.push(['rozhlas', '+' + Math.round(r.b * 100) + ' %']);
   if (Math.abs(lid - 1) > 0.01) z.push(['lidé na dvoře', '×' + cz(lid, 2)]);
@@ -384,12 +385,19 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
           : '')
       );
     },
+    /** Co sem mají auta vozit: ptá se, až když je ramp víc a mají si zboží rozdělit. */
+    vykladka = () => {
+      if (m.k !== 'prekladiste' || (!m.jen && Y.y.m.filter(q => q.k === 'prekladiste').length < 2)) return '';
+      const L = [...new Set([...dovazi(Y.c.id), ...(m.pri || []).map(q => q[0]), ...(m.jen ? [m.jen] : [])])];
+      return `<div class="mono sm" ${T('Co sem auta vykládají', 'Bez výběru si rampy dodávku rozdělí samy: napřed zapnuté, ze kterých vede pás k někomu, kdo ji bere.')}>Auta sem vozí</div><div class="flw pp" style="flex-wrap:wrap"><button class="bt ${m.jen ? 'g' : ''}" data-m="jen:">Cokoli</button>${L.map(i => `<button class="it s ${m.jen === i ? 'sel' : ''}" data-m="jen:${i}" ${T(it(i).cs, 'Tahle rampa bude brát jen tohle a nikam jinam se to nevyloží.')}>${im(i)}</button>`).join('')}</div>`;
+    },
     /** Co má na rampě překladiště nebo v násypce kombajn. */
     naruc = () => {
       if (m.k !== 'prekladiste' && m.k !== 'kombajn') return '';
       const L = m.pri || [],
         P = Y.rt.get(m)!.pol || [];
       return (
+        vykladka() +
         (m.k === 'kombajn'
           ? `<div class="flw pp"><span class="c1 ${P.length ? '' : 'no'}" ${T('Pole v dosahu', 'Samo je zaleje i sklidí. Rostou o polovinu rychleji.')}>${ic('klas')}${P.length}</span><span class="c1 ${m.in.voda ? '' : 'no'}" ${T('Voda', 'Teče potrubím, jede pásem, nebo ji bere ze zásob.')}>${im('voda')}${m.in.voda || 0}/${KOMBAJN.n}</span></div>`
           : '') +
@@ -601,6 +609,9 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       m.out = 0;
       m.f = a.slice(2);
       Y.index();
+    } else if (a.startsWith('jen:')) {
+      if (a.length > 4) m.jen = a.slice(4);
+      else delete m.jen;
     } else if (a.startsWith('sm:')) smer = smer === +a.slice(3) ? null : +a.slice(3);
     else if (a.startsWith('ri:')) {
       if (klikRizeni(a.slice(3), m, roz, blizke())) st.pamatujRizeni(m);

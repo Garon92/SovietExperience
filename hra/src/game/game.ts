@@ -3544,7 +3544,8 @@ export class Game {
   /** Prázdný nábytek na dosah, od nejbližšího. */
   kRozebrani(): Box[] {
     const F = this.floor;
-    if (!F || this.me.moving) return [];
+    // co stojí na obydlené stanici, to někomu patří
+    if (!F || this.me.moving || (F.b.stanic != null && F.f < 0)) return [];
     const d = (b: Box) => Math.hypot(b.x + b.w / 2 - this.me.px, b.z + b.d / 2 - this.me.pz) - (b.w + b.d - 2) * 0.25;
     return F.nabytek()
       .filter(b => this.scrap(b) && this.visRooms.has(b.room!) && d(b) < 2.1)

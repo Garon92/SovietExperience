@@ -157,7 +157,8 @@ export const prijdesO = (j: Jidlo): [string, number][] =>
 export function poEsusu(j: Jidlo) {
   if (j.lek) zrusUc(j.lek);
   if (j === BRECKA) return;
-  for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
+  // kdo umí boršč, tomu jiné jídlo ten dávno snědený nezkrátí
+  for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u) && !(u === 'borsc' && um('varBorsc'))) zrusUc(u);
   for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
   // i po samotném boršči: z obou časů platí ten delší
   if (um('varBorsc')) dejUc('borsc', 1440);

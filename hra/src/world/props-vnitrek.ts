@@ -624,7 +624,7 @@ export const DEF_VNITREK = slovnik({
   kotel_kuchyn: { w: 1, d: 1, h: 1.2, solid: true, box: 'kotel', cs: 'Varný kotel' },
   // ——— hotel, lázně ———
   recepce: { w: 3, d: 1, h: 1.9, solid: true, box: 'kancelar', cs: 'Recepce' },
-  bazen: { w: 4, d: 3, h: 0.6, solid: true, cs: 'Prázdný bazén' },
+  bazen: { w: 4, d: 3, h: 0.6, solid: true, cs: 'Bazén' },
   kulecnik: { w: 3, d: 2, h: 0.9, solid: true, cs: 'Kulečník' },
   palma: { w: 1, d: 1, h: 2, solid: true, cs: 'Suchá palma' },
   bar: { w: 3, d: 1, h: 1.9, solid: true, box: 'pult', cs: 'Hotelový bar' },
@@ -6214,12 +6214,27 @@ export const VNITREK: Record<VecVnitrek, Kresli> = {
       (i, k) => (i == 5 || i == 10 ? dk('#1f4f66', 0.9 + 0.2 * nz(i, k)) : kach(i, k, 11)),
       { j: 0.06 }
     );
-    // led na dně: bledé kry s prasklinami, sníh v rohu
-    for (const [x, z, a, b] of [
-      [-0.72, 0.3, 0.72, 0.42],
-      [0.72, -0.4, 0.5, 0.36],
-      [0.62, 0.62, 0.34, 0.24]
-    ]) {
+    // napuštěný má teplou hladinu, prázdný led na dně: bledé kry s prasklinami, sníh v rohu
+    const voda = !!o.on && !o.broken;
+    if (voda)
+      patch(
+        g,
+        18,
+        12,
+        (u, v) => [(u - 0.5) * w, 0.41 + 0.008 * Math.sin(u * 23 + v * 7) + 0.007 * Math.sin(v * 19 - u * 5), (0.5 - v) * d],
+        (p, u, v) => {
+          const q = nz(p[0] * 2.6 + s, p[2] * 2.6);
+          return mx(mx('#2f8f95', '#1d6470', Math.min(1, 1.5 * Math.abs(u - 0.5) + v * 0.3)), '#a8e0dc', q > 0.66 ? (q - 0.66) * 2 : 0);
+        },
+        { e: -0.8 }
+      );
+    for (const [x, z, a, b] of voda
+      ? []
+      : [
+          [-0.72, 0.3, 0.72, 0.42],
+          [0.72, -0.4, 0.5, 0.36],
+          [0.62, 0.62, 0.34, 0.24]
+        ]) {
       const n = 14,
         P = (q: number, k: number, y: number): V3 => {
           const u = (q / n) * TAU,

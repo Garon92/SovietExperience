@@ -243,9 +243,10 @@ function doma(G: Hra, dni: number, N: string[]) {
     add(S.store, mk(i, n, 10));
     out.set(i, (out.get(i) || 0) + zKrabic(i, n));
   };
-  for (let i = 0; i < Math.min(dni, 12); i++) {
+  // co dávají budovy a truhlík, to přibývá každé ráno, ať je hráč pryč jakkoliv dlouho; parta si umí poradit jen pár dní
+  for (let i = 0; i < dni; i++) {
     if (c.stations.truhlik) get('brambory', [0, 1, 2, 4][c.stations.truhlik]);
-    if (c.crew.length) denDoma(G, L, get, true);
+    if (c.crew.length && i < 12) denDoma(G, L, get, true);
     vynosDomu(G, c, get, N, dayN() - i, true);
     vynosUmeni(c, get, dayN() - i);
   }

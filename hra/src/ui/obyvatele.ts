@@ -3,7 +3,8 @@ import { veVagonu } from '../game/vagon';
 import { maSiluetu, oblohaS, silueta } from './silueta';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
-import { S, cityS, dayN } from '../core/state';
+import { S, cityS, dayN, type City } from '../core/state';
+import { planOprav, rozbite } from '../game/yard';
 import { zuri } from '../game/vanice';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -18,8 +19,10 @@ import { promena } from '../game/okoli';
 import {
   brzda,
   cenaOpravy,
+  chybiNaOpravy,
   kolikMuze,
   NA_BYT,
+  nocniOpravy,
   opraveny,
   opravVchod,
   Oprava,
@@ -114,6 +117,20 @@ export function coChybiDoma(ui: Ui): Chybi {
   if (b.k === 'bezpeci') return { ic: 'shield', t: 'Další se bojí přijít. Chce to lepší obranu.', cs: 'Zbrojnice', f: () => ui.base('stavba') };
   return { ic: 'radio', t: 'Dál o tobě nikdo neví. Pomůže silnější vysílačka.', cs: 'Vysílačka', f: () => ui.base('stavba') };
 }
+/** Co lidé u strojů opravdu zvládnou dnes v noci, a co by zvládli, kdyby měli přednost. */
+function nocniR(c: City): [string, string][] {
+  const s = (n: number) => mn(n, 'stroj', 'stroje', 'strojů'),
+    n = nocniOpravy(c),
+    ch = chybiNaOpravy(c, 'stroje'),
+    zle = rozbite(c).length,
+    k = zle && n ? planOprav(c, S.store, n, [S.store, S.inv]).length : 0,
+    o: [string, string][] = [['opraví za noc', n ? s(n) : 'nic, je jich málo']];
+  if (ch) o.push(['na první opravu chybí', mn(ch, 'dospělý', 'dospělí', 'dospělých')]);
+  else if (c.hlavne !== 'stroje') o.push(['s předností opraví', s(nocniOpravy(c, 'stroje'))]);
+  if (zle) o.push(['potlučených na dvoře', String(zle)]);
+  if (zle && n) o.push(['dnes v noci spraví', k ? s(k) : 'nic, chybí materiál']);
+  return o;
+}
 const kolik = (n: number) => (n === Infinity ? '∞' : String(Math.max(0, n)));
 export function lideDoma(ui: Ui, host: HTMLElement) {
   const G = ui.G,
@@ -151,7 +168,14 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
       }
     ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
       s =>
-        `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
+        `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(
+          s.cs,
+          s.t,
+          n
+            ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')] as [string, string], ...(s.id === 'stroje' ? nocniR(c) : [])]
+            : [],
+          n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.'
+        )}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
     ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil ${oblohaS()}" data-t="domy">${silueta(G)}</div>` : ''}</div>`
   );
   host.onclick = ev => {

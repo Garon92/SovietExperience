@@ -950,7 +950,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   const tajga = S.rod === 'vsibir' && d?.kudy !== 'vzduch' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
     // kuchař v jídelním voze nakrmí ze stejných zásob víc lidí
     syti = 1 + nejV(auto?.vag, 'syti') / 100,
-    jidla = (k: number) => Math.ceil((den * 2 * strav(lidi) * hladK() * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
+    jidla = (k: number) => Math.ceil((den * 2 * strav() * hladK() * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
     // z okna osobního vlaku se ryby nechytají a z letadla už vůbec
     jidlo = !jeSpoj(auto) && d?.kudy !== 'vzduch' && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
     porce = [...S.inv, ...S.store, ...(skladMesta() || []), ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),

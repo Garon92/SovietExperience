@@ -11,6 +11,7 @@ import { audio } from '../audio/audio';
 import { bezSverenych, sverene, zeZasilky } from '../game/obchod';
 import { BEROU_M, STANICE_M, TUNELY, VZACNE_M, ZBOZI_M } from '../data/moskva-metro';
 import { CTVRTI_M } from '../data/moskva';
+import { DARY_M } from '../world/moskva-dary';
 import { bylM, majM, mos, stalo, uzDnes } from '../game/moskva';
 import { cenaJizdy, dejPet, kamNahoru, mytoM, pet, petCs, proslyT, trasaM, znamSt } from '../game/moskva-metro';
 
@@ -71,6 +72,8 @@ export function planMetra(ui: Ui, od: number): Promise<number | null> {
           ['propustka nahoru', myto ? petCs(myto) : 'zdarma', myto && pet() < cena + myto ? -1 : undefined]
         ];
       },
+      /** Co tam po hráči zůstalo. */
+      stopa = (s: number): [string, string][] => DARY_M.filter(d => d.s === s && bylM(d.k)).map(d => ['od tebe', d.t]),
       stanice = STANICE_M.map((Z, s) => {
         const [x, y] = Z.p,
           [a, b, k] = Z.jm,
@@ -81,7 +84,10 @@ export function planMetra(ui: Ui, od: number): Promise<number | null> {
         if (svetlo(s) === 'taj' && !TUNELY.some((q, t) => (q.a === s || q.b === s) && (proslyT(t) || znamSt(q.a) || znamSt(q.b)))) return '';
         return `<g class="st ${svetlo(s)} ${s === od ? 'tu' : ''} ${L.length ? 'jde' : ''}" data-s="${s}" transform="translate(${x} ${y})" ${
           zna
-            ? T(Z.cs, Z.t, L.length ? [['jízda', cena ? petCs(cena) : 'zdarma'], ...nahore(s)] : [])
+            ? T(Z.cs, Z.t, [
+                ...(L.length ? ([['jízda', cena ? petCs(cena) : 'zdarma'], ...nahore(s)] as [string, string, (1 | -1)?][]) : []),
+                ...stopa(s)
+              ])
             : T('Neznámá stanice', 'Tudy ještě nevedou tvoje kroky.')
         }><circle class="h" r="26"/><circle class="k" r="13"/><circle class="b" r="8.5"/>${s === od ? '<circle class="r" r="18"/>' : ''}${
           c != null && majM(c)

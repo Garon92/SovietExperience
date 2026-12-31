@@ -44,7 +44,7 @@ const ZASOBA = 5;
 const REZ = { jidlo: 6, teplo: 4 };
 export type Smer = NonNullable<City['hlavne']>;
 export const SMERY: { id: Smer; cs: string; ic: string; t: string }[] = [
-  { id: 'stroje', cs: 'Stroje', ic: 'gears', t: 'Dvůr a haly jedou rychleji a v noci se opravují.' },
+  { id: 'stroje', cs: 'Stroje', ic: 'gears', t: 'Dvůr a haly jedou rychleji. V noci se opraví, co je rozbité.' },
   { id: 'hlidka', cs: 'Hlídka', ic: 'shield', t: 'Dům se lépe brání.' },
   { id: 'sber', cs: 'Sběr', ic: 'crate', t: 'Každý den nanosí dřevo, dráty a cihly.' },
   { id: 'zahrady', cs: 'Zahrady', ic: 'plant', t: 'Pěstují si jídlo sami.' }
@@ -242,11 +242,19 @@ export function patraHaly(G: Hra, d: string): number[] {
 /** Kolik je doma dospělých: malé děti nepracují a nájem neplatí. */
 export const dospeli = (c: City) => Math.max(0, (c.lidi || 0) - (c.deti || 0));
 /** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. Když je jich málo, střídají se: půl člověka je půl dne. */
-export function prace(c: City): Record<Smer, number> {
-  const n = Math.floor(dospeli(c) * 0.6),
-    h = c.hlavne,
+export function prace(c: City, h = c.hlavne, lidi = dospeli(c)): Record<Smer, number> {
+  const n = Math.floor(lidi * 0.6),
     v = (k: Smer) => n * (h ? (k === h ? 0.55 : 0.15) : 0.25);
   return { stroje: v('stroje'), hlidka: v('hlidka'), sber: v('sber'), zahrady: v('zahrady') };
+}
+/** Kolik strojů zvládnou lidé za noc opravit: na jeden jsou potřeba tři. */
+export const nocniOpravy = (c: City, h = c.hlavne, lidi = dospeli(c)) => Math.min(12, Math.floor(prace(c, h, lidi).stroje / 3 + 1e-9));
+/** Kolik dospělých ještě chybí, aby se v noci vůbec opravovalo. */
+export function chybiNaOpravy(c: City, h = c.hlavne): number {
+  const n = dospeli(c);
+  let k = 0;
+  while (k < 40 && !nocniOpravy(c, h, n + k)) k++;
+  return k;
 }
 /** O kolik rychleji jede dvůr: každý další člověk u strojů pomůže o něco míň. */
 export const tempoLidi = (c: City) =>
@@ -489,9 +497,9 @@ function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => voi
     // když dochází, čím topit, jde se napřed pro dřevo
     mraz = kamna(c) && topivoLidi(skladV(c.id) || []) < (2 * (c.lidi || 0)) / naUhli(c);
   for (let i = 0; i < n; i++) get(mraz && R.ch(0.6) ? 'drevo' : sber(), 1);
-  if (P.stroje > 2) {
-    const n = Math.min(12, Math.floor(P.stroje / 3)),
-      k = tady ? G.spraviSam(n) : spravStroje(c, skladV(c.id) || [], n);
+  const opr = nocniOpravy(c);
+  if (opr) {
+    const k = tady ? G.spraviSam(opr) : spravStroje(c, skladV(c.id) || [], opr);
     if (k) N.push(`V noci lidé opravili ${mn(k, 'stroj', 'stroje', 'strojů')}`);
   }
   const r = Math.round(dospeli(c) * 0.6 * R.f(0.85, 1.15));

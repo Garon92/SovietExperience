@@ -79,6 +79,19 @@ export const SAM = '*';
 /** Zboží na trase: druh z velkoobchodu, 'i:věc' z vlastního dvora, nebo 'j:věc', kterou prodají jen tam. */
 export const vecT = (z: string) => (z[1] === ':' ? z.slice(2) : ZB[z].i);
 export const zbCs = (z: string) => (z === SAM ? 'co se vyplatí' : z ? it(vecT(z)).cs : 'nic');
+/** Co trasy vozí do vlastního skladu v tomhle městě. */
+export const dovazi = (mesto: string): string[] => {
+  const o = new Set<string>();
+  for (const t of trasy()) {
+    for (const [z, kam, moje] of [
+      [t.tam, t.b, t.tdo],
+      [t.zpet, t.a, t.zdo]
+    ] as [string, string, 1 | undefined][])
+      if (kam === mesto && moje && z && z !== SAM) o.add(vecT(z));
+    if ((t.smer > 0 ? t.b : t.a) === mesto && (t.smer > 0 ? t.tdo : t.zdo)) for (const n of t.nak || []) o.add(vecT(n[0]));
+  }
+  return [...o].filter(i => !it(i).slot);
+};
 /** Jede do vlastního skladu, ne na trh. */
 const jenMoje = (z: string) => z[1] === ':';
 export const jenTam = (z: string) => z.startsWith('j:');

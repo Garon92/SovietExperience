@@ -48,7 +48,7 @@ export const KRAJE: KrajD[] = [
     'stred',
     ['elektro', 'leky'],
     'Zlaté ruce',
-    'v každém domě stojí ponk: opravuje se za polovinu',
+    'výbavu opravíš kdekoli za polovinu materiálu',
     'opravíš o kus líp než ostatní',
     'tula'
   ),
@@ -87,7 +87,7 @@ export const KRAJE: KrajD[] = [
     'sever',
     ['ropa'],
     'Bažiny',
-    'přejedeš jen v mrazu',
+    'mimo zimu tě zpomalí, v mrazu drží',
     'poznáš pevnou zem',
     'surgut'
   ),
@@ -100,7 +100,7 @@ export const KRAJE: KrajD[] = [
     'sever',
     ['drevo', 'kov'],
     'Dálky',
-    'mezi městy nikdo není',
+    'dlouhé úseky tajgy a častější poruchy',
     'v tajze najdeš jídlo',
     'bratsk'
   ),

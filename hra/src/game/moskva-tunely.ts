@@ -7,7 +7,7 @@ import type { P2 } from '../world/level';
 import type { Lamp, Mood } from '../render/engine';
 import { SPD, type Unit } from './units';
 import { podoba } from './podoba';
-import { S, clamp, dayN, mod, propusti, maSvetlo, nabiti, temp } from '../core/state';
+import { S, clamp, dayN, jeLampa, mod, propusti, maSvetlo, nabiti, temp } from '../core/state';
 import { R, hash, lerp, rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { lampyTunelu, teloTunelu, tvarTunelu, TvarTunelu, vlakTunelu, zdiTunelu } from '../world/moskva-metro';
@@ -94,7 +94,9 @@ function rana(q: Dole, n: number, co: string, kam?: P2) {
 const zhasni = (q: Dole) => {
   if (!S.torch) return;
   S.torch = false;
-  audio.sfx('lek_zarovka', { vol: 0.35 });
+  // baterce vypadne kontakt, plamen sfoukne průvan
+  if (jeLampa()) audio.sfx('satek', { vol: 0.6, rate: 1.3 });
+  else audio.sfx('lek_zarovka', { vol: 0.35 });
   q.G.look2();
   q.G.ui.hud();
 };
@@ -444,7 +446,7 @@ const krysy: Udalost = {
         d.vypne = R.f(8, 13);
         zhasni(q);
         d.kont = 1;
-        if (!d.rada) G.ui.float(me.head, 'Kontakt! Zatřást s ní.', '#ffd86a');
+        if (!d.rada) G.ui.float(me.head, jeLampa() ? 'Průvan! Lampa zhasla.' : 'Kontakt! Zatřást s ní.', '#ffd86a');
         d.rada = 1;
         zv(q, 'squeak', bod(T, T.m + 5), 0.7);
       }
@@ -480,10 +482,11 @@ const krysy: Udalost = {
       o.push({
         k: 'mmtb',
         p: [G.me.px, G.me.y + 2.7, G.me.pz],
-        ic: 'torch',
+        ic: jeLampa() ? 'svicka' : 'torch',
         c: 'p l',
-        l: 'Zatřást baterkou',
+        l: jeLampa() ? 'Zapálit lampu' : 'Zatřást baterkou',
         f: () => {
+          if (jeLampa()) audio.sfx('zapalka', { vol: 0.5 });
           d.kont = 0;
           d.vypne = R.f(8, 13);
           (G.ui as any).cmd('torch');
@@ -1205,7 +1208,7 @@ const tma: Udalost = {
       uvnitr = T.kk > 0.09 && T.kk < 0.91;
     if (uvnitr && S.torch) {
       zhasni(q);
-      if (!d.rada) G.ui.float(me.head, 'Baterka jen cvakla.', '#c9bfa4');
+      if (!d.rada) G.ui.float(me.head, jeLampa() ? 'Průvan lampu sfoukl.' : 'Baterka jen cvakla.', '#c9bfa4');
       d.rada = 1;
     }
     if (!uvnitr) {

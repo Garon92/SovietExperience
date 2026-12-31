@@ -25,7 +25,7 @@ import {
   cekaVec
 } from '../game/vyzkum';
 import { trva } from './cas';
-import { setri, skl } from '../game/yard';
+import { setri, skl, vKrabici } from '../game/yard';
 import { ic, im, por, obr, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
 import { T } from './rozhovor';
@@ -358,7 +358,8 @@ export function halaOkno(ui: Ui, k: string) {
       // stav platí pro právě vybraný výrobek, ne pro ten, na kterém dvůr naposledy stál
       stav = h && R ? Y.stavHaly(k, h) : '',
       n = Y.nets[Y.halaNet.get(k) ?? -1],
-      tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n : 0,
+      // náboje se dělají po krabičkách, hráč všude vidí kusy
+      tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n * vKrabici(R.out) : 0,
       st = !h
         ? ['prázdný', '']
         : !R
@@ -392,11 +393,11 @@ export function halaOkno(ui: Ui, k: string) {
             .flatMap(q => Y.umim(STAVBY[q]!.recs || []).map((r, i) => ({ q, r, i })))
             .map(
               ({ q, r, i }) =>
-                `<button class="it s ${h.k === q && h.rec === i ? 'sel' : ''}" data-r="${q}:${i}" ${T(it(r.out).cs, STAVBY[q]!.cs + '.', [...r.in.map(([a, m]) => [it(a).cs, `${m}× (máš ${has(S.store, a)})`] as [string, string]), ['vyrobí', `${r.n}× za ${String(r.t).replace('.', ',')} s`]])}>${im(r.out)}</button>`
+                `<button class="it s ${h.k === q && h.rec === i ? 'sel' : ''}" data-r="${q}:${i}" ${T(it(r.out).cs, STAVBY[q]!.cs + '.', [...r.in.map(([a, m]) => [it(a).cs, `${m * vKrabici(a)}× (máš ${has(S.store, a)})`] as [string, string]), ['vyrobí', `${r.n * vKrabici(r.out)}× za ${String(r.t).replace('.', ',')} s`]])}>${im(r.out)}</button>`
             )
             .join('')}</div></div>${
             R
-              ? `<div class="pp to">${R.in.map(([i, m]) => `<span class="c1 ${has(S.store, i) >= m ? '' : 'no'}">${im(i)}${has(S.store, i)}</span>`).join('')}<b>→</b><span class="c1">${im(R.out)}${has(S.store, R.out)}</span><small ${T(
+              ? `<div class="pp to">${R.in.map(([i, m]) => `<span class="c1 ${has(S.store, i) >= m * vKrabici(i) ? '' : 'no'}">${im(i)}${has(S.store, i)}</span>`).join('')}<b>→</b><span class="c1">${im(R.out)}${has(S.store, R.out)}</span><small ${T(
                   'Tempo',
                   'Patra krát ruce krát proud.',
                   [

@@ -551,7 +551,7 @@ export const VYZKUM: Uzel[] = [
   U('pekarna', 'jidlo', 0, 'Pekárna', 'chleb', '', '10 c 5', 'pekarna', 'chléb z brambor i mouky'),
   U('palirna', 'jidlo', 1, 'Palírna', 'fire', 'pekarna', '15 c 5', 'palirna', 'vodka: nejlepší měna'),
   U('pole', 'jidlo', 2, 'Pole', 'obili', 'pekarna', '15 c 5', 'pole', 'roste, co dá kraj'),
-  U('mlyn', 'jidlo', 3, 'Mlýn', 'mill', 'pole', '20 cz 8', 'mlyn', 'mouka, dvakrát víc chleba'),
+  U('mlyn', 'jidlo', 3, 'Mlýn', 'mill', 'pole', '20 cz 8', 'mlyn', 'ze tří obilí čtyři mouky. Mele sám'),
   U('konzervarna', 'jidlo', 4, 'Konzervárna', 'can', 'slevarna pekarna', '25 cz 8', 'konzervarna', 'jídlo, které se dá prodat'),
   // co se přiveze z krajů: uzel je vidět, až když tu věc někdy držíš v ruce
   U('k_sever', 'svaz1', 0, 'Koks', 'koks', '', '15 c 5', 'koksovna teplarna', 'třikrát víc oceli a teplo do všech oken'),
@@ -568,7 +568,7 @@ export const VYZKUM: Uzel[] = [
   U('k_pobalti', 'svaz2', 4, 'Krystaly', 'krystal', '', '20 cz 8', 'stozar', 'rádio slyší přes půl Svazu'),
   U('k_ukraj', 'svaz2', 5, 'Letecké motory', 'vrtule', '', '25 cz 8', '', 'vlastní letadlo a levnější turbíny'),
   U('k_kazach', 'svaz2', 6, 'Sondy', 'tryska', '', '40 czm 10', 'rampa', 'jasné nebe a předpověď na tři dny'),
-  U('n_tezba', 'konec', 0, 'Těžba', 'pick', 'mazani', '40 cz 10', '', 'rypadla a vrty rychlejší o 10 %', 10),
+  U('n_tezba', 'konec', 0, 'Těžba', 'pick', 'mazani', '40 cz 10', '', 'rypadla i všechny vrty rychlejší o 10 %', 10),
   U('n_palba', 'konec', 1, 'Palba', 'kulomet', 'pancir', '50 czk 10', '', 'kulomety, věže a děla silnější o 10 %', 10),
   U('n_uspora', 'konec', 2, 'Úspora', 'bolt', 'moduly', '80 czm 12', '', 'stroje berou o 5 % míň proudu', 5),
   U('n_vozy', 'konec', 3, 'Lepší vozíky', 'vozik', 'vozovna', '80 czm 12', '', 'vozíky rychlejší o 20 %', 20),

@@ -12,8 +12,10 @@ import { podoba } from './podoba';
 import { S, clamp, dayN, hour, maxHp, stat } from '../core/state';
 import { R, hash, rng, Rng } from '../core/rng';
 import { bod, LUZKA, mistaKSezeni, zacni } from './cinnost';
+import { DARY_M, NAVIC_SEDI, stopyDaru, tikDaru } from '../world/moskva-dary';
 import {
   coJeDole,
+  daryMetra,
   fStanice,
   fTunelu,
   kominy,
@@ -117,6 +119,7 @@ export function stupenVolok(): number {
   return dni >= 6 ? 4 : dni >= 1 && min >= 480 ? 3 : min >= 120 ? 2 : 1;
 }
 zabydliVolok(() => ({ st: stupenVolok(), sv: bylM('volokS') }));
+daryMetra(bylM);
 
 // ═════════ kudy se jezdí ═════════
 export const znamSt = (s: number) => !!S.mos?.st[s];
@@ -174,6 +177,9 @@ export async function jizda(G: Hra, kam: number) {
   presun(G, kam, 'jizda', 3 + L.length * 3, 'motor', () => {
     if (c) dejPet(G, -c, true);
     stat('jizdMetrem');
+    // drezína zůstane stát tam, kam dojela
+    if (kam === 10) stalo('drez10');
+    else if (q.s === 10) delete mos().byl.drez10;
   });
 }
 /** Přesune hráče do stanice a postaví ho k danému ústí nebo ke schodům. */
@@ -343,7 +349,8 @@ function lide(q: Dole) {
   if (tma || !pas.length) return;
   // kdo sedí, ten sedí na opravdové židli nebo v lavici, ne ve vzduchu vedle ní
   const zidle = (F.puts as any[]).filter(p => !p.broken).flatMap(p => mistaKSezeni(p)),
-    sedadla = r.shuf([...zarizeniStanice(s).sedi]).map(([x, z, o]) => {
+    navic = DARY_M.filter(d => d.s === s && bylM(d.k)).flatMap(d => NAVIC_SEDI[d.k] || []),
+    sedadla = [...navic, ...r.shuf([...zarizeniStanice(s).sedi])].map(([x, z, o]) => {
       const X = ox + x + 0.5,
         Z = oz + z + 0.5,
         d = (m: [number, number, number]) => Math.hypot(m[0] - X, m[1] - Z),
@@ -518,6 +525,9 @@ const dar = (G: Hra, k: string, cs: string, ic: string, da: [string, number][], 
               povestDole(G, 6);
               if (n) dejPet(G, n, true);
               pak?.();
+              // co dar změnil, to je vidět hned. Deky se musí nejdřív ušít: ty čekají na příští návštěvu
+              const q = D;
+              if (q && k !== 'deky') q.d.pak = () => promen(q);
             }
           }
         } as unknown as Vol
@@ -703,7 +713,8 @@ const divadlo = (q: Dole): Vol[] => {
       pred: () => void dnesM('divadlo'),
       fce: () => {
         povestDole(q.G, 2);
-        audio.sfx('potlesk', { vol: 0.7 });
+        // po sedmi svíčkách se netleská
+        if (k !== 'moskva') audio.sfx('potlesk', { vol: 0.7 });
       }
     })
   ];
@@ -1093,6 +1104,27 @@ function prestav(q: Dole) {
     me = G.me;
   G.enterFloor(F.b.id, 0, F.f, 'zpet', { x: me.x, z: me.z, r: me.ry });
 }
+/** Na stanici něco přibylo: chvíle tmy a je to tam. */
+async function promen(q: Dole, zvuk = 'light_on') {
+  const { G } = q;
+  G.lock = true;
+  await G.fade(() => {
+    G.lock = false;
+    if (D === q) prestav(q);
+    audio.sfx(zvuk as any, { vol: 0.4, rate: 0.85 });
+  }, 260);
+  G.save();
+}
+/** Stojí na Volokolamské něco, čím se dá odjet? Po rozsvícení vždycky, potmě jen drezína, kterou sem hráč dojel nebo přivolal. */
+export const stojiVolok = () => bylM('volok') || bylM('drez10');
+/** Potmě u prázdné koleje: na telefon ve sloupu z tunelu přijede drezína. */
+function privolej(q: Dole) {
+  if (q.G.lock) return;
+  stalo('drez10');
+  audio.sfx('motor', { vol: 0.35, rate: 0.7 });
+  q.G.pass(4);
+  void promen(q, 'clank');
+}
 /** Hráč sešel pod zem: postaví stanici nebo tunel a lidi v něm. */
 export function vstupMetro(G: Hra, F: Floor) {
   pryc();
@@ -1113,12 +1145,18 @@ export function vstupMetro(G: Hra, F: Floor) {
   const Z = STANICE_M[s],
     on = s !== 10 || bylM('volok');
   if (!SPD.sim) {
-    const T = teloStanice(s, { on, vlaky: bylM('vlaky') });
+    const T = teloStanice(s, { on, vlaky: bylM('vlaky') && on, stoji: stojiVolok() });
     T.position.set(F.lvl.ox, F.y, F.lvl.oz);
     g.add(T);
     pradlo(q);
     if (s === 10 && stupenVolok() >= 2) kabatUKamen(q);
     for (const o of g.children) if (o !== T) o.position.add(new THREE.Vector3(F.lvl.ox, 0, F.lvl.oz));
+  }
+  if (!SPD.sim) {
+    const { o, d } = stopyDaru(s, bylM);
+    o.position.set(F.lvl.ox, F.y, F.lvl.oz);
+    g.add(o);
+    q.d.stopy = d;
   }
   oknoHrace(q);
   lide(q);
@@ -1239,10 +1277,21 @@ export function znackyMetro(G: Hra, L: Mk[]): Mk[] {
   }
   // v Depu stojí drezína na vlastních kolejích u nástupiště, jinde čeká dole na trati
   const odjezd = s === 8 && !bylM('vlaky') ? B.drezina : B.jizda;
-  if (blizko(odjezd, 20) && s !== 10)
-    o.push(
-      znackaD(q, 'jizda', naZemi(odjezd), 'train', bylM('vlaky') ? 'Poslední metro' : 'Odjezd drezínou', () => void plan(q), { y: 1.2, c: 'l' })
-    );
+  if (blizko(odjezd, 20))
+    if (s !== 10 || stojiVolok())
+      o.push(
+        znackaD(
+          q,
+          'jizda',
+          naZemi(odjezd),
+          'train',
+          bylM('vlaky') && (s !== 10 || bylM('volok')) ? 'Poslední metro' : 'Odjezd drezínou',
+          () => void plan(q),
+          { y: 1.2, c: 'l' }
+        )
+      );
+    else if (TUNELY.some((T, t) => (T.a === s || T.b === s) && proslyT(t)))
+      o.push(znackaD(q, 'jizda', naZemi(odjezd), 'telefon', 'Přivolat drezínu', () => privolej(q), { y: 1.2, c: 'l' }));
   for (let i = 0; i < 4; i++) {
     const t = tunelZ(s, i),
       b = B['x' + i];
@@ -1368,6 +1417,7 @@ export function tikMetro(G: Hra, dt: number) {
     T = performance.now() / 1000;
   for (const r of q.F.rooms) G.visRooms.add(r.id);
   for (const o of (d.pradlo || []) as THREE.Object3D[]) o.rotation.x = Math.sin(T * 1.1 + o.userData.f) * 0.07;
+  if (d.stopy) tikDaru(d.stopy, T, 0);
   if (d.lampicka) {
     const hori = Math.sin(T * 1.9) + Math.sin(T * 0.7) > -0.5;
     d.lampicka.material.opacity = hori ? 0.82 + 0.12 * Math.sin(T * 13) : 0;

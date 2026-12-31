@@ -173,7 +173,7 @@ const TICHE = new Set([
 const NERIDIT = new Set(['sloup', 'plot', 'zed', 'vez', 'sklad', 'kulomet', 'vetrnik', 'vodni', 'potrubi', 'velin']);
 export const jdeRidit = (k: string) => !NERIDIT.has(k);
 /** Co se dá vozíkem naložit, i když to nemá recept. */
-const TEZBA = new Set(['rypadlo', 'vrt']);
+export const TEZBA = new Set(['rypadlo', 'vrt', 'hlubina']);
 export const ZABRANY = new Set(['plot', 'zed']);
 /** Kam má vozík co vozit. */
 export const vozimeK = (k: string) => !!STAVBY[k as Stavba]?.recs || ['kulomet', 'ustav', 'kombajn'].includes(k);
@@ -363,20 +363,31 @@ export function cenaOpravyStroje(c: City, m: Mach, Ls: St[][]): [string, number]
 }
 /** Opravář ve dvoře: napřed co stojí, pak co je jen potlučené, a jen z materiálu, který tam doopravdy je. Vrátí, kolik strojů spravil. */
 export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): number {
-  let k = 0;
-  const M = (c.yard?.m || []).filter(m => cenaOpravyStroje(c, m, Ls).length).sort((a, b) => (a.hp > 0 ? 1 : 0) - (b.hp > 0 ? 1 : 0));
-  for (const m of M) {
-    if (k >= n) break;
-    const C = cenaOpravyStroje(c, m, Ls);
-    if (!C.every(([i, q]) => has(L, i) >= q)) continue;
+  const P = planOprav(c, L, n, Ls);
+  for (const [m, C] of P) {
     for (const [i, q] of C) spend([L], i, q);
     m.hp = vydrzStroje(m);
     m.nv ??= 0;
     m.oh = 0;
-    k++;
   }
-  return k;
+  return P.length;
 }
+/** Které stroje by `n` oprav spravilo a za co. Nic neudělá, jen to řekne předem. */
+export function planOprav(c: City, L: St[], n: number, Ls: St[][] = [L]): [Mach, [string, number][]][] {
+  const o: [Mach, [string, number][]][] = [],
+    pryc: Record<string, number> = {},
+    M = rozbite(c).sort((a, b) => (a.hp > 0 ? 1 : 0) - (b.hp > 0 ? 1 : 0));
+  for (const m of M) {
+    if (o.length >= n) break;
+    const C = cenaOpravyStroje(c, m, Ls);
+    if (!C.every(([i, q]) => has(L, i) - (pryc[i] || 0) >= q)) continue;
+    for (const [i, q] of C) pryc[i] = (pryc[i] || 0) + q;
+    o.push([m, C]);
+  }
+  return o;
+}
+/** Co je na dvoře potlučené nebo rozbité. */
+export const rozbite = (c: City): Mach[] => (c.yard?.m || []).filter(m => m.hp < vydrzStroje(m));
 /** Jak daleko od dveří se smí stavět: u domova a u ovládnutého vchodu. */
 export const DVUR_DOMA = 34,
   DVUR_VCHOD = 22;
@@ -2433,20 +2444,45 @@ export class Yard {
   }
   /** Auto z trasy dovezlo `ks` kusů: patří na rampu překladiště. Po pásu jezdí celé krabičky, zbytek jde rovnou do skladu. Vrací, jestli tu nějaké je. */
   privez(i: string, ks: number): boolean {
-    const m = this.y.m.find(q => q.k === 'prekladiste' && q.hp > 0 && !q.po);
-    if (!m || ks <= 0) return false;
+    const V = this.rampyPro(i);
+    if (!V.length || ks <= 0) return false;
     const n = Math.floor(ks / kus(i)),
       zb = ks - n * kus(i);
     if (zb > 0) add(S.store, { i, n: zb });
     if (!n) return true;
-    const L = (m.pri ||= []),
-      q = L.find(q => q[0] === i);
-    if (q) q[1] += n;
-    else {
-      L.push([i, n]);
-      this.index();
+    // víc ramp si dodávku rozdělí tak, aby na nich leželo stejně
+    const F = V.map(m => (m.pri || []).reduce((a, q) => a + q[1], 0)),
+      D = V.map(() => 0);
+    for (let j = 0; j < n; j++) {
+      const k = F.indexOf(Math.min(...F));
+      F[k]++;
+      D[k]++;
     }
+    let nova = false;
+    V.forEach((m, k) => {
+      if (!D[k]) return;
+      const L = (m.pri ||= []),
+        q = L.find(q => q[0] === i);
+      if (q) q[1] += D[k];
+      else {
+        L.push([i, D[k]]);
+        nova = true;
+      }
+    });
+    if (nova) this.index();
     return true;
+  }
+  /** Která překladiště dodávku převezmou: napřed to, které ji má za úkol, pak zapnuté, ze kterého vede pás k někomu, kdo ji bere. Na pořadí stavby nezáleží. */
+  rampyPro(i: string): Mach[] {
+    const V = this.y.m.filter(q => q.k === 'prekladiste' && q.hp > 0 && !q.po && (!q.jen || q.jen === i)),
+      znamka = (m: Mach) => {
+        const r = this.rt.get(m),
+          vede = !!r?.outs.some(q => (this.isBelt(q) ? this.leads(q, i) : this.takes(q, i, new Set())) > 0);
+        return (m.jen ? 4 : 0) + (r?.vyp ? 0 : 2) + (vede ? 1 : 0);
+      },
+      Z = V.map(znamka),
+      nej = Math.max(...Z);
+    return V.filter((_, k) => Z[k] === nej);
   }
   /** Kombajn: naveze polím vodu, sebere úrodu a pošle ji na pás. Bez pásu ji zaveze domů sám. */
   private sklizen(m: Mach, r: Rt, dt: number) {

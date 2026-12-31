@@ -3,6 +3,7 @@ import { boj, druhe, kolej, konec, nova, osoba, over, pocet, text } from './svet
 import { Hra } from '../../src/game/base';
 import * as D from '../../src/game/doprava';
 import * as N from '../../src/game/naklad';
+import { porceLidi } from '../../src/game/domov';
 import * as V from '../../src/game/souprava';
 import { nastup, rozjed } from '../../src/game/jizda-vlaku';
 import { zatop, hori } from '../../src/game/stanice';
@@ -280,11 +281,12 @@ const bez = () => {},
       S.inv = [kusy('chleb', 90)];
       S.eq = sk ? ({ telo: { ...mk('oblek', 1), jm: 'skafandr' } } as any) : ({ telo: mk('oblek', 1) } as any);
       const c = D.planCesty(G, 'pecora', null);
-      return { jidlo: c.jidlo, den: c.den, porci: N.porciZaDen() };
+      return { jidlo: c.jidlo, den: c.den, porci: N.porciZaDen(), parta: porceLidi(S.parta) };
     };
     const a = mer(false),
       b = mer(true),
-      pomer = (lidi + 0.5) / (lidi + 1);
+      // střídmý parťák jí míň: počítá se, kolik opravdu sní
+      pomer = (a.parta + 0.5) / (a.parta + 1);
     over(Math.abs(b.porci / a.porci - pomer) < 1e-9, `skafandr, parťáků ${lidi}: za den ${b.porci} místo ${a.porci}`);
     over(b.jidlo < a.jidlo && Math.abs(b.jidlo - a.jidlo * pomer) <= 1.5, `skafandr, parťáků ${lidi}: na cestu ${b.jidlo}, bez něj ${a.jidlo}`);
   }

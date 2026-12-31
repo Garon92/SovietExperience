@@ -9,6 +9,7 @@ import type { Zar } from './zarizeni';
 import { lano, napis } from './dominanty';
 import { addProp } from './props';
 import { mozaika } from './moskva-mozaiky';
+import { NAVIC, NAVIC_SVETLO, DARY_M } from './moskva-dary';
 import { NSTANIC, STANICE_M, Tunel, TUNELY } from '../data/moskva-metro';
 
 type V3 = [number, number, number];
@@ -708,6 +709,9 @@ export const zabydliVolok = (f: () => { st: number; sv: boolean }) => void (volo
 export const lustryVolok = (v = volok()) => v.st >= (v.sv ? 3 : 1);
 const vybavaVolok = (v = volok()): Vec[] => [...VOLOK.slice(0, v.st).flat(), ...(v.st && v.sv ? VOLOK_SVICKY : [])];
 export const zarizeniStanice = (s: number) => ZARIZENO[s];
+/** Které dary už stanice dostala: hra sem dá otázku stejně jako u Volokolamské. */
+let maDar = (_k: string) => false;
+export const daryMetra = (f: (k: string) => boolean) => void (maDar = f);
 /** Zařídí stanici nebo tunel: přesná místa, ať má každá značka svou věc. */
 export function zaridMetro({ F, R }: Zar) {
   const L = F.lvl,
@@ -736,7 +740,9 @@ export function zaridMetro({ F, R }: Zar) {
   for (const [x, z] of [[2, 8], [2, 9], [2, 10], ...USTI] as P2[]) F.keep.add(L.i(L.ox + x, L.oz + z));
   for (let x = 0; x < MH_L; x++) for (const z of [0, 1, 2, 15, 16, 17]) pev(x, z, true);
   for (const x of SLOUPY) for (const z of [5, 12]) pev(x, z, z === 12);
-  for (const [k, x, z, o = 0, on] of [...Z.v, ...(s === 10 ? vybavaVolok() : [])])
+  const dary = DARY_M.filter(q => q.s === s && maDar(q.k)).map(q => q.k);
+  for (const k of dary) if (NAVIC_SVETLO[k]) lampa(...NAVIC_SVETLO[k]);
+  for (const [k, x, z, o = 0, on] of [...Z.v, ...(s === 10 ? vybavaVolok() : []), ...dary.flatMap(k => (NAVIC[k] || []) as Vec[])])
     F.polozka(R, k, L.ox + x, L.oz + z, (o * PI) / 2, { on: on ? true : undefined, broken: false }, true);
   if (!tma) {
     LUSTRY.forEach((x, i) => lampa(x, 4.1, 9, S.svetlo, 34, 17, s === 11 || s === 8 ? 0.12 : i % 3 === 1 ? 0.05 : 0));
@@ -1360,6 +1366,7 @@ export const NAPIS_Y = 2.72;
 export interface StavStanice {
   /** svítí tu? */ on: boolean;
   /** jezdí už vlaky? */ vlaky: boolean;
+  /** Volokolamská: čeká u nástupiště něco, čím se dá odjet? */ stoji?: boolean;
 }
 /** Celá stanice jako jeden obraz: podlaha, zdi, oblouky, vagony a lustry. Počátek v levém zadním rohu nástupiště. */
 export function teloStanice(s: number, o: StavStanice): THREE.Group {
@@ -1471,7 +1478,7 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   if (s === 8) for (let i = 0; i < 3; i++) vagon(g, r, 4 + i * 16.4, S.vag[0], { tma: !o.vlaky, L: 15.6, zije: false });
   else S.vag.slice(0, 2).forEach((c, i) => odstavna(g, r, i, c, m, o.on));
   // co odtud jezdí, to na zadní koleji taky stojí: drezína, a až se rozjedou vlaky, poslední metro
-  if (s !== 8 && s !== 10)
+  if (s !== 8 && (s !== 10 || o.stoji))
     if (o.vlaky) vagon(g, rng(hash('posledni' + s)), 22.2, STANICE_M[8].vag[0], { tma: !o.on, L: 15.4, zije: false });
     else {
       g.at(29.5, -0.86, 1.5, g => addProp(g, 'drezina' as any, 7 + s, { on: o.on }));
@@ -1481,7 +1488,7 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   // návěstidla na konci nástupiště: na zadní koleji svítí jedna barva, zastavěnou přední nikdo neřídí
   for (const z of [2.8, 15.2]) {
     const zad = z < 9,
-      volno = zad && o.vlaky && s !== 10,
+      volno = zad && o.vlaky && (s !== 10 || !!o.stoji),
       stuj = zad && !volno;
     g.at(57.4, 0, z, g => {
       g.cyl(0.04, 0.05, 1.9, '#4a4640', { seg: 6 });

@@ -6,6 +6,7 @@ import { SYROVE } from '../data/items';
 import { odVlaku } from '../data/mista';
 import { lahvi, naKm, POLEN, REZERVA } from './doprava';
 import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
+import { porceLidi } from './domov';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
 import { vezmeSi } from './pouziti';
@@ -63,10 +64,12 @@ export const NA_TRAT: [string, number][] = [
   ['prkna', 9.1],
   ['hrebiky', 9.1]
 ];
-/** Kolik strávníků je z tolika lidí i s hráčem: kdo hladoví pomaleji, ten je jen za půl. */
-export const strav = (lidi: number) => lidi - 1 + skafV();
+/** Za kolik strávníků je hráč s partou: střídmý je za půl a kuchař všem kolem ušetří třetinu, stejně jako doma i na výpravě. */
+export const strav = () => skafV() + porceLidi(S.parta);
+/** O kolik procent míň toho cestou padne, protože jede někdo střídmý nebo kuchař. */
+export const setriParta = () => (S.parta.length ? Math.round((1 - strav() / (S.parta.length + skafV())) * 100) : 0);
 /** Kolik porcí za den sní hráč s partou. */
-export const porciZaDen = (a?: Auto) => (2 * strav(1 + S.parta.length) * hladK() * (um('varCesta') ? 0.5 : 1)) / (1 + nejV(a?.vag, 'syti') / 100);
+export const porciZaDen = (a?: Auto) => (2 * strav() * hladK() * (um('varCesta') ? 0.5 : 1)) / (1 + nejV(a?.vag, 'syti') / 100);
 /** Tak dlouho musí kamna ještě hořet, aby se na nich stihlo uvařit, co se cestou sní. */
 const DOHORI = 60;
 /** Dá se ve vlaku vařit? Chce to vagon s kamny, a buď v nich ještě hoří, nebo je co přiložit. `spali` = co si při rozjezdu vezme lokomotiva, `pribyde` = co se ještě naloží. */

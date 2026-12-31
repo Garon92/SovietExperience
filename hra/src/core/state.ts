@@ -575,6 +575,7 @@ export interface Cidlo {
   /** bedna u stroje: co mu smíšený pás podal navíc */ bed?: Record<string, number>;
   /** vrak z prvního dne: opraví se jinými díly než ostatní stroje */ kv?: 1;
   /** překladiště a kombajn: co má na rampě nebo v násypce */ pri?: [string, number][];
+  /** překladiště: jen tuhle věc sem auta vozí, bez ní cokoli */ jen?: string;
   /** elektrolýza: kolik vteřin už lázeň tuhne */ zt?: number;
   /** lázeň: rozjetá várka doběhne na starý příkon, i když stroj mezitím dostal modul nebo stupeň */ dob?: number;
   /** rampa: kdy naposled vystřelila */ den?: number;
@@ -1812,8 +1813,8 @@ export const navic = (c: City, klic: string, padl: boolean) => {
   return p <= 0 || padl ? 0 : Math.min(3, Math.floor(p) + ((hash(klic + c.seed + 'navic') % 1000) / 1000 < p % 1 ? 1 : 0));
 };
 /** Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. */
+export const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
 /** Kolik proudu má to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
-const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
 /** Baterka přidělaná na čepici svítí stejně jako ta v ruce. */
 export const celovka = () => !!S.eq.hlava?.up?.includes('celovka');
 /** Hoří to, co má hráč v ruce na svícení? Nestačí, že je zapnuté: musí v tom něco být. */

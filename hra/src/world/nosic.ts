@@ -73,7 +73,7 @@ function telo(g: GB, svar: boolean, naklad: number) {
 }
 /** Kolik je na vozíku vidět: co hráč nese navíc nad to, co by unesl sám. */
 const naklad = () => {
-  const sam = maxKg() - 45 - (cesta('inzenyr') ? 25 : 0),
+  const sam = maxKg() - (um('mecNosic') ? 45 : 0) - (cesta('inzenyr') ? 25 : 0),
     k = (kg() - sam) / Math.max(1, maxKg() - sam);
   return k <= 0 ? 0 : Math.min(3, Math.ceil(k * 3));
 };
@@ -118,7 +118,8 @@ export class Nosic {
   private dilna?: THREE.Mesh;
   private stavba() {
     const n = naklad(),
-      s = cesta('inzenyr'),
+      // rám a druhou bednu přivaří až ten, kdo umí obojí
+      s = um('mecNosic') && cesta('inzenyr'),
       k = n + '/' + s;
     if (k === this.klic) return;
     this.klic = k;
@@ -189,5 +190,5 @@ export class Nosic {
     pust('nosic', this.root);
   }
 }
-/** Kdo se to naučil, tomu to jede v patách. */
-export const maNosic = () => um('mecNosic') && !!S;
+/** Kdo se to naučil, tomu to jede v patách. Inženýrovi lehký vozík, s Nosičem k němu přibude rám a druhá bedna. */
+export const maNosic = () => !!S && (um('mecNosic') || cesta('inzenyr'));

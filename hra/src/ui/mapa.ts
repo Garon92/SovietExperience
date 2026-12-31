@@ -1,4 +1,5 @@
 // Svaz v noci: města, hlasy a cesty nad skutečným terénem. Karta cesty a cesta sama. Kresba je v map/kresba, přijímač v naslouch.
+import { setriParta } from '../game/naklad';
 import { cimTam, kudyTam } from '../game/kudytam';
 import { kolikJe, odlozeno } from '../game/odlozene';
 import { rozsviceno as okenM } from '../game/obyvatele';
@@ -933,6 +934,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         <div class="${c.jidlo > c.mam ? 'z' : ''}" ${T('Jídlo na cestu', c.jidlo > c.mam ? 'Dorazíš o hladu.' : 'Vezme se to nejlevnější.', [
           ['třeba kusů', c.jidlo],
           ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
+          ...(setriParta() ? [['parta ušetří', `−${setriParta()} % jídla`] as [string, string]] : []),
           ['máš', c.mam],
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
           ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
