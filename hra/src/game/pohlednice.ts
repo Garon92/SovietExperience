@@ -16,6 +16,7 @@ import { MESTO } from '../data/cities';
 import { domuLide } from './obyvatele';
 import { kmM } from './doprava';
 import { zapis } from './denik';
+import { prehravac } from './radio';
 /** Rozměr jednoho obrázku; na zdi i v albu se jen zmenší. */
 export const SIRKA = 840,
   VYSKA = 560;
@@ -315,8 +316,9 @@ export function poves(G: Hra, id: string): string {
     if (!P.includes(p.kraj)) {
       P.push(p.kraj);
       zapis('music', 'Kazeta: ' + KRAJ[p.kraj].cs);
-      G.hrajKazetu(p.kraj);
-      return 'Vzadu v rámečku byla kazeta: ' + KRAJ[p.kraj].cs;
+      const hraje = prehravac(G);
+      if (hraje) G.hrajKazetu(p.kraj);
+      return `Vzadu v rámečku byla kazeta: ${KRAJ[p.kraj].cs}${hraje ? '' : '. Pustíš ji na magneťáku'}`;
     }
   }
   return 'Doma je zas o něco veseleji';
@@ -337,7 +339,7 @@ export function denPohlednic(N: string[]) {
 /** O kolik víc zábavy je doma, když se je na co dívat. */
 export const zabavaZdi = () => naZdi().filter(p => p.ef !== 'lide').length * 0.12;
 /** Kolikrát dál je o domově slyšet: kdo z kraje přijel, píše domů. */
-export const slysetZdi = () => 0.05 * naZdi().filter(p => p.ef === 'lide').length;
+export const slysetZdi = () => 0.05 * naZdi().filter(p => p.ef === 'lide' && !zaznam(p.id)?.l).length;
 /** Celý kraj už visí? */
 export const krajCely = (kraj: string) => {
   const L = POHLEDY.filter(p => p.kraj === kraj);

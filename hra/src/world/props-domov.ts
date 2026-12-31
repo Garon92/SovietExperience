@@ -331,8 +331,32 @@ export const DOMOVNI: Record<K, Kresli> = {
     k(0.36, 0.42);
     k(0.92, 0.3, 0.02);
     k(1.32, 0.21, 0.03);
-    // hrnec na hlavě, uhlíky a mrkev
-    valec(g, [0.03, 1.47, 0], [0.05, 1.68, -0.02], 0.17, zatek('#58708a', { s: 4, f: 4 }), 11, { R2: 0.15 });
+    // tři koule, které na někoho čekají: tvář dostane, až když dětem někdo pomůže
+    if (o?.txt === 'koule') {
+      g.push().t(0.6, 0, 0.32);
+      mound(g, 0.2, 0.17, 0.16, '#d5dfe4', { s: 7 });
+      g.pop();
+      return;
+    }
+    if (o?.txt === 'cepice') {
+      // ušanka s uvázanýma ušima
+      const F = '#4b3a2b',
+        L = '#6d5a3c';
+      g.push().t(0.03, 1.47, 0);
+      blob(g, 0.2, 0.1, 0.2, L, { seg: 11, n: 5, pow: 0.7 });
+      g.pop();
+      g.push().t(0.04, 1.44, 0.15).rx(-0.25);
+      blob(g, 0.16, 0.065, 0.055, F, { seg: 9, n: 5, amp: 0.2, s: 3 });
+      g.pop();
+      for (const q of [-1, 1]) {
+        g.push()
+          .t(0.03 + q * 0.2, 1.37, 0)
+          .rz(q * 0.18);
+        blob(g, 0.045, 0.14, 0.1, F, { seg: 8, n: 6, amp: 0.2, s: q + 5 });
+        g.pop();
+      }
+    } else valec(g, [0.03, 1.47, 0], [0.05, 1.68, -0.02], 0.17, zatek('#58708a', { s: 4, f: 4 }), 11, { R2: 0.15 });
+    // uhlíky a mrkev
     for (const [x, y] of [
       [-0.07, 1.37],
       [0.11, 1.38],

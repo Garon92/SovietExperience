@@ -82,7 +82,7 @@ export const SCHOP: Schop[] = [
     ['Zavora', 'Závora', 'shield', 'Tvoje dveře nikdo nevyrazí, sklad je v bezpečí.', { def: 15 }]
   ]),
   ...A('mec', [
-    ['Levne', 'Něco z ničeho', 'wrench', 'Výbavu, vozidla i stroje opravíš za polovic. Vozidla stavíš o 30 % levněji.'],
+    ['Levne', 'Něco z ničeho', 'wrench', 'Všechny opravy i dodělání kostry za polovic. Drezínu stavíš o 30 % levněji.'],
     ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán. Výzkum stojí o třetinu míň.'],
     ['Dalka', 'Dálkové ovládání', 'antena', 'Kulomety na dvoře pálí na tvůj povel a domov se líp ubrání.', { def: 20 }],
     ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z větších věcí zbude při rozebrání až o polovinu víc.'],
@@ -122,7 +122,7 @@ export const SCHOP: Schop[] = [
     ['Mesto', 'Obvodní doktor', 'home', 'Ve městech žije víc lidí a rány se ti hojí rychleji.', { heal: 30 }]
   ]),
   ...A('riz', [
-    ['Snih', 'Sníh nevadí', 'snow', 'Sníh tě nezpomalí a vánice ti silnici nezavře.'],
+    ['Snih', 'Sníh nevadí', 'snow', 'Sníh tě nezpomalí, auto ani bahno. Vánice ti silnici nezavře.'],
     ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak. Doma ho spravíš za míň dílů.'],
     ['Kryt', 'Auto jako zeď', 'truck', 'V boji na silnici tě trefí o 22 % hůř.'],
     ['Nafta', 'Lehká noha', 'fuel', 'Auto spálí polovinu paliva, spřežení sežere polovinu masa.'],

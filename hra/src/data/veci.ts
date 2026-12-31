@@ -44,7 +44,7 @@ export const VECI: Item[] = [
   I('adrenalin', 'Adrenalin', 'leky', 0.03, 48, 2, { zb: 'leky', hint: 'v boji přidá akce, nebo zvedne parťáka' }),
   // ——— chemie a výbušniny ———
   I('prach', 'Střelný prach', 'material', 0.3, 12, 1, { zb: 'naboje', hint: 'do nábojů' }),
-  I('ledek', 'Ledek', 'material', 0.8, 7, 0, { hint: 'úroda po něm roste rychleji', kr: ['asie', 'ukraj'] }),
+  I('ledek', 'Ledek', 'material', 0.8, 7, 0, { hint: 'pole a skleník po něm dají víc', kr: ['asie', 'ukraj'] }),
   I('sira', 'Síra', 'material', 0.5, 8, 0, { hint: 'na zápalky, nebo k úrodě' }),
   I('kourovka', 'Kouřovka', 'zbran', 0.4, 18, 1, { ap: 3, rng: 8, noise: 4, hod: 'kour', hint: 'v kouři tě skoro nikdo netrefí' }),
   I('kyselina', 'Lahev kyseliny', 'zbran', 0.6, 24, 2, { ap: 4, rng: 7, noise: 3, hod: 'kyselina', hint: 'rozežere pancíř i zámek' }),

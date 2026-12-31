@@ -10,11 +10,16 @@ export type Krok = 'boty' | 'dva' | 'sane' | 'vlece' | 'kulha' | 'deti' | 'zajic
 export type Drob = 'krev' | 'uhli' | 'spacky' | 'peri' | 'papir' | 'nabojnice' | 'jehlici' | 'srst' | 'obaly';
 export interface Konec {
   /** co tam stojí */ k?: string;
+  /** kolik dní to tam po hráči zůstane; bez čísla ZBUDE */ dni?: number;
   ic: string;
   t: string;
+  /** co se řekne tam, kde hráč nebydlí nebo má domov z dohledu */ tj?: string;
   o: Vol[];
   kdy?: (k: Kon) => boolean;
 }
+/** Kolik dní vydrží věc na konci stopy, když příběh neříká nic jiného. A co tam zůstane napořád. */
+export const ZBUDE = 6;
+export const NAVZDY = new Set(['hrob', 'parez', 'kmen', 'lavicka']);
 export interface Slida {
   id: string;
   w: number;
@@ -106,7 +111,7 @@ export const SLIDY: Slida[] = [
             { t: 'Došli jste. Zbytek zvládne sám[|a].', nrg: -16, xp: 30, pov: { m: 6 } },
             { t: 'V půlce cesty už nedýchal.', nrg: -22, nal: -1 }
           ),
-          V('Vzít si pistoli', 'gun', 100, { t: 'Nebránil se.', loot: 'zbrane', n: 1, uc: ['svedomi', 2] })
+          V('Vzít si pistoli', 'gun', 100, { t: 'Nebránil se.', give: 'pistole', uc: ['svedomi', 2] })
         ]
       },
       {
@@ -137,10 +142,26 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'snehulak',
+        dni: 12,
         ic: 'snow',
         t: 'Tři děti staví sněhuláka. Chybí mu nos, oči i klobouk.',
         o: [
-          V('Dát mu svoji čepici', 'gift', 100, { t: 'Smály se tak, že se otevřelo okno.', nrg: 14, xp: 25, pov: { m: 8 } }),
+          V(
+            'Dát mu svoji čepici',
+            'gift',
+            100,
+            { t: 'Smály se tak, že se otevřelo okno.', nrg: 14, xp: 25, pov: { m: 8 }, konec: 'cepice' },
+            undefined,
+            { cepice: 1 }
+          ),
+          V('Najít starý hrnec', 'search', 100, {
+            t: 'Sedí mu. Oči má z uhlí a na nos se našla mrkev.',
+            nrg: 6,
+            xp: 15,
+            pov: { m: 4 },
+            h: 0.3,
+            konec: 'hrnec'
+          }),
           V('Dát jim sladké', 'gift', 100, { t: 'Řekly ti, kde táta schovává klíče.', xp: 20, pov: { m: 7 }, tip: true }, undefined, {
             da: [['cukr', 1]]
           }),
@@ -149,6 +170,7 @@ export const SLIDY: Slida[] = [
       },
       {
         k: 'psi_bouda',
+        dni: 60,
         ic: 'dog',
         t: 'Holčička sedí u prázdné boudy. Utekl jim pes.',
         o: [
@@ -156,10 +178,12 @@ export const SLIDY: Slida[] = [
             'Zapískat',
             'note',
             55,
-            { t: 'Přiběhl. A za ním celý dvůr.', nrg: 18, xp: 35, pov: { m: 9 } },
+            { t: 'Přiběhl. A za ním celý dvůr.', nrg: 18, xp: 35, pov: { m: 9 }, konec: 'doma' },
             { t: 'Nic. Zítra to zkusíte znovu.', xp: 10, pov: { m: 3 } }
           ),
-          V('Nabídnout maso', 'meat', 100, { t: 'Do minuty byl zpátky.', xp: 30, pov: { m: 9 }, nrg: 10 }, undefined, { da: [['maso', 1]] }),
+          V('Nabídnout maso', 'meat', 100, { t: 'Do minuty byl zpátky.', xp: 30, pov: { m: 9 }, nrg: 10, konec: 'doma' }, undefined, {
+            da: [['maso', 1]]
+          }),
           JIT('Ještě dlouho volala jeho jméno.')
         ]
       }
@@ -254,6 +278,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'bedna_munice',
+        dni: 2,
         ic: 'crate',
         t: 'Stojí nad bednou a čekají na třetího. Třetí nejde.',
         o: [
@@ -261,11 +286,11 @@ export const SLIDY: Slida[] = [
             'Dělat třetího',
             'talk',
             52,
-            { t: 'Podali ti bednu a zmizeli.', loot: 'vojsko', n: 3, xp: 40 },
+            { t: 'Podali ti bednu a zmizeli.', loot: 'vojsko', n: 3, xp: 40, konec: 'pryc' },
             { t: 'Třetí měl mít zlatý zub.', boj: ['paserak', 2] },
             { m: 'talk' }
           ),
-          V('Koupit ji', 'coin', 100, { t: 'Ani se neptali na jméno.', loot: 'vojsko', n: 3 }, undefined, { rub: 60 }),
+          V('Koupit ji', 'coin', 100, { t: 'Ani se neptali na jméno.', loot: 'vojsko', n: 3, konec: 'pryc' }, undefined, { rub: 60 }),
           V(
             'Poslouchat zpoza zdi',
             'ear',
@@ -296,7 +321,8 @@ export const SLIDY: Slida[] = [
     cestou: ['pick', 'Zlomené páčidlo', { t: 'Otvírali to cestou. Nešlo to.', give: 'soucastky' }],
     kon: [
       {
-        k: 'bedna',
+        k: 'trezor',
+        dni: 14,
         ic: 'safe',
         t: 'Trezor v závěji. Unavilo je to dřív než jeho.',
         o: [
@@ -304,7 +330,7 @@ export const SLIDY: Slida[] = [
             'Vypáčit',
             'hammer',
             55,
-            { t: 'Povolil. Uvnitř bylo všechno na hromádkách.', loot: 'trezor', n: 3, xp: 40, nrg: -10 },
+            { t: 'Povolil. Uvnitř bylo všechno na hromádkách.', loot: 'trezor', n: 3, xp: 40, nrg: -10, konec: 'prazdny' },
             { t: 'Nepovolil. Páčidlo ano.', nrg: -14 },
             { a: ['sil', 5] } as Partial<Vol>
           ),
@@ -312,11 +338,11 @@ export const SLIDY: Slida[] = [
             'Zkusit kombinaci',
             'dice',
             34,
-            { t: 'Rok výstavby. Vždycky je to rok výstavby.', loot: 'trezor', n: 4, xp: 55 },
+            { t: 'Rok výstavby. Vždycky je to rok výstavby.', loot: 'trezor', n: 4, xp: 55, konec: 'prazdny' },
             { t: 'Cvak. Cvak. Nic.' },
             { a: ['roz', 6] } as Partial<Vol>
           ),
-          V('Prodat, kde leží', 'coin', 100, { t: 'Někdo si pro něj přijde se saněmi.', rub: 40 })
+          V('Prodat, kde leží', 'coin', 100, { t: 'Někdo si pro něj přijde se saněmi.', rub: 40, konec: 'prodany' })
         ]
       },
       {
@@ -324,7 +350,7 @@ export const SLIDY: Slida[] = [
         ic: 'svicka',
         t: 'Čerstvý hrob. Kámen vlekli odsud až z náměstí.',
         o: [
-          V('Zapálit svíčku', 'svicka', 100, { t: 'Vydržela hořet i ve větru.', nal: 2, xp: 30, uc: ['odvaha', 1] }, undefined, {
+          V('Zapálit svíčku', 'svicka', 100, { t: 'Vydržela hořet i ve větru.', nal: 2, xp: 30, uc: ['odvaha', 1], svicka: 1 }, undefined, {
             da: [['svicka', 1]]
           }),
           V('Chvíli stát', 'eye', 100, { t: 'Jméno je vyryté hřebíkem. Datum chybí.', nrg: 6, xp: 12 })
@@ -343,11 +369,12 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'kolo',
+        dni: 10,
         ic: 'dopis',
         t: 'Kolo je opřené o zeď. Vedle plná brašna, pošťák nikde.',
         o: [
           V('Roznést to za něj', 'dopis', 100, { t: 'Čtrnáct dveří. U jedněch tě objali.', h: 2, nrg: -14, pov: { m: 12 }, xp: 55, rub: 15 }),
-          V('Otevřít balíky', 'crate', 100, { t: 'Svetr, med, fotografie. Cizí Vánoce.', loot: 'schranky', n: 5, uc: ['svedomi', 1] }),
+          V('Otevřít balíky', 'crate', 100, { t: 'Dopisy, noviny, cizí drobnosti. Cizí Vánoce.', loot: 'schranky', n: 5, uc: ['svedomi', 1] }),
           V(
             'Hledat pošťáka',
             'search',
@@ -427,6 +454,7 @@ export const SLIDY: Slida[] = [
         k: 'lavicka',
         ic: 'eye',
         t: 'Vedou k lavičce. Někdo na ní seděl a díval se na tvoje okna.',
+        tj: 'Vedou k lavičce. Někdo na ní seděl a díval se na okna. Vypadají přesně jako ta tvoje.',
         o: [
           V('Sednout si na jeho místo', 'eye', 100, {
             t: 'Pod lavičkou je přilepená obálka. Je na ní tvoje jméno.',
@@ -455,18 +483,24 @@ export const SLIDY: Slida[] = [
     cestou: ['uhli', 'Hromádka uhlí', { t: 'Uhlí leží na sněhu jako vrány.', give: 'uhli' }],
     kon: [
       {
-        k: 'bedna',
+        k: 'hromada_uhli',
         ic: 'uhli',
-        t: 'Sklepní okno a pod ním hora uhlí. Zloděj zrovna není doma.',
+        t: 'Celá hora uhlí složená ve sněhu. Zloděj šel zrovna pro další.',
         o: [
           V(
             'Nabrat',
             'hand',
             74,
-            { t: 'Zloděj okradený. Pořádek je.', skl: [['uhli', 14]], nrg: -10 },
-            { t: 'Byl doma.', skl: [['uhli', 5]], boj: ['lupic', 1] }
+            { t: 'Zloděj okradený. Pořádek je.', skl: [['uhli', 14]], nrg: -10, konec: 'pryc' },
+            { t: 'Vrátil se.', skl: [['uhli', 5]], boj: ['lupic', 1] }
           ),
-          V('Říct to domu', 'talk', 100, { t: 'Našli ho do hodiny. Tobě zbyl pytel a dobré jméno.', skl: [['uhli', 6]], pov: { m: 10 }, xp: 25 })
+          V('Říct to domu', 'talk', 100, {
+            t: 'Našli ho do hodiny. Tobě zbyl pytel a dobré jméno.',
+            skl: [['uhli', 6]],
+            pov: { m: 10 },
+            xp: 25,
+            konec: 'pryc'
+          })
         ]
       }
     ]
@@ -481,11 +515,12 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'stan',
+        dni: 1,
         ic: 'spy',
         t: 'Stan pod plachtou, dalekohled a sešit. V sešitě jsou časy, kdy chodíš domů.',
         o: [
           V('Počkat si na něj', 'gun', 100, { t: 'Vrátil se s chlebem a s nožem.', boj: ['lupic', 1], loot: 'kufr', n: 3, xp: 25 }),
-          V('Vzít sešit a dalekohled', 'note', 100, { t: 'Poslední zápis: „Dnes jde sem.“', loot: 'vojsko', n: 2, uc: ['stopa'], xp: 25, najezd: 1 }),
+          V('Vzít sešit a dalekohled', 'note', 100, { t: 'Poslední zápis: „Dnes jde sem.“', give: 'dalekohled', uc: ['stopa'], xp: 25, najezd: 1 }),
           V(
             'Dopsat mu tam vzkaz',
             'note',
@@ -508,6 +543,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'padak',
+        dni: 12,
         ic: 'raketa',
         t: 'Padák zachycený o zem a pod ním bedna. Nejsi tu první[|].',
         o: [
@@ -533,6 +569,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'stan',
+        dni: 1,
         ic: 'cup',
         t: 'Vaří si čaj v ešusu a dívá se, jak přicházíš. Druhý hrnek už stojí.',
         o: [
@@ -553,6 +590,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         k: 'sobi_sane',
+        dni: 1,
         ic: 'tlapa',
         t: 'Saně s kožešinami. Pastýř kouří a sobi se dívají na výtahovou šachtu.',
         o: [

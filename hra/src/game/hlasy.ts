@@ -4,7 +4,8 @@ import type { Konec } from '../world/hlasova';
 import { S, HlasS, HlasyS, clamp, dayN, obdobi, pan, stat, storm, sviti, kdeSviti } from '../core/state';
 import { hash, rng } from '../core/rng';
 import type { Rng } from '../core/rng';
-import { CITIES, City, MESTO } from '../data/cities';
+import { CITIES, City, MESTO, dLon } from '../data/cities';
+import { STOZAR_KM } from './krajove';
 import { misto, kMestu, hlasMista, mistoHlasu, okoli, jeMale, odVlaku } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { DAR_PODLE, MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
@@ -175,7 +176,9 @@ export function zdroje(noc = tma(), bour = storm()): Zdroj[] {
     const a = c.stations?.vysilacka || 0;
     // přístroj z cest stojí jen před hlavním domovem, osady slyší tak daleko, jak dosáhne jejich vlastní anténa
     const d = c.id === domov() ? dal : 0;
-    if (a || d) o.push({ m: c.id, r: (DOSAH + a * 430 + H.dosah + d) * n, k: 'doma' });
+    // stožár na dvoře chytá stejně dobře stanice i volání
+    const s = c.krs?.s ? STOZAR_KM : 0;
+    if (a || d || s) o.push({ m: c.id, r: (DOSAH + a * 430 + H.dosah + d + s) * n, k: 'doma' });
   }
   for (const m of kdeSviti()) if (m !== S.city) o.push({ m, r: 420 * (1 + noc * 0.3), k: 'mesto' });
   for (const k of H.pre) o.push({ m: mistoHlasu('vys_' + k), r: 850 * (1 + noc * 0.3), k: 'vysilac' });
@@ -608,7 +611,7 @@ function kdeSvitlo(): string {
     M = MESTO.moskva;
   if (!m) return 'Daleko';
   const s = m.lat - M.lat,
-    v = (m.lon - M.lon) * 0.56;
+    v = dLon(M.lon, m.lon) * 0.56;
   return Math.abs(v) > Math.abs(s) ? (v > 0 ? 'Na východě' : 'Na západě') : s > 0 ? 'Na severu' : 'Na jihu';
 }
 /** Hráč naladil Moskvu: co hraje dnes. Nová věta zazní hned, jak na ni má nárok; jindy se střídají ty poslední. */

@@ -154,12 +154,17 @@ export const CIL_CS: Record<CilT, string> = {
   sef: 'pán kraje',
   uvnitr: 'zavření'
 };
-/** Druhy tipů: co na adrese má být a z čeho se to vylosuje. */
-export const TIPY: Record<string, [string, string]> = {
+/** Druhy tipů: co na adrese má být, z čeho se to vylosuje, a „jsou tam zásoby“ proti „je tam výzbroj“. */
+export const TIPY: Record<string, [string, string, string?]> = {
   zasoby: ['zásoby', 'zasoby'],
   leky: ['léky', 'lekar'],
-  zbrane: ['zbraně', 'zbrane'],
+  zbrane: ['výzbroj', 'zbrane', 'je'],
   cennosti: ['cennosti', 'trezor']
+};
+/** „Prý jsou tam léky“, „Prý je tu výzbroj“ */
+export const pryTam = (co = '', kde = 'tam') => {
+  const T = TIPY[co] || TIPY.zasoby;
+  return `Prý ${T[2] || 'jsou'} ${kde} ${T[0]}`;
 };
 /** Kolik z toho, co lístek chce, má hráč pod zámkem: to se z ruky nedá, dokud ho neodemkne. */
 export const zamceno = (j: Job) => (j.k === 'sezen' ? volne(S.inv, j.i) + volne(S.store, j.i) - zRuky([S.inv, S.store], j.i) : 0);
@@ -213,7 +218,7 @@ export function cile(G: Hra): Cil[] {
     if (!ma.has(t.key)) {
       // starší značka ukazovala přízemí, ať pán sedí kdekoliv
       if (t.ic === 'crown') dej((c.sef && t.key.startsWith(c.sef + '/') && kdeSidli(G)) || t.key, 'sef', 'crown', 'Tady sídlí pán kraje');
-      else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', 'Prý jsou tu ' + (TIPY[t.co || '']?.[0] || 'zásoby'));
+      else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', pryTam(t.co, 'tu'));
       else if (t.ic === 'window') dej(t.key, 'tip', 'window', 'Svítí se tu');
       // ostatní je zbytek po hotovém úkolu
     }

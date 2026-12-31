@@ -380,6 +380,8 @@ const D: (T | string)[] = [
   ['chorog', 'Chorog', 'Хорог', 37.49, 71.553, 20318, 'hory'],
   ['murgab', 'Murgab', 'Мургаб', 38.168, 73.965, 4000, 'hory']
 ];
+/** Rozdíl zeměpisných délek tou kratší stranou. Čukotka leží na obou stranách sto osmdesátého poledníku: z Anadyru do Uelenu je to kousek, ne přes celý svět. */
+export const dLon = (od: number, k: number) => ((((k - od + 180) % 360) + 360) % 360) - 180;
 export const CITIES: City[] = [];
 {
   let kraj = '';

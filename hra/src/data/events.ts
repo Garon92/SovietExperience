@@ -60,6 +60,8 @@ export interface Fx {
   /** místo, o kterém se dosud nevědělo */ objev?: string;
   /** kolik dalších míst se ukáže na mapě; na cestě ta, kolem kterých se zrovna jede */ mapa?: number;
   /** opravená studna: v téhle obci se od teď pije zadarmo */ studna?: 1;
+  /** jak se změní to, co stojí na konci stopy: sněhulák dostane tvář, pes je zase v boudě; 'pryc' = odnesli to */ konec?: string;
+  /** rozsvítí svíčku na tom hrobě, u kterého hráč stojí */ svicka?: 1;
   /** co na tom místě opravdu leží, až tam hráč dojde: věc, která se tam postaví */ nalez?: string;
   /** na mapě zůstane neurčitá značka tam, kde se zrovna letí */ svetla?: 1;
   /** o kolik kilometrů dál od teď slyšíš */ dosah?: number;
@@ -75,6 +77,7 @@ export interface Vol {
   no?: Fx;
   /** musí mít u sebe nebo doma */ ma?: string[];
   /** spotřebuje */ da?: [string, number][];
+  /** dá z ruky čepici: nejlacinější z batohu, jinak tu z hlavy */ cepice?: 1;
   /** dává se to někomu z ruky do ruky: zamčené se nevezme. Kdo „Dá“, „Prodá“ nebo „Nalije“, u toho se to pozná samo */ dar?: 1;
   /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
   /** kolik dílů jídla ze skladu to stojí a kolik kusů nejmíň; vezme se nejlevnější */ jidD?: [number, number];

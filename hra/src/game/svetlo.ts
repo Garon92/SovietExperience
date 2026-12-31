@@ -8,7 +8,7 @@ import { makeNpc } from './people';
 import { veta } from './lide';
 import type { Unit } from './units';
 import { misto, obecM } from '../data/mista';
-import { zhasnute, rozsvitLampu, rozsvitVse, zhasni, zhasniLampu, sviticiLampy } from '../world/pridane';
+import { naskoci, rozsvitLampu, rozsvitVse, zhasni, zhasniLampu, sviticiLampy } from '../world/pridane';
 import { stavM, zatemneno } from './svet';
 import { rozsvit, rozsv, jeHlavni } from './moc';
 import { audio } from '../audio/audio';
@@ -100,7 +100,8 @@ async function vlna(
   const E = G.city,
     { x, z, tma: T } = o,
     d = (a: number, b: number) => Math.hypot(a - x, b - z),
-    L = T ? sviticiLampy(E, x, z) : zhasnute(E, x, z),
+    // svítí hned přesně to, co bude svítit, až se sem hráč vrátí
+    L = T ? sviticiLampy(E, x, z) : naskoci(E, stavM(S.city)).sort((a, b) => d(a.x, a.z) - d(b.x, b.z)),
     B = E.blds.map(b => ({ b, d: d(...stredD(b)) })).sort((a, b) => a.d - b.d),
     ted = new Map(o.pred),
     konec = Math.max(L.length ? d(L[L.length - 1].x, L[L.length - 1].z) : 0, B.length ? B[B.length - 1].d : 0),

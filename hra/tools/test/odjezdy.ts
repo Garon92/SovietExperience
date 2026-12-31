@@ -104,7 +104,19 @@ over(rad > 100, `rad, kam zboží vézt, je jen ${rad}`);
   ] as any;
   over(O.sverene('obili') === 20, 'svěřený je jen odvoz, ne to, co má hráč sehnat');
   over(O.bezSverenych('obili') === O.poRuce('obili') - 20, `jedno tlačítko prodá i svěřené: ${O.bezSverenych('obili')}`);
-  over(DV.kPrevozu('saratov', 'obili') === Math.max(0, pred - 20), `řidič odveze i svěřené: ${DV.kPrevozu('saratov', 'obili')} z ${pred}`);
+  // dvanáct ze svěřených je v batohu: ve skladu musí zbýt těch osm, co k nim chybí, a ani o jeden míň
+  for (const [batoh, zbyde] of [
+    [12, 8],
+    [0, 20],
+    [25, 0]
+  ]) {
+    S.inv = batoh ? ([{ i: 'obili', n: batoh }] as any) : [];
+    over(
+      DV.kPrevozu('saratov', 'obili') === Math.max(0, Math.min(pred, 30 - zbyde)),
+      `v batohu ${batoh}: řidič odveze ${DV.kPrevozu('saratov', 'obili')} z ${pred}`
+    );
+  }
+  S.inv = [{ i: 'obili', n: 12 }] as any;
 }
 
 // ═════════ venku ═════════

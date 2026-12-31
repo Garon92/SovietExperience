@@ -3,6 +3,7 @@
 import '../../src/game/mesto';
 import '../../src/game/vzhledy';
 import * as THREE from 'three';
+import { bytDomovnika } from '../../src/game/domovnik';
 import { Hra } from '../../src/game/base';
 import { Game } from '../../src/game/game';
 import { Yard } from '../../src/game/yard';
@@ -476,10 +477,10 @@ for (const d of [27, 28, 29]) {
   for (const b of G.city.blds)
     if (jeByty(b))
       for (let s = 0; s < b.tpl.length; s++)
-        for (let f = 0; f <= Math.min(5, (b.top?.[s] ?? b.floors) - 2); f++)
+        for (let f = 0; f < (b.top?.[s] ?? b.floors); f++)
           for (const q of bytyPatra(b, s, f)) {
             const u = [b.id, s, f, q].join('/');
-            if (c.own.includes(u) || c.houses[`${b.id}/${s}`]?.mine) continue;
+            if (c.own.includes(u) || c.houses[`${b.id}/${s}`]?.mine || u === bytDomovnika(G, b.id, s)) continue;
             if (!zbyl) zbyl = u;
             else c.dead[u + ':0'] = 1;
           }

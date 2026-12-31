@@ -42,6 +42,8 @@ import { audio, Sfx } from '../audio/audio';
 import { zapis } from './denik';
 import { vyber, povest } from './rezie';
 import { objevU } from './cestuj';
+import { konecVeci, zmenKonec } from './slidy';
+import { radkyDaru } from './dary';
 import { jeSnih, SEZ, sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
@@ -75,6 +77,7 @@ interface VecV {
   cs: string;
   ic: string;
   /** vysvětlivka po najetí */ t: string;
+  /** co z toho hráč doopravdy bude mít právě tady: řádky pod vysvětlivkou */ vic?: (p: Put) => [string, string, number?][];
   /** kolik minut to trvá */ min: number;
   /** za kolik dní to jde znovu; 0 = jen jednou */ dny: number;
   /** co se řekne během práce */ dela?: string;
@@ -96,6 +99,13 @@ const JEN_PAMATKA = new Set(['antena_talir', 'stupen_rakety', 'klady', 'pomnik_t
 export const delat = (p: Put): VecV | undefined => {
   // památka z cest se nerozebírá ani nečte jako pomník: ta má svůj vlastní příběh
   if ((p as Prop).dar && JEN_PAMATKA.has(p.k)) return undefined;
+  // bouda, od které dětem utekl pes: jde o jejich psa, ne o nového pro hráče
+  if (p.k === 'psi_bouda' && (p as Prop).sl) {
+    const o = konecVeci(p as Prop);
+    return o && !o.stav ? jejichPes : undefined;
+  }
+  // věc z příběhu se nedá vybrat ještě jednou mimo něj; posadit se, zapálit svíčku a ohřát se jde
+  if ((p as Prop).sl && VENKU_D[p.k]?.da) return undefined;
   const d = p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k];
   // co se vrací po dnech, to na výstavě neteče: je to exponát
   return p.expo && d?.dny && d.da ? exponat : d;
@@ -348,6 +358,45 @@ const houpani = (cs: string): VecV => ({
     return { t: 'Na chvíli ti je zase osm', nrg: 3 };
   }
 });
+/** Sušák z cest stojí před domem: ryby na něm jsou hráčovy. */
+const mujSusak: VecV = {
+  cs: 'Vzít si rybu',
+  ic: 'ryby',
+  t: 'Tvůj sušák. Vezmi si, kdykoliv na něm něco visí.',
+  vic: p => [
+    ['odneseš', 'ryba 2×', 1],
+    ...radkyDaru((p as Prop).dar!).map(([a, b, c]) => [a === 'přinese' ? 'a sám nosí domů' : a, b, c] as [string, string, number])
+  ],
+  min: 5,
+  dny: 3,
+  da: ['ryba'],
+  f: () => ({ dej: [['ryba', 2]], t: 'Suchá, slaná a tvoje' })
+};
+/** Dětem utekl pes a hráč ho zatím nepřivedl. Zkoušet se to dá každý den, dokud tam bouda stojí. */
+const jejichPes: VecV = {
+  cs: 'Zapískat na psa',
+  ic: 'note',
+  t: 'Holčička na něj pořád čeká.',
+  vic: () =>
+    zRuky([S.inv], 'maso')
+      ? [['s masem', 'přiběhne jistě', 1]]
+      : [
+          ['naděje', '55 %'],
+          ['s masem', 'by přiběhl jistě']
+        ],
+  min: 6,
+  dny: 1,
+  dela: 'Pískám',
+  f: (G, p) => {
+    if (!(zRuky([S.inv], 'maso') && zaplat([S.inv], [['maso', 1]])) && !hod(0.55, 'pes')) return { t: 'Nic. Zítra to zkusíte znovu', q: -1 };
+    zmenKonec(G, 'doma', (p as Prop).sl);
+    audio.sfx('bark');
+    povest('m', 9);
+    return { t: 'Je zpátky. Holčička ho nechce pustit', xp: 30, nrg: 10 };
+  }
+};
+/** Kolik lahví dešťovky se nachytá: v suchu málo, ať je hráč odkudkoliv. */
+const destovky = () => (kraj() === 'asie' ? 1 : kraj() === 'kazach' ? 2 : 3);
 /** Studna, kterou hráč opravil: bere se, kolik je potřeba. */
 const mojeVoda: VecV = {
   cs: 'Nabrat vodu zadarmo',
@@ -359,10 +408,18 @@ const mojeVoda: VecV = {
   da: ['voda'],
   f: () => ((S.water = clamp(S.water + 70, 0, 100)), { t: 'Stařec nabírá sám. O penězích nechce slyšet', dej: [['voda', 4]] })
 };
+/** Kolik lahví si odtud hráč odnese. V Asii je voda na příděl, v Kazachstánu jen pro přespolní. */
+const priDel = () => kraj() === 'asie' || (kraj() === 'kazach' && !rodak()),
+  lahvi = () => (priDel() ? 1 : 3),
+  odnes = (n: number): [string, string, number?] => ['odneseš', `voda ${n}×`, 1];
 const voda: VecV = {
   cs: 'Nabrat vodu',
   ic: 'studna',
-  t: 'Čistá voda. Studna dá za den jen pár lahví.',
+  t: 'Čistá voda. Napiješ se a něco si odneseš.',
+  vic: () => [
+    odnes(lahvi()),
+    ...(priDel() ? [['na příděl', kraj() === 'asie' ? 'víc nedají nikomu' : 'přespolním víc nedají', -1] as [string, string, number]] : [])
+  ],
   min: 8,
   dny: 1,
   dela: 'Nabírám vodu',
@@ -371,8 +428,7 @@ const voda: VecV = {
   // v mrazu se k ní musí nejdřív prosekat
   trva: () => (temp() < -14 ? 22 : 8),
   f: () => {
-    // v Asii je voda na příděl
-    const n = kraj() === 'asie' || (kraj() === 'kazach' && !rodak()) ? 1 : 3;
+    const n = lahvi();
     S.water = clamp(S.water + 25, 0, 100);
     return { t: n === 1 ? 'Víc ti nedají, je na příděl' : 'Studená, až bolí zuby', dej: [['voda', n]] };
   }
@@ -622,7 +678,12 @@ export const VENKU_D: Record<string, VecV> = {
     ic: 'vedro',
     t: 'Dešťovka ze střechy. Někdo ji sem chytá pravidelně.',
     dny: 2,
-    ne: () => (mrzne(-4) && !sekera() ? 'Zamrzlá, chce to sekeru' : '')
+    vic: () => [odnes(destovky())],
+    ne: () => (mrzne(-4) && !sekera() ? 'Zamrzlá, chce to sekeru' : ''),
+    f: () => (
+      (S.water = clamp(S.water + 25, 0, 100)),
+      { t: destovky() < 3 ? 'Víc se od minula nenachytalo' : 'Měkká a chutná po plechu', dej: [['voda', destovky()]] }
+    )
   },
   ledove_bloky: {
     cs: 'Nasekat led',
@@ -654,11 +715,14 @@ export const VENKU_D: Record<string, VecV> = {
   susak_ryb: {
     cs: 'Sundat rybu ze sušáku',
     ic: 'ryby',
-    t: 'Suší se tu za každého počasí. Na někoho čeká.',
+    t: 'Suší se tu za každého počasí. Patří někomu odvedle.',
     min: 5,
     dny: 3,
+    vic: () => [['odneseš', 'ryba 2×', 1], rodak() ? ['krajan', 'vyčítat ti je nikdo nebude', 1] : ['jsou cizí', 'pověst v kraji −1', -1]],
     da: ['ryba'],
-    f: () => (rodak() || povest('k', -1), { dej: [['ryba', 2]], t: rodak() ? 'Nech si chutnat' : 'Snad si toho nikdo nevšiml' })
+    f: () => (rodak() || povest('k', -1), { dej: [['ryba', 2]], t: rodak() ? 'Nech si chutnat' : 'Snad si toho nikdo nevšiml' }),
+    // sušák, který hráč dostal darem, je jeho i s rybami
+    jinak: p => ((p as Prop).dar ? mujSusak : undefined)
   },
   site: {
     cs: 'Prohlédnout sítě',
@@ -875,7 +939,7 @@ export const VENKU_D: Record<string, VecV> = {
     ne: () => (sviti() ? 'Je pod proudem' : ''),
     f: () => (cvic('mec', 12, 'med'), { dej: [['cu', 3]], xp: 6 })
   },
-  kolonka: { ...voda, cs: 'Zapumpovat vodu', t: 'Tři zapumpování a teče. Za den dá pár lahví.' },
+  kolonka: { ...voda, cs: 'Zapumpovat vodu', t: 'Tři zapumpování a teče.' },
   pumpa: {
     cs: 'Stočit naftu',
     ic: 'ropa',
@@ -886,7 +950,7 @@ export const VENKU_D: Record<string, VecV> = {
     da: ['ropa'],
     f: () => ({ dej: [['ropa', 3]] })
   },
-  kasna: { ...voda, cs: 'Nabrat z kašny', t: 'Teče i bez lidí. Napiješ se a pár lahví odneseš.', ne: () => (mrzne() ? 'Zamrzlá' : ''), dny: 1 },
+  kasna: { ...voda, cs: 'Nabrat z kašny', t: 'Teče i bez lidí. Napiješ se a něco si odneseš.', ne: () => (mrzne() ? 'Zamrzlá' : ''), dny: 1 },
   automat_voda: automat('Dát si sodovku', 'Sklenice je na řetízku. Jedna pro všechny.'),
   kvas: { ...automat('Načepovat kvas', 'Žlutá cisterna. Kdysi u ní stála fronta.'), ne: () => (mrzne() ? 'V mrazu se kvas netočí' : '') },
   zelnik: uroda(
@@ -1443,6 +1507,7 @@ export const UVNITR: Record<string, Uvnitr> = {
     t: 'Někdo si ji sem nanosil. Víc jí tu nebude.',
     trva: undefined,
     ne: undefined,
+    vic: () => [odnes(3)],
     f: () => ((S.water = clamp(S.water + 25, 0, 100)), { t: 'Na dně zůstala jen rez', dej: [['voda', 3]] })
   },
   ingoty: { zasoba: 1, t: 'Ještě od poslední tavby. Víc jich tu nebude.' }

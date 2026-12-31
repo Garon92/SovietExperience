@@ -477,6 +477,11 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
       break;
     }
   if (v.da && !ne.length) da(...v.da[0]);
+  if (v.cepice) {
+    const s = cepiceZRuky();
+    if (s) da(s.i);
+    else chybi('chybí: čepice', 'usanka');
+  }
   if (v.jid) {
     const J = vyberJidla(L, v.jid, v.da),
       k = ks(J);
@@ -946,7 +951,13 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   return { got, pozn, boj: f.boj, f };
 }
 /** Zaplatí, co volba stojí. */
+/** Čepice, kterou hráč opravdu má u sebe: nejlacinější z batohu, a když tam žádná není, ta z hlavy. */
+export const cepiceZRuky = (): St | undefined =>
+  [...S.inv].filter(s => it(s).slot === 'hlava' && !jeZam(s) && !s.jm).sort((a, b) => it(a).val - it(b).val || (a.q || 0) - (b.q || 0))[0] ||
+  (S.eq.hlava && !jeZam(S.eq.hlava) && !S.eq.hlava.jm ? S.eq.hlava : undefined);
 export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
+  const cep = v.cepice && cepiceZRuky();
+  if (cep) S.eq.hlava === cep ? delete S.eq.hlava : take(S.inv, cep, 1);
   for (const [i, n] of v.da || []) spend(dosah(kde, G), i, n);
   if (v.rub) {
     if (k?.n) k.n.rub += Math.min(S.rub, v.rub);

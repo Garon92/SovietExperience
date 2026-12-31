@@ -5,7 +5,7 @@ import M from '../../assets/ussr.json';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { rng, clamp, lerp, hash } from '../core/rng';
-import { CITIES, MESTO } from '../data/cities';
+import { CITIES, MESTO, dLon } from '../data/cities';
 import { misto } from '../data/mista';
 import type { DruzId } from '../data/raketa';
 const smooth = (a: number, b: number, x: number) => {
@@ -290,7 +290,7 @@ function svetla(D: OrbitaData, px: { value: number }) {
     const A = MESTO[a],
       B = MESTO[b];
     if (!A || !B) continue;
-    for (let i = 1; i < 40; i++) bod1(lerp(A.lat, B.lat, i / 40), lerp(A.lon, B.lon, i / 40), 4.5, [0.2, 0.13, 0.06], i / 40);
+    for (let i = 1; i < 40; i++) bod1(lerp(A.lat, B.lat, i / 40), A.lon + (dLon(A.lon, B.lon) * i) / 40, 4.5, [0.2, 0.13, 0.06], i / 40);
   }
   const G = new THREE.BufferGeometry();
   G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));

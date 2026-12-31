@@ -5,6 +5,9 @@ import { SPD, wait } from '../game/units';
 import { oddech } from '../game/oddech';
 import { uvodTicho } from '../game/uvod';
 import { S } from '../core/state';
+import { mn } from '../core/rod';
+import { casti, jeMale, jmenoCasti, kMestu } from '../data/mista';
+import { prehravac } from '../game/radio';
 import { hash } from '../core/rng';
 import { KRAJ, KRAJE } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
@@ -27,7 +30,7 @@ export const POHCSS = `
 @keyframes pvq{from{transform:translateY(74vh) rotate(-19deg) scale(.5)}}
 .pvq>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.pvq>.pvf{transform:rotateY(180deg);padding:14px}.pvf .pvo{width:100%;height:100%}
 .pvb{display:grid;grid-template-columns:1.06fr 1fr;color:#33415e;padding:26px 26px 22px}.pvb>p{margin:0;padding:8px 24px 0 6px;border-right:1px solid #9b8f7499;font:italic 27px/1.36 'Bradley Hand','Segoe Print','Ink Free','PT Sans Narrow',cursive;transform:rotate(-1.4deg);transform-origin:0 0}
-.pvb>div{position:relative;padding-left:22px;display:flex;flex-direction:column;justify-content:flex-end;gap:23px}.pvb>div>i{display:block;border-bottom:1px solid #9b8f74}.pvb>div>i:last-of-type{width:62%}
+.pvb>div{position:relative;padding-left:22px;display:flex;flex-direction:column;justify-content:flex-end;gap:23px}.pvb>div>i{display:block;border-bottom:1px solid #9b8f74;font:italic 23px/1 'Bradley Hand','Segoe Print','Ink Free','PT Sans Narrow',cursive;padding-left:4px}.pvb>div>i:last-of-type{width:62%}
 .pvz{position:absolute;right:0;top:0;width:86px;height:104px;border:4px dotted #efe6cf;background:var(--c);display:grid;place-items:center;align-content:space-evenly;box-shadow:inset 0 0 0 5px #f6efdc}.pvz .im,.pvz img{width:44px;height:44px;filter:sepia(.35) contrast(1.05)}.pvz svg{font-size:38px;color:#f6efdc}.pvz small{font:9px 'Russo One';letter-spacing:.09em;color:#f6efdc}
 .pvu{position:absolute;right:50px;top:40px;width:94px;height:94px;border-radius:50%;border:2px solid #3b3350;outline:1px solid #3b3350;outline-offset:-9px;display:grid;place-items:center;align-content:center;color:#3b3350;opacity:.62;transform:rotate(-17deg);font:10px/1.35 'Russo One';text-align:center;letter-spacing:.05em}.pvu b{font-size:16px;font-weight:400}
 .pvr{display:flex;gap:10px;align-items:center;opacity:0;transition:opacity .4s}.pvr.on{opacity:1}.pvr b{font:400 19px 'Russo One';color:var(--t0);text-shadow:0 2px 8px #000;margin-right:8px;letter-spacing:.03em}.pvr b small{color:var(--t3);font:15px 'PT Mono';margin-left:9px}
@@ -49,6 +52,14 @@ export const POHCSS = `
 `;
 const BARVY = ['#8c3b2e', '#35607a', '#4d6b3a', '#7a5a2a', '#6a4470', '#2f6b66'],
   /** Krajové jméno do vysvětlivek a nadpisů. */ kraj = (k: string) => KRAJ[k]?.cs || 'Moskva';
+/** Z které čtvrti to je, stojí na adrese: samotná Moskva by nikoho nikam nedovedla. Místo samo si hráč najde podle obrázku. */
+const ctvrt = (p: Pohled) => (casti(p.m).length > 1 ? jmenoCasti(p.m) : '');
+/** Na mapě: do jiného města po Svazu, do jiné čtvrti téhož města po plánu. */
+function kMistu(ui: Ui, p: Pohled) {
+  if (kMestu(S.city) !== kMestu(p.m) || jeMale(S.city) || casti(p.m).length < 2) return ui.map('zeme', kMestu(p.m));
+  ui.map('mesto');
+  if (p.m !== S.city) ui.wn.querySelector<HTMLElement>(`.cvr [data-c="${p.m}"]`)?.click();
+}
 const znamka = (p: Pohled) =>
   `<div class="pvz" style="--c:${BARVY[hash(p.kraj) % BARVY.length]}">${KRAJOVA[p.kraj] ? im(KRAJOVA[p.kraj].vec) : ic('radio')}<small>ПОЧТА 4 К</small></div><div class="pvu">${pohMesto(p).cs.toUpperCase()}<b>${p.rok}</b></div>`;
 /** Obrázek, který se teprve kreslí, si své místo podrží a dokreslí se, jakmile je hotový. */
@@ -61,11 +72,14 @@ export function obr(G: Hra, id: string, ted = false, cls = ''): string {
     });
   return `<img class="${cls}" data-ob="${ted ? 'n' : 't'}${id}" alt="" draggable="false" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`;
 }
-const EFEKT: Record<Pohled['ef'], [string, string]> = {
-  nalada: ['heart', 'Doma je veseleji'],
-  lide: ['people', 'Přijeli odtamtud lidé'],
-  pisen: ['music', 'Doma zní jejich písnička']
-};
+/** Co pověšená dvojice doma opravdu udělala, tak jak to je právě teď. */
+export function efekt(G: Hra, p: Pohled): [string, string, boolean] {
+  const n = S.poh?.[p.id]?.l;
+  if (p.ef === 'lide')
+    return n ? ['people', `${mn(n, 'člověk', 'lidé', 'lidí')} odtamtud čeká, až bude volný byt`, false] : ['people', 'Přijeli odtamtud lidé', true];
+  if (p.ef === 'pisen') return ['music', `Kazeta: ${KRAJ[p.kraj].cs}${prehravac(G) ? '' : '. Chce to magneťák'}`, prehravac(G)];
+  return ['heart', 'Doma je veseleji', true];
+}
 
 // ——— nález ———
 /** Přilétne rubem nahoru, chvíli se dá číst a sama se otočí na obrázek. */
@@ -74,7 +88,7 @@ export function nalezOkno(ui: Ui, id: string) {
     p = POHLED[id],
     ho = ui.win(
       'pohled',
-      `<div class="pvn"><div class="pvq"><div class="pvb pvp"><p>${p.v}</p><div>${znamka(p)}<i></i><i></i><i></i></div></div><div class="pvf pvp"><div class="pvo">${obr(G, id)}</div></div></div>
+      `<div class="pvn"><div class="pvq"><div class="pvb pvp"><p>${p.v}</p><div>${znamka(p)}<i>${ctvrt(p)}</i><i></i><i></i></div></div><div class="pvf pvp"><div class="pvo">${obr(G, id)}</div></div></div>
       <div class="pvr"><b>${p.cs}<small>${p.rok}</small></b><button class="bt g" data-a="alb">${ic('foto')}Do alba<kbd>mezera</kbd></button><button class="bt" data-a="mapa">${ic('map')}Na mapě</button></div></div>`,
       { x: false, cls: 'pvw' }
     ),
@@ -120,7 +134,7 @@ export function nalezOkno(ui: Ui, id: string) {
     clearTimeout(sam);
     if (a === 'mapa') {
       mapa = true;
-      return ui.map('zeme', p.m.split('#')[0]);
+      return kMistu(ui, p);
     }
     if (a === 'alb') {
       audio.sfx('close');
@@ -204,14 +218,14 @@ export function pohDetail(ui: Ui, id: string) {
   if (!q) return pohAlbum(ui);
   delete q.n;
   const dv = q.t != null,
-    e = EFEKT[p.ef],
+    e = efekt(G, p),
     ho = ui.win(
       'album',
-      `<div class="pvd"><h2>${p.cs}<small>${p.rok}</small></h2>
+      `<div class="pvd"><h2>${p.cs}<small>${ctvrt(p) ? ctvrt(p) + ' · ' : ''}${p.rok}</small></h2>
       <div class="pvv pvp ${dv ? 'par2' : ''}"><div class="pvo" style="--k:50">${dv ? obr(G, id, true) : ''}${obr(G, id, false, dv ? 'ta' : '')}${dv ? '<u></u>' : ''}</div></div>
       <div class="pvt"><p>${p.v}</p>${
         q.v
-          ? `<span class="ef">${ic(e[0])}${e[1]}</span>`
+          ? `<span class="ef ${e[2] ? '' : 'cek'}">${ic(e[0])}${e[1]}</span>${p.ef === 'pisen' && e[2] ? `<button class="bt" data-a="pust">${ic('music')}Pustit</button>` : ''}`
           : dv
             ? `<span class="ef cek">${ic('home')}Doma ji pověs na zeď</span>`
             : `<button class="bt" data-a="mapa">${ic('map')}Na mapě</button>`
@@ -225,10 +239,11 @@ export function pohDetail(ui: Ui, id: string) {
     f.style.setProperty('--k', Math.max(2, Math.min(98, ((ev.clientX - r.left) / r.width) * 100)) + '');
   });
   ho.addEventListener('click', ev => {
+    if ((ev.target as HTMLElement).closest('[data-a=pust]')) return void (ev.stopPropagation(), G.hrajKazetu(p.kraj));
     if (!(ev.target as HTMLElement).closest('[data-a=mapa]')) return;
     ev.stopPropagation();
     P.odhal(p.id);
-    ui.map('zeme', p.m.split('#')[0]);
+    kMistu(ui, p);
   });
 }
 
@@ -482,7 +497,7 @@ async function povesVse(ui: Ui) {
       m = zedDoma(G)?.bod(P.naZdi().length - 1);
     audio.sfx('build', { vol: 0.55, rate: 1.1 });
     if (m) ui.float(m, pohMesto(p).cs, '#ffe2b0', true);
-    ui.toast(t, EFEKT[p.ef][0], 1);
+    ui.toast(t, efekt(G, p)[0], 1);
     await wait(L.length > 6 ? 320 : 850);
   }
   G.me.play('idle');

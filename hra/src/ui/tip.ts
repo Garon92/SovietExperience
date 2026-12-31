@@ -8,10 +8,12 @@ import { maDomov, domov } from '../game/svet';
 import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
-import { hlidkuji, jedlici } from '../game/domov';
+import { hlidkuji, jedlici, zahreje } from '../game/domov';
+import { maRys } from '../game/lide';
+import { VODA } from '../data/boj';
 import { uspany } from '../game/umim';
 import { popisUVeci } from '../game/uveci';
-import { stavZdravi, lezi, mujClovek } from '../game/parta';
+import { stavZdravi, lezi, mujClovek, slouziDruhu } from '../game/parta';
 import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
 import { hori, jeTreba, paliva, hreje, radiatory, vydrzi } from '../game/stanice';
@@ -44,7 +46,7 @@ import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
-import { SKILL, KAM as MIR, Part, ranaPesti, ADRENALIN, poKyseline } from '../game/combat';
+import { neustoupi, SKILL, KAM as MIR, Part, ranaPesti, ADRENALIN, poKyseline } from '../game/combat';
 import { znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { TYDEN, denObdobi, doObdobi, zaDni } from '../game/rok';
@@ -396,6 +398,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   }
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;
+  if (komu && d.slot === 'telo' && maRys(komu, 'zimomrivy'))
+    r.push(['v mrazu', zahreje(s) ? 'zahřeje, dělá naplno' : 'nezahřeje', zahreje(s) ? 1 : -1]);
   if (komu && jeZam(s) && mam !== s) r.push(['zamčené', 'odemkneš v batohu', -1]);
   if (komu && s.m?.some(m => d.dmg || m[0] !== 'arm')) r.push(['bonusy', 'využiješ je jen ty']);
   // co na věci s jménem je zvláštního, to neumí každý a neplatí pořád
@@ -404,7 +408,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
-  for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), prinos(s, u), 1]);
+  for (const u of s.up || [])
+    r.push(komu && !slouziDruhu(s, u) ? [UPR[u].cs.toLowerCase(), 'platí jen u tebe', -1] : [UPR[u].cs.toLowerCase(), prinos(s, u), 1]);
   // masky chrání podle toho, jak jsou na tom teď: filtr dochází a plnovous pod gumou netěsní
   if (d.slot === 'oblicej') {
     const gp = s.i === 'gp5',
@@ -589,7 +594,10 @@ const sance = (u: Unit, t: Tip): T => {
       ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
       ['soupeřova rána', `${Math.round(f.dmg[0] * u.k * F.silaRany(u))}–${Math.round(f.dmg[1] * u.k * F.silaRany(u))}`, u.bez ? 1 : 0],
       ['pancíř', f.arm]
-    ];
+    ],
+    mir = F.mirenaRana(u);
+  // komu patří červená čára a kolik bude stát: počítá se to jako rána sama
+  if (mir) r.splice(2, 0, [`mířená na ${mir.na === t.G.me ? 'tebe' : mir.na.name.split(' ')[0]}`, `${mir.r[0]}–${mir.r[1]}`, -1]);
   if (F.my && F.hazi) {
     const h = it(F.hazi),
       rana = F.ranaHodu(u),
@@ -599,8 +607,10 @@ const sance = (u: Unit, t: Tip): T => {
       if (rana) r.push(['rána uprostřed', `${rana[0]}–${rana[1]}`]);
       r.push(['zasáhne', R > 10 ? 'celou místnost' : 'do ' + cs(R) + ' m']);
       if (h.hod === 'kyselina' && f.arm) r.push(['pancíř potom', poKyseline(u) || 'pryč', 1]);
-      // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
-      if ((h.hod === 'ohen' || h.hod === 'vybuch') && F.dopadneNa(u.x, u.z, t.G.me, R)) r.push(['dosáhne i na tebe', '', -1]);
+      // vlastní kyselina hráče neleptá; výbuch si nevybírá a plyn bez masky taky ne
+      const ja = F.odnesu(u.x, u.z);
+      if (ja) r.push(['dosáhne i na tebe', ja, -1]);
+      if (h.hod === 'plyn' && !u.foe!.stroj && u.a.look.face !== 'gp5') r.push(['probudí ho', 'až rána', 0]);
     }
   } else if (F.my && !F.mimo(u)) {
     const c = F.chance(u);
@@ -612,7 +622,8 @@ const sance = (u: Unit, t: Tip): T => {
       for (const [n, v] of F.rozpis(u)) r.push(['  ' + n, sg(Math.round(v)) + ' %', n === 'základ' ? 0 : v > 0 ? 1 : -1]);
     }
   }
-  if (!f.boss && f.id !== 'domovnik') r.push(['morálka', Math.max(0, Math.round(u.mor)), u.mor < 45 ? 1 : 0]);
+  if (f.id === 'domovnik') r.push(['morálka', 'neuteče ani se nevzdá', -1]);
+  else if (!neustoupi(u)) r.push(['morálka', Math.max(0, Math.round(u.mor)), u.mor < 45 ? 1 : 0]);
   return {
     h: u.name || f.cs,
     s: f.boss
@@ -933,6 +944,7 @@ const znacka: Say = (e, t) => {
         p: d.t,
         r: [
           ...(ne ? [['teď ne', ne, -1] as Row] : []),
+          ...((d.vic?.(p) || []) as Row[]),
           ['trvá', trvaV(d) + ' min'],
           ...(zar ? [['ozáření', '+' + zar, -1] as Row] : []),
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
@@ -1536,6 +1548,28 @@ const RULE: [string, Say][] = [
         r: [
           ['stojí', mn(k.ap, 'akce', 'akce', 'akcí')],
           ['znovu za', mn(k.cd, 'tah', 'tahy', 'tahů')],
+          ...(S.cls === 'kuchar'
+            ? [
+                ['dosah', mn(VODA, 'pole', 'pole', 'polí')] as Row,
+                ...(F
+                  ? [
+                      ((v): Row => ['opaří', (v.u ? v.u.name || v.u.foe!.cs : 'nikoho') + (v.ne && v.u ? ', ' + v.ne : ''), v.ne ? -1 : 1])(
+                        F.naVodu()
+                      )
+                    ]
+                  : [])
+              ]
+            : []),
+          // kdo neustoupí, na toho je morálka krátká: ať je to vidět dřív než ty tři akce
+          ...(S.cls === 'hudebnik' && F?.foes.some(neustoupi)
+            ? [
+                [
+                  F.foes.every(neustoupi) ? 'tady' : 'neplatí na',
+                  F.foes.every(neustoupi) ? 'nikdo neustoupí' : [...new Set(F.foes.filter(neustoupi).map(u => u.name || u.foe!.cs))].join(', '),
+                  -1
+                ] as Row
+              ]
+            : []),
           ...(F?.cd ? [['ještě čekáš', mn(F.cd, 'tah', 'tahy', 'tahů'), -1] as Row] : [])
         ]
       };

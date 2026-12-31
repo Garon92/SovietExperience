@@ -1,12 +1,12 @@
 // Domov může přerůst skutečnost. Co vyrobí továrna, z toho rostou domy: napřed chalupa z prken, potom paneláky, obchod,
 // škola a nakonec celá čtvrť za poslední ulicí. Místo si hráč vybere na plánu a dům pak roste každý den o kus.
 import type { Goal, Hra } from './base';
-import { S, City, House, PristavS, add, dayN, mk, stat } from '../core/state';
+import { S, City, House, PristavS, St, add, dayN, kusy, mk, stat } from '../core/state';
 import { hash, rng } from '../core/rng';
 import type { BK } from '../world/panelak';
 import type { P2 } from '../world/level';
 import type { Estate } from '../world/estate';
-import { DOMY, bytyPatra, pudorysy } from '../world/domy';
+import { DOMY, bytyPatra, maVytah, pudorysy } from '../world/domy';
 import { najdiMisto } from '../world/pridane';
 import { Parcela, StavbaD, jdeRust, parcely, pristav, rozmer, rozsir, stavenisteU } from '../world/pristavba';
 import { mn } from '../core/rod';
@@ -170,8 +170,17 @@ export function bytuStavby(k: BK, n: number, p: number, sem: number): number[] {
     b = { ...pudorysy(k, r, n, p, { pod: 0 }), floors: p, kind: k } as any;
   return Array.from({ length: n }, (_, s) => Array.from({ length: p }, (_, f) => bytyPatra(b, s, f).length).reduce((a, x) => a + x, 0));
 }
-/** Pro kolik lidí dům asi bude. */
-export const lidiDruhu = (d: DruhS) => bytuStavby(d.k, d.n, d.p, 7).reduce((a, x) => a + x, 0) * NA_BYT;
+const lidiV = (d: DruhS, sem: number) => bytuStavby(d.k, d.n, d.p, sem).reduce((a, x) => a + x, 0) * NA_BYT;
+/** Pro kolik lidí dům bude, když se postaví na tohle místo. Půdorys je na každém trochu jiný a tohle je ten, který tu opravdu vyroste. */
+export const lidiTady = (m: City, d: DruhS, q: { x: number; z: number }) => lidiV(d, semeno(m, q));
+const ROZPETI: Record<string, [number, number]> = {};
+/** Pro kolik lidí takový dům bývá, od nejmenšího po největší. */
+export function lidiDruhu(d: DruhS): [number, number] {
+  return (ROZPETI[d.id] ||= (() => {
+    const L = Array.from({ length: 60 }, (_, i) => lidiV(d, 7 + i * 7919));
+    return [Math.min(...L), Math.max(...L)];
+  })());
+}
 /** Kolik dní to potrvá: čím víc lidí doma, tím víc rukou na stavbě. */
 export const dniStavby = (m: City, dni: number) =>
   Math.max(1, Math.round(dni * (zije(m) >= 240 ? 0.6 : zije(m) >= 90 ? 0.75 : zije(m) >= 30 ? 0.9 : 1)));
@@ -301,13 +310,34 @@ export function zacniStavbu(G: Hra, d: DruhS, q: Parcela): boolean {
   zapis('crate', `Kope se jáma: ${d.cs}`);
   return true;
 }
+const vysoky = (p: PristavS) => maVytah({ kind: p.k, floors: p.p } as any);
+/** Co po stavbě zbylo v jednom vchodě: dvacetina materiálu, který na ni padl. Dům má `n` vchodů a každý svou bednu. */
+export const poStavbe = (k: string, n: number): St[] => {
+  const d = STAVENI.find(d => d.k === k);
+  return (d?.cena || [])
+    .filter(([i]) => i !== 'panel')
+    .map(([i, m]) => kusy(i, Math.max(1, Math.round((m * 0.05) / Math.max(1, n)))))
+    .slice(0, 4);
+};
 /** Hotový dům patří domovu celý: jde v něm proud, topí se a nikdo ho nemusí dobývat. */
 function dostav(m: City, p: PristavS, N: string[], doma: boolean) {
   const B = bytuStavby(p.k as BK, p.n, p.p, semeno(m, p)),
     d = STAVENI.find(d => d.k === p.k),
     den = dayN();
   for (let s = 0; s < Math.max(1, B.length); s++)
-    m.houses[p.b + '/' + s] = { klid: 100, rules: [], known: true, mine: true, left: 0, el: den, top: den, byt: B[s] || 0, druh: p.k } as House;
+    // výtah se předává v chodu: na nové stavbě není co opravovat
+    m.houses[p.b + '/' + s] = {
+      klid: 100,
+      rules: [],
+      known: true,
+      mine: true,
+      left: 0,
+      el: den,
+      top: den,
+      ...(vysoky(p) ? { vytah: den } : {}),
+      byt: B[s] || 0,
+      druh: p.k
+    } as House;
   if (!B.length) {
     if (!m.druhy?.includes(p.k)) (m.druhy ||= []).push(p.k);
     // druhá kotelna přidá stejně jako ta první

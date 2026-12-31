@@ -87,7 +87,7 @@ const umiR = (d: Dov, q: Crew): [string, string, number?][] => {
   const v = q.dov?.[d] || 0;
   return [
     ...((Object.keys(VYPRAVY) as TypV[]).some(t => VYPRAVY[t].dov === d) && v >= 1
-      ? [['výprava přinese víc o', `+${Math.round((v / 90) * 100)} %`, 1] as [string, string, number]]
+      ? [['výpravě přinese, když je v tom nejlepší', `+${Math.round((v / 90) * 100)} %`, 1] as [string, string, number]]
       : []),
     ...(d === 'riz' && v >= 1 ? [['přepadení na trase', `−${Math.round(Math.min(100, v) / 2.5)} %`, 1] as [string, string, number]] : [])
   ];
@@ -367,7 +367,13 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                   [
                     ['přinesou', vse ? 'jen drobnosti' : Y.co],
                     ['trvá', dni(Y.dni)],
-                    ['rozhoduje', DOVCS[Y.dov].toLowerCase()],
+                    P.length
+                      ? ((b): [string, string, number?] => [
+                          DOVCS[Y.dov].toLowerCase() + ', počítá se nejlepší',
+                          `${b.name.split(' ')[0]} +${Math.round(((b.dov?.[Y.dov] || 0) / 90) * 100)} %`,
+                          (b.dov?.[Y.dov] || 0) >= 1 ? 1 : 0
+                        ])([...P].sort((a, b) => (b.dov?.[Y.dov] || 0) - (a.dov?.[Y.dov] || 0))[0])
+                      : ['rozhoduje', DOVCS[Y.dov].toLowerCase()],
                     ...(P.length
                       ? ([
                           ['nebezpečí', n + ' %', n > 25 ? -1 : 0],

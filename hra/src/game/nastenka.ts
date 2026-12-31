@@ -172,7 +172,7 @@ export function novyListek(G: Hra, L: Job[]): Job | null {
     const [b, , f] = t.split('/').map(Number),
       B = G.city.blds[b],
       dal = Math.hypot(B.x - G.me.x, B.z - G.me.z);
-    hod = 16 + f * 4 + Math.min(26, dal / 6) + c.danger * 3;
+    hod = 16 + Math.min(5, f) * 4 + Math.min(26, dal / 6) + c.danger * 3;
   }
   j.hod = Math.round(hod);
   // ve větším městě se platí i penězi

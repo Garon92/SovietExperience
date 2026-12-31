@@ -100,6 +100,9 @@ const uGramofonu = (G: Hra): boolean => {
 /** Na čem tady jde pustit deska. */
 const naCemHraje = (G: Hra): string =>
   uGramofonu(G) ? 'gramofon tady' : has(S.inv, 'magnetofon') ? 'magneťák z batohu' : G.isHome() ? 'doma máš na čem' : '';
+/** Na kolik minut Siréna uspí a kolik z toho zabere samo hraní. */
+const SIRENA = 60,
+  HRANI = 20;
 /** Co věc udělá, když ji hráč použije právě tady: totéž pak opravdu nastane. */
 export function tadyUdela(G: Hra, s: St): [string, string, (0 | 1 | -1)?][] {
   if (s.i === 'fotak') {
@@ -115,6 +118,13 @@ export function tadyUdela(G: Hra, s: St): [string, string, (0 | 1 | -1)?][] {
   }
   if (s.i === 'plyn')
     return G.floor ? [['odsud dojde', um('chePlyn') ? 'k nejbližším dveřím' : `do ${PLYN_KROKU} kroků, ne za dveře`]] : [['venku', 'vyvane', -1]];
+  if (s.jm === 'sirena')
+    return dnes('sirena')
+      ? [['dnes', 'už hrála', -1]]
+      : [
+          ['tady uspí', G.floor ? 'celé patro' : 'všechny venku', 1],
+          ['až dohraješ, zbude', `${SIRENA - HRANI} min`]
+        ];
   if (s.i === 'deska') return [['pustíš ji na', naCemHraje(G) || 'není na čem', naCemHraje(G) ? 1 : -1]];
   return [];
 }
@@ -126,11 +136,11 @@ const hudba = (G: Hra, sila: number, cs: string, zvuk: () => void, s?: St) => {
     // kde to už znají, tam nástroj ani necekne
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
     zvuk();
-    if (!dozil(G, 20, s)) return true;
+    if (!dozil(G, HRANI, s)) return true;
     G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
   } else {
     zvuk();
-    if (!dozil(G, 20, s)) return true;
+    if (!dozil(G, HRANI, s)) return true;
     dejUc('hudba', povol('hudebnik') ? 880 : 460);
     if (G.isHome() && !dnes('hudbadoma')) {
       pouzij('hudbadoma');
@@ -216,9 +226,9 @@ const POUZIJ: Record<string, Fn> = {
       pouzij('sirena');
       for (const u of G.units)
         if (u.side === 'zly' && u.st !== 'mrtvy' && !u.foe?.stroj) {
-          uspi(G, u, 60);
+          uspi(G, u, SIRENA);
         }
-      G.ui.toast('Dům usnul', 'sleep', 2);
+      G.ui.toast((G.floor ? 'Dům usnul' : 'Ulice ztichly') + `. Máš ${SIRENA - HRANI} minut`, 'sleep', 2);
     }
     return hudba(G, 24, 'Harmonika', zvuk);
   },

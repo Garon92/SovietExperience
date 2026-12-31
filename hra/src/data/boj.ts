@@ -17,13 +17,15 @@ export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: num
   veteran: { cs: 'Dvě rány', ic: 'target', ap: 1, cd: 3, t: 'Příští útok proběhne dvakrát.' },
   elektrikar: { cs: 'Zkrat', ic: 'bolt', ap: 4, cd: 4, t: 'Všem vezme dvě akce, nejbližšího omráčí.' },
   ridic: { cs: 'Šlápni na to', ic: 'truck', ap: 0, cd: 4, t: 'Čtyři akce navíc, hned.' },
-  kuchar: { cs: 'Vařící voda', ic: 'hori', ap: 4, cd: 3, t: 'Opaří soupeře a sebere mu tah.' },
+  kuchar: { cs: 'Vařící voda', ic: 'hori', ap: 4, cd: 3, t: 'Opaří vybraného soupeře a sebere mu tah.' },
   mechanik: { cs: 'Improvizace', ic: 'wrench', ap: 3, cd: 5, t: 'Pancíř z ničeho do konce boje.' },
   ucitel: { cs: 'Slovo autority', ic: 'conv', ap: 3, cd: 4, t: 'Jeden soupeř poslechne a kolo stojí.' },
   hudebnik: { cs: 'Falešný tón', ic: 'music', ap: 3, cd: 4, t: 'Všem soupeřům spadne morálka.' }
 };
 /** Čím je který soupeř jiný. Hráč to vidí na jeho kartě od první chvíle, ať na to může myslet. */
 export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada' | 'namesic' | 'zare' | 'buseni';
+/** Na kolik polí kuchař dohodí vařící vodou. */
+export const VODA = 3;
 /** Kam až oslní rozzářená tvář: totéž ukazuje kruh pod ní. */
 export const ZARE = 7.5;
 /** Jak daleko od místa dopadu která lahev nebo granát ještě zasáhne, v metrech. Přes zeď nic z toho nejde. */

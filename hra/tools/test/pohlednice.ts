@@ -29,7 +29,15 @@ const svet = (id: string, seed: number) => {
   setS({ cities: {}, city: id, seed, zna: [], stats: {}, moc: undefined, store: [], inv: [] } as any);
   setS(newSave(pas, seed, id, mesto(id, seed)));
 };
-const G: any = { ui: { hud() {}, toast() {}, banner() {}, float() {} }, xp() {}, pass() {}, save() {}, hrajKazetu() {}, mode: 'volno' };
+const G: any = {
+  ui: { hud() {}, toast() {}, banner() {}, float() {} },
+  xp() {},
+  pass() {},
+  save() {},
+  hrajKazetu() {},
+  isHome: () => true,
+  mode: 'volno'
+};
 
 // ——— 1. data ———
 {
@@ -197,7 +205,12 @@ for (const k of KRAJE.filter(k => k.id !== 'moskva')) {
   }
   T('zeď je plná a pořadí drží', P.naZdi().length === 49 && P.naZdi()[0].id === 'ural1' && new Set(Object.values(S.poh!).map(q => q.v)).size === 49);
   T('doma je veseleji', P.zabavaZdi() > z0 + 2 && P.zabavaZdi() < 6, P.zabavaZdi());
+  // domů píše, až kdo doopravdy přijel: kdo na byt teprve čeká, ještě ne
+  T('kdo čeká, nepíše', P.slysetZdi() === s0, P.slysetZdi());
+  const ceka = POHLEDY.map(p => S.poh![p.id].l);
+  for (const p of POHLEDY) delete S.poh![p.id].l;
   T('o domově se mluví dál', P.slysetZdi() > s0 + 0.4 && P.slysetZdi() < 1.2, P.slysetZdi());
+  POHLEDY.forEach((p, i) => ceka[i] && (S.poh![p.id].l = ceka[i]));
   T(
     'kazety ze všech krajů',
     KRAJE.every(k => k.id === 'moskva' || S.pasky?.includes(k.id)),

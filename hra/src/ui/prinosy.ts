@@ -22,7 +22,7 @@ const P: [keyof Dava, (n: number) => Prinos][] = [
   ['rany', n => ['skull', `−${n} %`, 'jejich životů', 'Stráž po nich střílí už venku.']],
   ['proraz', n => ['zavora', `+${n} %`, 'k volbě Plný výkon', 'Když vlak někdo přepadne a ty se rozjedeš proti nim.']],
   ['ruce', n => ['people', String(n), 'člověka posádky nahradí', 'Velký stroj pak chce o člověka míň.']],
-  ['trat', n => ['kolej', `−${n} %`, 'materiálu na trať', 'Když si vlak rozbitou trať spravuje cestou.']],
+  ['trat', n => ['kolej', `−${n} %`, 'času na opravu trati', 'Když si vlak rozbitou trať spravuje cestou. Materiálu to chce stejně.']],
   ['teplo', n => ['warm', `+${n}°`, 've vlaku', 'O tolik je ve vagonech tepleji, i když kamna nehoří.']],
   ['proud', () => ['torch', '100 %', 'baterka', 'Ve vlaku se nevybíjí a sama se dobije.']],
   ['cest', n => ['person', String(n), mn(n, 'místo', 'místa', 'míst').replace(/^\S+ /, '') + ' pro cestující', 'Kde nesedíš ty a parta, tam si zaplatí cizí. Jen po opravené trati.']],

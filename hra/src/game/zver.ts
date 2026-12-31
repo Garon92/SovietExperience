@@ -80,8 +80,69 @@ export function zrusZver() {
 }
 /** Kdo je zrovna vidět: pro zkoušku. */
 export const zverTu = () => Z;
+// ——— pes, kterého hráč dětem přivedl: hlídá svou boudu na ulici ———
+let B: (Tady & { kl: string }) | null = null;
+/** Volná místa kolem boudy: nejradši před vchodem. */
+function mistaUBoudy(G: Game, p: { x: number; z: number; ry: number }): { p: P2; ry: number }[] {
+  const L = G.city.lvl,
+    vx = p.x + Math.sin(p.ry) * 1.3,
+    vz = p.z + Math.cos(p.ry) * 1.3,
+    o: { p: P2; ry: number; d: number }[] = [];
+  for (let b = -3; b <= 3; b++)
+    for (let a = -3; a <= 3; a++) {
+      const x = Math.floor(p.x) + a,
+        z = Math.floor(p.z) + b;
+      if (!L.free(x, z)) continue;
+      // boudu má za zády
+      o.push({ p: [x, z], ry: Math.atan2(x + 0.5 - p.x, z + 0.5 - p.z), d: Math.hypot(x + 0.5 - vx, z + 0.5 - vz) });
+    }
+  return o.sort((x, y) => x.d - y.d);
+}
+export const pesUBoudy = () => B;
+function tikBouda(G: Game, dt: number) {
+  const o = G.floor || SPD.sim || !G.me ? undefined : S.slz?.find(q => q.k === 'psi_bouda' && q.stav === 'doma' && q.c === S.city),
+    p = o && G.city.props.find(q => q.sl === o.kl);
+  if (B && (!p || B.kl !== o!.kl || !B.u.a.root.parent)) {
+    B.u.a.root.removeFromParent();
+    B.u.dispose();
+    B = null;
+  }
+  if (!p) return;
+  dt = Math.min(dt, 0.1);
+  const stoji = (q: P2) => q[0] === G.me.x && q[1] === G.me.z;
+  if (!B) {
+    const m = mistaUBoudy(G, p).find(q => !stoji(q.p));
+    if (!m) return;
+    const u = new Unit('pesb' + o!.kl, { ...PES, seed: hash(o!.kl) % 50 } as never, ...m.p, 0, 'npc');
+    u.spd = 1.4;
+    G.e.scene.add(u.a.root);
+    B = { k: 'pes', u, m, t: 0, kl: o!.kl };
+    usad(B);
+  }
+  const u = B.u;
+  u.vis = Math.hypot(u.px - G.me.px, u.pz - G.me.pz) < 46;
+  if (u.path.length) {
+    u.tick(dt);
+    if (!u.path.length) usad(B);
+    return;
+  }
+  if ((B.t -= dt) <= 0 || (stoji(B.m.p) && !G.me.path.length)) {
+    const V = mistaUBoudy(G, p)
+        .filter(q => q.p.join() !== B!.m.p.join() && !stoji(q.p))
+        .slice(0, 6),
+      m = V.length ? R.pick(V) : null,
+      c = m && G.city.lvl.path([u.x, u.z], m.p, { near: true, shut: true, max: 1500 });
+    if (m && c?.length) {
+      B.m = m;
+      vstan(u);
+      u.goto(c);
+    } else B.t = 20;
+  }
+  u.tick(dt);
+}
 export function tikZver(G: Game, dt: number) {
   const F = G.floor;
+  tikBouda(G, dt);
   if (!F || SPD.sim || G.mode === 'boj' || !S.zver?.length || !mujByt(G, F)) {
     if (Z.length || patro) zrusZver();
     return;

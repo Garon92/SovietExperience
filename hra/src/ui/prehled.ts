@@ -245,12 +245,21 @@ export function prehledOkno(ui: Ui, t = '') {
                   ['stojí', String(q.mam)]
                 ]
               )}>${q.mam} z ${nn}</em>`
-            : `<span></span>${odj(q.i)}<em>${has(S.store, q.i)} doma</em>`
+            : `<span></span>${
+                q.vedle
+                  ? `<span ${T(STAVBY[q.vedle.k]!.cs, `Vzniká vedle: ${it(q.vedle.out).cs.toLowerCase()}. Obojí musí mít kam téct.`)}>${STAVBY[q.vedle.k]!.cs}, vedle: ${it(q.vedle.out).cs.toLowerCase()}</span>`
+                  : odj(q.i)
+              }<em>${has(S.store, q.i)} doma</em>`
         }</div>`;
       }
     ).join(
       ''
-    )}${P.vedl.map(([i, n]) => `<div class="rp vedl" ${T(it(i).cs, 'Vzniká u toho navíc. Dej to dál do jiného stroje, do skladu hned vedle, nebo to spal v pochodni.')}>${im(i)}<b>${it(i).cs}</b><em>+${cz(n)}/min</em><span></span><span>musí mít kam téct</span><em>${skl(i)} doma</em></div>`).join('')}</div></div>`;
+    )}${P.vedl.map(([i, n]) => `<div class="rp vedl" ${T(it(i).cs, 'Vzniká u toho navíc. Dej to dál do jiného stroje, do skladu hned vedle, nebo to spal v pochodni.')}>${im(i)}<b>${it(i).cs}</b><em>+${cz(n)}/min</em><span></span><span>musí mít kam téct</span><em>${skl(i)} doma</em></div>`).join('')}${P.sadba
+      .map(
+        ([i, n, k, s]) =>
+          `<div class="rp vedl" ${T(it(i).cs, 'Sází se jednou, při založení. Pak už roste pořád dokola a při zrušení se vrátí.')}>${im(i)}<b>${it(i).cs}</b><em>${n}×</em><i style="background-image:url(${pic[k]})"></i><span>jednou, na založení: ${s}× ${STAVBY[k]!.cs.toLowerCase()}</span><em>${has(S.store, i)} doma</em></div>`
+      )
+      .join('')}</div></div>`;
   };
   const norma = () => {
     const y = Y().y,

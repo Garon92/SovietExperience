@@ -35,10 +35,28 @@ export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.
 export const necha = (m: string, i: string) => (S.cities[m]?.min?.[i] || 0) * kus(i);
 /** Kolik kusů má hráč jen svěřených: má je někam dovézt a kdo je nedoveze, platí. Hromadně se neprodají ani neodvezou. */
 export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny') ? z.n : 0), 0);
+/** Kolik svěřených kusů leží právě v téhle hromadě: co má hráč u sebe nebo v autě, to ve skladu nechybí. Domů může být víc, napřed platí ten, kam náklad složil. */
+export function drzi(L: St[], i: string): number {
+  let n = sverene(i);
+  if (!n) return 0;
+  const zbude = (l?: St[]) => void (l && l !== L && (n -= Math.min(n, volne(l, i)))),
+    sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad);
+  zbude(S.inv);
+  for (const a of S.auta || []) if (a.kde === S.city) zbude(a.nak);
+  if (L === S.inv) zbude(S.store);
+  else if (n)
+    for (const m of new Set([...(S.zak || []).flatMap(z => (z.i === i && z.sk ? [z.sk] : [])), S.city, ...Object.keys(S.cities)])) {
+      if (sklad(m) === L) break;
+      zbude(sklad(m));
+    }
+  return Math.min(n, volne(L, i));
+}
+/** Kolik si z té hromady smí vzít dům sám: do strojů, do kamen i na talíř. Svěřený náklad není jeho. */
+export const svych = (L: St[], i: string) => volne(L, i) - drzi(L, i);
 /** Kolik kusů je doma nad to, co si hráč nechává. */
 export const nadZasobu = (m: string, i: string) => has(skladV(m) || [], i) - necha(m, i);
 /** Kolik smí řidič naložit: jen obyčejné kusy. Pojmenované a upravené zůstanou doma, do nechaných se ale počítají. Pod nulou = ještě chybí do zásoby. */
-export const proRidice = (m: string, i: string) => Math.min(volne(skladV(m) || [], i), nadZasobu(m, i) - sverene(i));
+export const proRidice = (m: string, i: string) => Math.min(volne(skladV(m) || [], i), nadZasobu(m, i) - drzi(skladV(m) || [], i));
 /** Kolik věci jde ze skladu ve městě pryč. */
 export const kPrevozu = (m: string, i: string) => Math.max(0, proRidice(m, i));
 /** Kolik se ještě vejde do skladu v jiném městě. Pod nulou = je tam o tolik víc, než se vejde. */
@@ -525,7 +543,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
     /** co z toho smí stroje: zásoba, kterou si hráč nechává, zůstane */ zbude = (i: string) => Math.max(0, proStroje(c, L, i) / kus(i)),
     d0 = (c.tokK || '').split('|')[1] || '',
     dnes = new Set<string>(),
-    doslo = new Set([...d0.split(','), ...Object.keys(c.min || {})].filter(i => ITEMS[i] && zbude(i) < 1)),
+    doslo = new Set([...d0.split(','), ...Object.keys(c.min || {}), ...(S.zak || []).map(z => z.i)].filter(i => ITEMS[i] && zbude(i) < 1)),
     plnoJe = () => plneV(c, L),
     /** Celé kusy z toho, co za tu dobu přibylo nebo ubylo; zlomek počká na příště. Vstup i výrobek se tak hýbou stejně. */
     cele = (k: string, x: number) => {
@@ -635,7 +653,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
             v = q.s[i] * (tok[i] || 0) > 0 ? tok[i] : 0,
             x = v < -MALO && !doslo.has(i) ? zbude(i) / -v : v > MALO && l != null && !plno.has(i) ? (l - ma(i)) / v : Infinity,
             // až se doplní, co si hráč nechává, začnou z toho zase brát stroje
-            y = v > MALO && doplnuje(c, L, i) ? (c.min![i] - ma(i)) / v : Infinity;
+            y = v > MALO && doplnuje(c, L, i) ? (c.min![i] - svych(L, i) / kus(i)) / v : Infinity;
           if (x < t) ((t = Math.max(0, x)), (kdo = i));
           if (y < t) ((t = y), (kdo = ''));
         }

@@ -8,7 +8,7 @@ import { wmat } from '../render/materials';
 import { S, pocasi, sviti } from '../core/state';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
-import { CITIES, MESTO } from '../data/cities';
+import { CITIES, MESTO, dLon } from '../data/cities';
 import { opraveno } from '../game/doprava';
 import { nos } from './dominanty';
 import { sum2 } from './obzor';
@@ -73,10 +73,7 @@ export function vez(G: Game, o: VolbyPohledu): Zaber | null {
     // ——— města: směr a vzdálenost podle mapy, sever je −Z ———
     M = CITIES.filter(c => c.id !== tady.id)
       .map(c => {
-        let dl = c.lon - tady.lon;
-        if (dl > 180) dl -= 360;
-        if (dl < -180) dl += 360;
-        const dx = dl * cos * 111,
+        const dx = dLon(tady.lon, c.lon) * cos * 111,
           dz = -(c.lat - tady.lat) * 111,
           km = Math.hypot(dx, dz) || 1,
           R = daleko(km);

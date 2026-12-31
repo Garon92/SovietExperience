@@ -137,7 +137,10 @@ const M = ZBOZI.length,
       const c = mestoSVeci(i, m);
       kraj++;
       over(!!c && K.includes(MESTO[c.id].kraj), `${m}: ${i} má mapa ukázat v kraji ${K}, ukazuje ${c?.id}`);
-      over(!!c && !CITIES.some(q => K.includes(q.kraj) && q.pop > 1 && D.kmM(m, q.id) < c.km - 1), `${m}: ${i} je někde blíž než v ${c?.id}`);
+      over(
+        !!c && !CITIES.some(q => K.includes(q.kraj) && (d.jen || O.naSklade(i, q.id) > 0) && D.kmCesty(m, q.id) < c.km - 1),
+        `${m}: ${i} je někde blíž než v ${c?.id}`
+      );
     }
   over(kraj > 200 && byt > 800, `málo dvojic: ${kraj}, ${byt}`);
   // krajová věc je doma tam, odkud je

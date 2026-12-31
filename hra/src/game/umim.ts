@@ -4,6 +4,7 @@ import { stopaOpravy } from './okoli';
 import { podMestem } from './podzemi';
 import { opravVchod } from './obyvatele';
 import { halaJde } from './tovarna';
+import { poStavbe } from './pristav';
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -342,17 +343,28 @@ export function vchod(G: Game): Volba[] {
     proud = povol('elektrikar') || um('zamProud'),
     umim = proud || S.dov.mec >= 25,
     dil = has(S.inv, 'soucastky') + has(S.store, 'soucastky') >= 2;
-  if (byty) o.push({ id: 'schranky', cs: 'Schránky', ic: 'dopis', t: 'Pošta, kterou už nikdo nevyzvedne.', no: h.schr ? 'už jsou prázdné' : '' });
-  o.push({
-    id: 'sklep',
-    cs: 'Sklep',
-    ic: 'dolu',
-    t: znam ? 'Víš, kudy dolů.' : 'Vchod je zasypaný. Hodina kopání.',
-    no: h.sklep ? 'už je vybraný' : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
-    pozn: znam ? '15 min' : '1 h'
-  });
+  // dům, který postavil hráč, nemá pod sebou nic a po nikom tu nic nezbylo: jen po těch, kdo ho stavěli
+  if (h.druh)
+    o.push({
+      id: 'zbytky',
+      cs: 'Bedna po stavitelích',
+      ic: 'crate',
+      t: 'Co na stavbě zbylo, to nechali pod schody.',
+      no: h.sklep ? 'už je prázdná' : ''
+    });
+  if (byty && !h.druh)
+    o.push({ id: 'schranky', cs: 'Schránky', ic: 'dopis', t: 'Pošta, kterou už nikdo nevyzvedne.', no: h.schr ? 'už jsou prázdné' : '' });
+  if (!h.druh)
+    o.push({
+      id: 'sklep',
+      cs: 'Sklep',
+      ic: 'dolu',
+      t: znam ? 'Víš, kudy dolů.' : 'Vchod je zasypaný. Hodina kopání.',
+      no: h.sklep ? 'už je vybraný' : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
+      pozn: znam ? '15 min' : '1 h'
+    });
   // sklepy na sebe navazují: z prostředního vchodu se dá na obě strany, z krajního jen na jednu
-  if (um('zamDruhy'))
+  if (um('zamDruhy') && !h.druh)
     for (const s of vedlejsi(B, F.sec))
       o.push({ id: 'chodbou:' + s, cs: `Sklepem do ${s + 1}. vchodu`, ic: 'sipka', t: 'Vyjdeš ve vedlejším vchodě. Nikdo tě neuvidí.' });
   const tma = (h.tma || 0) > S.t,
@@ -490,6 +502,11 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     G.calm(-2, 'Cizí pošta', 'dopis');
     cvic('zam', 14, 'schranky');
     vezmi(G, koristZ(G, 'schranky', 1), 'Schránky');
+  } else if (id === 'zbytky') {
+    audio.sfx('clank');
+    if (!(await prace(G, 900, 'Bedna po stavitelích', 'search', 6))) return;
+    h.sklep = 1;
+    vezmi(G, poStavbe(h.druh!, F.b.tpl.length), 'Po stavitelích');
   } else if (id === 'sklep') {
     audio.sfx('clank');
     if (!(await prace(G, znam ? 1100 : 2400, 'Sklep', 'attack', znam ? 15 : 60))) return;

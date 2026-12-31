@@ -26,7 +26,7 @@ import { vazne } from '../game/odjinud';
 import { odjinudOkno } from './odjinud';
 import { UPR } from '../data/dilna';
 import { kmI } from '../game/svaz';
-import { kmM } from '../game/doprava';
+import { kmCesty } from '../game/doprava';
 import { dluznik, kdeBydli } from '../game/dluznik';
 const cz = (v: number) => O.cz(v);
 export const TRHCSS = `
@@ -198,7 +198,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               [
                 [`za ${O.ks(s.n)}× tam`, 'asi ' + cz(s.tam)],
                 [`za ${O.ks(s.n)}× tady`, cz(s.tu)],
-                ['daleko', cz(kmM(S.city, s.mesto)) + ' km'],
+                ['daleko', cz(kmCesty(S.city, s.mesto)) + ' km'],
                 ['zpráva stará', s.stari + (s.stari === 1 ? ' den' : s.stari < 5 && s.stari ? ' dny' : ' dní')]
               ] as any
             )}>${ic(s.prodat ? 'truck' : 'cart')}<em>${MESTO[s.mesto].cs}</em><u>${cz(s.tam / s.n)}</u></div>`
@@ -434,7 +434,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       Z.map(
         z =>
           `<div class="zp" ${T(MESTO[z.mesto].cs, '', [
-            ['daleko', cz(kmM(S.city, z.mesto)) + ' km'],
+            ['daleko', cz(kmCesty(S.city, z.mesto)) + ' km'],
             [ZB[z.zb].cs.toLowerCase() + ' tam', cz(O.znama(z.mesto, z.zb)?.c || 0)]
           ] as any)}>${ic(z.ic)}${z.t}</div>`
       ).join('') || '<div class="zp">Rádio by řeklo víc.</div>'

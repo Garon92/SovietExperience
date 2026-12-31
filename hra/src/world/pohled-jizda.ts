@@ -9,7 +9,7 @@ import { S, storm, pocasi, obdobi, sviti } from '../core/state';
 import { clamp, hash, rng, R } from '../core/rng';
 import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
-import { MESTO } from '../data/cities';
+import { MESTO, dLon } from '../data/cities';
 import { AUT } from '../data/auta';
 import { kMestu, misto } from '../data/mista';
 import { slunce, tma } from '../game/nebe';
@@ -121,7 +121,7 @@ const VYS = 34;
 const NA_P = 3.2,
   STOJI_P = Array.from({ length: 6 }, (_, i) => [-1.6 - i * 0.95, PALUBA, i % 2 ? 1.2 : -0.6, 'idle'] as [number, number, number, 'idle']),
   naPalube = (t: string): Vzhled['lide'] => [[t === 'pesky' || !AUTA3D[t] ? 4.4 : -0.6, PALUBA, 0.4, 'idle']];
-const naZapad = (a: string, b: string) => (misto(b)?.lon ?? 0) < (misto(a)?.lon ?? 0);
+const naZapad = (a: string, b: string) => dLon(misto(a)?.lon ?? 0, misto(b)?.lon ?? 0) < 0;
 /** Jak daleko od lodi je na řece protější břeh. */
 const BREH_R = 34;
 /** Voda v noci: tmavá hladina, na ní cesta měsíce a kry. Na moři bliká daleko maják, na řece podél plavební dráhy bóje. */

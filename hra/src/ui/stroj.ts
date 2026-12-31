@@ -35,7 +35,7 @@ import { jedeTed } from '../game/planovac';
 import { dovazi } from '../game/trasy';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, TEZBA, vKrabici } from '../game/yard';
+import { HNOJIVA, kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, TEZBA, vKrabici } from '../game/yard';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -509,6 +509,23 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             )
             .join('')}</div>`
         : '') +
+      // hnojivo si bere samo: ať je vidět, z čeho, a dá se mu zakázat poslední kus
+      (m.k === 'pole' || m.k === 'sklenik'
+        ? `<div class="takt" style="align-items:center" ${T(
+            'Přihnojuje se ze skladu',
+            'Napřed ledkem, pak sírou. Z jedné dávky je šest sklizní a každá druhá dá o kus víc. Klik na věc: poslední si nechat.',
+            [
+              [
+                'teď',
+                (m.hn || 0) > 0 ? `${it(m.hz || HNOJIVA[0]).cs.toLowerCase()}, ještě ${mn(m.hn!, 'sklizeň', 'sklizně', 'sklizní')}` : 'bez hnojiva',
+                (m.hn || 0) > 0 ? 1 : 0
+              ]
+            ]
+          )}><small>přihnojuje</small>${HNOJIVA.map(
+            i =>
+              `<button class="it s ${skl(i) ? '' : 'dos'} ${Y.c.min?.[i] ? 'sel' : ''}" data-m="hn:${i}" ${T(it(i).cs, Y.c.min?.[i] ? `Necháváš si ${Y.c.min[i] * vKrabici(i)}, na ty se nesáhne. Klik: smí vzít všechno.` : 'Bere si všechno, co ve skladu je. Klik: poslední si nechat.')}>${im(i)}<span class="n">${has(S.store, i)}</span></button>`
+          ).join('')}</div>`
+        : '') +
       // co tady nevzniká a doma to není: odkud to brát, jedním klikem
       ((m.k === 'ustav' ? [] : chce).map(i => (skl(i) ? undefined : vazne(i))).filter((z, j, A) => z && A.indexOf(z) === j) as Zbozi[])
         .map(
@@ -596,7 +613,13 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     const a = b.dataset.m!;
     audio.sfx('click', { vol: 0.5 });
     if (a.startsWith('odj:')) return odjinudOkno(ui, ZB[a.slice(4)]);
-    if (a.startsWith('rec:')) {
+    if (a.startsWith('hn:')) {
+      const i = a.slice(3),
+        M = (Y.c.min ||= {});
+      if (M[i]) delete M[i];
+      else M[i] = 1;
+      G.save();
+    } else if (a.startsWith('rec:')) {
       const ted = Y.rec(m),
         novy = Y.recs(m)[+a.slice(4)];
       if (tov.tyzVyrobek(ted, novy)) return;

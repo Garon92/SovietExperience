@@ -577,7 +577,13 @@ for (const [cim, jednou] of [
   S.hold = 'zbran';
   await f.attack(a);
   S.hold = 'zbran2';
-  over((f.chance(b) === 100) === !jednou, `po útoku (${cim}) má první výstřel ${f.chance(b)} %`);
+  // zblízka hráč v krytu není: takový výstřel první ránu nesebere, sebere ji až ten z krytu
+  over(f.chance(b) === 100, `po útoku zblízka (${cim}) má první výstřel ${f.chance(b)} %`);
+  if (!jednou) continue;
+  f.busy = false;
+  f.ap = 20;
+  await f.attack(b);
+  over(f.chance(b) < 100, `po výstřelu z krytu má další ${f.chance(b)} %`);
 }
 {
   const obrnenych = Object.values(FOES as any).filter((q: any) => q.arm > 0).length;

@@ -4,6 +4,7 @@ import { kresliPasti } from './umim';
 import { S, City, has } from '../core/state';
 import { R } from '../core/rng';
 import { bezimDomu, zaNoci } from './noc';
+import { dLon } from '../data/cities';
 import { misto, obecM } from '../data/mista';
 import { TAHY, Tah } from '../data/najezdy';
 import type { Vol } from '../data/events';
@@ -42,7 +43,7 @@ export function zare(G: Hra, barva: string) {
     [x, y] = [0.5 + (p.x - cx) / cx / m / 2, 0.5 + (p.y - cy) / cy / m / 2];
   } else if (a && b) {
     // sever je nahoře i na mapě, takže záře svítí tam, kam by hráč jel
-    const dx = b.lon - a.lon,
+    const dx = dLon(a.lon, b.lon),
       dy = (a.lat - b.lat) * 1.7,
       m = Math.max(Math.abs(dx), Math.abs(dy), 0.001);
     [x, y] = [0.5 + dx / m / 2, 0.5 + dy / m / 2];

@@ -2,7 +2,7 @@
 import type { Ui } from './ui';
 import type { Unit } from '../game/units';
 import { prepniSam, samNe } from '../game/samo';
-import { Part, KAM, SKILL } from '../game/combat';
+import { neustoupi, Part, KAM, SKILL } from '../game/combat';
 import { FX, Fx, RADY, TRIK, TRIKY, UMI_ZBRAN } from '../data/boj';
 import { ROZKAZY, dalsiRozkaz, nastavRozkaz, rozkaz, type Rozkaz } from '../game/rozkazy';
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
@@ -161,7 +161,7 @@ export function boj(ui: Ui, on: boolean) {
   const metru = (u: Unit) => Math.round(u.dist(G.me)) + ' m';
   const karta = (u: Unit, i: number) => {
     const [c, pod, tr] = zas(u);
-    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${tr}">${!u.vis ? ic('ear') : c}${!u.vis ? `<small>${metru(u)}</small>` : pod ? `<small>${pod}</small>` : ''}</div></button>`;
+    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${neustoupi(u) ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${tr}">${!u.vis ? ic('ear') : c}${!u.vis ? `<small>${metru(u)}</small>` : pod ? `<small>${pod}</small>` : ''}</div></button>`;
   };
   ui.setHtml(
     ui.cb,

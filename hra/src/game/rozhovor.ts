@@ -244,7 +244,15 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   if (sub === 'tlak') {
     const h = ochota(n, 'hrozba'),
       k = ochota(n, 'ukecat');
-    o.push({ id: 'hrozit', cs: 'Pohrozit', ic: 'threat', p: h.p, z: h.z, zl: true, t: 'Dá, co má, nebo se začne prát.' });
+    o.push({
+      id: 'hrozit',
+      cs: 'Pohrozit',
+      ic: 'threat',
+      p: h.p,
+      z: h.z,
+      zl: true,
+      t: 'Vezmeš část věcí a peněz. Nebo se vysměje a jde, nebo se začne prát. Zlobit se bude i město.'
+    });
     if (n.goods.length)
       o.push({
         id: 'ukecat',

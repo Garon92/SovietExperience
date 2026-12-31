@@ -404,7 +404,7 @@ export const UPRAVY: Uprava[] = [
       ['civka', 1],
       ['cu', 1]
     ],
-    slo: 'každá čtvrtá rána omráčí',
+    slo: 'každou ranou omráčí s šancí 25 %',
     plan: 1,
     dov: ['mec', 40],
     f(o) {

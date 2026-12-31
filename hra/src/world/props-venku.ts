@@ -3440,7 +3440,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         );
       }
   },
-  psi_bouda(g, r) {
+  psi_bouda(g, r, o) {
     const s = r.f(0, 40),
       D = drev(r.pick(['#a0623c', '#9a8450', '#94583a', '#6f8a86']), s, 0.5),
       HA = r.pick(['#6f5f7a', '#8a5a42', '#5a6f7f']),

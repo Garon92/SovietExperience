@@ -220,7 +220,14 @@ export function tratCesty(c: Cesta, o: OpravaC | undefined, zap: boolean): strin
       ? `${zdrojeHtml(vse.co, true)}<div class="tcv"><button class="${zap && o ? 'on' : ''}" data-opr ${o ? '' : 'disabled'} ${T(
           'Spravit cestou',
           o ? 'Vlak trať spraví, jak po ní pojede. Zůstane spravená napořád.' : `Není z čeho: ${K.chybiVice([t.U[0]]) || 'chybí materiál'}.`,
-          o ? [['úseků', o.U.length], ['zdrží', naDny(o.dni).slice(1)], ...o.pom.map(p => ['pomůže', p.cs] as [string, string])] : []
+          o
+            ? [
+                ['úseků', o.U.length],
+                ['zdrží', naDny(o.dni).slice(1)],
+                ...(o.jerab ? [['jeřáb ušetří', naDny(o.jerab).slice(1)] as [string, string]] : []),
+                ...o.pom.map(p => ['pomůže', p.cs] as [string, string])
+              ]
+            : []
         )}>${ic('wrench')}<b>Spravit cestou</b><small>${o ? naDny(o.dni) : 'není z čeho'}</small></button><button data-cety="${na}" ${na ? '' : 'disabled'} ${T(
           'Poslat čety napřed',
           na

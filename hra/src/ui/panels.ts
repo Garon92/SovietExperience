@@ -17,14 +17,14 @@ import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { bezSverenych, smena, sverene, zeZasilky, type Auto } from '../game/obchod';
 import { dluznik } from '../game/dluznik';
-import { jedlici, proLidi } from '../game/domov';
+import { jedlici, porciVeSkladu } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { dohotov } from '../game/vyzkum';
 import { cekaUroven, stropVl } from '../game/vyvoj';
 import { STROP_PAS } from '../data/postava';
 import { novinyHtml } from './noviny';
 import { srovnej } from '../game/noviny';
-import { kmM } from '../game/doprava';
+import { kmCesty } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
@@ -311,7 +311,7 @@ export class Panels {
       draw = () => {
         const w = G.windows(),
           // lidé jedí jen ze skladu
-          foodN = proLidi().reduce((a, s) => a + s.n, 0),
+          foodN = porciVeSkladu(),
           sni = Math.ceil(snedi(c)),
           ji = jedlici(c).length + sni,
           dnu = dniJidla(c, jedlici(c).length);
@@ -473,20 +473,14 @@ export class Panels {
     const G = this.G,
       d = S.cities[domov()],
       o = O.osada(S.city),
-      v = o && O.vynosOsady(S.city),
+      v = O.vynosMista(S.city),
+      denne = v ? `<p class="kdes">${im(v[0])}${ITEMS[v[0]].cs}: ${v[1]} denně</p>` : '',
       vyrabi = jeMale(S.city) && !!DRUH[(misto(S.city) as Male).typ]?.zb,
       byt = G.city.blds.some(b => obytny(b) || jeDum(b)),
       r = (i: string, t: string) => `<p class="kdes">${ic(i)}${t}</p>`,
       k = (i: string, h: string, t: string) => `<div class="cd pp"><h3>${ic(i)}${h}</h3>${t}</div>`,
       K: string[] = [];
-    if (o)
-      K.push(
-        k(
-          'stan',
-          'Osada',
-          `<p>Vede ji ${o.kdo}. Co se tu vyrobí, posílá domů.</p>${v ? r(v[0], `${ITEMS[v[0]].cs}: ${v[1]} denně`).replace(ic(v[0]), im(v[0])) : ''}`
-        )
-      );
+    if (o) K.push(k('stan', 'Osada', `<p>Vede ji ${o.kdo}. Co se tu vyrobí, posílá domů.</p>${denne}`));
     else if (vyrabi) {
       const ne = O.osadaNe(G),
         ma = O.mamNaOsadu();
@@ -494,9 +488,9 @@ export class Panels {
         k(
           'stan',
           'Založit osadu',
-          `<p>Zůstanou tu lidé a co vyrobí, pošlou domů.</p>${this.cost(O.CENA_OSADY)}${
+          `<p>Zůstanou tu lidé a co vyrobí, pošlou domů.</p>${denne}${this.cost(O.CENA_OSADY)}${
             ne
-              ? r('tower', ne[0].toUpperCase() + ne.slice(1))
+              ? r('tower', ne[0].toUpperCase() + ne.slice(1)) + (byt && d ? r('bulb', 'Nebo rozsviť prázdný byt, zabírat pak nic nemusíš') : '')
               : `<div class="ac3"><button class="bt ${ma ? 'g' : ''}" data-osada="1" ${ma ? '' : 'disabled'} ${TT('Založit osadu', ma ? 'Správce se najde.' : 'Na tohle ještě nemáš materiál.')}>${ic('stan')}Založit</button></div>`
           }`
         )
@@ -511,9 +505,11 @@ export class Panels {
             o
               ? 'Osada zůstane, jen v ní budeš mít svůj byt.'
               : d
-                ? 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.'
+                ? vyrabi
+                  ? 'Bude z toho osada hned, i když tu ostatní domy nejsou tvoje. Povede ji správce a co vyrobí, pošle domů.'
+                  : 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.'
                 : 'Vejdi do prázdného bytu a klikni na žárovku.'
-          }</p>${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
+          }</p>${!o && d ? denne : ''}${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
         )
       );
     if (!K.length) K.push(k('stan', 'Bydlet se tu nedá', '<p>Žádný byt tu není a vyrábět tu není co.</p>'));
@@ -522,7 +518,7 @@ export class Panels {
         k(
           'home',
           misto(d.id)?.cs || '',
-          `${r('kam', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div>`
+          `${r('kam', Math.round(kmCesty(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div>`
         )
       );
     return `<div class="gd scr">${K.join('')}</div>`;

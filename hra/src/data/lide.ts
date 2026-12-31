@@ -37,7 +37,7 @@ export const RYSY: Rys[] = [
     ic: 'scales',
     p: { dar: -36, obch: 18 },
     rec: ['Zadarmo ani kouř z komína.', 'Všechno má cenu. I tohle ahoj.'],
-    t: 'Nedá nic zadarmo a smlouvá do krve.',
+    t: 'Něco {z něj|z ní} vyprosit je těžké. Smlouvá do krve.',
     ne: ['stedry']
   },
   {
@@ -292,7 +292,7 @@ export const RYSY: Rys[] = [
     ic: 'cold',
     p: {},
     rec: ['Mně je zima i v červenci.', 'Nemáš deku navíc?'],
-    t: 'V mrazu dělá pomaleji. Dej {mu|jí} kožich.',
+    t: 'Pod −10 °C dělá o pětinu pomaleji, dokud nemá teplý kabát.',
     ne: ['otuzily']
   },
   {

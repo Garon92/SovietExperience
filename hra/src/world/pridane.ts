@@ -266,14 +266,24 @@ export const sviticiLampy = (E: Estate, x: number, z: number): Prop[] =>
 export function zhasniLampu(E: Estate, p: Prop) {
   bezSvetla(E, p);
   p.on = false;
-  p.byl = true;
+  if (!p.nask) p.byl = true;
 }
 export function rozsvitLampu(E: Estate, p: Prop) {
   p.on = true;
+  if (!p.byl) p.nask = true;
   svetlo(E, p);
 }
-/** Naskočí celé město. Když chybí proud, svítí jen každá druhá lampa. */
-export const rozsvitVse = (E: Estate, stav?: Stav) => zhasnute(E, 0, 0).forEach((p, i) => (!stav || stav.proud >= 30 || i % 2) && rozsvitLampu(E, p));
+/**
+ * Naskočí celé město. Když chybí proud, z lamp, které předtím nesvítily, jde jen každá druhá.
+ * Co svítilo dřív, svítí zase: rozsvícená ulice vypadá hned stejně, jako až sem hráč přijde příště.
+ */
+export const rozsvitVse = (E: Estate, stav?: Stav) => naskoci(E, stav).forEach(p => rozsvitLampu(E, p));
+/** Které lampy naskočí. Pořadí se bere z místa ve městě, ne podle toho, co zrovna svítí: vyjde to stejně hned i po návratu. */
+export function naskoci(E: Estate, stav?: Stav): Prop[] {
+  const L = zhasnute(E, 0, 0),
+    pul = !!stav && stav.proud < 30;
+  return L.filter(p => p.byl || !pul || hash(`${p.k}${Math.round(p.x * 2)}/${Math.round(p.z * 2)}`) % 2);
+}
 export const stred = (E: Estate): P2 => {
   const s = E.spots.find(q => q.t === 'trh');
   return s ? [s.x, s.z] : [E.w / 2, E.h / 2];

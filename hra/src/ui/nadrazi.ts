@@ -228,7 +228,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       const umim = dilaTu().some(d => d.t === t),
         ok = staciV(dilo.kos);
       C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit doma</h4><p>${umim ? 'Napřed kostra, zbytek se dodělá na koleji.' : S.city !== domov() ? 'Staví se jen doma, na vlastním nádraží.' : `Napřed výzkum ${UZEL[dilo.v]?.cs || ''}.`}</p>${zdrojeHtml(dilo.kos)}${umim ? `<button class="bt ${ok ? 'g' : ''}" data-dilo ${ok ? '' : 'disabled'} ${T('Založit kostru', ok ? 'Bude stát na koleji a dodělá se jako starý stroj.' : 'Na kostru ještě něco chybí.')}>${ic('hammer')}Založit kostru</button>` : ''}</div>
-      <div class="cstk"><h4>${ic('wrench')}Potom ještě</h4><p>Až bude stát kostra.</p>${veciHtml(dilo.dil)}</div>`); // prettier-ignore
+      <div class="cstk"><h4>${ic('wrench')}Potom ještě</h4><p>Až bude stát kostra.</p>${veciHtml(D.cenaVraku({ t, dil: dilo.dil, kde: domov() } as Auto))}</div>`); // prettier-ignore
     }
     return `<div class="csty">${C.join('')}</div>`;
   };

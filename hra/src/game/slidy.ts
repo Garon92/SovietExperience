@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { P2 } from '../world/level';
-import type { Estate } from '../world/estate';
-import { S, add, cityS, clamp, dayN, hour, mk, obdobi, stat, storm } from '../core/state';
+import type { Estate, Prop } from '../world/estate';
+import { propBox, type PropKind } from '../world/props';
+import { S, type SlidaS, add, cityS, clamp, dayN, hour, mk, obdobi, stat, storm } from '../core/state';
 import { R, rng, hash } from '../core/rng';
 import { audio } from '../audio/audio';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
-import { PLACHY, SL, SLIDY, STINY, type Drob, type Konec, type Slida, type Stin } from '../data/slidy';
+import { NAVZDY, PLACHY, SL, SLIDY, STINY, ZBUDE, type Drob, type Konec, type Slida, type Stin } from '../data/slidy';
+import type { Fx } from '../data/events';
 import { sezona } from '../world/sezona';
-import { najdiMisto, pridej } from '../world/pridane';
+import { najdiMisto, pridej, zapal } from '../world/pridane';
 import { kontext } from './rezie';
 import { jeDomov } from './svet';
 import { domuLide } from './obyvatele';
@@ -101,9 +103,110 @@ export function polozKonec(E: Estate, ted = false) {
   const k = konecSl()?.k,
     p = s.L[s.L.length - 1];
   if (!k || !p) return;
-  const m = najdiMisto(E, k, p[0], p[1], { max: 8, vyhni: (x, z) => Math.hypot(x - p[0], z - p[1]) < 1.4 }) || [p[0] + 1, p[1] + 1];
-  pridej(E, k, m[0], m[1], rng(hash(s.id + p[0]))() * 6.28);
+  const b = k === 'lavicka' ? domovNa(E, p) : null,
+    ry = s.p?.[2] ?? (b ? Math.atan2(b[0] - p[0], b[1] - p[1]) : rng(hash(s.id + p[0]))() * 6.28),
+    m =
+      s.p && volnoPro(E, k as PropKind, s.p[0], s.p[1], ry)
+        ? s.p
+        : najdiMisto(E, k, p[0], p[1], { max: 8, ry, vyhni: (x, z) => Math.hypot(x - p[0], z - p[1]) < 1.4 }) || [p[0] + 1, p[1] + 1];
+  s.p = [m[0], m[1], ry];
+  postavKonec(E, k, s.p, s.id + s.od, '');
 }
+/** Věc k příběhu patří: co v ní je, dostane hráč jen přes něj, ne ještě jednou z přihrádky. Hrob zůstává obyčejným hrobem. */
+function postavKonec(E: Estate, k: string, [x, z, ry]: [number, number, number], kl: string, stav: string) {
+  const B = E.lvl.boxes,
+    n = B.length,
+    q = E.props[pridej(E, k, x, z, ry)];
+  if (k !== 'hrob') B.length = n;
+  q.sl = kl;
+  q.txt = TVAR[k]?.(stav);
+}
+/** Kde stojí dům, ve kterém tu hráč bydlí, když je odsud na dohled. */
+function domovNa(E: Estate, p: P2): P2 | null {
+  const c = S.cities[S.city],
+    b = c?.own?.length && c.base?.b >= 0 ? E.blds[c.base.b] : undefined;
+  if (!b) return null;
+  const q: P2 = [b.x + (b.dir ? b.D : b.L) / 2, b.z + (b.dir ? b.L : b.D) / 2];
+  return Math.hypot(q[0] - p[0], q[1] - p[1]) < 46 ? q : null;
+}
+/** Příběh skončil nebo ho zavál sníh, ale co hráč viděl stát, to se za jeho zády nerozplyne. */
+function nechStat(s: SlidaS, k: Konec | undefined) {
+  if (!k?.k || !s.p) return;
+  const vzdy = NAVZDY.has(k.k),
+    [x, z, ry] = s.p,
+    L = (S.slz || []).filter(o => o.do > S.t),
+    trva = (o: { k: string }) => NAVZDY.has(o.k);
+  // co tu má být napořád, to novější věci nevytlačí
+  S.slz = [...L.filter(trva).slice(-60), ...L.filter(o => !trva(o)).slice(-11)];
+  S.slz.push({ kl: s.id + s.od, k: k.k, c: s.c, x, z, ry, do: vzdy ? 1e12 : S.t + (k.dni ?? ZBUDE) * 1440 });
+}
+/** Jak věc vypadá podle toho, jak to s ní dopadlo. */
+const TVAR: Record<string, ((stav: string) => string) | undefined> = { snehulak: s => s || 'koule', psi_bouda: s => s || 'prazdna' };
+/** Vejde se věc přesně sem? */
+function volnoPro(E: Estate, k: PropKind, x: number, z: number, ry: number): boolean {
+  const q = propBox({ k, x, z, ry } as Prop);
+  for (let b = Math.floor(q.z); b < q.z + q.h - 0.01; b++)
+    for (let a = Math.floor(q.x); a < q.x + q.w - 0.01; a++) if (!E.lvl.free(a, b)) return false;
+  return true;
+}
+/** Co na konci stopy už hráč viděl, to tam zůstane, i když mezitím odešel do domu. */
+export function polozStare(E: Estate, c: string) {
+  for (const o of S?.slz || []) {
+    if (o.c !== c || o.do < S.t) continue;
+    // přesně tam, kde to stálo; o kousek vedle, jen když to místo mezitím něco zabralo
+    const m = volnoPro(E, o.k as PropKind, o.x, o.z, o.ry) ? [o.x, o.z] : najdiMisto(E, o.k as string, o.x, o.z, { max: 6, ry: o.ry }) || [o.x, o.z];
+    postavKonec(E, o.k, [m[0], m[1], o.ry], o.kl, o.stav || '');
+    // svíčka patří hrobu, i kdyby musel o krok vedle
+    if (S.cities[c]?.svicky?.some(k => k === `${o.x}/${o.z}` || k === `${m[0]}/${m[1]}`)) zapal(E, `${m[0]}/${m[1]}`);
+  }
+}
+/** Konec stopy, ke kterému věc na ulici patří. Dokud se na něj hráče nikdo nezeptal, nejde s ním nic dělat. */
+export const konecVeci = (p: { sl?: string }) => (p.sl && !S.slk ? S.slz?.find(o => o.kl === p.sl) : undefined);
+/** Sněhulák dostal čepici, pes je zpátky: změní se to hned před očima. */
+export function zmenKonec(G: Hra, stav: string, kl = '') {
+  const o = kl ? S.slz?.find(q => q.kl === kl) : S.slz?.findLast(q => q.c === S.city),
+    p = o && G.city.props.find(q => q.sl === o.kl);
+  if (!o) return;
+  if (stav === 'pryc') {
+    S.slz = S.slz!.filter(q => q !== o);
+    if (p) G.dropProp(G.city.props.indexOf(p));
+    return;
+  }
+  o.stav = stav;
+  if (stav === 'prodany') o.do = S.t + 3 * 1440;
+  if (!p) return;
+  p.txt = TVAR[o.k]?.(stav);
+  if (!G.floor) G.view.rechunk(p);
+}
+
+/** Hrob, u kterého příběh končí. */
+const hrobKonce = (G: Hra, kl?: string) => (kl && !G.floor ? G.city.props.find(p => p.sl === kl && (p.k as string) === 'hrob' && !p.off) : undefined);
+/** Co se v příběhu stane, to se stane i s věcí, která stojí na ulici. Pozná se přesně podle stopy, ne podle toho, co je zrovna poslední. */
+const sVeci = (G: Hra, f: Fx, kl?: string): Fx =>
+  !f.konec && !f.svicka
+    ? f
+    : {
+        ...f,
+        konec: undefined,
+        svicka: undefined,
+        fce: () => {
+          const r = f.fce?.(),
+            p = f.svicka && hrobKonce(G, kl);
+          if (p) G.zapalSvicku(p);
+          if (f.konec) zmenKonec(G, f.konec, kl);
+          return r;
+        }
+      };
+/** Co s věcí na ulici je, když už její příběh skončil: přečte se to na ní. */
+const PO: Record<string, [string, string, string]> = {
+  'trezor/prodany': ['safe', 'Prodaný trezor', 'Zaplacený. Přijedou si pro něj se saněmi'],
+  'trezor/prazdny': ['safe', 'Prázdný trezor', 'Zbyla v něm jen zima'],
+  'trezor/': ['safe', 'Zavřený trezor', 'Pořád drží']
+};
+export const popisPo = (p: { k: string; sl?: string; off?: boolean }) => {
+  const o = !p.off && p.k === 'trezor' ? konecVeci(p) : undefined;
+  return o && PO[`${o.k}/${o.stav || ''}`];
+};
 
 // ——— otisky a drobnosti ———
 const TISK = new WeakMap<object, { t: number; id: string }>();
@@ -188,11 +291,13 @@ export function tikSlidy(G: Hra, dt: number) {
   if (s) {
     if (S.t > s.do || (s.c !== S.city && S.t > s.do - 240) || zuri() || !snih()) {
       if (s.jde && s.c === S.city) G.ui.toast('Stopy zavál vítr', 'zavej', -1);
+      if (s.vi) nechStat(s, konecSl());
       delete S.sl;
       G.ui.hud();
       return;
     }
     if (s.c !== S.city) return;
+    if (!s.vi && s.p && Math.hypot(s.p[0] - G.me.px, s.p[1] - G.me.pz) < 18) s.vi = 1;
     otiskni(G);
     if (!s.jde) return;
     // značka běží před hráčem po otiscích
@@ -221,9 +326,11 @@ export async function nakonec(G: Hra) {
   if (!q || !k || !s) return;
   (S.vid ||= {})['sl:' + q.id] = dayN();
   S.vid[`sl:${q.id}:${s.kn}`] = dayN();
+  // sněhulák, trezor ani hrob nezmizí, jakmile se hráč otočí
+  nechStat(s, k);
   delete S.sl;
   // co tu na hráče čeká, to patří ke hře: počká, i kdyby si teď otevřel batoh a hru zavřel
-  S.slk = { id: q.id, kn: s.kn, c: S.city };
+  S.slk = { id: q.id, kn: s.kn, c: S.city, kl: s.id + s.od };
   stat('slidy2');
   G.xp(Math.round(18 * (1 + S.lvl * 0.1)));
   G.ui.hud();
@@ -235,14 +342,38 @@ function naKonci(G: Hra, za = 480) {
     k = o && SLIDY.find(q => q.id === o.id)?.kon[o.kn];
   if (!o) return;
   if (!k || o.c !== S.city) return void delete S.slk;
+  // na hrobě, kde už svíčka hoří, druhou nikdo nechce
+  const hori = !!hrobKonce(G, o.kl)?.on,
+    L = k.o.map(v => ({
+      ...v,
+      ...(hori && v.ok.svicka ? { cs: 'Postát u svíčky', da: undefined } : {}),
+      ok: sVeci(G, hori ? { ...v.ok, svicka: undefined } : v.ok, o.kl),
+      no: v.no && sVeci(G, v.no, o.kl)
+    })),
+    misto = S.slz?.find(q => q.kl === o.kl);
   G.spust(
-    { s: { id: 'sl_' + o.id + o.kn, kde: ['ulice'], ic: k.ic, t: k.t, o: k.o, plati: () => S.slk === o }, k: {}, probehla: () => void delete S.slk },
+    {
+      s: {
+        id: 'sl_' + o.id + o.kn,
+        kde: ['ulice'],
+        ic: k.ic,
+        t: k.tj && !(misto && domovNa(G.city, [misto.x, misto.z])) ? k.tj : k.t,
+        o: L,
+        plati: () => S.slk === o
+      },
+      k: {},
+      probehla: () => void delete S.slk
+    },
     'ulice',
     za,
     true
   );
 }
-export const nech = (G: Hra) => (delete S.sl, G.ui.hud());
+export const nech = (G: Hra) => {
+  if (S.sl?.vi) nechStat(S.sl, konecSl());
+  delete S.sl;
+  G.ui.hud();
+};
 
 // ——— někdo jde po mých ———
 /** Kudy hráč venku prošel; s novým městem začíná znovu. */

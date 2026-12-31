@@ -446,7 +446,7 @@ export const VAGONY: VagonD[] = [
     cs: 'Opravárenský vůz',
     ic: 'wrench',
     cena: 14500,
-    t: 'Jeřáb, kolejnice a pražce. Rozbitá trať přijde levněji.',
+    t: 'Jeřáb, kolejnice a pražce. Trať spravíš cestou o třetinu dřív.',
     sk: 'prace',
     d: { trat: 33, bedny: 20 },
     r: 'w_jerab',

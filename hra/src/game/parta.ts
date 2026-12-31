@@ -46,6 +46,16 @@ export const trefaDruha = (q: Crew, dal: boolean) =>
   mod('veleni') * 0.2 +
   // komu je s hráčem dobře, ten se soustředí
   Math.max(0, q.mood || 0) * 2;
+/** Co zbrani přidaly samotné úpravy. Jakost a druh zbraně se parťákům počítá jinak, jen na ráně. */
+export const zUprav = (s: St | undefined, k: 'hit' | 'crit') => (s?.up?.length ? (it(s)[k] || 0) - (it({ ...s, up: [] })[k] || 0) : 0);
+/** Slouží ta úprava i parťákovi? Tlumič, zásobník, bajonet, svítilna ani kapsy mu k ničemu nejsou: náboje má vlastní a nosí hráč. */
+export function slouziDruhu(s: St, id: string): boolean {
+  const bez = (s.up || []).filter(u => u !== id),
+    [a, b] = [it({ ...s, up: bez }), it({ ...s, up: [...bez, id] })],
+    ef = (d: typeof a) => ['krvaci', 'omracen', 'lept', 'prurez'].map(k => d.ef?.[k] || 0),
+    co = (d: typeof a) => [d.dmg, d.ap, d.arm, d.hit, d.crit, dostrelDruha(d), ef(d)];
+  return String(co(a)) !== String(co(b));
+}
 export const zivoty = (q: Crew) =>
   Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 100) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */

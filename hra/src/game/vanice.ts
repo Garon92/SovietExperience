@@ -13,7 +13,7 @@ import { domuLide, jidloLidi, snedi, topivoLidi, uhliDen } from './obyvatele';
 import { skladV } from './dvory';
 import { HORI, hlidaKamna, tahKamen } from './stanice';
 import { topiMesto } from './krajove';
-import { proLidi, snidaniDen } from './domov';
+import { porciVeSkladu, snidaniDen } from './domov';
 import { zapis } from './denik';
 import { kontext } from './rezie';
 import { SPD } from './units';
@@ -86,7 +86,7 @@ export interface Rada {
   /** hráč má další v batohu, tam na to ale sousedé nedosáhnou */ batoh?: boolean;
 }
 /** Kolik jídel a kolik topiva (v uhlí) doma je, dohromady s batohem. Sousedům stačí na uhlí tři polena, do kamen jich jde míň; počítá se to horší. */
-const porci = (z: St[]) => proLidi(z).reduce((a, s) => a + s.n, 0);
+const porci = (L: Parameters<typeof porciVeSkladu>[0]) => porciVeSkladu(L);
 const topiva = (c: City, z: St[]) =>
   volne(z, 'uhli') + volne(z, 'vorkut') * 2 + Math.floor(volne(z, 'drevo') * (uhliDen(c) ? 1 / 3 : HORI.drevo / HORI.uhli));
 /** Je hráč zrovna u něj doma? Druhá čtvrť téhož města už není doma: batoh ani hlad odtamtud nepočítej. */

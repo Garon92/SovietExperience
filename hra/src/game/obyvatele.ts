@@ -6,7 +6,29 @@ import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
 import { spravStroje } from './yard';
-import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne, kapsa, cityS } from '../core/state';
+import {
+  S,
+  City,
+  House,
+  Crew,
+  St,
+  clamp,
+  dayN,
+  has,
+  it,
+  jeZam,
+  mod,
+  radsiNe,
+  spend,
+  stat,
+  take,
+  tempV,
+  volne,
+  kapsa,
+  cityS,
+  add,
+  mk
+} from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -16,7 +38,7 @@ import { platny, seProudem } from './domov';
 import { kolikParty } from './parta';
 import { proud } from './stanice';
 import { vedleHrnce } from './paluba';
-import { skladV } from './dvory';
+import { drzi, skladV, svych } from './dvory';
 import { odstehovany } from './adresa';
 import { domov, maDomov } from './svet';
 import { hlavniZ } from './moc';
@@ -353,7 +375,10 @@ export interface StropS {
 export const snedi = (c: City) => Math.max(0, Math.max(0, (c.lidi || 0) - sami(c)) * JI - zahrady(c));
 /** Co se dá jíst, se pozná až u konkrétního kusu: ešus sám nezasytí, guláš v něm ano. */
 const kJidlu = (s: St) => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s);
-const jidla = (L: St[]) => L.reduce((a, s) => a + (kJidlu(s) ? s.n : 0), 0);
+/** `sklad` = opravdový sklad, když se počítá jen nanečisto v kopii: podle něj se pozná, co z toho je cizí náklad. */
+const jidla = (L: St[], sklad = L) =>
+  L.reduce((a, s) => a + (kJidlu(s) ? s.n : 0), 0) - [...new Set(L.filter(kJidlu).map(s => s.i))].reduce((a, i) => a + drzi(sklad, i), 0);
+const nadRez = (L: St[], i: string, sklad = L) => Math.max(0, volne(L, i) - drzi(sklad, i) - REZ.teplo);
 /**
  * Kolik dní jídlo doma vydrží, než bude někdo hladový. Parta sní cokoliv, sousedé nechají posledních pár porcí hráči.
  * Počítá se bez toho, co mezitím přibude.
@@ -372,10 +397,9 @@ export function dniJidla(c: City, parta: number): number {
 }
 export const PORCI_TOBE = REZ.jidlo;
 /** Kolik uhlí si sousedé můžou vzít: tři polena hřejí jako jedno, vorkutské jako dvě. Posledních pár kusů nechají hráči. */
-export const topivoLidi = (L: St[]) =>
-  Math.max(0, volne(L, 'uhli') - REZ.teplo) + Math.floor(Math.max(0, volne(L, 'drevo') - REZ.teplo) / 3) + 2 * volne(L, 'vorkut');
+export const topivoLidi = (L: St[], sklad = L) => nadRez(L, 'uhli', sklad) + Math.floor(nadRez(L, 'drevo', sklad) / 3) + 2 * volne(L, 'vorkut');
 /** Kolik porcí si sousedé můžou vzít ze skladu. */
-export const jidloLidi = (L: St[]) => Math.max(0, jidla(L) - REZ.jidlo);
+export const jidloLidi = (L: St[], sklad = L) => Math.max(0, jidla(L, sklad) - REZ.jidlo);
 /** Topí se jen v zimě. */
 export const topiSe = (c: City) => tempV(c) < 5;
 /** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
@@ -403,27 +427,100 @@ export function slyset(c: City): number {
 /** Jak se ve městě lidé bojí: jedno číslo pro všechny jeho čtvrti, totéž, co ukazuje Moc. */
 export const strachM = (c: City): number => (hlavniZ(c.id) || c).cis?.strach ?? 45;
 /** Pět věcí, na kterých záleží, a kolik lidí každá unese. */
-export function stropy(c: City): StropS[] {
-  const L = skladV(c.id) || [],
-    strach = strachM(c);
+export function stropy(c: City, L: St[] = skladV(c.id) || []): StropS[] {
+  const strach = strachM(c),
+    sklad = skladV(c.id) || L;
   return [
     { k: 'misto', n: mista(c) },
-    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(topivoLidi(L) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
-    { k: 'jidlo', n: sami(c) + Math.floor((jidloLidi(L) / ZASOBA + zahrady(c)) / JI) },
+    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(topivoLidi(L, sklad) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
+    { k: 'jidlo', n: sami(c) + Math.floor((jidloLidi(L, sklad) / ZASOBA + zahrady(c)) / JI) },
     { k: 'bezpeci', n: Math.round((24 + 3.2 * (obranaM(c) + zbrane(c))) * clamp(1.45 - strach / 80, 0.4, 1.4)) },
     { k: 'dosah', n: slyset(c) }
   ];
 }
 /** Co drží počet lidí nejvíc zpátky. */
-export const brzda = (c: City): StropS => stropy(c).reduce((a, x) => (x.n < a.n ? x : a));
+export const brzda = (c: City, L?: St[]): StropS => stropy(c, L).reduce((a, x) => (x.n < a.n ? x : a));
 /** Kolik lidí by tu teď žít mohlo. */
-export const kolikMuze = (c: City) => brzda(c).n;
+export const kolikMuze = (c: City, L?: St[]) => brzda(c, L).n;
 /** Kolik jich zítra přijde: domů, kde svítí hodně oken, jdou lidé ve větších skupinách. */
-export function prijdeZitra(c: City): number {
+export function prijdeZitra(c: City, L?: St[]): number {
   const n = c.lidi || 0,
-    m = kolikMuze(c) - n;
+    m = kolikMuze(c, L) - n;
   if (m <= 0) return 0;
   return Math.min(m, Math.ceil(clamp(m * 0.25, 1, 2 + n * 0.35) * [1.25, 1, 0.75][S.dif ?? 1] * lakaU(c)));
+}
+/** Lidé se najedí od nejlevnějšího. Vrátí, na kolik porcí se nedostalo. `sklad` = opravdový sklad, když se počítá jen nanečisto. */
+function najedi(L: St[], ji: number, sklad = L): number {
+  for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val)) {
+    if (ji <= 0) break;
+    const q = Math.min(ji, s.n, jidloLidi(L, sklad), vedleHrnce(sklad, s.i), volne(L, s.i) - drzi(sklad, s.i));
+    if (q > 0) ji -= take(L, s, q)?.n || 0;
+  }
+  return ji;
+}
+/** Přiloží se do kamen. Vrátí, kolik uhlí chybělo. */
+function prilozi(L: St[], topi: number, zle: { zar?: number }, sklad = L): number {
+  // co zbylo z velkého kusu od včerejška, hřeje napřed
+  const zar = Math.min(topi, zle.zar || 0);
+  if (zar) ((topi -= zar), (zle.zar = zle.zar! - zar || undefined));
+  const u = Math.min(topi, nadRez(L, 'uhli', sklad));
+  if (u) (spend([L], 'uhli', u), (topi -= u));
+  const d = Math.min(topi, Math.floor(nadRez(L, 'drevo', sklad) / 3));
+  if (d) (spend([L], 'drevo', d * 3), (topi -= d));
+  // vorkutské je škoda na běžné topení: až když není nic jiného. Jeden kus vydrží na dvakrát
+  const v = Math.min(Math.ceil(topi / 2), volne(L, 'vorkut'));
+  if (v) {
+    spend([L], 'vorkut', v);
+    if (v * 2 > topi) zle.zar = (zle.zar || 0) + v * 2 - topi;
+    topi = Math.max(0, topi - v * 2);
+  }
+  return topi;
+}
+/**
+ * Kdo zítra přijde, se rozhodne až po půlnoci: nejdřív se doma najedí a zatopí. Vrátí, kolik jich přijde jistě,
+ * kolik nejvýš, a co do skladu přidat, aby přišli všichni.
+ */
+export function predpoved(c: City, /** kolik porcí sní parta */ parta = 0): Predpoved {
+  const ted = S.t;
+  // o půlnoci bývá mráz, i když se odpoledne netopí
+  S.t = (Math.floor(S.t / 1440) + 1) * 1440;
+  try {
+    return zuri(c.kraj) ? { jiste: 0, az: 0, chybi: [] } : oPulnoci(c, parta);
+  } finally {
+    S.t = ted;
+  }
+}
+export interface Predpoved {
+  jiste: number;
+  az: number;
+  chybi: [string, number][];
+}
+function oPulnoci(c: City, parta: number): Predpoved {
+  const sklad = skladV(c.id) || [],
+    noc = (f: (x: number) => number, p: number) => {
+      const L = sklad.map(s => ({ ...s })),
+        ji = f(snedi(c)),
+        topi = f(uhliDen(c) * topiVanice(c));
+      for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val))
+        if (p > 0) p -= take(L, s, Math.min(p, s.n, volne(L, s.i) - drzi(sklad, s.i)))?.n || 0;
+      const hlad = najedi(L, ji, sklad) > ji * 0.34,
+        zima = prilozi(L, topi, { zar: c.zle?.zar }, sklad) > topi * 0.34;
+      return { L, n: c.lidi && ((hlad && ji > 0) || (zima && topi > 0)) ? 0 : prijdeZitra(c, L) };
+    },
+    az = noc(Math.floor, 0).n,
+    B = noc(Math.ceil, parta),
+    chybi: [string, number][] = [];
+  if (B.n < az) {
+    const N: Record<string, number> = {};
+    for (let i = 0; i < 80 && prijdeZitra(c, B.L) < az; i++) {
+      const k = { teplo: 'uhli', jidlo: 'tusonka' }[brzda(c, B.L).k as 'teplo'];
+      if (!k) break;
+      add(B.L, mk(k, 1));
+      N[k] = (N[k] || 0) + 1;
+    }
+    chybi.push(...Object.entries(N));
+  }
+  return { jiste: Math.min(B.n, az), az, chybi };
 }
 /** Kolik dní vydrží bez jídla nebo v zimě. */
 export const trpi = () => [4, 3, 2][S.dif ?? 1];
@@ -447,31 +544,12 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     // jídlo: napřed co si vypěstují, pak ze skladu od nejlevnějšího. Kus zásoby zůstane hráči
     let ji = snedi(c);
     ji = Math.floor(ji) + (R.ch(ji % 1) ? 1 : 0);
-    let hlad = ji;
-    for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val)) {
-      if (hlad <= 0) break;
-      const q = Math.min(hlad, s.n, jidloLidi(L), vedleHrnce(L, s.i));
-      if (q > 0) hlad -= take(L, s, q)?.n || 0;
-    }
+    const hlad = najedi(L, ji);
     zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);
     // teplo
     const u0 = uhliDen(c) * topiVanice(c);
-    let topi = Math.floor(u0) + (R.ch(u0 % 1) ? 1 : 0);
-    const celkem = topi;
-    // co zbylo z velkého kusu od včerejška, hřeje napřed
-    const zar = Math.min(topi, zle.zar || 0);
-    if (zar) ((topi -= zar), (zle.zar = zle.zar! - zar || undefined));
-    const u = Math.min(topi, Math.max(0, volne(L, 'uhli') - REZ.teplo));
-    if (u) (spend([L], 'uhli', u), (topi -= u));
-    const d = Math.min(topi, Math.floor(Math.max(0, volne(L, 'drevo') - REZ.teplo) / 3));
-    if (d) (spend([L], 'drevo', d * 3), (topi -= d));
-    // vorkutské je škoda na běžné topení: až když není nic jiného. Jeden kus vydrží na dvakrát
-    const v = Math.min(Math.ceil(topi / 2), volne(L, 'vorkut'));
-    if (v) {
-      spend([L], 'vorkut', v);
-      if (v * 2 > topi) zle.zar = (zle.zar || 0) + v * 2 - topi;
-      topi = Math.max(0, topi - v * 2);
-    }
+    const celkem = Math.floor(u0) + (R.ch(u0 % 1) ? 1 : 0),
+      topi = prilozi(L, celkem, zle);
     zmer(zle, 'teplo', topi > celkem * 0.34 && topi > 0);
     pracuj(G, c, N, get, tady);
   }

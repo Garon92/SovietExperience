@@ -12,6 +12,7 @@ import { topiMesto } from './krajove';
 import { topiVanice } from './vanice';
 import { naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
+import { drzi } from './dvory';
 
 const vec = (id: string) => STATIONS.find(s => s.id === id)!.prop;
 /** Klíč bytu, kde stanice stojí. Starší hry to zapsané nemají, najde se podle nábytku. */
@@ -93,7 +94,15 @@ export function bezZasuvek(c: City, patro: string, boxy: { id: string }[]): St[]
 // ——— kamna ———
 /** Kolik minut vydrží jeden kus v kamnech. */
 export const HORI: Record<string, number> = { uhli: 240, vorkut: 480, drevo: 150 };
-export const paliva = () => Object.keys(HORI).map(i => [i, has(S.store, i) + has(S.inv, i)] as [string, number]);
+/** Čím se dá topit. Na svěřený náklad se samo nesáhne; `vse` = zatápí hráč sám a nic jiného už nemá. */
+export const paliva = (vse = false) =>
+  Object.keys(HORI).map(i => {
+    const n = has(S.store, i) + has(S.inv, i);
+    return [i, vse ? n : Math.max(0, n - drzi(S.store, i) - drzi(S.inv, i))] as [string, number];
+  });
+/** Zbylo k topení už jen to, co hráč veze na zakázku? */
+export const jenZasilka = () => !paliva().some(q => q[1] > 0) && paliva(true).some(q => q[1] > 0);
+const priRuce = () => paliva(jenZasilka());
 /** Je taková zima, že se vyplatí topit? Ve vlaku se do kamen přikládá, jen když nestačí kotel a topení vagonů. */
 export const jeTreba = (G: Game) => {
   const t = temp() + teploK(G);
@@ -102,8 +111,12 @@ export const jeTreba = (G: Game) => {
 /** Do kterého času kamna hoří. */
 export const hori = (G: Game) => (G.c.topi || 0) > S.t;
 /** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */
-function priloz(G: Game, /** jen odhad: ubírá se z tohohle seznamu, ne z domova */ nanecisto?: [string, number][]): number {
-  const P = (nanecisto || paliva()).filter(x => x[1] > 0),
+function priloz(
+  G: Game,
+  /** jen odhad: ubírá se z tohohle seznamu, ne z domova */ nanecisto?: [string, number][],
+  P0 = nanecisto || paliva()
+): number {
+  const P = P0.filter(x => x[1] > 0),
     k = P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0],
     i = k?.[0];
   if (!i) return 0;
@@ -134,7 +147,9 @@ export function topeni(G: Game, min: number, nanecisto?: [string, number][]) {
 export function zatop(G: Game, nanecisto?: [string, number][]): boolean {
   if (!tady(G, 'kamna')) return false;
   if (hori(G)) return true;
-  const d = priloz(G, nanecisto);
+  const cizi = !nanecisto && jenZasilka(),
+    d = priloz(G, nanecisto, nanecisto || priRuce());
+  if (cizi && d) G.ui.toast('Topíš nákladem na zakázku', 'fire', -1);
   // jedna dávka vydrží stejně, ať ji přiloží kdokoliv: ve velké vánici to z kamen vytahuje komín
   if (d) G.c.topi = S.t + d / topiVanice(G.c);
   return !!d;
@@ -152,11 +167,12 @@ export function radiatory(G: Game): number {
   return G.room()?.flat ? 21 : 16;
 }
 /** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
-export const jdeTopit = (G: Game, nanecisto?: [string, number][]) => !!tady(G, 'kamna') && (hori(G) || (nanecisto || paliva()).some(x => x[1] > 0));
+export const jdeTopit = (G: Game, nanecisto?: [string, number][]) =>
+  !!tady(G, 'kamna') && (hori(G) || (nanecisto || paliva(true)).some(x => x[1] > 0));
 /** Na kolik vaření po sobě vystačí kamna i s tím, co se do nich ještě dá přiložit. Počítá to stejně, jako se pak přikládá. */
 export function kolikVareni(G: Game, max: number, min = 20): number {
   if (!tady(G, 'kamna')) return 0;
-  const P = paliva(),
+  const P = priRuce(),
     v = topiVanice(G.c),
     samo = jeTreba(G) && !topiMesto(G.c);
   let h = Math.max(0, (G.c.topi || 0) - S.t),

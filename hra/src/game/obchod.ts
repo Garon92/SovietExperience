@@ -4,7 +4,7 @@ import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, jeDomov, domov, domovMesto } from './svet';
-import { nadZasobu, sverene } from './dvory';
+import { drzi, nadZasobu, sverene } from './dvory';
 import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
@@ -872,6 +872,7 @@ export interface Zak {
   /** stálý odběr: kolikrát už a kolikrát celkem */ x?: number;
   kolik?: number;
   /** stálý odběr: den poslední dodávky */ posl?: number;
+  /** převoz: město, do jehož skladu se náklad složil */ sk?: string;
   den: number;
 }
 /** Další dodávka stálého odběru je až za pár dní. */
@@ -1018,6 +1019,8 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
   const ne = procZak(z, kam);
   if (ne) return ne;
   if (veze(z)) add(nakladK(kam), kusy(z.i, z.n));
+  if (kam === 'mesto') z.sk = odVlaku(S.city);
+  else if (kam === 'sklad') z.sk = S.city;
   cityS().zak = nabidky().filter(q => q.id !== z.id);
   mojeZak().push(z);
   // kam se to má dovézt, to ti řeknou: na mapě to najdeš
@@ -1057,10 +1060,10 @@ export const zNechane = (L: St[][], i: string, n: number) =>
   );
 /** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
 export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
-/** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. */
+/** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. Svěřený náklad mezi nechané nepatří nikdy. */
 const zKam = (k: Kam, i: string) => {
   const n = zRuky([nakladK(k)], i);
-  return k === 'sklad' || k === 'mesto' ? Math.min(n, naProdej(k, i)) : n;
+  return k === 'sklad' || k === 'mesto' ? Math.min(n, Math.max(naProdej(k, i), drzi(nakladK(k), i))) : n;
 };
 /** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
 export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);

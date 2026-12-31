@@ -2,6 +2,7 @@
 // Pravidla jsou čtyři: stroj bere z pásu, který do něj VEDE; dává na pás, který od něj ZAČÍNÁ; stroje, které se dotýkají, si věci podají samy;
 // potrubí spojí všechno, čeho se dotkne.
 import { rukyHal } from './obyvatele';
+import { drzi, svych } from './dvory';
 import { halaV, cenaStroje } from './vliv';
 import {
   S,
@@ -185,15 +186,18 @@ export const vKrabici = kus;
 export const skl = (i: string) => Math.floor(has(S.store, i) / kus(i));
 /** Má hala ve skladu na celou další dávku? */
 /** Kolik kusů smí ze skladu vzít stroj: co si hráč nechává, to zůstane na stavění. Pod nulou = zásoba se teprve doplňuje. */
-export const proStroje = (c: City, L: St[], i: string) => volne(L, i) - (c.min?.[i] || 0) * kus(i);
+export const proStroje = (c: City, L: St[], i: string) => svych(L, i) - (c.min?.[i] || 0) * kus(i);
 /** Zásoba, kterou si hráč nechává, je pod hranicí: napřed se doplní ona. */
-export const doplnuje = (c: City, L: St[], i: string) => !!c.min?.[i] && volne(L, i) / kus(i) < c.min[i] - 1 + 1e-6;
+export const doplnuje = (c: City, L: St[], i: string) => !!c.min?.[i] && svych(L, i) / kus(i) < c.min[i] - 1 + 1e-6;
 export const maNaDavku = (c: City, L: St[], R: Rec) => R.in.every(([i, n]) => proStroje(c, L, i) >= n * kus(i));
 /** Proč stroj čeká, když té věci doma pár kusů je: nechává ji hráči. */
-export const setri = (c: City, i: string): string =>
-  c.min?.[i] && proStroje(c, S.store, i) < kus(i)
-    ? `Šetří ${it({ i, n: 1 }).cs.toLowerCase()}: máš ${has(S.store, i)}, necháváš si ${c.min[i] * kus(i)}`
-    : '';
+export const setri = (c: City, i: string): string => {
+  const z = drzi(S.store, i),
+    n = c.min?.[i] || 0,
+    jm = () => `Šetří ${it({ i, n: 1 }).cs.toLowerCase()}: máš ${has(S.store, i)}`;
+  if ((!z && !n) || proStroje(c, S.store, i) >= kus(i)) return '';
+  return jm() + (z ? `, ${z} je na zakázku` : '') + (n ? `, necháváš si ${n * kus(i)}` : '');
+};
 /** Vozík: 0 stojí ve vozovně, 1 veze, 2 vrací se. */
 export interface Vuz {
   st: 0 | 1 | 2;

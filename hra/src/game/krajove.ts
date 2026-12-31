@@ -166,8 +166,10 @@ const palivo = (c: City, i?: string) => {
 export const topiMesto = (c: City | undefined = cityS()) => !!c?.krs && palivo(c, c.krs.t);
 /** Co se dnes v čajovně nalévá. */
 export const nalevaSe = (c: City | undefined = cityS()) => (c?.krs && palivo(c, c.krs.c) ? c.krs.c : undefined);
+/** O kolik kilometrů dál slyší rádio se stožárem. */
+export const STOZAR_KM = 1100;
 /** O kolik kilometrů dál rádio slyší: doma stožár naplno, jinde aspoň převádí. */
-export const stozarKm = () => (cityS()?.krs?.s ? 1100 : Object.values(S.cities).some(c => c.krs?.s && maDomov(c)) ? 450 : 0);
+export const stozarKm = () => (cityS()?.krs?.s ? STOZAR_KM : Object.values(S.cities).some(c => c.krs?.s && maDomov(c)) ? 450 : 0);
 /** Kolik lidí v městě má teplý kabát: 0 až 1. */
 export const kabatu = (c: City | undefined = cityS()) => {
   return c?.kab ? clamp(c.kab / Math.max(1, zije(c)), 0, 1) : 0;

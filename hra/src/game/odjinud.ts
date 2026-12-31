@@ -4,7 +4,7 @@ import { CITIES } from '../data/cities';
 import { jeMale, odVlaku } from '../data/mista';
 import { PORADI, STAVBY, type Rec, type Stavba } from '../data/vyroba';
 import { ZBOZI, type Zbozi } from '../data/zbozi';
-import { kmM } from './doprava';
+import { kmCesty } from './doprava';
 import { ix, naSklade, svaz } from './obchod';
 import { Svaz } from './svaz';
 
@@ -54,7 +54,7 @@ export function vazne(i: string, kraj = cityS()?.kraj || '', cesta: string[] = [
 export function kdeMaji(z: Zbozi, odkud = odVlaku(S.city)): { id: string; km: number } | undefined {
   const tu = odkud.split(/[~#]/)[0];
   return CITIES.filter(c => c.id !== tu && !jeMale(c.id) && naSklade(z.i, c.id) >= z.ks * 6 && svaz().potrebaDne(c.id, z.id) >= z.ks)
-    .map(c => ({ id: c.id, km: kmM(odkud, c.id) }))
+    .map(c => ({ id: c.id, km: kmCesty(odkud, c.id) }))
     .sort((a, b) => a.km - b.km)[0];
 }
 const DEN = new Map<string, number>();

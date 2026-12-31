@@ -113,10 +113,12 @@ export function zalozOsadu(G: Hra): boolean {
   return true;
 }
 /** Co malá osada dá za den: [věc, kusů]. */
-export function vynosOsady(id: string): [string, number] | null {
+export const vynosOsady = (id: string) => (osada(id) ? vynosMista(id) : null);
+/** Co by to místo dávalo, kdyby osadou bylo. */
+export function vynosMista(id: string): [string, number] | null {
   const m = misto(id) as Male,
     zb = m && DRUH[m.typ]?.zb;
-  if (!zb || !osada(id)) return null;
+  if (!zb) return null;
   const z = ZB[zb[0]];
   return [z.i, Math.max(1, Math.round(zb[1] * z.ks * 0.62 * (dar('osady') ? 1.5 : 1)))];
 }

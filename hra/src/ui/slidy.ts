@@ -14,22 +14,30 @@ export function znackySlidy(ui: Ui, D: (x: number, z: number) => number, cely: (
   const G = ui.G as unknown as Hra,
     s = S.sl,
     o: Zn[] = [];
-  if (!s || s.c !== S.city || G.floor) return o;
+  if (G.floor) return o;
+  for (const p of S.slz?.length ? G.city.props : []) {
+    const d = p.sl && Sl.popisPo(p);
+    if (d && D(p.x, p.z) < 3.4) o.push({ k: 'slp' + p.sl, p: [p.x, 1.3, p.z], ic: d[0], c: 'e s', l: d[1], f: () => ui.toast(d[2], d[0], 0) });
+  }
+  if (!s || s.c !== S.city) return o;
   const q = Sl.slida();
   if (!q) return o;
   const L = s.L,
     kon = L.length - 1,
     na = (i: number, y: number): [number, number, number] => [L[i][0] + 0.5, y, L[i][1] + 0.5],
-    jdi = (i: number, f: () => void, r?: boolean) => G.act(cely(L[i][0], L[i][1], 1), true, f, r);
+    jdi = (i: number, f: () => void, r?: boolean) => G.act(cely(L[i][0], L[i][1], 1), true, f, r),
+    tady = (): Zn => ({ k: 'slidak', p: na(kon, 1.1), ic: 'search', c: 'p l', l: 'Tady stopy končí', f: r => jdi(kon, () => void dojdi(ui), r) });
   if (!s.jde) {
     if (D(L[0][0], L[0][1]) < 24)
       o.push({ k: 'slida', p: na(0, 0.6), ic: 'stopy2', c: 'p l', l: 'Čerstvé stopy', f: r => jdi(0, () => cteni(ui), r) });
+    // kdo na konec narazil dřív než na stopu, stojí u téhož příběhu
+    if (Sl.konecSl()?.k && D(L[kon][0], L[kon][1]) < 7) o.push(tady());
     return o;
   }
   const ci = Sl.cestouI();
   if (q.cestou && !s.vz && s.i >= ci - 9 && D(L[ci][0], L[ci][1]) < 20)
     o.push({ k: 'slidav', p: na(ci, 0.7), ic: q.cestou[0], c: 'e', l: q.cestou[1], f: r => jdi(ci, () => void seber(ui), r) });
-  if (s.i >= kon) o.push({ k: 'slidak', p: na(kon, 1.1), ic: 'search', c: 'p l', l: 'Tady stopy končí', f: r => jdi(kon, () => void dojdi(ui), r) });
+  if (s.i >= kon) o.push(tady());
   else o.push({ k: 'slida', p: na(s.i, 0.6), ic: 'stopy2', c: 'p l', l: 'Po stopách', f: r => jdi(s.i, () => {}, r) });
   return o;
 }

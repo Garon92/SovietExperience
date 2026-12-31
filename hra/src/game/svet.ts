@@ -33,7 +33,7 @@ import { dominanty } from '../world/pohmista';
 import { oblec, postavDary, ohenUHlasu } from './kulisy';
 import { oblecObdobi } from './obdobi';
 import { klicZavati, zavej } from './zavate';
-import { polozKonec } from './slidy';
+import { polozKonec, polozStare } from './slidy';
 import { postavPodzemi } from './podzemi';
 import { klicOkoli, oblecDomov } from './okoli';
 import { drzMista, postavPristav } from './pristav';
@@ -99,6 +99,7 @@ export function postav(c: City, first = prvni(c)): Estate {
     if (vyplouva(c.id)) prorazKanal(E);
   }
   nastenkaKTrhu(E);
+  polozStare(E, c.id);
   if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
   for (const p of E.props) if ((p.k as string) === 'rampa' && !STAVI.test(p.txt || '')) p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);

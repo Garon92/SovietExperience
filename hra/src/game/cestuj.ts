@@ -8,7 +8,7 @@ import { denStavby } from './pristav';
 import type { Hra } from './base';
 import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic, kapsa } from '../core/state';
 import { R } from '../core/rng';
-import { CITIES } from '../data/cities';
+import { CITIES, dLon } from '../data/cities';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
 import {
@@ -84,7 +84,7 @@ export function objevU(mesto: string, n = 1): Male[] {
 }
 /** Nejbližší malá místa k bodu na mapě: co je vidět z cesty, leží u cesty. `i` = když je všechno známé, vezme se nejbližší z nich. */
 export function objevPobliz([lon, lat]: [number, number], n = 1, i = false): Male[] {
-  const dal = (m: { lon: number; lat: number }) => Math.hypot((m.lon - lon) * Math.cos((lat * Math.PI) / 180), m.lat - lat),
+  const dal = (m: { lon: number; lat: number }) => Math.hypot(dLon(lon, m.lon) * Math.cos((lat * Math.PI) / 180), m.lat - lat),
     // malá místa leží nejdál pár desítek kilometrů od svého města: stačí projít těch pár nejbližších
     L = CITIES.slice()
       .sort((a, b) => dal(a) - dal(b))

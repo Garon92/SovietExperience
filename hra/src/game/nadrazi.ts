@@ -6,6 +6,7 @@ import type { Estate, Trat } from '../world/estate';
 import type { P2 } from '../world/level';
 import { S, stat, clamp, sviti } from '../core/state';
 import { hash, R } from '../core/rng';
+import { dLon } from '../data/cities';
 import { misto, kMestu } from '../data/mista';
 import { audio } from '../audio/audio';
 import { Souprava, chystejVlak } from '../world/vlaky';
@@ -189,7 +190,7 @@ function odkud(T: Trat, z: string): 1 | -1 {
     b = misto(z);
   if (!a || !b) return 1;
   // na plánu města je východ vpravo a jih dole, stejně jako na mapě
-  return (T.svisle ? a.lat - b.lat : b.lon - a.lon) > 0 ? -1 : 1;
+  return (T.svisle ? a.lat - b.lat : dLon(a.lon, b.lon)) > 0 ? -1 : 1;
 }
 const noc = (G: Game) => clamp(Math.max(G.night(), 0.12));
 function poslat(G: Game, z: string, nakl: boolean, stojici = false, odj = 0, ex?: Dalsi['ex']) {

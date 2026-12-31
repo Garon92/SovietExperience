@@ -160,6 +160,7 @@ import { dokonciSestup, naladaMetra, teploDole, tikMetro, vstupMetro } from './m
 import { srovnejVenku, zapis as odlozil } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, svetlaPlanu, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
+import { vyberTip } from './schovky';
 import { svitBaterky } from './strach';
 import { podoba, podobaDoma, podobaVenku, naTelo } from './podoba';
 import { stupne, stupZbrane, uhneDojmu, vystrojSoupere } from './dojem';
@@ -966,7 +967,12 @@ export class Game {
       okl = p.okl && this.c.okoli?.[p.okl];
     let znovu = () => {};
     if (p.dar) darPryc(p.dar);
-    else if (ul) {
+    else if (p.sl) {
+      // co patřilo k příběhu ve sněhu, to si pamatuje příběh
+      const o = S.slz;
+      S.slz = o?.filter(q => q.kl !== p.sl);
+      znovu = () => void (S.slz = o);
+    } else if (ul) {
       // z vlastního stromu zbude vlastní pařez: stojí tu dál, i když hráč hru zavře nebo ho zrovna drží v ruce
       const n: VecU | undefined = parez ? ['parez', ul[1], ul[2], ul[3], ul[4], 1, ul[6]] : undefined;
       this.c.ulice = this.c.ulice!.flatMap(q => (q !== ul ? [q] : n ? [n] : []));
@@ -1226,6 +1232,7 @@ export class Game {
       prazdne: (id: string) => !!this.c.boxes[id] && !this.c.boxes[id].length,
       bezProudu: this.bezProudu(b, sec),
       agregat: this.c.benz !== 0,
+      zima: temp() < 14,
       tele: this.c.tele === undefined ? undefined : !!this.c.tele,
       novy: this.c.pristav?.some(p => p.b === b && obytne(p)) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       zije: !!verejnaStavba(this.c, b),
@@ -3447,6 +3454,7 @@ export class Game {
         const c = this.c;
         if (this.isStore(b) && this.empty(b)) return this.ui.bag();
         if (c.boxes[b.id]) {
+          vyberTip(this, b, c.boxes[b.id]);
           this.ui.loot(b, c.boxes[b.id], false);
           vUkolech.hromadka(this as any, b.id);
           return;
@@ -3474,6 +3482,7 @@ export class Game {
           pohVKrabici(b.tbl);
           this.searched(fk(this.floor.b.id, this.floor.sec, this.floor.f, this.floor.rooms[b.room].flat), L);
         }
+        vyberTip(this, b, L);
         if (!own) this.xp(3);
         this.ui.loot(b, L, true);
         if (!own) this.svedek();

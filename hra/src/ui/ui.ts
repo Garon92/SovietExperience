@@ -53,6 +53,7 @@ import { planPodz, pruhPodz, znackyPodz } from './podzemi';
 import { srovnejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
 import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
+import { tipVe } from '../game/schovky';
 import {
   dalna,
   mistoZbrani,
@@ -943,8 +944,9 @@ export class Ui extends Panels implements UI {
       if (F && !(b.room != null && G.visRooms.has(b.room))) continue;
       // z chodby je vidět jen to, na co hráč opravdu dohlédne
       if (!(F && (own || F.rooms[b.room!]?.flat === zdeByt)) && !G.vis[L.i(b.x, b.z)] && !G.boxTiles(b).some(t => G.vis[L.i(...t)])) continue;
-      const e = G.empty(b);
-      if (e) {
+      const e = G.empty(b),
+        tip = !own && tipVe(G, b);
+      if (e && !tip) {
         // starý sporák nebo lednička doma nejsou sklad, ale součástky
         const stary = own && SPOTREBICE.has(b.kind as string);
         if (own && !stary && !stored && d < 7) {
@@ -972,8 +974,8 @@ export class Ui extends Panels implements UI {
       o.push({
         k: 'b' + b.id,
         p: mid(b),
-        ic: body ? 'bag' : hrob ? 'hrob' : G.opened(b) ? 'crate' : b.tbl === 'trezor' ? 'safe' : 'search',
-        c: body ? 'p' : hrob ? 'e s l' : jeHrob ? 's' : '',
+        ic: tip ? 'crate' : body ? 'bag' : hrob ? 'hrob' : G.opened(b) ? 'crate' : b.tbl === 'trezor' ? 'safe' : 'search',
+        c: tip ? 'p l' : body ? 'p' : hrob ? 'e s l' : jeHrob ? 's' : '',
         l: b.cs,
         f: r => G.search(b, r)
       });

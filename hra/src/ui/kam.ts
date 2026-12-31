@@ -30,8 +30,9 @@ import { KRAJOVA } from '../data/krajove';
 import { soused, vezu } from '../game/dalsikraj';
 import { CITIES, MESTO } from '../data/cities';
 import { odVlaku } from '../data/mista';
-import { kmM } from '../game/doprava';
-import { ks } from '../game/obchod';
+import { kmCesty, poSouse } from '../game/doprava';
+import { ks, naSklade, smena } from '../game/obchod';
+import { zasobaJen } from '../game/jentady';
 import { uOhnu } from '../world/hori';
 import { prehledOkno } from './prehled';
 export interface Kam {
@@ -366,12 +367,13 @@ export function kProVec(ui: Ui, L: string[], nech: string[] = []): Kam | null {
 }
 /** Kraje, odkud ta věc je; prázdné = bývá všude stejně. */
 const zKraju = (i: string) => (ITEMS[i].jen ? [ITEMS[i].jen!] : ITEMS[i].kr || []);
-/** Nejbližší město v kraji, odkud ta věc je. Ve vsích trh nebývá, tak se počítají až města. */
+/** Nejbližší město v kraji, odkud ta věc je, kde na ni na trhu zrovna něco je. Trh mají i ta nejmenší. Měří se cesta, kterou pak ukáže mapa. */
 export function mestoSVeci(i: string, odkud = odVlaku(S.city)): { id: string; km: number } | undefined {
-  const K = zKraju(i);
-  return CITIES.filter(c => K.includes(c.kraj) && c.pop > 1)
-    .map(c => ({ id: c.id, km: kmM(odkud, c.id) }))
-    .sort((a, b) => a.km - b.km)[0];
+  const K = zKraju(i),
+    V = CITIES.filter(c => K.includes(c.kraj)),
+    // kde hráč ještě nebyl, tam na něj aspoň jeden kus čeká
+    M = V.filter(c => (ITEMS[i].jen ? !S.cities[c.id] || zasobaJen(c.id) > 0 : naSklade(i, c.id) > 0));
+  return (M.length ? M : V).map(c => ({ id: c.id, km: kmCesty(odkud, c.id) })).sort((a, b) => a.km - b.km)[0];
 }
 /** Věc z jiného kraje, kterou tady není kde najít: ukáže na mapě, kam pro ni. */
 function kKraji(ui: Ui, i: string): Kam | null {
@@ -381,7 +383,7 @@ function kKraji(ui: Ui, i: string): Kam | null {
   return {
     ic: 'map',
     cs: 'Ukázat',
-    t: `Tady se to nenajde. Nejblíž to ${ITEMS[i].jen ? 'prodává' : 'mívá'} ${MESTO[m.id].cs}, ${km} km odsud.`,
+    t: `Tady se to nenajde. Nejblíž to ${ITEMS[i].jen ? 'prodává' : 'mívá'} ${MESTO[m.id].cs}, ${km} km odsud${poSouse(odVlaku(S.city), m.id).voda ? ', po zemi a přívozem' : ''}.${smena(m.id) ? ' Rubly tam neberou, nejdřív jim něco prodej.' : ''}`,
     k: `${MESTO[m.id].cs}, ${km} km`,
     f: () => {
       ui.close();

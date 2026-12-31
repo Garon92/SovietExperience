@@ -1,4 +1,5 @@
 // Okno Domov: kolik lidí tu žije, kolik by jich mohlo a co jediné chybí. A domy: kde už se dá bydlet a co chtějí ostatní.
+import { jedlici } from '../game/domov';
 import { veVagonu } from '../game/vagon';
 import { maSiluetu, oblohaS, silueta } from './silueta';
 import type { Ui } from './ui';
@@ -27,7 +28,7 @@ import {
   opravVchod,
   Oprava,
   prace,
-  prijdeZitra,
+  predpoved,
   SMERY,
   Smer,
   Strop,
@@ -143,7 +144,8 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     hlad = !!(c.zle?.jidlo || c.zle?.teplo),
     // ve vánici nikdo nepřijde: rozhoduje, jestli bude ještě zuřit o půlnoci
     van = zuri(c.kraj, (Math.floor(S.t / 1440) + 1) * 1440),
-    z = hlad || van ? 0 : prijdeZitra(c),
+    Z = hlad || van ? { jiste: 0, az: 0, chybi: [] } : predpoved(c, jedlici(c).length),
+    z = Z.az,
     P = prace(c),
     muze = kolikMuze(c);
   prekresli(
@@ -153,7 +155,17 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     }</span><small class="${n > muze && hlad ? 'zle' : ''}" ${n || muze ? '' : 'hidden'} ${T('Kolik by jich mohlo být', 'Tolik lidí teď tvůj domov unese. Víc jich nepřijde, dokud něco nezlepšíš.')}>${ic('home')}${
       n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
     }</small>${
-      z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
+      z
+        ? `<small class="${Z.jiste < z ? '' : 'ok'}" ${T(
+            'Kdo zítra přijde',
+            'Rozhodne se o půlnoci. Nejdřív se doma najedí a zatopí, a teprve podle toho, co zbude, přijdou noví.',
+            Z.chybi.map(([i, n]) => [i === 'uhli' ? 'uhlí pro jistotu' : 'porce pro jistotu', `+${n}`])
+          )}>${ic('walk')}${
+            Z.jiste < z
+              ? `zítra možná ${Z.jiste ? Z.jiste + ' až ' : ''}${z}${Z.chybi.length ? `, pro jistotu přidej ${Z.chybi.map(([i, n]) => (i === 'uhli' ? 'uhlí' : 'jídlo') + ' ' + n + '×').join(' a ')}` : ''}`
+              : `zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}`
+          }</small>`
+        : ''
     }${van && !hlad && n < muze ? `<small>${ic('snow')}ve vánici nikdo nepřijde</small>` : ''}${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
       x => {
         const v = VECI[x.k],

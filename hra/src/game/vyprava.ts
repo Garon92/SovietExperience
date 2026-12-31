@@ -8,7 +8,8 @@ import { misto } from '../data/mista';
 import { JOBS } from '../data/rules';
 import { R } from '../core/rng';
 import type { Dov } from '../data/postava';
-import { jinaPrace, platny, porceLidi, proLidi, uciSe } from './domov';
+import { jinaPrace, platny, porceLidi, porciVeSkladu, proLidi, uciSe } from './domov';
+import { svych } from './dvory';
 import { roste, ulehl } from './parta';
 import { objevU, zbyvaMist } from './cestuj';
 import { cvic } from './vyvoj';
@@ -77,10 +78,10 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   if (s) return `${s.name.split(' ')[0]} čeká, až ${s.f ? 'ji' : 'ho'} odvezeš`;
   const jidla = jidloVypravy(t, L),
     f = proLidi().sort((a, b) => it(a).val - it(b).val);
-  if (f.reduce((a, s) => a + s.n, 0) < jidla) return `Na cestu chtějí ${jidla}× jídlo`;
+  if (porciVeSkladu() < jidla) return `Na cestu chtějí ${jidla}× jídlo`;
   let n = jidla;
   for (const s of f) {
-    const k = Math.min(n, s.n);
+    const k = Math.min(n, s.n, svych(S.store, s.i));
     take(S.store, s, k);
     if ((n -= k) <= 0) break;
   }

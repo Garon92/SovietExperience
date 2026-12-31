@@ -12,6 +12,7 @@ import {
   ctvrtNejde,
   dniStavby,
   lidiDruhu,
+  lidiTady,
   patraTed,
   pozemky,
   rozestavene,
@@ -58,7 +59,8 @@ export function stavetDum(ui: Ui, ctvrt = false) {
       kresli();
     },
     tip: i => {
-      const q = L[i];
+      const q = L[i],
+        lidi = d ? lidiTady(c, d, q) : 0;
       return {
         ic: ic('kam'),
         h: 'Volné místo',
@@ -69,6 +71,7 @@ export function stavetDum(ui: Ui, ctvrt = false) {
           ]
             .filter(Boolean)
             .join(' ') || 'Nic tu nepřekáží.',
+        r: lidi ? [['vejde se', mn(lidi, 'člověk', 'lidé', 'lidí')]] : [],
         d: i === sel ? 'Tady to bude stát.' : 'Klik: postavit sem.'
       };
     }
@@ -88,11 +91,18 @@ export function stavetDum(ui: Ui, ctvrt = false) {
   };
   const radek = (s: DruhS) => {
     const on = d === s,
-      lidi = lidiDruhu(s),
+      [malo, lidi] = lidiDruhu(s),
+      // u vybraného místa přesně, jinak kolik jich v takovém domě bývá
+      pocet =
+        on && sel >= 0
+          ? mn(lidiTady(c, s, L[sel]), 'člověk', 'lidé', 'lidí')
+          : malo < lidi
+            ? `${malo}–${lidi} lidí`
+            : mn(lidi, 'člověk', 'lidé', 'lidí'),
       ne = stavetNejde(G, s),
       hotovy = ne === 'ten už tu máš' ? 'stojí' : ne === 'už se staví' ? 'staví se' : '';
     return `<button class="stvb ${on ? 'on' : ''} ${ne ? 'ne' : ''}" data-d="${s.id}"><span class="sti">${ic(lidi ? 'home' : ikonaDomu({ kind: s.k } as any))}</span><b>${s.cs}</b><small>${
-      hotovy || (lidi ? mn(lidi, 'člověk', 'lidé', 'lidí') : '')
+      hotovy || (lidi ? pocet : '')
     }</small><i>${ic('clock')}${dniStavby(c, s.dni)}</i></button>${
       on
         ? `<div class="std"><p>${s.t}${lidi ? '' : ` Dává ${coDa(s.k)}.`}</p>${ui.cost(s.cena)}<button class="bt big ${ne || sel < 0 ? '' : 'g'}" data-stavet="1" ${ne || sel < 0 ? 'disabled' : ''} ${T(

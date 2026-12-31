@@ -39,6 +39,7 @@ import {
 import { audio, type Sfx } from '../audio/audio';
 import { smiLek, bylLek, rozsvit } from './strach';
 import { naladaVenku } from './nebe';
+import { srovnejSvetla } from './svetlo';
 import { misto } from '../data/mista';
 import { domovMesto } from './svet';
 import { dratDrzi } from './umim';
@@ -1472,7 +1473,8 @@ export async function sviceniMajaku(G: Hra, q: Vez) {
   M.maj[c] = dayN();
   stat('majaku');
   if (kolikMaj() === 7) (S.svit ||= {} as any).moskva = S.svit?.moskva || dayN();
-  G.city.sviti = true;
+  // ulice pod věží se rozsvítí hned, ne až při dalším příchodu
+  srovnejSvetla(G);
   vyjasni(300);
   G.xp(500 + kolikMaj() * 120);
   G.save();

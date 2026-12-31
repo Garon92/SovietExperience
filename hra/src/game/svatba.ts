@@ -8,7 +8,7 @@ import { podobaParty, podobaVenku } from './podoba';
 import { objednany } from './people';
 import { naMisto } from './pult';
 import { zdravy } from './parta';
-import { TANCI, doSoumraku, dotanceno, jakSlavi, vsichni } from './vztahy';
+import { TANCI, doSoumraku, dotanceno, jakSlavi, mistaSvatby, vsichni } from './vztahy';
 const jm = (q: Crew) => q.name.split(' ')[0];
 export function pripravSvatbu(G: Hra) {
   jakSlavi((a, b) => void slavnost(G, a, b));
@@ -36,10 +36,21 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
     document.body.classList.remove('scena');
     return void G.dim(0, 900);
   }
-  G.prekresli();
+  // stůl, girlandy a lucerny mají stát, než přijde první host
+  G.floor ? G.prekresli() : G.obnovVen();
   (G as any).smenaUlice?.();
-  const [x, z] = c.svm || (en ? [en.out[0], en.out[1] + 8] : [G.me.x, G.me.z]),
+  const n = Math.min(13, 6 + Math.round((c.lidi || 0) / 5)),
     r = rng(hash('sv' + S.t)),
+    M = mistaSvatby(G.city, c.svm || (en ? [en.out[0], en.out[1] + 4] : [G.me.x, G.me.z]), n, r);
+  // na dvoře není kde stát: oslaví se to potichu u stolu
+  if (!M) {
+    G.lock = false;
+    document.body.classList.remove('scena');
+    konec();
+    void G.dim(0, 900);
+    return void G.save();
+  }
+  const [x, z0] = M.par,
     U: Unit[] = [],
     host = (id: string, look: any, px: number, pz: number, ry: number, co: string) => {
       const u = new Unit('sv:' + id, look, Math.floor(px), Math.floor(pz), 0, 'npc');
@@ -50,25 +61,18 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
       return u;
     },
     // novomanželé tančí před stolem
-    z0 = z + 4.2,
     A = host('a', podobaParty(a), x - 0.42, z0, Math.PI / 2, 'talk'),
     B = host('b', podobaParty(b), x + 0.42, z0, -Math.PI / 2, 'talk'),
     dalsi = vsichni()
       // hosté jsou jen ti, kdo jsou opravdu doma a na nohou
       .filter(q => q !== a && q !== b && zdravy(q))
-      .slice(0, 5),
-    n = Math.min(13, 6 + Math.round((c.lidi || 0) / 5));
-  G.me.at(Math.floor(x) - 3, Math.floor(z0) + 1, 0);
-  G.me.ry = G.me.tr = Math.PI / 2;
+      .slice(0, 5);
+  G.me.at(M.hrac[0], M.hrac[1], 0);
+  G.me.ry = G.me.tr = Math.atan2(x - M.hrac[0], z0 - M.hrac[1]);
   G.me.play('mava' as any);
-  for (let i = 0; i < n; i++) {
-    const u = Math.PI * (0.08 + (0.84 * i) / (n - 1)) + r.f(-0.05, 0.05),
-      R1 = 3.5 + (i % 2) * 0.9 + r.f(0, 0.3),
-      px = x + Math.cos(u) * R1,
-      pz = z0 + 0.2 + Math.sin(u) * R1 * 0.82,
-      q = dalsi[i],
+  M.hoste.forEach(([px, pz], i) => {
+    const q = dalsi[i],
       np = q ? null : objednany('sh' + i, hash('sh' + i + S.t), '', { vek: i % 5 === 4 ? 3 : r.int(0, 2) });
-    if (i === Math.floor(n * 0.72)) continue;
     host(
       'h' + i,
       q ? podobaParty(q) : podobaVenku(np!.por, i + 7, c.kraj),
@@ -77,7 +81,7 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
       Math.atan2(x - px, z0 - pz),
       r.ch(0.42) ? 'tanci' : r.ch(0.5) ? 'talk' : 'idle'
     );
-  }
+  });
   let bezi = true,
     t0 = performance.now(),
     stop = () => {};

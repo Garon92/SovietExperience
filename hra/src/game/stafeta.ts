@@ -96,6 +96,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   povan: 1,
   sl: 1,
   slk: 1,
+  slz: 1,
   tma: 1,
   neklid: 1,
   mapy: 1,

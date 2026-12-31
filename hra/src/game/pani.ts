@@ -12,6 +12,7 @@ import { najezdV } from './vliv';
 import { Dvorek, ZBYLO, ZBYLO0, jeMaly, palba, pohromade, prodC, silaNajezdu, skoda, spotreba, stoji } from './obrana';
 import { cisla } from './moc';
 import { domov } from './svet';
+import { svych } from './dvory';
 import { nocT } from './tma';
 import { oken } from './obyvatele';
 import { zurila } from './vanice';
@@ -358,8 +359,8 @@ function bezRvacky(d: Dvorek, k: string, t: Tah): string[] {
     return [n ? `Dav: prošli kolem a vzali si ${n}× jídlo` : 'Dav: prošli kolem. Nic tu pro ně nebylo'];
   }
   if (t === 'mraz') {
-    const m = Math.min(has(d.sklad, 'uhli') + has(d.sklad, 'drevo'), 12);
-    const u = Math.min(m, has(d.sklad, 'uhli'));
+    const m = Math.min(svych(d.sklad, 'uhli') + svych(d.sklad, 'drevo'), 12);
+    const u = Math.min(m, svych(d.sklad, 'uhli'));
     spend([d.sklad], 'uhli', u);
     if (m > u) spend([d.sklad], 'drevo', m - u);
     konecNoci(c, k, t, m >= 8 ? 'odrazen' : 'uspel');

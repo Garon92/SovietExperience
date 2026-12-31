@@ -19,6 +19,7 @@ export interface Radek {
   kour: number;
   /** stroj ještě není vyzkoumaný */ zam?: boolean;
   /** teď kvůli počasí stojí: na co čeká */ ceka?: string;
+  /** samo se to nedělá, vzniká to vedle něčeho jiného: v čem a vedle čeho */ vedle?: { k: Stavba; out: string };
 }
 export interface Plan {
   L: Radek[];
@@ -26,6 +27,12 @@ export interface Plan {
   kw: number;
   kour: number;
   /** kolik proudu chce lázeň, aby se vůbec rozjela. Průměr na to nestačí */ lazen?: number;
+  /** co se sází jednou, když se stroj zakládá: věc, kolik kusů a pro kolik kterých strojů. Co už někde roste, to se nepočítá */ sadba: [
+    string,
+    number,
+    Stavba,
+    number
+  ][];
 }
 /** Kolik strojů to chce, když jich nový dá za minutu `n`. Napřed se naplno využije, co stojí; na zbytek přijdou stroje jako ty ostatní,
  * jen bez mazlíčka, ten je na dvoře jediný. */
@@ -45,14 +52,14 @@ const stroje = (Y: Yard, k: Stavba, r: Rec) =>
   });
 /** Jede stroj v tomhle ročním období? Tavič chce sníh, pole teplo. */
 export const jedeTed = (Y: Yard, k: Stavba) => (k === 'tavic' ? Y.env.snih : k !== 'pole' || (Y.env.obd > 0 && !Y.env.spi));
-/** Čím se věc v tomhle kraji dělá: přednost má to, co už stojí, pak to, co jde postavit. */
-export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean } | null {
+/** Čím se věc v tomhle kraji dělá: přednost má to, co už stojí, pak to, co jde postavit. `vedle` = hledá se, u čeho vzniká navíc. */
+export function cimSeDela(Y: Yard, i: string, vedle = false): { k: Stavba; r: Rec; zam: boolean } | null {
   let o: { k: Stavba; r: Rec; zam: boolean; b: number } | null = null;
   for (const k of PORADI) {
     const d = STAVBY[k]!;
     if (!d.recs) continue;
     for (const r of d.recs) {
-      if (r.out !== i || (r.kr && !r.kr.includes(Y.c.kraj || ''))) continue;
+      if ((vedle ? r.b?.[0] : r.out) !== i || (r.kr && !r.kr.includes(Y.c.kraj || ''))) continue;
       if (r.h && !Y.heaps.some(h => h.k === r.h)) continue;
       const zam = !umiStavet(k) || (!!r.v && !S.vyz.includes(r.v)) || !Y.umim([{ ...r, h: undefined }]).length,
         // z domácího napřed: recept na věc odjinud se nabídne, až když jiný není
@@ -67,7 +74,11 @@ export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean
 /** Co všechno jde na dvoře vyrobit, od surovin po raketu. */
 export const vyrobky = (Y: Yard): string[] => {
   const o = new Set<string>();
-  for (const k of PORADI) for (const r of STAVBY[k]!.recs || []) if (r.out && !o.has(r.out) && cimSeDela(Y, r.out)) o.add(r.out);
+  for (const k of PORADI)
+    for (const r of STAVBY[k]!.recs || []) {
+      if (r.out && !o.has(r.out) && cimSeDela(Y, r.out)) o.add(r.out);
+      if (r.b && !o.has(r.b[0]) && cimSeDela(Y, r.b[0], true)) o.add(r.b[0]);
+    }
   return [...o];
 };
 export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
@@ -89,9 +100,43 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
       for (const [j, k] of d.r.in) pridej(j, (n * k) / d.r.n / nav, h + 1, [...cesta, i]);
     };
   pridej(cil, zaMin, 0, []);
+  // co samo nikdo nedělá, ale vzniká to vedle něčeho: hlavní věci se udělá víc a její přebytek pak musí mít kam téct
+  const vedle = new Map<string, { k: Stavba; out: string }>(),
+    navic = new Map<string, number>(),
+    zkus = new Set<string>(),
+    vznikne = (i: string) =>
+      [...need].reduce((a, [j, q]) => {
+        const d = dela.get(j);
+        return d?.r.b?.[0] === i ? a + (q.n / d.r.n / (1 + navicPrumer(Y, d.k, d.r))) * d.r.b[1] : a;
+      }, 0);
+  for (let kolo = 0; kolo < 8; kolo++) {
+    const i = [...need.keys()].find(i => !dela.get(i) && !zkus.has(i) && cimSeDela(Y, i, true));
+    if (!i) break;
+    zkus.add(i);
+    const z = cimSeDela(Y, i, true)!,
+      uz = dela.get(z.r.out),
+      q = need.get(i)!;
+    // hlavní věc už se v plánu dělá jinak: druhý postup k ní nejde přimíchat
+    if (need.has(z.r.out) && uz?.r !== z.r) continue;
+    vedle.set(i, { k: z.k, out: z.r.out });
+    const chybi = q.n - vznikne(i);
+    if (chybi < 0.01) continue;
+    const kusu = (chybi / z.r.b![1]) * z.r.n * (1 + navicPrumer(Y, z.k, z.r));
+    dela.set(z.r.out, z);
+    navic.set(z.r.out, (navic.get(z.r.out) || 0) + kusu);
+    // co si hráč vybral sám, to se počítá, i když se suroviny vozí; jinak platí totéž, co pro všechno ostatní
+    const bylo = need.get(z.r.out)?.n || 0;
+    pridej(z.r.out, kusu, q.h + 1, i === cil ? [] : [i]);
+    if (!dela.get(z.r.out)) {
+      if (bylo) need.get(z.r.out)!.n = bylo;
+      else need.delete(z.r.out);
+      vedle.delete(i);
+      navic.delete(z.r.out);
+    }
+  }
   const L: Radek[] = [...need].map(([i, q]) => {
     const d = dela.get(i);
-    if (!d) return { i, n: q.n, h: q.h, s: 0, mam: 0, kw: 0, kour: 0 };
+    if (!d) return { i, n: q.n, h: q.h, s: 0, mam: 0, kw: 0, kour: 0, vedle: vedle.get(i) };
     const M = stroje(Y, d.k, d.r),
       s = kolikS(Y, d.k, d.r, q.n / ((60 / d.r.t) * d.r.n), lide),
       D = STAVBY[d.k]!,
@@ -116,13 +161,18 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
   const V = new Map<string, number>();
   // modul výtěžku přidává jen hlavní věc: vedlejší se počítá z dávek, ne z kusů
   for (const q of L) if (q.r?.b) V.set(q.r.b[0], (V.get(q.r.b[0]) || 0) + (q.n / q.r.n / (1 + navicPrumer(Y, q.k!, q.r))) * q.r.b[1]);
-  const vedl = [...V].map(([i, n]) => [i, n - (need.get(i)?.n || 0)] as [string, number]).filter(q => q[1] > 0.05);
+  const vedl = [...[...V].map(([i, n]) => [i, n - (need.get(i)?.n || 0)] as [string, number]), ...navic].filter(q => q[1] > 0.05),
+    // co se do nového stroje sází jednou a pak už v něm roste
+    sadba = L.flatMap(q => {
+      const n = Math.max(q.s > 0 ? 1 : 0, Math.ceil(q.s - 0.02)) - q.mam;
+      return n > 0 && q.k ? (q.r?.z || []).map(([i, k]) => [i, k * n, q.k!, n] as [string, number, Stavba, number]) : [];
+    });
   L.sort((a, b) => a.h - b.h || b.n - a.n);
   // lázeň se rozjede, jen když na ni najednou zbude dost: jede-li desetinu času, průměr vypadá desetkrát menší
   const lazen = L.filter(q => q.k === 'elektrolyza').map(q =>
     Math.ceil(LAZEN.sat * (q.mam ? Math.max(...stroje(Y, q.k!, q.r!).map(m => Y.kwOf(m))) : Y.kwOf({ k: 'elektrolyza' } as Mach)))
   )[0];
-  return { L, vedl, lazen, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
+  return { L, vedl, sadba, lazen, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
 }
 /** O kolik víc kusů je z jedné dávky, než říká recept: kombajn, podzim, hnojivo a moduly. Rychlejší stroj jich udělá víc, tak má i větší slovo. */
 const navicPrumer = (Y: Yard, k: Stavba, r: Rec) => {

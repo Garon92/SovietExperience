@@ -48,15 +48,22 @@ import { uroda, vedleHrnce } from './paluba';
 import { vejde } from './obchod';
 import { jisteRano, vynosDomu } from './vynosy';
 import { propustZaj, vynosUmeni } from './umeni';
-import { skladV } from './dvory';
+import { drzi, skladV, svych } from './dvory';
+import { ITEMS } from '../data/items';
 import { spravStroje } from './yard';
 import { jeDum } from '../world/domy';
 import { maRys, odhal } from './lide';
 import { zapis } from './denik';
 /** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
 export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
-/** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené nechají být a Břečku taky. */
-export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s) && vedleHrnce(z, s.i) >= 1);
+/** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené a svěřené nechají být a Břečku taky. */
+export const proLidi = (z: St[] = S.store): St[] =>
+  z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s) && vedleHrnce(z, s.i) >= 1 && svych(z, s.i) >= 1);
+/** Kolik porcí to dohromady je. */
+export const porciVeSkladu = (z: St[] = S.store): number => {
+  const L = proLidi(z);
+  return L.reduce((a, s) => a + s.n, 0) - [...new Set(L.map(s => s.i))].reduce((a, i) => a + drzi(z, i), 0);
+};
 /** Kdo si ráno vezme jídlo ze skladu: lidé doma i ti, co jdou s hráčem a doma spí. Kdo je na výpravě, má svoje. */
 export const jedlici = (c = cityS()): Crew[] => [...c.crew.filter(q => !q.vyp), ...(maDomov(c) ? S.parta : [])];
 /** Která dovednost se k jaké práci hodí. */
@@ -116,6 +123,8 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
 }
 /** Kde bydlí a pracuje. */
 const bydli = (q: Crew): City => (cityS().crew?.includes(q) ? cityS() : Object.values(S.cities).find(c => c.crew?.includes(q)) || cityS());
+/** Teplý kabát, ne jen něco přes ramena: v chalátu ani v gumovém obleku se zimomřivý nezahřeje. */
+export const zahreje = (s?: St) => !!s && (ITEMS[s.i].heat || 0) >= 5;
 /** Jak moc je v dané práci platný: 1 = obyčejný člověk. */
 export function platny(q: Crew, job = q.job): number {
   if (q.vyp) return 0;
@@ -127,7 +136,7 @@ export function platny(q: Crew, job = q.job): number {
   if (job === 'hlida' && maRys(q, 'nespavec')) k *= 2;
   // jaká je tam, kde pracuje, ne tam, kde je zrovna hráč
   const c = bydli(q);
-  if (maRys(q, 'zimomrivy') && tempV(c) < -10 && !q.eq?.telo) k *= 0.8;
+  if (maRys(q, 'zimomrivy') && tempV(c) < -10 && !zahreje(q.eq?.telo)) k *= 0.8;
   if (maRys(q, 'pedant') && Object.values(c.houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
   const L = S.cities[domov()]?.crew;
   if (L?.includes(q)) k *= duchV(q, L);

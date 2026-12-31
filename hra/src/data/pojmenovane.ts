@@ -53,7 +53,7 @@ export const JMENA: Jmeno[] = [
     }
   }),
   J('kapsar', 'rukavice', 'Kapsářovy rukavice', 'krádež vyjde o třetinu častěji', 'jih ukraj'),
-  J('sirena', 'harmonika', 'Siréna', 'kdo ji slyší, usne', 'dalny povolzi', { kapsa: 1 }),
+  J('sirena', 'harmonika', 'Siréna', 'jednou denně uspí celé patro, venku celé město', 'dalny povolzi', { kapsa: 1 }),
   J('vecna', 'baterka', 'Věčná baterka', 'nikdy jí nedojde proud', 'zsibir ural'),
   J('sever', 'kompas', 'Severka', 'každá cesta o čtvrtinu kratší', 'sever dalny', { kapsa: 1 }),
   J('hvezda', 'medaile', 'Zlatá hvězda', 'vojáci tě nechají projít', 'stred ukraj', { kapsa: 1 }),

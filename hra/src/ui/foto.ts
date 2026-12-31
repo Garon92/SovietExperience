@@ -30,7 +30,7 @@ export const FOTOCSS = `
 .ftb{position:fixed;inset:0;z-index:74;background:#fff;pointer-events:none;animation:ftb .5s ease-out forwards}@keyframes ftb{to{opacity:0}}
 .ftk1{position:fixed;inset:0;z-index:72;display:grid;place-content:center;justify-items:center;gap:18px;padding:16px;background:#070604e0;cursor:default}
 .ftk1 img{max-width:min(1100px,92vw);max-height:calc(100dvh - 150px);display:block;box-shadow:0 18px 60px #000,0 2px 8px #000;rotate:-1.200deg;animation:ftvyv 2.600s ease-out both}@keyframes ftvyv{0%{filter:brightness(2.200) contrast(.15) sepia(.8);transform:translateY(60vh) rotate(9deg)}22%{transform:none}30%{filter:brightness(2) contrast(.2) sepia(.8)}100%{filter:none}}
-.ftk1.hned img{animation:none;rotate:none}.ftk1 .rd{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;zoom:var(--u)}
+.ftk1 .ftpl{display:flex;gap:14px;align-items:center;justify-content:center;font:19px/1.25 'PT Sans Narrow';color:#efe2b8;zoom:var(--u)}.ftk1 .ftpl img{height:74px;max-width:130px;animation:none;rotate:2deg}.ftk1 .ftpl span{max-width:330px}.ftk1.hned img{animation:none;rotate:none}.ftk1 .rd{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;zoom:var(--u)}
 .fta{width:min(1080px,calc(var(--vw)*94));max-height:calc(var(--vh)*84);overflow:auto}.fta .hl{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}.fta .hl h2{margin:0 10px 0 0;display:flex;gap:9px;align-items:center}
 .fta .mr{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:20px 18px;padding:6px 10px 14px}.fta .mr button{border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center;transition:transform .15s}.fta .mr button:nth-child(3n){rotate:1.500deg}.fta .mr button:nth-child(3n+1){rotate:-1.300deg}.fta .mr button:hover{transform:scale(1.050)}.fta .mr img{max-width:100%;max-height:176px;display:block;box-shadow:0 4px 14px #000b}
 body.foti #ui>*{opacity:0!important;pointer-events:none!important;transition:none}
@@ -745,11 +745,15 @@ export function fotorezim(ui: Ui) {
     mc.drawImage(k, 0, 0, m.width, m.height);
     const id = 'foto/' + String(Date.now()),
       maly = m.toDataURL(png ? 'image/webp' : 'image/jpeg', 0.86);
-    void ulozObrazek(id, maly).then(() => uklidAlbum());
+    // do plného alba se nová fotka vejde, až když se hráč sám vzdá té nejstarší
+    const L = await snimky('foto/'),
+      stara = L.length >= NEJVIC ? L[0] : undefined,
+      misto = stara && !hotovo ? { k: stara, u: await obrazek(stara), uloz: () => smazObrazek(stara).then(() => ulozObrazek(id, maly)) } : undefined;
+    if (!misto) void ulozObrazek(id, maly);
     pryc = false;
     // kdo foťák mezitím schoval, tomu se už nic přes obrazovku neotevře
-    if (hotovo) return ui.toast('Fotka je v albu', 'obraz', 1);
-    if (velky) ukaz(ui, velky, `${kde}-${dayN()}`, () => {}, id);
+    if (hotovo) return ui.toast(misto ? 'Album je plné, fotka v něm není' : 'Fotka je v albu', 'obraz', misto ? -1 : 1);
+    if (velky) ukaz(ui, velky, `${kde}-${dayN()}`, () => {}, id, false, misto);
   }
   function konec() {
     if (hotovo) return;
@@ -834,12 +838,10 @@ export function fotorezim(ui: Ui) {
 }
 
 // ——— hotová fotka ———
-/** Kolik fotek se vejde do alba; starší ustoupí novým. */
+/** Kolik fotek se vejde do alba. Samo se z něj nic neztratí. */
 const NEJVIC = 60;
-async function uklidAlbum() {
-  const L = await snimky('foto/');
-  for (const k of L.slice(0, Math.max(0, L.length - NEJVIC))) await smazObrazek(k);
-}
+/** Plné album: která fotka by musela ven a jak ji vyměnit. */
+type Vymena = { k: string; u?: string | null; uloz: () => Promise<unknown> };
 function stahni(b: Blob, jm: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(b);
@@ -848,13 +850,17 @@ function stahni(b: Blob, jm: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
 /** Vyvolaná fotka přes celou obrazovku: uložit, poslat, nebo zpátky. */
-function ukaz(ui: Ui, b: Blob, jm: string, zpet: () => void, id: string, hned = false) {
+function ukaz(ui: Ui, b: Blob, jm: string, zpet: () => void, id: string, hned = false, plno?: Vymena) {
   const url = URL.createObjectURL(b),
     soub = `SovietExperience-${jm.normalize('NFD').replace(/[^\w-]+/g, '')}.${b.type === 'image/png' ? 'png' : b.type === 'image/webp' ? 'webp' : 'jpg'}`,
     f = new File([b], soub, { type: b.type }),
     jde = matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [f] }),
     o = el(
-      `<div class="ftk1 ${hned ? 'hned' : ''}"><img src="${url}" alt="Fotka: ${jm}"><div class="rd"><button class="bt g" data-ul>${ic('disketa')}Uložit obrázek</button>${jde ? `<button class="bt" data-po>${ic('mobil')}Poslat</button>` : ''}<button class="bt" data-sm>${ic('x')}Zahodit</button><button class="bt" data-zp>${ic('fotak')}${hned ? 'Zpátky do alba' : 'Fotit dál'}</button></div></div>`
+      `<div class="ftk1 ${hned ? 'hned' : ''}"><img src="${url}" alt="Fotka: ${jm}">${
+        plno
+          ? `<div class="ftpl">${plno.u ? `<img src="${plno.u}" alt="Nejstarší fotka">` : ''}<span>Album je plné. Aby se do něj tahle vešla, musí ven tvoje nejstarší.</span><button class="bt" data-vy>${ic('obraz')}Vyměnit</button></div>`
+          : ''
+      }<div class="rd"><button class="bt g" data-ul>${ic('disketa')}Uložit obrázek</button>${jde ? `<button class="bt" data-po>${ic('mobil')}Poslat</button>` : ''}${plno ? '' : `<button class="bt" data-sm>${ic('x')}Zahodit</button>`}<button class="bt" data-zp>${ic('fotak')}${hned ? 'Zpátky do alba' : plno ? 'Nechat album, jak je' : 'Fotit dál'}</button></div></div>`
     ),
     pryc = () => {
       removeEventListener('keydown', klav, true);
@@ -876,6 +882,12 @@ function ukaz(ui: Ui, b: Blob, jm: string, zpet: () => void, id: string, hned = 
     if (t.dataset.ul !== undefined) {
       stahni(b, soub);
       t.innerHTML = ic('check') + 'Uloženo';
+    } else if (t.dataset.vy !== undefined && plno) {
+      t.setAttribute('disabled', '');
+      void plno.uloz().then(() => {
+        o.querySelector('.ftpl')!.innerHTML = `<span>${ic('check')} Je v albu</span>`;
+        o.querySelector('[data-zp]')!.innerHTML = ic('fotak') + 'Fotit dál';
+      });
     } else if (t.dataset.po !== undefined) void navigator.share({ files: [f] }).catch(() => {});
     else if (t.dataset.sm !== undefined) {
       if (t.dataset.jis === undefined) return void ((t.dataset.jis = '1'), (t.innerHTML = ic('x') + 'Opravdu zahodit?'));

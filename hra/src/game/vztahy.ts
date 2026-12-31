@@ -5,7 +5,8 @@ import type { Hra } from './base';
 import type { Unit } from './units';
 import { S, add, cityS, clamp, dayN, hour, mk, obdobi, storm, stat, type City, type Crew } from '../core/state';
 import { sezona } from '../world/sezona';
-import { hash, R } from '../core/rng';
+import { hash, R, type Rng } from '../core/rng';
+import type { P2 } from '../world/level';
 import { mn } from '../core/rod';
 import { SCENY, STAV_V, VYKRIK, type Scena, type StavV, type Zmena } from '../data/vztahy';
 import { RYS } from '../data/lide';
@@ -463,6 +464,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     q.v = Math.max(q.v, 88);
     const c = cityS();
     c.svatba = dayN() + 4;
+    delete c.svm;
     zapis('prsten', `${jm(a)} a ${jm(b)} mají svatbu`);
     stat('svatby');
     G.xp(150);
@@ -541,10 +543,15 @@ export function svatebniDvur(c: City, E: Estate) {
           if (!E.lvl.free(Math.floor(X + a), Math.floor(Z + b)) || E.heaps.some(h => Math.hypot(h.x + 2 - X - a, h.z + 2 - Z - b) < 2.6)) n++;
       return n > 1;
     },
-    s = najdiMisto(E, 'svatba', x, z + 7, { max: 30, vyhni: plno }) || najdiMisto(E, 'svatba', x, z + 8, { max: 26 });
+    s =
+      // stůl už jednou stál: je pořád na svém, i když se město mezitím postavilo znovu
+      (c.svm && najdiMisto(E, 'svatba', c.svm[0], c.svm[1], { max: 2 })) ||
+      najdiMisto(E, 'svatba', x, z + 7, { max: 30, vyhni: plno }) ||
+      najdiMisto(E, 'svatba', x, z + 8, { max: 46, vyhni: plno }) ||
+      najdiMisto(E, 'svatba', x, z + 8, { max: 26 });
   if (!s) return;
   pridej(E, 'svatba', s[0], s[1], 0, { on: true });
-  c.svm = [Math.round(s[0]), Math.round(s[1])];
+  c.svm = [s[0], s[1]];
   for (const [k, dx, dz] of [
     ['girlanda', 0, -4],
     ['girlanda', 0, 4],
@@ -556,6 +563,53 @@ export function svatebniDvur(c: City, E: Estate) {
     const p = najdiMisto(E, k, s[0] + dx, s[1] + dz, { max: 7 });
     if (p) pridej(E, k, p[0], p[1], 0, { on: true });
   }
+}
+/** Kde se na svatbě stojí: střed parketu, hráč a hosté. Všechno na volných dlaždicích, ať je dvůr sebeplnější. `[x, z]` = stůl. */
+export function mistaSvatby(E: Estate, [x, z]: P2, n: number, r: Rng): { par: P2; hrac: P2; hoste: P2[] } | null {
+  const L = E.lvl,
+    volno = (X: number, Z: number) => L.in(Math.floor(X), Math.floor(Z)) && L.free(Math.floor(X), Math.floor(Z)),
+    kolem = (X: number, Z: number, R0: number) => {
+      let k = 0;
+      for (let a = -R0; a <= R0; a++) for (let b = -R0; b <= R0; b++) if (volno(X + a, Z + b)) k++;
+      return k;
+    };
+  let par: P2 | null = null,
+    nej = -1e9;
+  for (let b = -9; b <= 12; b++)
+    for (let a = -10; a <= 10; a++) {
+      const X = x + a,
+        Z = z + 4.2 + b;
+      if (kolem(X, Z, 1) < 9) continue;
+      // nejradši hned před stolem, ale radši o kus dál než v hromadě uhlí
+      const k = kolem(X, Z, 3) - Math.hypot(a, b) * 2.4 - (b < -2 ? 8 : 0);
+      if (k > nej) ((nej = k), (par = [X, Z]));
+    }
+  if (!par) return null;
+  const [px, pz] = par as P2,
+    hoste: P2[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = Math.PI * (0.08 + (0.84 * i) / Math.max(1, n - 1)) + r.f(-0.05, 0.05),
+      R1 = 3.5 + (i % 2) * 0.9 + r.f(0, 0.3);
+    // kdo by stál v překážce, přistoupí blíž; kdo se nevejde ani tak, stojí doma u okna
+    for (let k = R1; k > 1.5; k -= 0.4) {
+      const q: P2 = [px + Math.cos(u) * k, pz + 0.2 + Math.sin(u) * k * 0.82];
+      if (!volno(...q) || hoste.some(h => Math.hypot(h[0] - q[0], h[1] - q[1]) < 0.7)) continue;
+      hoste.push(q);
+      break;
+    }
+  }
+  const H = [
+    [-3, 1],
+    [3, 1],
+    [-2, 1],
+    [2, 1],
+    [-2, 0],
+    [2, 0],
+    [-1, 1],
+    [1, 1]
+  ].map(([a, b]) => [Math.floor(px) + a, Math.floor(pz) + b] as P2);
+  const hrac = H.find(q => volno(...q) && !hoste.some(h => Math.hypot(h[0] - q[0] - 0.5, h[1] - q[1] - 0.5) < 0.7)) || H.find(q => volno(...q))!;
+  return { par: par as P2, hrac, hoste };
 }
 let svFilm: ((a: Crew, b: Crew) => void) | null = null;
 /** Slavnost umí předvést až obrazovka hry (game/svatba.ts), pravidla ji jen zavolají. */

@@ -16,13 +16,13 @@ import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
 import { najemniku, novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
-import { dolej, jdeTopit, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
+import { dolej, jdeTopit, jenZasilka, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
 import { PROPS } from '../world/props';
 import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
 import { UI } from './game';
 import { hk, fk } from './klice';
-import { hrozil } from './domovnik';
+import { bytDomovnika, hrozil } from './domovnik';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
@@ -121,9 +121,11 @@ import {
   ukolCs,
   pytle,
   SCHOVKA,
-  TIPY,
+  pryTam,
   VECI
 } from './adresa';
+import { jeSidlo } from './sefove';
+import { tipBezSkrine, tipyDoma, vyjmenuj } from './schovky';
 import { PO_DOPISE } from '../data/lide';
 import { mn } from '../core/rod';
 import { korist } from './combat';
@@ -371,12 +373,12 @@ export class Hra extends Dvur {
     for (const b of this.city.blds.filter(obytny))
       for (let s = 0; s < b.tpl.length; s++) {
         if (c.houses[hk(b.id, s)]?.mine || !maVchod(this, hk(b.id, s))) continue;
-        const top = b.top?.[s] ?? b.floors;
-        for (let f = 0; f <= Math.min(5, top - 2); f++) {
+        const dmv = bytDomovnika(this, b.id, s);
+        for (let f = 0; f <= this.kamPosila(b, s); f++) {
           if (this.floor && this.floor.b.id === b.id && this.floor.sec === s && this.floor.f === f) continue;
           for (const n of bytyPatra(b, s, f)) {
             const k = fk(b.id, s, f, n);
-            if (c.own.includes(k) || ma.has(k) || c.adr?.[k] || c.dead[k + ':0']) continue;
+            if (k === dmv || c.own.includes(k) || ma.has(k) || c.adr?.[k] || c.dead[k + ':0']) continue;
             L.push(k);
             if (prvni) return L;
           }
@@ -579,6 +581,7 @@ export class Hra extends Dvur {
       n = +k.split('/')[3];
     this.predej(k);
     vUkolech.byt(this, k);
+    tipBezSkrine(this, k);
     for (const j of [...(c.board || [])])
       if (j.on && j.k === 'byt' && j.i !== 'dopis' && j.key === k && !j.h)
         if (!F.lvl.boxes.some(b => b.room != null && F.rooms[b.room]?.flat === n && !c.boxes[b.id])) this.nasel(j);
@@ -697,7 +700,10 @@ export class Hra extends Dvur {
     // vybraný pytel už nikam nevede
     const P = pytle(c).map(p => p.k.split('/').slice(0, 3).join('/') + '/');
     c.tips = c.tips.filter(t => !VECI.includes(t.ic) || P.some(p => t.key.startsWith(p)));
-    c.tips = c.tips.filter(t => !muj(t.key) || !['crate', 'skull', 'quest', 'dopis', 'coin', 'crown'].includes(t.ic));
+    // schovka čeká i ve vchodě, který mezitím patří hráči. Zmizí, jen když v tom bytě sám bydlí
+    const doma = tipyDoma(this);
+    if (doma.length) this.vzkazy.push('Schovka v novém bytě: ' + vyjmenuj(doma));
+    c.tips = c.tips.filter(t => !muj(t.key) || !['quest', 'dopis', 'coin', 'crown'].includes(t.ic));
     if (za.length) this.vzkazy.push('Za doručené dopisy: ' + za.map(s => `${s.n} ${it(s).cs}`).join(', '));
     if (nikdo) {
       kapsa(rub);
@@ -858,7 +864,6 @@ export class Hra extends Dvur {
   }
   searched(k: string, L: St[] = []) {
     vUkolech.byt(this, k);
-    this.tipSedel(k, L);
     // stín: čtyři vybrané byty bez boje prozradí schovku celého vchodu
     const h = this.floor?.byty && !this.c.met['v:' + k] ? this.house(this.floor.b.id, this.floor.sec) : null;
     if (h) {
@@ -880,29 +885,26 @@ export class Hra extends Dvur {
         }, 1400);
       }
     }
-    this.c.tips = this.c.tips.filter(t => t.key !== k || ['quest', 'coin', ...VECI].includes(t.ic));
+    // tip platí, dokud hráč neotevře tu pravou schránku
+    this.c.tips = this.c.tips.filter(t => t.key !== k || ['quest', 'coin', 'crate', 'skull', ...VECI].includes(t.ic));
     for (const j of this.c.board || []) if (j.on && j.k === 'byt' && j.i !== 'dopis' && j.key === k && !j.h) this.nasel(j);
   }
-  /** Tip na zásoby se potvrdí u první skříně: buď tam opravdu něco je, nebo hráči někdo lhal. */
-  private tipSedel(k: string, L: St[]) {
-    const t = this.c.tips.find(q => q.key === k && ['crate', 'skull'].includes(q.ic));
-    if (!t) return;
-    this.c.tips = this.c.tips.filter(q => q !== t);
-    if (t.bad) return void this.ui.toast('Tip byl lež. Nic zvláštního tu není', 'x', -1);
-    for (const s of koristZ(this, TIPY[t.co || '']?.[1] || 'zasoby', 3)) add(L, s);
-    this.ui.toast('Tip seděl: ' + (TIPY[t.co || '']?.[0] || 'zásoby'), 'check', 2);
+  /** Do kterého patra se hráč posílá: pěšky nejvýš do pátého, výtahem kamkoliv. */
+  private kamPosila(b: Hra['city']['blds'][number], s: number) {
+    // v sídle patří poslední patro pánovi
+    const top = (b.top?.[s] ?? b.floors) - (jeSidlo(this.c, b, s) ? 2 : 1);
+    return this.vytahTu(b.id, s) ? top : Math.min(5, top);
   }
   private spotFlat(): string {
     const B = this.city.blds.filter(obytny);
     if (!B.length) return '';
     const b = R.pick(B),
       s = R.int(0, b.tpl.length - 1),
-      top = b.top?.[s] ?? b.floors,
-      f = Math.max(0, R.int(0, Math.min(5, top - 2))),
+      f = R.int(0, this.kamPosila(b, s)),
       L = bytyPatra(b, s, f);
-    if (top < 2 || !L.length) return '';
+    if (!L.length) return '';
     const k = fk(b.id, s, f, R.pick(L));
-    return this.c.own.includes(k) ? '' : k;
+    return this.c.own.includes(k) || k === bytDomovnika(this, b.id, s) ? '' : k;
   }
   // ——— cíle: krátké, postupně se odemykají, pak nekonečná řada oken ———
   goals(): Goal[] {
@@ -1827,7 +1829,8 @@ export class Hra extends Dvur {
     }
     this.pass(zbyva * 60, jak);
     if (konec()) return;
-    if (kam && jeTreba(this) && !jdeTopit(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
+    if (kam && jeTreba(this) && !jdeTopit(this, paliva()))
+      this.ui.toast(jenZasilka() ? 'Kamna vyhasla. Zbyl jen náklad na zakázku' : 'Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = this.usnul = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
@@ -2263,14 +2266,9 @@ export class Hra extends Dvur {
     if (!k) return '';
     // co je lež, se pozná až na místě
     c.tips.push({ key: k, ic: 'crate', bad: bad || undefined, co });
-    // starý tip na bednu se zapomene, dluh nebo slib nikdy
-    if (c.tips.length > 6) {
-      const i = c.tips.findIndex(t => ['crate', 'skull', 'crown'].includes(t.ic));
-      if (i >= 0 && i < c.tips.length - 1) c.tips.splice(i, 1);
-    }
     const a = adresa(this, k),
       t = chuzeMin(this, k);
-    return `${a[0].toUpperCase() + a.slice(1)}${t > 4 ? `, asi ${t} min pěšky` : ''}. Prý jsou tam ${TIPY[co][0]}.`;
+    return `${a[0].toUpperCase() + a.slice(1)}${t > 4 ? `, asi ${t} min pěšky` : ''}. ${pryTam(co)}.`;
   }
   /** Dvůr pracoval, zatímco u něj hráč nebyl. Vrátí větu, co přibylo. */
   catchUp(sec: number): string {

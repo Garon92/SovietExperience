@@ -38,7 +38,7 @@ import { nasobek, naCenu, obrat } from './obchod';
 import { naCo, platny } from './domov';
 import { lezi, zdravy } from './parta';
 import { oken } from './obyvatele';
-import { kPrevozu, nadZasobu } from './dvory';
+import { drzi, kPrevozu, nadZasobu } from './dvory';
 import { trate } from './koleje';
 import { domov } from './svet';
 
@@ -672,7 +672,7 @@ export function doplniSe(k: Kram, i: string): { n: number; ne: string } {
   if (!P.length) return ne(L.some(s => jeZam(s)) ? 've skladu je zamčené' : 'neprodejné');
   // co si hráč doma nechává, to se samo neprodá
   const smi = kPrevozu(c.id, i);
-  if (smi <= 0) return ne('necháváš si to doma');
+  if (smi <= 0) return ne(drzi(sk, i) ? 'je to náklad na zakázku' : 'necháváš si to doma');
   const vejde = Math.max(...P.map(s => vejdeK(k, s)));
   if (vejde <= 0) return ne('na regálu není místo');
   return {
@@ -689,9 +689,9 @@ export function doplniSe(k: Kram, i: string): { n: number; ne: string } {
 /** Objednávka je prodej: co je zamčené, to z batohu ani ze skladu nejde. Co už hráč vystavil na regál, to ano. */
 const zamDruh = (i: string) => !it(i).slot && !!S.zamky?.includes(i);
 /** Batoh celý, ze skladu jen to, co přebývá nad „nechat si“. */
-const mimoRegal = (i: string) => (zamDruh(i) ? 0 : volne(S.inv, i) + clamp(nadZasobu(S.city, i), 0, volne(S.store, i)));
+const mimoRegal = (i: string) => (zamDruh(i) ? 0 : volne(S.inv, i) + clamp(nadZasobu(S.city, i) - drzi(S.store, i), 0, volne(S.store, i)));
 /** Kolik kusů smí na objednávku odejít ze skladu: co si hráč nechává doma, to tam zůstane, i když je lepší kus jinde. */
-const zeSkladu = (i: string) => (L: St[]) => (L === S.store ? clamp(nadZasobu(S.city, i), 0, Infinity) : Infinity);
+const zeSkladu = (i: string) => (L: St[]) => (L === S.store ? clamp(nadZasobu(S.city, i) - drzi(S.store, i), 0, Infinity) : Infinity);
 /** Který kus výbavy zákazník dostane. */
 export const kusyNaObj = (o: Objednavka): St[] =>
   it(o.i).slot ? ktereKusy([S.kram?.Z || [], S.store, S.inv], o.i, o.n, zeSkladu(o.i)).map(q => q[1]) : [];

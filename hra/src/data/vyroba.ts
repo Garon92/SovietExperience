@@ -231,7 +231,10 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   }),
   ustav: D('veda', 'Ústav', 'vyzkum', 'prkna:10 soucastky:6 drat:6', 100, 'z výkresů dělá výzkum. Čím víc, tím rychleji', { kw: 15 }),
   velin: D('veda', 'Velín', 'velin', 'ocel:12 civka:6 drat:10 zarovka:6', 120, 'rozsvěcí signály, na které čekají stroje', { kw: 6, v: 'velin' }),
-  stozar: D('veda', 'Stožár', 'krystal', 'krystal:2 ocel:20 kabel:3 cihly:8', 130, 'rádio s ním slyší přes půl Svazu', { kw: 30, v: 'k_pobalti' }),
+  stozar: D('veda', 'Stožár', 'krystal', 'krystal:2 ocel:20 kabel:3 cihly:8', 130, 'stanice i volání slyšíš přes půl Svazu', {
+    kw: 30,
+    v: 'k_pobalti'
+  }),
   rampa: D('veda', 'Rampa', 'tryska', 'tryska ocel:20 cihly:16 kabel', 170, 'jednou denně vystřelí sondu: nebe se vyjasní a víš, co přijde', {
     kw: 10,
     v: 'k_kazach',

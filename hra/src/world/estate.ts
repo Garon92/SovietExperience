@@ -22,6 +22,7 @@ export interface Prop {
   /** uklizeno */ off?: boolean;
   /** už jednou uklizeno a vráceno krokem zpět */ uz?: boolean;
   /** svítilo by, kdyby šel proud */ byl?: boolean;
+  /** rozsvítilo se, až když do města přišel proud: když ho je málo, zůstane tma */ nask?: boolean;
   /** ohniště, o které se nikdo nestará: hoří, až když ho hráč rozdělá */ zhasle?: boolean;
   /** dárek z cest: od kterého hlasu */ dar?: string;
   /** stojí tu jen kvůli tomu, kdo odsud volá */ hl?: boolean;
@@ -31,6 +32,7 @@ export interface Prop {
   /** svítí samo, i když ve městě nejde proud */ vl?: boolean;
   /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, (0 | 1)?, number?];
   /** přibylo k domu samo: pod kterým jménem se pamatuje místo */ okl?: string;
+  /** postavila to stopa ve sněhu: která */ sl?: string;
   /** vystavený kus: dá se prohlédnout, ale nic z něj neteče */ expo?: 1;
   /** sklizeno: než doroste další, nic na něm není */ skl?: boolean;
 }

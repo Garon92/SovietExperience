@@ -101,6 +101,21 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       ]
     ];
   };
+  /** Jak to jede ve sněhu a v bahně tomuhle hráči; na kolejích bahno nevadí. */
+  const snehem = (t: string, up: string[]) => {
+    const V = D.veSnehu(t, up);
+    return `Ve sněhu ${Math.round(V.snih * 100)} %${AUT[t].kudy === 'koleje' ? '' : `, v bahně ${Math.round(V.bahno * 100)} %`}`;
+  };
+  /** Co přidá pluh: kdo má dovednost, tomu na silnici nepřidá nic. */
+  const pluhem = (a: O.Auto) => {
+    const A = D.veSnehu(a.t, []),
+      B = D.veSnehu(a.t, ['pluh']),
+      r = (k: 'snih' | 'bahno', cs: string) => (B[k] > A[k] ? `${cs} ${Math.round(A[k] * 100)} → ${Math.round(B[k] * 100)} %` : '');
+    return (
+      [r('snih', 've sněhu'), r('bahno', 'v bahně')].filter(Boolean).join(', ') ||
+      (um('rizSnih') ? 'nic nepřidá, sníh ani bahno ti už nevadí' : 'nic nepřidá')
+    );
+  };
   /** Letadlo se vyplatí na dálku: jak dlouho by odsud letělo napříč zemí. */
   const napric = (t: string, up: string[]): [string, string, string, string, string?][] => {
     const [m, cs] = kMestu(S.city) === 'moskva' ? ['vladivostok', 'do Vladivostoku'] : ['moskva', 'do Moskvy'];
@@ -131,7 +146,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
             ? 'Sníh ani bahno ji nezdrží. V zimě ale může zamrznout přístav, mapa to u cíle řekne.'
             : A.kudy === 'vzduch'
               ? 'Vzduchem, sníh ani bahno nevadí.'
-              : `Ve sněhu ${Math.round((up.includes('pluh') ? 1 : A.snih) * 100)} %, v bahně ${Math.round((up.includes('pluh') ? 1 : A.bahno) * 100)} % rychlosti.`
+              : snehem(t, up) + ' rychlosti.' + (um('rizSnih') && A.kudy === 'silnice' ? ' Sníh ani bahno ti nevadí.' : '')
         ],
         D.spotreba(t, up),
         ['cold', 'teplo', '+' + (A.teplo + teploU(up)), 'O kolik stupňů míň mrzneš na cestě.'],
@@ -298,7 +313,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
     <div class="uk">${L.map(v => {
       const je = a.up.includes(v.id),
         jde = !plno && staciV(v.c);
-      return `<div class="stk ${je ? 'ma' : ''} ${v.id === z.id ? 'on' : ''}" data-zk="${v.id}"><h4>${ic(v.ic)}${v.cs}</h4><p>${v.t}</p>${
+      return `<div class="stk ${je ? 'ma' : ''} ${v.id === z.id ? 'on' : ''}" data-zk="${v.id}"><h4>${ic(v.ic)}${v.cs}</h4><p>${v.id === 'pluh' ? pluhem(a) : v.t}</p>${
         je
           ? `<span class="hot">${ic('check')}Namontováno</span>`
           : `${veciHtml(v.c)}<button class="bt ${jde ? 'g' : ''}" data-up="${v.id}" ${jde ? '' : 'disabled'} ${T(

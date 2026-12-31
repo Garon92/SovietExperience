@@ -292,7 +292,13 @@ export interface City {
   crew: Crew[];
   day: number;
   trail: P2[];
-  /** označené byty; co = co tam má být, bad = kdo to řekl, lhal */ tips: { key: string; ic: string; bad?: boolean; co?: string }[];
+  /** označené byty; co = co tam má být, bad = kdo to řekl, lhal, kde = schránka, ve které to je */ tips: {
+    key: string;
+    ic: string;
+    bad?: boolean;
+    co?: string;
+    kde?: string;
+  }[];
   news: string[];
   raid: number;
   met: Record<string, number>;
@@ -979,7 +985,17 @@ export interface Save {
     kdo: string;
   };
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
-  /** co ho čeká na konci stopy, kterou už došel, a kde to je */ slk?: { id: string; kn: number; c: string };
+  /** co ho čeká na konci stopy, kterou už došel, a kde to je */ slk?: { id: string; kn: number; c: string; kl?: string };
+  /** co na konci stopy stojí dál, i když hráč odejde: sněhulák, bouda. stav = jak to dopadlo, do = kdy to zmizí */ slz?: {
+    kl: string;
+    k: string;
+    c: string;
+    x: number;
+    z: number;
+    ry: number;
+    do: number;
+    stav?: string;
+  }[];
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: {
     id: string;
@@ -1075,6 +1091,8 @@ export interface SlidaS {
   do: number;
   jde?: 1;
   /** co leželo cestou, už má */ vz?: 1;
+  /** kde přesně na konci něco stojí a jestli už to hráč viděl */ p?: [number, number, number];
+  vi?: 1;
 }
 export interface VanS {
   od: number;
