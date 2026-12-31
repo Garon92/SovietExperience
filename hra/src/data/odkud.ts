@@ -155,9 +155,9 @@ export function odkudJe(i: string): Zdroj[] {
 }
 /** Co si domácí chemik připraví sám: schopnost, jak často a ikona. */
 export const UMENI: Record<string, [string, string, string]> = {
-  kourovka: ['cheKoure', 'připravíš si ji každý třetí den', 'smoke'],
-  svetlice: ['cheSvetlo', 'připravíš si ji každý třetí den', 'flare'],
-  penicilin: ['chePen', 'ošetřovna ho uvaří každý pátý den', 'pills']
+  kourovka: ['cheKoure', 'připravíš si ji každé ráno', 'smoke'],
+  svetlice: ['cheSvetlo', 'připravíš si ji každé ráno', 'flare'],
+  penicilin: ['chePen', 'ošetřovna ho uvaří každý třetí den', 'pills']
 };
 /** Cesty k věci, které jsou pro každého stejné. */
 function zdroje(i: string): Zdroj[] {

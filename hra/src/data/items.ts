@@ -86,7 +86,7 @@ const L: Item[] = [
   I('vesta', 'Neprůstřelka', 'odev', 6, 70, 3, { slot: 'vesta', arm: 13, look: 'vest' }),
   I('batoh', 'Batoh', 'odev', 1.2, 26, 1, { slot: 'zada', cap: 16, look: 'pack' }),
   I('nuz', 'Nůž', 'zbran', 0.2, 12, 0, { slot: 'zbran', dmg: [5, 9], ap: 3, rng: 1, hit: 8, crit: 14, noise: 2, look: 'nuz' }),
-  I('sekera', 'Sekera', 'zbran', 1.8, 26, 1, { slot: 'zbran', dmg: [10, 18], ap: 5, rng: 1, hit: -2, crit: 8, noise: 5, look: 'sekera' }),
+  I('sekera', 'Sekera', 'zbran', 1.8, 26, 1, { slot: 'zbran', dmg: [13, 21], ap: 5, rng: 1, hit: -2, crit: 12, noise: 5, look: 'sekera' }),
   I('pacidlo', 'Páčidlo', 'zbran', 1.9, 22, 0, {
     slot: 'zbran',
     dmg: [7, 12],

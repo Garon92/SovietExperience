@@ -724,9 +724,9 @@ for (const t of ['drat', 'zelezo', 'medvedi'])
   S.umi = ['cheZareni'];
   S.rad = 90;
   denUmeni(G, [], bez);
-  over(S.rad === 65, `Velký úklid: ${S.rad}`);
+  over(S.rad === 0, `Velký úklid: ${S.rad}`);
 }
-over(/25/.test(SCH.cheZareni.t), 'Velký úklid neříká, co dělá');
+over(/bez ozáření/.test(SCH.cheZareni.t), 'Velký úklid neříká, co dělá');
 {
   const jak = Object.keys(MESTO).find(m => MESTO[m].kraj === 'jakut')!;
   for (const [t, i] of [

@@ -4,7 +4,7 @@ import { hash } from './rng';
 import { rodPodle } from './rod';
 import { ITEMS, Item, Slot, QN } from '../data/items';
 import { Attr, Mod, PERKS, MYRULES } from '../data/rules';
-import { BODY, CESTY, DOV, Dov, DOVN, POV, SCH, STR, zFotky } from '../data/postava';
+import { BODY, CESTY, DOV, Dov, DOVN, POV, SCH, SPOLU, STR, zFotky } from '../data/postava';
 import { UCINKY } from '../data/ucinky';
 import { MESTO } from '../data/cities';
 import { slozeny } from '../data/dilna';
@@ -1791,6 +1791,7 @@ export const svit = (min: number): { novych: number; sviti: boolean } => {
 export const propusti = (arm: number) => 100 / (100 + Math.max(0, arm) * 4.5);
 export const um = (id: string) => !!S?.umi.includes(id),
   cesta = (id: string) => S.cesty.includes(id),
+  /** Schopnost k cestě, která by totéž dala sama: sečtou se. */ spolu = (id: string) => um(id) && !!SPOLU[id] && cesta(SPOLU[id][0]),
   stranka = (id: string) => S.str.includes(id),
   povol = (id: string) => S.cls === id,
   ucin = (id: string) => S.uc.some(u => u.id === id && u.do > S.t);
@@ -1909,7 +1910,7 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
   const a = S.a;
   if (m === 'kg') {
     P(12, 'základ');
-    P(a.sil * 3.5, 'Síla');
+    P(a.sil * 4, 'Síla');
     P(
       S.parta.reduce((k, q) => k + (q.rysy?.includes('silak') ? 20 : 8) + (q.eq?.zada ? 10 : 0), 0),
       'parta'
@@ -1917,7 +1918,7 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
   }
   if (m === 'hp') {
     P(55, 'základ');
-    P(a.vyd * 9, 'Výdrž');
+    P(a.vyd * 10, 'Výdrž');
     P(S.lvl * 3, 'úroveň');
     P((dar('k:kavkaz') ? 20 : 0) + (dar('zdravi') ? 15 : 0), 'odměny');
   }
@@ -1926,10 +1927,10 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
     P(a.mrs * 0.5, 'Mrštnost');
   }
   if (m === 'rare' && dar('korist')) P(14, 'odměny');
-  if (m === 'melee') P((a.sil - 3) * 7, 'Síla');
-  if (m === 'hit') P((a.mrs - 3) * 2, 'Mrštnost');
-  if (m === 'crit') P(a.ste * 1.5, 'Štěstí');
-  if (m === 'dodge') P((a.mrs - 2) * 2.5, 'Mrštnost');
+  if (m === 'melee') P((a.sil - 3) * 9, 'Síla');
+  if (m === 'hit') P((a.mrs - 3) * 1.5, 'Mrštnost');
+  if (m === 'crit') P(a.ste * 2, 'Štěstí');
+  if (m === 'dodge') P((a.mrs - 2) * 2, 'Mrštnost');
   if (m === 'heat') {
     P(druz('poc'), 'družice');
     P(a.vyd, 'Výdrž');
@@ -1943,15 +1944,16 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
     if (!S.boots || um('ticBoty')) P(35, S.boots ? 'měkká podrážka' : 'v ponožkách');
   }
   if (m === 'heal') P(a.roz * 6, 'Rozum');
-  if (m === 'trade') P(a.vyr * 0.5, 'Výřečnost');
+  if (m === 'trade') P(a.vyr * 0.8, 'Výřečnost');
   if (m === 'talk') P(a.vyr * 5, 'Výřečnost');
   if (m === 'xp') {
-    P(a.roz * 3, 'Rozum');
+    P(a.roz * 4, 'Rozum');
     if (dar('zkusenost')) P(16, 'odměny');
   }
-  if (m === 'oprava') P(a.roz * 3, 'Rozum');
-  if (m === 'chem') P(a.roz * 4, 'Rozum');
-  if (m === 'veleni') P(a.vyr * 2, 'Výřečnost');
+  if (m === 'oprava') P(a.roz * 4, 'Rozum');
+  if (m === 'eat') P((3 - a.vyd) * 2, 'Výdrž');
+  if (m === 'chem') P(a.roz * 5, 'Rozum');
+  if (m === 'veleni') P(a.vyr * 3, 'Výřečnost');
   if (m === 'melee' && cesta('hromotluk') && S.hp < maxHpRaw()) P((1 - S.hp / maxHpRaw()) * 60, 'zranění');
   return v;
 }

@@ -456,7 +456,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     ['obilí na trhu', zas(id, 'obili') * 0.72],
     ['ryby na trhu', zas(id, 'ryby') * 0.28],
     ['gastronom', ma('gastronom') ? 8 : 0],
-    ['polní kuchyně', um('varMesto') && zaznamy(id).some(x => (x.varil || 0) >= dayN() - 1) ? 18 : 0],
+    ['polní kuchyně', um('varMesto') && zaznamy(id).some(x => (x.varil || 0) >= dayN() - 1) ? 25 : 0],
     ['přehrada', mocS().st.some(x => x.hotovo && x.id === 'prehrada' && M(x.m).kraj === k) ? 12 : 0]
   ]);
   dej('teplo', [
@@ -497,7 +497,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     ['proud', o.proud.v * 0.22],
     ['strach', -o.strach.v * 0.26],
     ['hotel', ma('hotel') ? 7 : 0],
-    ['obvodní doktor', um('lecMesto') ? 12 : 0],
+    ['obvodní doktor', um('lecMesto') ? 18 : 0],
     ['pověst', pov * 0.1]
   ]);
   return o;

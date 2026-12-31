@@ -16,7 +16,7 @@ export const barvy = (u: Uzel): string[] => {
 };
 /** Kolik dávek uzel stojí. Mechanik, chytrá hlava a přátelé vědců platí míň; výzkum bez konce pokaždé o polovinu víc. */
 export const davek = (u: Uzel) =>
-  Math.max(1, Math.ceil(u.n * (um('mecPlan') ? 0.8 : 1) * (S.a.roz >= 10 ? 0.5 : 1) * vyzkumV() * (u.nek ? 1.5 ** stupenN(u.id) : 1) - 1e-6));
+  Math.max(1, Math.ceil(u.n * (um('mecPlan') ? 0.67 : 1) * (S.a.roz >= 10 ? 0.5 : 1) * vyzkumV() * (u.nek ? 1.5 ** stupenN(u.id) : 1) - 1e-6));
 export const hotovoD = (u: Uzel) => S.vyzP?.[u.id] || 0;
 /** Uzel cizího kraje čeká, až hráč jeho věc poprvé podrží v ruce. */
 export const cekaVec = (id: string) => id.startsWith('k_') && !maVyz(id) && S.krj?.[id.slice(2)] == null;

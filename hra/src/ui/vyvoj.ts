@@ -3,14 +3,15 @@ import { oholit, muzeOholit } from '../game/tvar';
 import type { Panels } from './panels';
 import { ic } from './kit';
 import { audio } from '../audio/audio';
-import { S, um } from '../core/state';
-import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH } from '../data/postava';
+import { S, um, cesta as jdeCestou } from '../core/state';
+import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH, SPOLU, Schop } from '../data/postava';
 import { cekaUroven, cestaJde, cestSmi, vezmi } from '../game/vyvoj';
 import { dozrajiPlany } from '../game/dilna';
 import { mody } from './pas';
 import { bod, celkem, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
 import { ATTR, Attr, MOD } from '../data/rules';
-import { VLASTNOSTI, STUPNE } from '../data/postava';
+import { POV, STR, VLASTNOSTI, STUPNE, rodem } from '../data/postava';
+import { pokusu, zbyva } from '../core/stesti';
 import { need } from '../core/state';
 export function vyvojOkno(U: Panels) {
   const e = U.win('vyvoj', '', { cls: 'vyvw' });
@@ -29,6 +30,8 @@ export function vyvojOkno(U: Panels) {
       )
     )};${Math.floor(x) + 1}. bod=z ${Math.round((x % 1) * 100)} %">${ic(D.ic)}<div><b>${D.cs}</b><div class="dr"><i style="width:${x}%"></i>${PRAHY.map(q => `<u class="${dvojice(k, q).some(s => um(s.id)) ? 'ma' : S.volby.some(z => z[0] === k && z[1] === q) ? 'vol' : ''}" style="left:${q}%"></u>`).join('')}</div></div><span>${Math.floor(x)}</span></button>`;
   };
+  /** Text schopnosti a k němu, co přidá tomu, komu totéž dává už jeho cesta. */
+  const text = (s: Schop) => s.t + (SPOLU[s.id] && jdeCestou(SPOLU[s.id][0]) ? ' ' + SPOLU[s.id][1] : '');
   const cesta = () => {
     const c = CESTY.find(q => q.id === ces)!,
       ma = S.cesty.includes(c.id),
@@ -56,6 +59,29 @@ export function vyvojOkno(U: Panels) {
           }</small>`
     }`;
   };
+  /** Hod navíc: kde platí, od čeho je a kolik ho na dnešek zbývá. */
+  const pokus = () =>
+    `<div data-tip="Druhý pokus|Když nevyjde zámek, trezor, past, přemlouvání, krádež, karty nebo volba v příhodě, štěstí to hned zkusí znovu. V boji ne.|${[
+      S.a.ste >= 6 ? 'Štěstí 6=+1' : '',
+      S.a.ste >= 8 ? 'Štěstí 8=+1' : '',
+      S.str.includes('kostky') ? rodem(STR.kostky.cs, S.zena) + '=+1' : ''
+    ]
+      .filter(Boolean)
+      .join(';')}|${pokusu() ? 'Počítá se, jen když opravdu pomůže.' : 'Dává ho Štěstí od šesti.'}"><span>druhý pokus</span><b>${
+      pokusu() ? `dnes ${zbyva()} z ${pokusu()}` : 'nic navíc'
+    }</b></div>`;
+  /** Povolání a povaha: co si hráč vybral na začátku, to má být pořád vidět i s tím, co to dělá. */
+  const povaha = () => {
+    const P = POV[S.cls];
+    return `<div class="povst">${P ? `<span data-tip="${rodem(P.cs, S.zena)}|${P.umi[0].toUpperCase() + P.umi.slice(1)}.|${mody(P.m)}|povolání">${ic(P.ic)}${rodem(P.cs, S.zena)}</span>` : ''}${S.str
+      .map(k => STR[k])
+      .filter(Boolean)
+      .map(
+        s =>
+          `<span class="${s.s > 0 ? '' : 'zl'}" data-tip="${rodem(s.cs, S.zena)}|${s.t[0].toUpperCase() + s.t.slice(1)}.|${mody(s.m)}|${s.s > 0 ? 'silná stránka' : 'slabá stránka'}">${ic(s.ic)}${rodem(s.cs, S.zena)}</span>`
+      )
+      .join('')}</div>`;
+  };
   /** Co postava umí dohromady: skutečné číslo a pod myší, kdo k němu kolik přidal. */
   const prehled = () =>
     `<h2>Co mi to dává</h2><div class="pre2">${PREHLED.map(
@@ -65,7 +91,7 @@ export function vyvojOkno(U: Panels) {
           return `<div data-tip="${MOD[m][0][0].toUpperCase() + MOD[m][0].slice(1)}|${UCINEK[m].t}|${zdroje(m)
             .map(([k, x]) => `${k}=${hodnota(m, x)}`)
             .join(';')}"><span>${n}</span><b>${v}</b></div>`;
-        }).join('')}`
+        }).join('')}${i === 'eye' ? pokus() : ''}`
     ).join('')}</div>`;
   const prave = () => {
     if (pre) return prehled();
@@ -75,7 +101,7 @@ export function vyvojOkno(U: Panels) {
       return `<h2>${DOV[d].cs} ${c[1]}: vyber jedno</h2><div class="vb2">${dvojice(d, c[1])
         .map(
           s =>
-            `<button class="pp vk ${v === s.id ? 'on' : ''}" data-v="${s.id}">${ic(s.ic)}<h3>${s.cs}</h3><p>${s.t}</p>${s.m && Object.keys(s.m).length ? `<small>${mody(s.m).replace('=', ' ')}</small>` : ''}</button>`
+            `<button class="pp vk ${v === s.id ? 'on' : ''}" data-v="${s.id}">${ic(s.ic)}<h3>${s.cs}</h3><p>${text(s)}</p>${s.m && Object.keys(s.m).length ? `<small>${mody(s.m).replace('=', ' ')}</small>` : ''}</button>`
         )
         .join(
           ''
@@ -86,7 +112,7 @@ export function vyvojOkno(U: Panels) {
           .map(s => {
             const ma = um(s.id),
               ne = !ma && dvojice(d, q).some(z => um(z.id));
-            return `<div class="schp ${ma ? 'ma' : ne ? 'ne' : ''}" data-tip="${s.cs}|${s.t}|${mody(s.m)}|${ma ? 'umíš' : ne ? 'máš už tu druhou' : `na ${q} si vybereš jednu z dvojice`}">${ic(s.ic)}<span><b>${s.cs}</b>${s.t}</span></div>`;
+            return `<div class="schp ${ma ? 'ma' : ne ? 'ne' : ''}" data-tip="${s.cs}|${text(s)}|${mody(s.m)}|${ma ? 'umíš' : ne ? 'máš už tu druhou' : `na ${q} si vybereš jednu z dvojice`}">${ic(s.ic)}<span><b>${s.cs}</b>${text(s)}</span></div>`;
           })
           .join('')}</div>`
     ).join('')}</div>`;
@@ -105,7 +131,7 @@ export function vyvojOkno(U: Panels) {
               ';'
             )};${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`
       )
-      .join('')}</div></div>
+      .join('')}</div>${povaha()}</div>
     <div class="dk pr2">${prave()}</div>
     <div class="cst2">${CESTY.map(c => {
       const ma = S.cesty.includes(c.id),
@@ -176,6 +202,7 @@ export const VYVCSS = `
 .vyv2 .le{border-radius:4px;padding:12px}.vyv2 .hl{display:flex;align-items:center;gap:14px;margin-bottom:8px;padding-left:10px}.vyv2 h2{font-size:23px;color:var(--t1)}.vyv2 .hl em{font:normal 16px 'PT Mono';color:#b3a67f;margin-right:auto}.vyv2 .hl .bt{min-height:36px}
 .dvs{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}.dv{display:grid;grid-template-columns:34px 1fr 36px;gap:12px;align-items:center;min-height:min(60px,8vh);padding:0 12px;border-radius:4px;text-align:left}.dv>svg{font-size:30px;color:var(--zar)}.dv b{font:400 17px 'Russo One';color:var(--t1)}.dv span{font:400 23px 'Russo One';color:var(--t1);text-align:right}.dv:hover{background:#ffffff0d}.dv.ted{background:linear-gradient(90deg,#4a3413,#4a341322);box-shadow:inset 0 0 0 1px #a8762c,inset 3px 0 0 var(--zar)}.dr{position:relative;height:6px;background:#0008;margin:8px 8px 3px 0;box-shadow:0 0 0 1px var(--l3)}.dr i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#8a5a1c,#ffb35a)}.dr u{position:absolute;top:-4px;width:13px;height:13px;margin-left:-7px;transform:rotate(45deg);background:var(--p2);box-shadow:0 0 0 1.5px #221d14}.dr u.ma{background:#ffcf7a;box-shadow:0 0 8px #ffb35a}.dr u.vol{background:var(--p4);box-shadow:0 0 0 2px #ff8a5a,0 0 18px 5px #ff8a5a99;animation:pul 1s infinite}
 .vls{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}.vls>div{display:grid;grid-template-columns:auto auto 1fr;gap:0 7px;align-items:center;padding:7px 9px;border-radius:4px;box-shadow:inset 0 0 0 1px #7a653688}.vls svg{font-size:21px;color:var(--zar)}.vls b{font:400 19px 'Russo One';color:var(--t1)}.vls i{display:flex;gap:3px;justify-content:flex-end}.vls u{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px #221d14}.vls u.on{background:var(--zar);box-shadow:0 0 6px #ffb45488}.vls small{grid-column:1/4;font:14px 'PT Sans Narrow';color:var(--t3)}
+.povst{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.povst span{display:flex;gap:7px;align-items:center;padding:6px 10px;border-radius:4px;box-shadow:inset 0 0 0 1px #7a653688;font:16px 'PT Sans Narrow';color:var(--t1)}.povst svg{font-size:19px;color:var(--zar)}.povst .zl{color:var(--t2)}.povst .zl svg{color:var(--zle)}
 .vyv2 .pr2{border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;scrollbar-width:thin}.vb2{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}.vk{border-radius:4px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;min-height:270px}.vk svg{font-size:88px;color:var(--zar)}.vk h3{font-size:21px;color:var(--t1)}.vk p{margin:0;font:17px/1.25 'PT Mono';color:var(--t2)}.vk small{font:15px 'Russo One';color:var(--dobre)}.vk:hover{filter:brightness(1.08)}.vk.on{box-shadow:0 0 0 3px #ffcf7a,0 0 26px #ffb35a88}
 .rad4{display:grid;gap:7px}.rad4>div{display:grid;grid-template-columns:40px 1fr 1fr;gap:7px;align-items:stretch}.rad4>div>b{font:400 18px 'Russo One';color:var(--t3);align-self:center;text-align:center}.rad4>div>b.ok{color:var(--zar2)}.schp{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--l3);font:14px/1.1 'PT Sans Narrow';color:#b3a67f;min-height:76px}.schp svg{font-size:28px;color:var(--t3)}.schp b{display:block;font:400 14px/1.1 'Russo One';color:var(--t2);margin-bottom:2px}.schp.ma{background:var(--onb);box-shadow:var(--ons)}.schp.ma svg{color:var(--zar)}.schp.ma b{color:var(--zar2)}.schp.ne{opacity:.36}
 .cjd{display:flex;flex-direction:column;gap:12px;flex:1}.cjd h2 svg{font-size:30px;color:var(--zar);display:inline-block;vertical-align:-5px;margin-right:10px}.cjd p{margin:0;font:18px/1.35 'PT Mono';color:var(--t1)}.cjd small{font:15px 'PT Mono';color:var(--t3)}.cjd .bt{margin-top:auto}.rdk>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #7a653655;font:17px 'PT Sans Narrow';color:var(--t2)}.rdk b{font:400 16px 'Russo One';color:var(--t1)}.rdk .ok b{color:var(--dobre)}.rdk .zl b{color:var(--zle)}.ces.ted{box-shadow:0 0 0 2px #ffcf7a}

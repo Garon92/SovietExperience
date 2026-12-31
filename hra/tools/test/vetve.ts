@@ -169,7 +169,7 @@ for (const kam of ['regál', 'batoh']) {
   const d0 = dayN();
   S.t += 1440 * 3;
   dnyPryc(G, d0);
-  over(pocet(S.inv, 'kourovka') === 1 && pocet(S.inv, 'svetlice') === 1, `chemik si míchá i cestou: ${text(S.inv)}`);
+  over(pocet(S.inv, 'kourovka') === 3 && pocet(S.inv, 'svetlice') === 3, `chemik si míchá i cestou: ${text(S.inv)}`);
 }
 // ——— zajatci: na sedmého není místo a hra to řekne ———
 {

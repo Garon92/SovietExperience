@@ -505,7 +505,7 @@ for (const spotreba of [0, 1, 2, 3])
   let vyhaslo = 0;
   for (const drivi of [0, 1, 2, 6])
     for (const jidlo of ['brambory', 'tusonka'])
-      for (const sytost of [54, 30]) {
+      for (const sytost of [51, 30]) {
         const { G, a } = kolej('vorkuta', ['sluzba']);
         S.vlak = { a: a.id } as any;
         a.nak = [kusy(jidlo, 20), ...(drivi ? [kusy('drevo', drivi)] : [])];

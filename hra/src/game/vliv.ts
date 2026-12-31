@@ -77,7 +77,7 @@ export const poruchyV = () => (hacek('poruchy') ? 2 : 1);
 // ——— nájezdy a soupeři ———
 /** Jak často nájezd přijde. Světlo je vidět z dálky, zatemnění ho schová. Rozhoduje město, na které jdou, ne to, kde je hráč. */
 export const najezdV = (id = S.city) =>
-  (vyhl(id) === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti(id) ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1) * (spojenecM(3) ? 0.67 : 1);
+  (vyhl(id) === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti(id) ? 1.15 : 1) * (um('velMesto') ? 0.4 : 1) * (spojenecM(3) ? 0.67 : 1);
 /** Kolik jich přijde. */
 export const najezdSila = (id = S.city) => (dar('klid') ? 0.8 : 1) * (sviti(id) ? 1.12 : 1) * (1 - 0.05 * druz('pruz'));
 export const soupeV = () => (hacek('sila') ? 1.2 : 1);

@@ -102,7 +102,7 @@ export const VECI: Item[] = [
   }),
   I('krumpac', 'Krumpáč', 'zbran', 3.4, 26, 1, {
     slot: 'zbran',
-    dmg: [12, 21],
+    dmg: [13, 23],
     ap: 5,
     rng: 1,
     hit: -4,
@@ -291,7 +291,7 @@ export const VECI: Item[] = [
   I('ikona', 'Ikona', 'cennost', 0.8, 85, 3, { hint: 'věřící za ni dá víc než trh' }),
   I('kytara', 'Kytara', 'cennost', 1.8, 48, 2, {
     slot: 'zbran',
-    dmg: [6, 11],
+    dmg: [9, 16],
     ap: 4,
     rng: 1,
     hit: -4,

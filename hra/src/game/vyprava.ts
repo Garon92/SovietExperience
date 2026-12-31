@@ -57,7 +57,7 @@ export const VYPRAVY: Record<TypV, { cs: string; ic: string; t: string; dni: num
   };
 export const vypravy = (): Vyprava[] => (S.vypravy ||= []);
 /** Kolik výprav smí být venku naráz. */
-export const kolikVyprav = () => (um('velOddily') ? 2 : um('velVyprava') || cesta('nacelnik') ? 1 : 0);
+export const kolikVyprav = () => (um('velOddily') ? 2 : um('velVyprava') ? 1 : 0) + (cesta('nacelnik') ? 1 : 0);
 /** Nebezpečí v procentech: víc lidí a zkušenější parta to srazí. */
 export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
   const V = VYPRAVY[t],

@@ -6,7 +6,7 @@ export type Attr = 'sil' | 'mrs' | 'vyd' | 'roz' | 'vyr' | 'ste';
 export const ATTR: Record<Attr, [string, string, string]> = {
   sil: ['Síla', 'str', 'nosnost, rány'],
   mrs: ['Mrštnost', 'run', 'akce, šperhák, úhyb'],
-  vyd: ['Výdrž', 'heart', 'zdraví, zima'],
+  vyd: ['Výdrž', 'heart', 'zdraví, zima, hlad'],
   roz: ['Rozum', 'brain', 'léky, zručnost, učení'],
   vyr: ['Výřečnost', 'conv', 'lidé, ceny, parta'],
   ste: ['Štěstí', 'luck', 'nálezy, kritické rány']
@@ -86,16 +86,16 @@ export const BEH_NRG = 0.035;
 /** Kolik zdraví vrátí po výhře jedna úroveň Polního lazaretu. */
 export const LAZARET = 0.15;
 export const PERKS: Perk[] = [
-  { id: 'zada', cs: 'Široká záda', ic: 'bag', q: 0, m: { kg: 8 }, max: 3 },
+  { id: 'zada', cs: 'Široká záda', ic: 'bag', q: 0, m: { kg: 10 }, max: 3 },
   { id: 'kozich', cs: 'Hroší kůže', ic: 'cold', q: 0, m: { heat: 5 }, max: 2 },
   { id: 'zdravi', cs: 'Tuhý kořínek', ic: 'hp', q: 0, m: { hp: 18 }, max: 4 },
   { id: 'pes', cs: 'Málo stačí', ic: 'food', q: 0, m: { eat: -20 }, max: 2 },
   { id: 'ucho', cs: 'Kočičí krok', ic: 'cat', q: 0, m: { quiet: 25 }, max: 2 },
-  { id: 'pest', cs: 'Těžká ruka', ic: 'fist', q: 0, m: { melee: 18 }, max: 3 },
+  { id: 'pest', cs: 'Těžká ruka', ic: 'fist', q: 0, m: { melee: 22 }, max: 3 },
   { id: 'muska', cs: 'Klidná muška', ic: 'target', q: 0, m: { hit: 8 }, max: 3 },
   { id: 'nos', cs: 'Čich na věci', ic: 'search', q: 0, m: { loot: 20 }, max: 3 },
   { id: 'jazyk', cs: 'Hbitý jazyk', ic: 'conv', q: 0, m: { talk: 12, trade: 2 }, max: 3 },
-  { id: 'svetlo', cs: 'Dobrý zrak', ic: 'eye', q: 0, m: { light: 4 }, max: 2 },
+  { id: 'svetlo', cs: 'Dobrý zrak', ic: 'eye', q: 0, m: { light: 6 }, max: 2 },
   { id: 'zamky', cs: 'Cit v prstech', ic: 'lock', q: 1, m: { lock: 25 }, max: 2 },
   { id: 'strelec', cs: 'Těžká ráže', ic: 'gun', q: 1, m: { gun: 20, crit: 4 }, max: 2 },
   { id: 'rvac', cs: 'Škola ulice', ic: 'swords', q: 1, m: { melee: 25, crit: 4 }, max: 2 },
@@ -111,7 +111,7 @@ export const PERKS: Perk[] = [
   { id: 'kupec', cs: 'Nos na kšefty', ic: 'scales', q: 1, m: { trade: 5 }, max: 2 },
   { id: 'uhyb', cs: 'Úskok', ic: 'flee', q: 1, m: { dodge: 9 }, max: 2 },
   { id: 'domovnik', cs: 'Dobré sousedství', ic: 'rule', q: 1, m: { talk: 12 }, t: () => 'Cizí dům kvůli tobě ztrácí klid o polovinu pomaleji' },
-  { id: 'zednik', cs: 'Pevnost', ic: 'brick', q: 1, m: { def: 15 }, max: 2 },
+  { id: 'zednik', cs: 'Pevnost', ic: 'brick', q: 1, m: { def: 25 }, max: 2 },
   { id: 'stesti', cs: 'Narození v košili', ic: 'luck', q: 2, m: { rare: 30, crit: 5 }, max: 2 },
   { id: 'rychly', cs: 'O krok napřed', ic: 'bolt', q: 2, m: { ap: 1 }, max: 2 },
   { id: 'pancir', cs: 'Pancíř', ic: 'armor', q: 2, m: { arm: 5 }, max: 2 },

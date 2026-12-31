@@ -1,10 +1,14 @@
 // Účinky na čas: přidat, zrušit, odtikat. Seznam je v data/ucinky.ts, čísla se přičítají v mod().
-import { S, ucin, clamp, dnes, maxHp, pouzij, St, it } from '../core/state';
+import { S, ucin, clamp, dnes, maxHp, pouzij, St, it, um } from '../core/state';
 import { UCINKY } from '../data/ucinky';
 import type { UI } from './game';
+/** Co se chytí z jídla, vody, zimy a od lidí. */
+export const NEMOCI = ['nakaza', 'otrava', 'nachlaz'];
 /** Přidá účinek na počet herních minut. Stejný účinek se jen prodlouží. */
 export function dejUc(id: string, min: number, n?: number) {
   if (!UCINKY[id]) return false;
+  // Karanténa: na koho nemoci nemůžou, na toho nemůžou odnikud
+  if (NEMOCI.includes(id) && um('lecNakaza')) return false;
   // po čemkoliv, co se motá v hlavě, už dnes další láhev neláká
   if (id === 'opily' && !dnes('pil')) pouzij('pil');
   const u = S.uc.find(x => x.id === id);

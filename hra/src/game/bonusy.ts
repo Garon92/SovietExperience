@@ -97,7 +97,7 @@ export function zdroje(m: Mod, nej = 6): [string, number][] {
 const Z_BODU: Record<Attr, Mod[]> = {
   sil: ['kg', 'melee'],
   mrs: ['ap', 'hit', 'dodge', 'lock', 'quiet'],
-  vyd: ['hp', 'heat'],
+  vyd: ['hp', 'heat', 'eat'],
   roz: ['heal', 'xp', 'oprava', 'chem'],
   vyr: ['talk', 'trade', 'veleni'],
   ste: ['loot', 'rare', 'crit']

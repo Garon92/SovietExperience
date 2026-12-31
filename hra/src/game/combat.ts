@@ -34,6 +34,7 @@ import {
   Crew,
   clamp,
   um,
+  spolu,
   cesta,
   povol,
   stranka,
@@ -268,6 +269,8 @@ export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5
 export const strili = (d: Pick<Item, 'rng'>) => (d.rng || 0) > 2;
 /** Kam až zbraň dosáhne. Stejně pro hráče i pro partu. */
 export const dosahZ = (d: Pick<Item, 'rng' | 'ammo'>) => ((d.rng || 0) > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5);
+/** Kolik nábojů spolkne skládací kulomet. */
+const nabKul = () => (spolu('mecKulomet') ? 5 : 10);
 /** Ví hráč, kam tohohle soupeře rána bolí nejvíc? Doktorka a kdo umí anatomii hned, ostatní po osmém poraženém. */
 export const znaSlabinu = (id: string) => um('lecSlabina') || povol('doktorka') || (S.stats['z:' + id] || 0) >= 8;
 export class Fight {
@@ -766,7 +769,7 @@ export class Fight {
     if (u.hurt) P('je zraněný', 4);
     if (u.fx.omracen || u.fx.spi || u.kouka) P('nehýbe se', 25);
     if (G.me.fx.oslepen) P('oslepení', -40);
-    if (stranka('strachpsi') && ['pes', 'vlk'].includes(u.a.look.kind)) P('bojíš se psů', -12);
+    if (stranka('strachpsi') && ['pes', 'vlk'].includes(u.a.look.kind)) P('bojíš se psů', -20);
     if (stranka('kratko') && r > 2.5) P('špatně vidíš na dálku', -8);
     if (this.zady(u)) P('je k tobě zády', 10);
     if (this.zeTmy && this.zaloha) P('neví o tobě', 25);
@@ -1185,7 +1188,7 @@ export class Fight {
   private async zasah(u: Unit, d: Item, Z: any, p = this.part, bodl = false) {
     const G = this.G,
       jm = this.jmZbrane(d),
-      cr = R() * 100 < (bodl ? 15 : this.bonus('crit')) || this.jiste(u, d),
+      cr = R() * 100 < (bodl ? 15 : this.bonus('crit')) || this.used.has('+jiste') || this.jiste(u, d),
       k = R.f(d.dmg![0], d.dmg![1]) * (bodl ? silaBodnuti() : this.sila(d)) * this.nasobky(u, d, p) * (cr ? KRIT : 1);
     if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
     this.rozbij(u, d);
@@ -1813,7 +1816,8 @@ export class Fight {
       cil = this.terc();
     if (gun && it(w!).mag)
       T('prebit', 'Přebít', 'ammo', this.prebitAp(), 'Doplní zásobník z batohu.', this.maPrebit(), `${this.nabito(w!)}/${it(w!).mag}`);
-    if (um('strJiste') && jednou('jiste')) T('jiste', 'Jistota', 'target', 0, 'Příští rána nemine. Jednou za boj.');
+    if (um('strJiste') && jednou('jiste'))
+      T('jiste', 'Jistota', 'target', 0, 'Příští rána nemine a bude kritická.', !this.used.has('+jiste'), `${this.used.has('jiste1') ? 1 : 2}×`);
     if (um('strLampa') && gun && !this.dark && G.floor) {
       const nab = this.nabito(w!) >= 1;
       T(
@@ -1829,14 +1833,15 @@ export class Fight {
     }
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
     if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet')) {
-      const kam = !!this.volno(G.me.x, G.me.z, 1);
+      const kam = !!this.volno(G.me.x, G.me.z, 1),
+        nab = nabKul();
       T(
         'kulomet',
         'Kulomet',
         'turret',
         4,
-        kam ? 'Rozložíš kulomet. Chce 10 nábojů 7,62.' : 'Kolem tebe není volné místo, kam ho postavit.',
-        kam && has(S.inv, 'naboje762') >= 10
+        kam ? `Rozložíš kulomet. Chce ${nab} nábojů 7,62.` : 'Kolem tebe není volné místo, kam ho postavit.',
+        kam && has(S.inv, 'naboje762') >= nab
       );
     }
     if (um('mecDalka') && !G.floor && this.kulomety().length) {
@@ -1988,7 +1993,11 @@ export class Fight {
     if (jePan(u)) return cenaSefa(u.foe!.id.slice(4));
     return Math.max(
       8,
-      Math.round((u.foe!.xp * (1.1 + (u.D ?? this.G.c.danger) * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5)) / (1 + mod('trade') / 30))
+      Math.round(
+        ((spolu('obcUplatek') ? 0.67 : 1) *
+          (u.foe!.xp * (1.1 + (u.D ?? this.G.c.danger) * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5))) /
+          (1 + mod('trade') / 30)
+      )
     );
   }
   sanceDost() {
@@ -2013,8 +2022,11 @@ export class Fight {
     this.ap = +(this.ap - t.ap).toFixed(1);
     this.used.add(id);
     audio.sfx('click');
-    if (id === 'jiste') this.used.add('+jiste');
-    else if (id === 'lampa') {
+    if (id === 'jiste') {
+      this.used.add('+jiste');
+      // jde to dvakrát za boj
+      if (!this.used.has('jiste1')) (this.used.add('jiste1'), this.used.delete('jiste'));
+    } else if (id === 'lampa') {
       this.zhasni();
       const w = weapon()!,
         d = it(w);
@@ -2029,7 +2041,7 @@ export class Fight {
       for (const f of this.foes) f.angry = false;
       return this.end('Jsi pryč');
     } else if (id === 'kulomet') {
-      spend([S.inv], 'naboje762', 10);
+      spend([S.inv], 'naboje762', nabKul());
       this.spojenec('kulomet');
       audio.sfx('build');
     } else if (id === 'dalka') {
@@ -2387,7 +2399,17 @@ export class Fight {
         await this.blow(u, f, d, hit, G);
         this.bil = u;
         if (hit)
-          await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (0.75 + q.lvl * 0.07) * (1 + mod('veleni') / 100) * (zuri ? 1.3 : 1), R.ch(0.08), d, u);
+          await this.harm(
+            f,
+            R.f(d.dmg![0], d.dmg![1]) *
+              (0.75 + q.lvl * 0.07) *
+              (1 + mod('veleni') / 100) *
+              (zuri ? 1.3 : 1) *
+              (um('velCil') && f === this.terc() ? 1.25 : 1),
+            R.ch(0.08),
+            d,
+            u
+          );
         else G.ui.float(f.head, 'vedle', '#b9b29c');
         cvic('vel', 26, 'parta');
       } else {

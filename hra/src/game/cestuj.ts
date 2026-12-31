@@ -157,7 +157,7 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     zamrzne(V, jede || null);
   }
   S.t = ted;
-  if (um('cheZareni')) S.rad = clamp(S.rad - 25 * n, 0, 100);
+  if (um('cheZareni') && n > 0) S.rad = 0;
   denTvare(G, V);
   vUkolech.den(G);
   const N = srovnej(V);

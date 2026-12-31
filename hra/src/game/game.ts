@@ -193,6 +193,8 @@ const PLNE = ['haky', 'uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 
 const VYJIMKY = new Set(['kufr', 'truhla', 'vojsko', 'zbrane', 'trezor', 'oltar', 'sarkofag', 'sklep']);
 /** Kdo vejde potichu, má na své straně překvapení. Kdo dveře vyrazí, na toho uvnitř čekají. */
 const ZASKOCI = 30;
+/** Kdo slyší za dveře, ví, kde kdo stojí. */
+const SLUCH = 20;
 /** Na kolik kroků je slyšet rána do dveří. */
 const RANA_DVERI = 14;
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
@@ -1439,7 +1441,7 @@ export class Game {
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
       (um('tezStrach')
-        ? u.max < maxHp() * 0.5
+        ? u.max < maxHp() * 0.75 || (u.a.look.kind === 'clovek' && znajiTe(this.c, uid, u.max, maxHp()))
         : u.a.look.kind === 'clovek' && !this.napor && (uhneDojmu(u.max, maxHp()) || znajiTe(this.c, uid, u.max, maxHp()))) &&
       !/^(sef|spr)_/.test(id);
     u.mily = () => vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
@@ -3792,7 +3794,9 @@ export class Game {
     const F = this.floor,
       v = this.vpad,
       r = F?.room(u.x, u.z);
-    return F && v && r && S.t - v.t < 15 && v.byt === fk(F.b.id, F.sec, F.f, r.flat) ? (v.tise ? ZASKOCI : -ZASKOCI) : 0;
+    return F && v && r && S.t - v.t < 15 && v.byt === fk(F.b.id, F.sec, F.f, r.flat)
+      ? (v.tise ? ZASKOCI : -ZASKOCI) + (um('zamSluch') ? SLUCH : 0)
+      : 0;
   }
   async doorDo(d: Door, how: string) {
     if (!this.floor?.flat(d.flat)) return;
@@ -3895,7 +3899,6 @@ export class Game {
     if (this.poSmrti()) return 'nic';
     if (tise) h.paka = 1;
     const v = hod(p, how === 'drat' ? 'zamek' : 'paceni');
-    if (v.znovu) this.ui.toast('Štěstí ti dalo druhý pokus', 'luck', 1);
     if (how === 'drat') {
       if (!umim.dratDrzi()) spend([S.inv], 'drat', 1);
       cvic('zam', (v.ok ? 34 : 20) + d.lock * 18, 'zamek' + d.lock);
@@ -3944,7 +3947,7 @@ export class Game {
     this.pass({ kouzlo: 1, kyselina: 3, svarecka: 12, zed: 6, dynamit: 2, kopat: 60, balkon: 5 }[how]!);
     if (this.poSmrti()) return 'nic';
     if (how === 'kouzlo') umim.dnesKouzlo(true);
-    if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.6))) spend([S.inv], 'kyselina', 1);
+    if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.8))) spend([S.inv], 'kyselina', 1);
     if (how === 'dynamit') {
       spend([S.inv], 'dynamit', 1);
       audio.sfx('explosion');

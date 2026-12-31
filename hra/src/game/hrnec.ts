@@ -70,7 +70,7 @@ function zCeho(j: Jidlo, P: { i: string; n: number }[]): string[] | null {
   };
   return dal([]);
 }
-export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
+export const porci = (n: number) => (um('varTri') ? 4 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
 /** Kolik zasytí jedna porce: podle toho, co do hrnce přišlo a na kolik porcí se to rozdělí. */
 const vPorci = (j: Jidlo, X: string[], p = porci(X.length)) =>
   Math.round((X.reduce((a, i) => a + (ITEMS[i].food || 0), 0) * 1.25) / Math.max(1, p * 0.75) + j.food);

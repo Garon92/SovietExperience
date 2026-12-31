@@ -28,6 +28,7 @@ import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
 import { setri, ZABRANY } from '../game/yard';
+import { stesti } from '../core/stesti';
 import { fk, hk } from '../game/game';
 import { hledany, nutne, proPin, shanim, stavHledaneho } from '../game/dilna';
 import { ITEMS } from '../data/items';
@@ -190,6 +191,7 @@ export class Ui extends Panels implements UI {
   constructor(root: HTMLElement) {
     super();
     this.root = root;
+    stesti.rekni = jiste => this.toast(jiste ? 'Štěstí: povedlo se i tohle' : 'Štěstí: vyšlo to napodruhé', 'luck', 1);
     root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib shr" data-a="shora" style="width:32px;height:32px;font-size:18px">${ic('druzice')}</button><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
     <div id="pth"></div><div id="bar"><div class="wp"></div><div class="nav pl">${[
       ['bag', 'bag', 'Batoh', 'I'],

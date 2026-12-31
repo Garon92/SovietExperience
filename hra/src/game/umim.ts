@@ -27,6 +27,7 @@ import {
   it,
   mod,
   um,
+  spolu,
   povol,
   cesta,
   stranka,
@@ -353,7 +354,9 @@ export function vchod(G: Game): Volba[] {
       ic: 'bolt',
       t: tma
         ? 'Proud se vrátí.' + (G.city.sviti ? '' : ' Odkud sem teče, to nikdo neví.')
-        : (G.city.sviti || h.mine ? '' : 'Proud sem pořád teče. ') + 'Na tři hodiny bude tma a nájemníci si tě nevšimnou.',
+        : (G.city.sviti || h.mine ? '' : 'Proud sem pořád teče. ') +
+          (um('zamProud') ? 'Do zítřka' : 'Na tři hodiny') +
+          ' bude tma a nájemníci si tě nevšimnou.',
       no: umim ? '' : 'chce to elektrikáře nebo mechaniku 25'
     });
   if (h.mine) {
@@ -425,7 +428,7 @@ async function prace(G: Game, ms: number, cs: string, anim: 'search' | 'attack',
 /** Kolik stojí vchod bez boje: patra a nebezpečí čtvrti. */
 export const cenaVchodu = (G: Game) => {
   const F = G.floor!;
-  return Math.round(((F.b.top?.[F.sec] ?? F.b.floors) * 160 + 420 + G.c.danger * 170) / 10) * 10;
+  return Math.round(((spolu('obcVchod') ? 0.67 : 1) * ((F.b.top?.[F.sec] ?? F.b.floors) * 160 + 420 + G.c.danger * 170)) / 10) * 10;
 };
 export async function udelejVchod(G: Game, id: string, kam = 0) {
   const F = G.floor!,
@@ -504,8 +507,9 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     if (!(await prace(G, 900, 'Rozvaděč', 'search', 4))) return;
     if (zapnout) h.tma = 0;
     else {
-      h.tma = S.t + 180;
-      G.ui.banner('Tma v celém vchodě', 'Tři hodiny tě nikdo neuvidí');
+      const dlouho = um('zamProud');
+      h.tma = S.t + (dlouho ? 1440 : 180);
+      G.ui.banner('Tma v celém vchodě', dlouho ? 'Do zítřka tě nikdo neuvidí' : 'Tři hodiny tě nikdo neuvidí');
       cvic('mec', 34, 'proud');
       for (const u of G.units)
         if (u.st === 'sedi') {

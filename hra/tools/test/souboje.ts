@@ -1,7 +1,7 @@
 // Laboratoř soubojů: typická rvačka v místě síly D proti hráči dané úrovně a výbavy.
 // Ověřuje, že slova zvládneš / těsně / ještě ne nelžou. Pouští ji tools/test/souboje.mjs
 import { G as G0, ui as ui0, spi, boj, nastavStyl } from './robot';
-import { S, add, mk, maxHp, mod } from '../../src/core/state';
+import { S, add, clamp, mk, maxHp, mod } from '../../src/core/state';
 import { SPD } from '../../src/game/units';
 import { rng, Rng } from '../../src/core/rng';
 import { navic } from '../../src/core/state';
@@ -111,7 +111,11 @@ async function klid() {
   G.units = G.street = [];
 }
 /** her soubojů: úroveň, síla, výbava; vrátí řádky [lvl, D, lepší výbava, poměr, slovo, výhra, zbylo %, kdo]. */
-async function souboje(o: { her?: number; seed?: number; ms?: number; hod?: number; strelci?: boolean; dal?: number } = {}) {
+/** Co má hráč navíc proti běžnému: podle toho se měří, kolik která volba opravdu váží. */
+type Navic = { a?: Record<string, number>; perks?: Record<string, number>; umi?: string[] };
+async function souboje(
+  o: { her?: number; seed?: number; ms?: number; hod?: number; strelci?: boolean; dal?: number; lvl?: [number, number]; navic?: Navic } = {}
+) {
   const r = rng(o.seed || 5),
     V: any[] = [],
     T0 = performance.now();
@@ -129,10 +133,13 @@ async function souboje(o: { her?: number; seed?: number; ms?: number; hod?: numb
   S.svit = {};
   for (let i = 0; i < (o.her || 100) && performance.now() - T0 < (o.ms || 60000); i++) {
     await klid();
-    const l = r.int(1, 28),
-      D = r.int(2, 18) / 2,
+    const l = r.int(...(o.lvl || [1, 28])),
+      D = o.lvl ? clamp(1 + l * 0.3 + r.f(-1, 1.5), 1, 9) : r.int(2, 18) / 2,
       lepsi = r.int(-3, 4);
     hrac(l, r, lepsi);
+    S.perks = { ...(o.navic?.perks || {}) };
+    S.umi = [...(o.navic?.umi || [])];
+    for (const [k, n] of Object.entries(o.navic?.a || {})) S.a[k as 'sil'] += n;
     G.c.danger = D;
     S.t = (4 + i) * 1440 + (o.hod ?? 12) * 60;
     S.food = S.water = S.warm = S.nrg = 80;

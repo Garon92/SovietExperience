@@ -1,25 +1,25 @@
 // Vrcholné schopnosti, které pracují samy: co přinesou ráno a co změní městům.
 import { domuLide } from './obyvatele';
 import type { Hra } from './base';
-import { S, City, um, dayN, clamp, stat } from '../core/state';
+import { S, City, has, um, spolu, dayN, stat } from '../core/state';
 import { R } from '../core/rng';
 type Dej = (i: string, n?: number) => void;
 /** Ráno: domácí chemik má po ruce drobnost navíc, ať je kdekoliv, a dvůr, u kterého hráč stojí, má za sebou další den. */
 export function denUmeni(G: Hra, N: string[], get: Dej) {
   const d = dayN();
   ranoChemika(get, d);
-  if (um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
+  if (um('cheZareni')) S.rad = 0;
   vynosUmeni(G.c, get, d);
   propustZaj(G.c, N);
 }
 /** Co si domácí chemik ráno namíchá. Je to jeho, ne dvora: na cestě to má v batohu. */
 export function ranoChemika(get: Dej, d: number) {
-  if (um('cheKoure') && d % 3 === 0) get('kourovka');
-  if (um('cheSvetlo') && d % 3 === 1) get('svetlice');
+  if (um('cheKoure') && has(S.inv, 'kourovka') < 3) get('kourovka');
+  if (um('cheSvetlo') && has(S.inv, 'svetlice') < 3) get('svetlice');
 }
 /** Co za jeden den přibude na dvoře: ošetřovna uvaří lék a zajatci si odpracují kus svobody. Patří to k místu, ne k hráči. */
 export function vynosUmeni(c: City, get: Dej, d: number) {
-  if (um('chePen') && d % 5 === 0 && c.stations.lekar) get('penicilin');
+  if (um('chePen') && d % 3 === 0 && c.stations.lekar) get('penicilin');
   const n = (c.zaj || []).filter(x => x >= d).length;
   if (n) {
     get('srot', n * 3);
@@ -44,7 +44,7 @@ export function zajmi(c: City): string {
   c.zaj = (c.zaj || []).filter(x => x >= dayN());
   const plno = c.zaj.length >= ZAJ;
   if (plno) c.zaj.shift();
-  c.zaj.push(dayN() + 5);
+  c.zaj.push(dayN() + (spolu('velZajatci') ? 8 : 5));
   stat('zajatcu');
   return plno ? `Víc než ${ZAJ} jich neuhlídáš. Nejstarší zajatec je volný` : '';
 }

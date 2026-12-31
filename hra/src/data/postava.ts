@@ -42,128 +42,137 @@ const A = (d: Dov, L: [string, string, string, string, Partial<Record<Mod, numbe
 /** Po dvojicích: na 25, 50, 75 a 100 si hráč bere jednu ze dvou. */
 export const SCHOP: Schop[] = [
   ...A('tez', [
-    ['Rozmach', 'Rozmach', 'swords', 'Rána zasáhne i toho vedle.'],
+    ['Rozmach', 'Rozmach', 'swords', 'Rána zasáhne z poloviny i toho vedle.'],
     ['Vyraz', 'Vyražená zbraň', 'fist', 'Kritická rána vyrazí zbraň z ruky.'],
-    ['Dvere', 'Klepu jednou', 'door', 'Dveře vezmeš na jednu ránu. Je to slyšet.'],
+    ['Dvere', 'Klepu jednou', 'door', 'Dveře vykopneš vždycky a napoprvé. Je to slyšet.'],
     ['Paka', 'Citlivé páčidlo', 'crow', 'Jednou za vchod vypáčíš potichu.'],
-    ['Zed', 'Bourák', 'brick', 'Probouráš příčku mezi pokoji.'],
+    ['Zed', 'Bourák', 'brick', 'Příčku prorazíš holýma rukama, i do vedlejšího bytu.'],
     ['Znovu', 'V ráži', 'bolt', 'Kdo před tebou padne, vrátí ti až 4 akce. Jednou za kolo.'],
-    ['Strach', 'Jdou z cesty', 'skull', 'Slabí se schovají, než vejdeš.'],
+    ['Strach', 'Jdou z cesty', 'skull', 'Kdo má míň než tři čtvrtiny tvého zdraví, jde ti z cesty.'],
     ['Stroj', 'Kladivo na pancíře', 'gears', 'První rána zblízka rozbije soupeři pancíř. Dalším už nepřekáží.']
   ]),
   ...A('str', [
-    ['Prvni', 'První rána', 'target', 'První výstřel z krytu nemine.'],
+    ['Prvni', 'První rána', 'target', 'První výstřel z krytu nikdy nemine.'],
     ['Lampa', 'Zhasni', 'bulb', 'Sestřelíš lampu. Ve tmě tě hůř trefí.'],
     ['Kryci', 'Krycí palba', 'gun', 'Zásah vezme soupeři dvě akce.'],
-    ['Stin', 'Rána ze stínu', 'moon', 'Dokud o tobě neví, dvojnásobek.'],
+    ['Stin', 'Rána ze stínu', 'moon', 'První výstřel ze zálohy bolí dvakrát tolik.'],
     ['Dva', 'Dva jednou ranou', 'burst', 'Kulka proletí i do dalšího za ním.'],
-    ['Nabij', 'Rychlé ruce', 'ammo', 'Přebití nestojí nic.'],
-    ['Jiste', 'Jistota', 'target', 'Jednou za boj zásah bez hodu.'],
-    ['Okno', 'Z ulice do okna', 'eye', 'Sundáš hlídku v okně dřív, než vejdeš.']
+    ['Nabij', 'Rychlé ruce', 'ammo', 'Přebití nestojí žádnou akci.'],
+    ['Jiste', 'Jistota', 'target', 'Dvakrát za boj rána, která nemine a je kritická.'],
+    ['Okno', 'Z ulice do okna', 'eye', 'Hlídku v okně sundáš z ulice dřív, než vejdeš. Chce to pušku.']
   ]),
   ...A('tic', [
     ['Boty', 'Měkká podrážka', 'boot', 'V botách jdeš stejně tiše jako bez nich.'],
-    ['Stin', 'Splyneš se zdí', 'eye', 'Uvidí tě o třetinu později.', {}],
+    ['Stin', 'Splyneš se zdí', 'eye', 'Uvidí tě až z dálky o třetinu kratší.'],
     ['Omrac', 'Uspávanka', 'fist', 'Zezadu omráčíš vždycky, i bez plížení.'],
     ['Kapsa', 'Dlouhé prsty', 'hand', 'Obereš i toho, kdo nespí.'],
     ['Klid', 'Jako doma', 'home', 'Dům kvůli tobě ztrácí o 85 % míň klidu.'],
     ['Past', 'Pastičkář', 'trap', 'Pasti kladeš i rušíš za chůze.'],
     ['Kradez', 'Nikdo nic neviděl', 'mask', 'Braní cizích věcí nikdo neuvidí. Koho obíráš o kapsu, ten ano.'],
-    ['Zmiz', 'Zmizet', 'flee', 'Z boje se vytratíš, kdy chceš.']
+    ['Zmiz', 'Zmizet', 'flee', 'Z boje zmizíš odkudkoliv. Jednou za boj.']
   ]),
   ...A('zam', [
-    ['Drat', 'Pevná ruka', 'wire', 'Drát se ti v zámku nezlomí.'],
+    ['Drat', 'Pevná ruka', 'wire', 'Drát se ti v zámku nezlomí.', { lock: 15 }],
     ['Vchod', 'Generální klíč', 'key', 'Jeden klíč otevře celý vchod.'],
-    ['Sluch', 'Sluch u dveří', 'ear', 'Víš, kdo je za dveřmi.'],
+    ['Sluch', 'Sluch u dveří', 'ear', 'Víš, kdo je za dveřmi, a snáz ho překvapíš.'],
     ['Kouzlo', 'Kouzelník', 'star', 'Jednou za den otevřeš cokoliv.'],
     ['Druhy', 'Druhý vchod', 'stairs', 'V každém domě najdeš cestu sklepem.'],
-    ['Proud', 'Pojistky', 'bolt', 'Vypneš proud v celém vchodě.'],
-    ['Trezor', 'Čich na trezory', 'safe', 'V trezoru je vždycky něco ze Západu.'],
+    ['Proud', 'Pojistky', 'bolt', 'Vypneš proud v celém vchodě. Do dalšího dne tě tam nikdo neuvidí.'],
+    ['Trezor', 'Čich na trezory', 'safe', 'V každém trezoru je navíc něco ze Západu.'],
     ['Zavora', 'Závora', 'shield', 'Tvoje dveře nikdo nevyrazí, sklad je v bezpečí.', { def: 15 }]
   ]),
   ...A('mec', [
     ['Levne', 'Něco z ničeho', 'wrench', 'Opravy za polovic, stavba vozidel o 30 % levnější.'],
-    ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán.'],
-    ['Dalka', 'Dálkové ovládání', 'antena', 'Stroje řídíš na dálku, i v boji.'],
+    ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán. Výzkum stojí o třetinu míň.'],
+    ['Dalka', 'Dálkové ovládání', 'antena', 'Kulomety na dvoře pálí na tvůj povel a domov se líp ubrání.', { def: 20 }],
     ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z rozebraných věcí zbude o polovinu víc.'],
-    ['Kulomet', 'Skládací kulomet', 'turret', 'Kulomet s sebou v batohu.'],
+    ['Kulomet', 'Skládací kulomet', 'turret', 'V boji si postavíš kulomet. Chce 10 nábojů 7,62.'],
     ['Trikrat', 'Mazlíček', 'bolt', 'Jeden stroj jede třikrát rychleji.'],
     ['Dilna', 'Pojízdná dílna', 'truck', 'Vyrábíš kdekoliv.'],
     ['Nosic', 'Nosič', 'crate', 'Za tebou jede stroj a nosí věci.', { kg: 45 }]
   ]),
   ...A('che', [
     ['Prach', 'Domácí prach', 'ammo', 'Náboje bez oceli.'],
-    ['Koure', 'Kouřovka', 'smoke', 'Každé třetí ráno máš novou kouřovku.'],
-    ['Kyselina', 'Kyselina', 'acid', 'Rozežere zámek i pancíř.'],
-    ['Svetlo', 'Světlice', 'flare', 'Každé třetí ráno máš novou. Oslepí celou místnost.'],
-    ['Pen', 'Plíseň je lék', 'pills', 'Ošetřovna uvaří každý pátý den penicilin.'],
-    ['Plyn', 'Plyn', 'mask', 'Uspíš celou chodbu naráz.'],
-    ['Zareni', 'Velký úklid', 'rad', 'Každé ráno se ti sníží ozáření o 25.'],
-    ['Signal', 'Signál', 'flare', 'Jednou za den přivoláš spojence.']
+    ['Koure', 'Kouřovka', 'smoke', 'Každé ráno máš novou kouřovku, nejvýš tři.'],
+    ['Kyselina', 'Kyselina', 'acid', 'Lahev kyseliny ti na zámky vydrží pětkrát déle.'],
+    ['Svetlo', 'Světlice', 'flare', 'Každé ráno máš novou, nejvýš tři. Oslepí celou místnost.'],
+    ['Pen', 'Plíseň je lék', 'pills', 'Ošetřovna uvaří každý třetí den penicilin.'],
+    ['Plyn', 'Plyn', 'mask', 'Jeden plyn uspí celou chodbu.'],
+    ['Zareni', 'Velký úklid', 'rad', 'Každé ráno vstaneš bez ozáření.'],
+    ['Signal', 'Signál', 'flare', 'Jednou za den přivoláš do boje dva spojence.']
   ]),
   ...A('var', [
-    ['Tri', 'Pro tři', 'pot', 'Z jednoho hrnce se nají tři.'],
+    ['Tri', 'Velký hrnec', 'pot', 'Z jednoho hrnce jsou čtyři porce.'],
     ['Cesta', 'Svačina na cestu', 'food', 'Na cestách máš poloviční hlad.', { eat: -12 }],
-    ['Palenka', 'Samohonka', 'vodka', 'Pálenka je palivo i platidlo.'],
-    ['Hostina', 'Slavnostní tabule', 'cup', 'Hostina zvedne náladu celému domu.'],
-    ['Borsc', 'Boršč', 'pot', 'Po tvém jídle akce navíc celý den.'],
-    ['Zver', 'Maso ze zvěře', 'meat', 'Z vlka i psa je večeře.'],
-    ['Treti', 'Tajná přísada', 'star', 'Každé jídlo má účinek navíc.'],
+    ['Palenka', 'Samohonka', 'vodka', 'Pálenka nahradí benzín: pět lahví za kanystr.'],
+    ['Hostina', 'Slavnostní tabule', 'cup', 'Jednou za den zvedne tvoje jídlo náladu celému domu.'],
+    ['Borsc', 'Boršč', 'pot', 'Po tvém jídle máš celý den akci navíc.'],
+    ['Zver', 'Maso ze zvěře', 'meat', 'Z každého zvířete je víc masa a skoro vždycky kůže. I bez nože.'],
+    ['Treti', 'Tajná přísada', 'star', 'Každé tvoje jídlo má ještě jeden účinek navíc.'],
     ['Mesto', 'Polní kuchyně', 'people', 'Dokud vaříš, město nehladoví.']
   ]),
   ...A('lec', [
-    ['Obvaz', 'Rychlý obvaz', 'bandage', 'Ošetření za jednu akci.'],
-    ['Slabina', 'Anatomie', 'eye', 'Vidíš, kde to bolí nejvíc.', { crit: 8 }],
-    ['Hoji', 'Bez jizev', 'hp', 'Zranění po tobě nezůstávají.'],
+    ['Obvaz', 'Rychlý obvaz', 'bandage', 'Ošetření v boji za jednu akci místo tří.'],
+    ['Slabina', 'Anatomie', 'eye', 'Vidíš, kam koho zasáhnout, aby to bolelo nejvíc.', { crit: 8 }],
+    ['Hoji', 'Bez jizev', 'hp', 'Zlomeniny ani jizvy po tobě nezůstanou.'],
     ['Vstan', 'Vstávej!', 'people', 'Zvedneš parťáka přímo v boji.'],
-    ['Nakaza', 'Karanténa', 'shield', 'Nákaza se od tebe nešíří.'],
-    ['Kolo', 'Ještě ne', 'heart', 'Po pádu máš jedno kolo navíc.'],
-    ['Nepritel', 'Přísaha', 'conv', 'Ošetřený nepřítel se přidá k tobě.'],
-    ['Mesto', 'Obvodní doktor', 'home', 'Město se hojí samo.']
+    ['Nakaza', 'Karanténa', 'shield', 'Nákaza, otrava ani nachlazení na tebe nemůžou.'],
+    ['Kolo', 'Ještě ne', 'heart', 'Jednou za den máš po pádu ještě jedno kolo.'],
+    ['Nepritel', 'Přísaha', 'conv', 'Nepřítel, kterého v boji ošetříš, se k tobě přidá. Jednou za den.'],
+    ['Mesto', 'Obvodní doktor', 'home', 'Ve městech žije víc lidí a rány se ti hojí rychleji.', { heal: 30 }]
   ]),
   ...A('riz', [
-    ['Snih', 'Sníh nevadí', 'snow', 'Vánice ani závěje nezdrží.'],
+    ['Snih', 'Sníh nevadí', 'snow', 'Sníh tě nezpomalí a vánice ti silnici nezavře.'],
     ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak. Doma ho spravíš za míň dílů.'],
-    ['Kryt', 'Auto jako zeď', 'truck', 'Na silnici bojuješ z krytu.'],
-    ['Nafta', 'Lehká noha', 'fuel', 'Poloviční spotřeba.'],
+    ['Kryt', 'Auto jako zeď', 'truck', 'V boji na silnici tě trefí o 22 % hůř.'],
+    ['Nafta', 'Lehká noha', 'fuel', 'Auto spálí polovinu.'],
     ['Kolona', 'Kolona', 'truck', 'Tři auta na trasách jedou za mzdu jednoho.'],
-    ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta.'],
+    ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta. O pětinu blíž.'],
     ['Vlak', 'Strojvůdce', 'train', 'Vlak jede naplno i bez posádky.'],
-    ['Let', 'Vzdušný most', 'plane', 'Letadlo veze náklad.']
+    ['Let', 'Vzdušný most', 'plane', 'Letadlo uveze plný náklad.']
   ]),
   ...A('obc', [
-    ['Cena', 'Pravá cena', 'eye', 'Vidíš, co věc opravdu stojí.'],
-    ['Sekera', 'Na dluh', 'note', 'Koupíš, i když nemáš.'],
+    ['Cena', 'Pravá cena', 'eye', 'Při výměně vidíš, co ti za každý kus dají.', { trade: 3 }],
+    ['Sekera', 'Na dluh', 'note', 'Koupíš, i když nemáš. Stačí třetina ceny.'],
     ['Uplatek', 'Všimné', 'coin', 'Nepřítele jde uplatit.'],
     ['Pevna', 'Pevná cena', 'lock', 'Měsíc máš u pultu jedno zboží za stejnou cenu. Řidiči jezdí za tržní.'],
-    ['Jediny', 'Monopol', 'crown', 'Ve městě prodáváš jediný ty.'],
-    ['Radio', 'Burza po rádiu', 'radio', 'Obchoduješ na dálku.'],
-    ['Penize', 'Tvoje tvář na bankovce', 'coin', 'Tvoje peníze platí všude.'],
+    ['Jediny', 'Monopol', 'crown', 'Kde ti patří dvanáct bytů, prodáš všechno o čtvrtinu dráž.'],
+    ['Radio', 'Burza po rádiu', 'radio', 'Obchoduješ na dálku. Stačí vysílačka doma nebo v autě.'],
+    ['Penize', 'Tvoje tvář na bankovce', 'coin', 'Rubly ti vezmou i tam, kde se jen mění věc za věc.', { trade: 5 }],
     ['Vchod', 'Beru celé', 'keys', 'Koupíš celý vchod bez boje.']
   ]),
   ...A('rec', [
     ['Vlidne', 'Milý hlas', 'conv', 'Cizí začínají vlídněji.', { talk: 8 }],
-    ['Vaha', 'Vážné slovo', 'fist', 'Slabší s tebou nebojují.'],
+    ['Vaha', 'Vážné slovo', 'fist', 'Půlka slabších lidí se vzdá, než boj začne.'],
     ['Tajemstvi', 'Zpovědník', 'ear', 'Každý prozradí jedno tajemství.'],
-    ['Dost', 'Dost!', 'hand', 'Jednou za boj ho můžeš utnout větou.'],
-    ['Pretah', 'Lepší nabídka', 'people', 'Přetáhneš člověka jiné partě.'],
-    ['Maska', 'Cizí průkaz', 'badge', 'Vydáváš se za jinou frakci.'],
-    ['Kraj', 'Mluvčí kraje', 'radio', 'Tvoje slovo slyší celý kraj.'],
+    ['Dost', 'Dost!', 'hand', 'Jednou za boj zkusíš lidi zastavit větou. Šanci vidíš předem.'],
+    ['Pretah', 'Lepší nabídka', 'people', 'Jednou za den přejde nejslabší z cizí party k tobě.'],
+    ['Maska', 'Cizí průkaz', 'badge', 'Vydáváš se za vojáka. Armáda na tebe nestřílí.'],
+    ['Kraj', 'Mluvčí kraje', 'radio', 'Dobrá pověst z města se z půlky počítá v celém kraji.'],
     ['Smir', 'Smírčí soudce', 'scales', 'Usmíříš dvě frakce. Přízeň jedné druhé nevadí, pašování ano.']
   ]),
   ...A('vel', [
     ['Druhy', 'Ve třech', 'people', 'Vezmeš s sebou druhého parťáka.'],
-    ['Cil', 'Na toho!', 'target', 'Koho máš vybraného, toho parťáci trefí o 15 % líp.'],
-    ['Obrana', 'Zástupce', 'shield', 'Parta ubrání dvůr bez tebe.'],
+    ['Cil', 'Na toho!', 'target', 'Koho máš vybraného, toho parťáci trefí o 15 % líp a bije o čtvrtinu silněji.'],
+    ['Obrana', 'Zástupce', 'shield', 'Bez tebe brání parta domov o třetinu líp.'],
     ['Vyprava', 'Výprava', 'map', 'Pošleš partu na výpravu bez sebe.'],
     ['Oddily', 'Dva oddíly', 'flag', 'Dvě výpravy naráz.'],
     ['Zajatci', 'Práce místo cely', 'hammer', 'Zajatci si svobodu odpracují.'],
     ['Ceta', 'Četa', 'people', 'V terénu vás může být šest.'],
-    ['Mesto', 'Domobrana', 'home', 'Města se brání sama.']
+    ['Mesto', 'Domobrana', 'home', 'Nájezdů je o 60 % míň a lidé se méně bojí.']
   ])
 ];
 export const SCH: Record<string, Schop> = Object.fromEntries(SCHOP.map(s => [s.id, s]));
 export const PRAHY = [25, 50, 75, 100] as const;
+/** Co přidá schopnost tomu, komu totéž dává už jeho cesta: ani tady nesmí být volba do prázdna. */
+export const SPOLU: Record<string, [string, string]> = {
+  velVyprava: ['nacelnik', 'Ke své cestě máš o výpravu víc.'],
+  velOddily: ['nacelnik', 'Ke své cestě máš tři naráz.'],
+  velZajatci: ['nacelnik', 'S tvou cestou pracují osm dní místo pěti.'],
+  mecKulomet: ['inzenyr', 'S tvou cestou stačí pět.'],
+  obcUplatek: ['kupec', 'S tvou cestou o třetinu levněji.'],
+  obcVchod: ['kupec', 'S tvou cestou o třetinu levněji.']
+};
 /** Dvojice schopností na daném prahu. */
 export const dvojice = (d: Dov, at: number) => SCHOP.filter(s => s.d === d && s.at === at);
 
@@ -243,33 +252,33 @@ export interface Stranka {
   m?: Partial<Record<Mod, number>>;
 }
 export const STRANKY: Stranka[] = [
-  { id: 'nocni', s: 1, cs: ['Noční pták', 'Noční pták'], ic: 'moon', t: 've tmě vidíš dál', m: { light: 5 } },
+  { id: 'nocni', s: 1, cs: ['Noční pták', 'Noční pták'], ic: 'moon', t: 've tmě vidíš dál a střílíš jako ve dne', m: { light: 5 } },
   { id: 'ruce', s: 1, cs: ['Zlaté ruce', 'Zlaté ruce'], ic: 'wrench', t: 'z vraku dostaneš víc', m: { oprava: 20 } },
-  { id: 'zaludek', s: 1, cs: ['Železný žaludek', 'Železný žaludek'], ic: 'food', t: 'zkažené ti neublíží, jíš a piješ míň', m: { eat: -10 } },
+  { id: 'zaludek', s: 1, cs: ['Železný žaludek', 'Železný žaludek'], ic: 'food', t: 'zkažené ti neublíží, jíš a piješ míň', m: { eat: -15 } },
   { id: 'otuzilec', s: 1, cs: ['Otužilec', 'Otužilkyně'], ic: 'cold', t: 'mráz tě nechává v klidu', m: { heat: 6 } },
   { id: 'dvojite', s: 1, cs: ['Široká ramena', 'Široká ramena'], ic: 'bag', t: 'uneseš o deset kilo víc', m: { kg: 10 } },
   { id: 'usmev', s: 1, cs: ['Bezelstný úsměv', 'Bezelstný úsměv'], ic: 'conv', t: 'lidé ti věří', m: { talk: 14 } },
-  { id: 'pamet', s: 1, cs: ['Paměť na tváře', 'Paměť na tváře'], ic: 'face', t: 'jméno a hlavní vlastnost poznáš na první pohled' },
+  { id: 'pamet', s: 1, cs: ['Paměť na tváře', 'Paměť na tváře'], ic: 'face', t: 'jméno a povahu cizích poznáš na první pohled', m: { talk: 6 } },
   { id: 'psi', s: 1, cs: ['Psi tě milují', 'Psi tě milují'], ic: 'dog', t: 'psi na tebe neútočí' },
-  { id: 'spi', s: 1, cs: ['Spí na povel', 'Spí na povel'], ic: 'sleep', t: 'odpočineš si za polovic' },
-  { id: 'smelina', s: 1, cs: ['Od rodiny z trhu', 'Od rodiny z trhu'], ic: 'scales', t: 'lepší ceny od začátku', m: { trade: 3 } },
-  { id: 'sest', s: 1, cs: ['Šestý smysl', 'Šestý smysl'], ic: 'ear', t: 'přepadení ucítíš předem' },
+  { id: 'spi', s: 1, cs: ['Spí na povel', 'Spí na povel'], ic: 'sleep', t: 'odpočineš si dvakrát rychleji' },
+  { id: 'smelina', s: 1, cs: ['Od rodiny z trhu', 'Od rodiny z trhu'], ic: 'scales', t: 'lepší ceny od začátku', m: { trade: 5 } },
+  { id: 'sest', s: 1, cs: ['Šestý smysl', 'Šestý smysl'], ic: 'ear', t: 'častěji překvapíš ty je a pasti ucítíš zdálky' },
   { id: 'prsty', s: 1, cs: ['Klavírní prsty', 'Klavírní prsty'], ic: 'lock', t: 'zámky jdou líp', m: { lock: 18 } },
   { id: 'plice', s: 1, cs: ['Dobré plíce', 'Dobré plíce'], ic: 'rad', t: 'záření bereš z poloviny' },
-  { id: 'kostky', s: 1, cs: ['Dítě Štěstěny', 'Dítě Štěstěny'], ic: 'dice', t: 'jeden hod denně znovu', m: { rare: 12 } },
+  { id: 'kostky', s: 1, cs: ['Dítě Štěstěny', 'Dítě Štěstěny'], ic: 'dice', t: 'co se nepovede, vyjde jednou denně napodruhé', m: { rare: 15 } },
   { id: 'kurak', s: -1, cs: ['Kuřák', 'Kuřačka'], ic: 'cig', t: 'bez cigaret se ti třesou ruce' },
   { id: 'dluh', s: -1, cs: ['Má dluh', 'Má dluh'], ic: 'note', t: 'začínáš s dluhem u lichváře' },
-  { id: 'strachpsi', s: -1, cs: ['Bojí se psů', 'Bojí se psů'], ic: 'dog', t: 'u psů ti klesne přesnost' },
-  { id: 'chrape', s: -1, cs: ['Chrápe', 'Chrápe'], ic: 'sleep', t: 'v noci tě slyší celý vchod' },
+  { id: 'strachpsi', s: -1, cs: ['Bojí se psů', 'Bojí se psů'], ic: 'dog', t: 'u psů a vlků míříš o pětinu hůř' },
+  { id: 'chrape', s: -1, cs: ['Chrápe', 'Chrápe'], ic: 'sleep', t: 'mimo domov tě v noci skoro vždycky něco vzbudí' },
   { id: 'svedomi', s: -1, cs: ['Svědomí', 'Svědomí'], ic: 'heart', t: 'krádež tě bude trápit' },
   { id: 'jedlik', s: -1, cs: ['Věčný hlad', 'Věčný hlad'], ic: 'food', t: 'víc jíš i piješ', m: { eat: 35 } },
   { id: 'kulha', s: -1, cs: ['Kulhá', 'Kulhá'], ic: 'boot', t: 'hlučnější krok a hůř uhýbáš', m: { quiet: -18, dodge: -5 } },
   { id: 'pije', s: -1, cs: ['Rád si přihne', 'Ráda si přihne'], ic: 'vodka', t: 'láhev v batohu večer nevydrží' },
-  { id: 'kratko', s: -1, cs: ['Krátkozraký', 'Krátkozraká'], ic: 'eye', t: 'na dálku míříš hůř', m: { light: -2 } },
+  { id: 'kratko', s: -1, cs: ['Krátkozraký', 'Krátkozraká'], ic: 'eye', t: 'na dálku míříš o 8 % hůř', m: { light: -2 } },
   { id: 'tma', s: -1, cs: ['Bojí se tmy', 'Bojí se tmy'], ic: 'dark', t: 've tmě ztrácíš klid' },
   { id: 'pravda', s: -1, cs: ['Neumí lhát', 'Neumí lhát'], ic: 'conv', t: 'lest ti nikdy nevyjde' },
-  { id: 'krev', s: -1, cs: ['Z krve omdlí', 'Z krve omdlí'], ic: 'blood', t: 'krvácení ti bere akce' },
-  { id: 'smolar', s: -1, cs: ['Smolař', 'Smolařka'], ic: 'luck', t: 'věci se ti rozbíjejí', m: { rare: -10 } },
+  { id: 'krev', s: -1, cs: ['Z krve omdlí', 'Z krve omdlí'], ic: 'blood', t: 'když krvácíš, máš o dvě akce míň' },
+  { id: 'smolar', s: -1, cs: ['Smolař', 'Smolařka'], ic: 'luck', t: 'zbraně se ti ničí o polovinu rychleji', m: { rare: -10 } },
   { id: 'cejch', s: -1, cs: ['Byl v lágru', 'Byla v lágru'], ic: 'badge', t: 'armáda ti nevěří, vorové ano' }
 ];
 export const STR: Record<string, Stranka> = Object.fromEntries(STRANKY.map(s => [s.id, s]));
@@ -513,7 +522,7 @@ export const VLASTNOSTI: Record<Attr, [string, string, string]> = {
   vyd: ['vánice tě nechladí', 'venku spíš jako ve spacáku', 'jednou denně přežiješ smrtelnou ránu'],
   roz: ['v boji hned poznáš, co na koho platí', 'oprava vrátí věc jako novou', 'výzkum za polovic'],
   vyr: ['promluvíš i s nepřítelem v boji', 'sjednáš příměří', 'frakce ti věří o deset bodů víc'],
-  ste: ['jeden hod denně znovu', 'dva hody denně znovu', 'jednou denně určíš výsledek']
+  ste: ['co se nepovede, vyjde jednou denně napodruhé', 'a ještě jednou navíc', 'jeden nezdar denně se rovnou povede']
 };
 export const STUPNE = [6, 8, 10] as const;
 
