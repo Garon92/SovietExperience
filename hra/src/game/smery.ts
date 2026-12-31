@@ -11,8 +11,7 @@ import { misto } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { trasaKm, trasy } from './trasy';
 import { zapis } from './denik';
-import { MOD } from '../data/rules';
-import type { Mod } from '../data/rules';
+import { bonusyT } from './bonusy';
 
 export const smery = (): Smery => (S.smery ||= { hod: {} });
 /** Kolikátou z pěti hodností má; 0 = zatím žádnou. */
@@ -25,10 +24,7 @@ export function titul(): { id: SmerId; n: number; cs: string } | null {
   const L = SMERY.map(s => ({ id: s.id, n: hodnost(s.id), cs: nazev(s.id) })).filter(x => x.n);
   return L.sort((a, b) => b.n - a.n || +(b.id === S.smery?.jdu) - +(a.id === S.smery?.jdu))[0] || null;
 }
-export const vyhoda = (id: SmerId, n: number): string =>
-  (Object.entries(SMER[id].m[n - 1] || {}) as [Mod, number][])
-    .map(([m, v]) => `${MOD[m][0]} ${v > 0 ? '+' : '−'}${Math.abs(v)}${MOD[m][1] ? ' ' + MOD[m][1] : ''}`)
-    .join(', ');
+export const vyhoda = (id: SmerId, n: number): string => bonusyT(SMER[id].m[n - 1]).join(', ');
 
 /** Po splněném úkolu: nepřibyla někde hodnost? `ticho` = při založení hry se nic neslaví. */
 export function zkusHodnosti(G: Hra, ticho = false, zvon = () => {}) {

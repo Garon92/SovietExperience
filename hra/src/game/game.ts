@@ -108,14 +108,16 @@ import {
   svetloZ,
   nabiti,
   svit,
-  tokTepla
+  tokTepla,
+  ztiseni,
+  hojeniV
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
 import { dozrajiPlany, planZVraku } from './dilna';
 import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
 import { MISTNI, pojmenovana } from './nalezy';
-import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
+import { BEH_NRG, KROK_BEH, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
 import { volby } from '../core/volby';
@@ -169,7 +171,7 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
-import { plizFrame, slysiKrok } from './plizeni';
+import { plizFrame, slysiKrok, slysiRanu } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost } from './sila';
@@ -189,6 +191,10 @@ import { hrozil } from './domovnik';
 const PLNE = ['haky', 'uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
 /** Kde se dobrá věc najít má: bývá za zámkem, u vojska, nebo k ní vede jiná práce. */
 const VYJIMKY = new Set(['kufr', 'truhla', 'vojsko', 'zbrane', 'trezor', 'oltar', 'sarkofag', 'sklep']);
+/** Kdo vejde potichu, má na své straně překvapení. Kdo dveře vyrazí, na toho uvnitř čekají. */
+const ZASKOCI = 30;
+/** Na kolik kroků je slyšet rána do dveří. */
+const RANA_DVERI = 14;
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
 export interface UI {
   vyklid(): void;
@@ -2513,7 +2519,7 @@ export class Game {
         plakala = vazne();
       // hojí se a krvácí zároveň: o životě nesmí rozhodnout, co z toho hra spočítá dřív
       if (klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35)
-        S.hp += d * klid * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8);
+        S.hp += d * klid * (o.rest ? 0.05 : 0.015) * hojeniV() * (1 + tady(this, 'lekar') * 0.8);
       this.telo(d, posl, zachr);
       if (zachr) S.hp = Math.max(1, Math.min(zbylo, S.hp));
       // koho tělo zradilo, toho už nic neunaví; jen den se dopočítá
@@ -2798,7 +2804,7 @@ export class Game {
     const h = this.house(F.b.id, F.sec);
     // pod městem už domovní řád neplatí
     if (h.mine || teploPodz() != null || (!h.rules.length && d < 0 && d > -15)) return;
-    if (d < 0) d *= (um('ticKlid') ? 0.15 : 1) * (h.tv ? 0.4 : 1);
+    if (d < 0) d *= (um('ticKlid') ? 0.15 : S.perks.domovnik ? 0.5 : 1) * (h.tv ? 0.4 : 1);
     const a = h.klid;
     h.klid = clamp(h.klid + d, 0, 100);
     if (za) return void (setTimeout(() => this.floor === F && this.klidRekni(a, h.klid, d, why, ic), za), this.ui.hud());
@@ -2855,7 +2861,14 @@ export class Game {
     if (!this.flowing) this.pass((F ? 0.15 : (run ? 0.28 : 0.42) * bl) * (u.pliz ? 1.5 : 1));
     if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
     if (!F) ctvrtTady(this as any);
-    if (run) S.nrg = clamp(S.nrg - 0.035, 0, 100);
+    if (run) {
+      S.nrg = clamp(S.nrg - BEH_NRG, 0, 100);
+      // proč se neběhá pořád: řekne se to jednou, při prvním běhu
+      if (!S.goals.beh) {
+        S.goals.beh = 1;
+        this.ui.toast(`Běh: jsi rychlejší, ale je tě slyšet na ${KROK_BEH} m a unaví tě`, 'run');
+      }
+    }
     // čím víc nad mez, tím víc to bere sílu
     if (kg() > maxKg()) S.nrg = clamp(S.nrg - Math.min(0.24, 0.02 + (kg() / maxKg() - 1) * 0.2), 0, 100);
     // došly mu síly: zpomalí hned, ne až při příštím kliknutí
@@ -2976,7 +2989,7 @@ export class Game {
     const see =
       (u.raid ? Math.min(4.5, u.foe!.see) : u.foe!.see) *
       (this.floor ? 1 : vidiK() * dohled()) *
-      (1 - clamp(mod('quiet'), 0, 90) / 180) *
+      ztiseni() *
       (S.torch && this.night() > 0.4 ? 1.35 : 1) *
       (this.me.run ? 1.35 : 1) *
       (this.night() > 0.6 && !S.torch ? 0.7 : 1) *
@@ -3038,7 +3051,7 @@ export class Game {
       u.t = 0;
       return this.ui.toast(`${u.name || u.foe!.cs} běží k tobě`, 'threat', -1);
     }
-    this.fight(R() * 100 < 35 + mod('quiet') * 0.6 + (stranka('sest') ? 30 : 0) - (this.me.run ? 25 : 0), u, true);
+    this.fight(R() * 100 < 35 + mod('quiet') * 0.6 + (stranka('sest') ? 30 : 0) - (this.me.run ? 25 : 0) + this.zaskoci(u), u, true);
   }
   /** Běží za hráčem, kterého zahlédl z dálky. Boj začne, až bude blízko; když se mu hráč ztratí, nechá toho. */
   private zaHracem(u: Unit, dt: number, d: number): boolean {
@@ -3436,7 +3449,7 @@ export class Game {
   zRozebrani(b: Box) {
     const naradi = this.crowKind() !== 'noha' || has(S.inv, 'hasak') > 0 || [S.eq.zbran, S.eq.zbran2].some(s => s?.i === 'hasak'),
       cele = naradi || this.isStore(b),
-      umi = 1 + mod('oprava') / 160,
+      umi = 1 + mod('oprava') / 100,
       // co si hráč stloukl sám, z toho nedostane víc, než do toho dal: vždycky o kousek míň
       strop = this.vlastniVyrobek(b) ? Object.fromEntries(cenaKusu(b.kind as string).map(([i, n]) => [i, Math.max(1, n - 1)])) : {};
     return {
@@ -3550,7 +3563,7 @@ export class Game {
           .map(i => [i, ITEMS[i].slot || ITEMS[i].q > 2 ? 0.5 : 1.4, ITEMS[i].jen && ITEMS[i].val < 10 ? 8 : undefined] as any)
       ),
       luck = mod('rare'),
-      W = (x: [string, number, number?]) => x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 160 : 1) * vKraji(ITEMS[x[0]].kr, kraj),
+      W = (x: [string, number, number?]) => x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 100 : 1) * vKraji(ITEMS[x[0]].kr, kraj),
       out: St[] = [],
       poor = fl?.theme === 'prazdny' ? 0.45 : 1,
       far = F ? 1 + F.f * 0.04 : 1,
@@ -3694,8 +3707,8 @@ export class Game {
   }
   trezorRozpis(): [string, number][] {
     const o: [string, number][] = [
-      ['základ', 25],
-      ['dovednost a výbava', Math.round(mod('lock') * 0.7)]
+      ['základ', 16],
+      ['dovednost a výbava', Math.round(mod('lock'))]
     ];
     if (has(S.inv, 'paklice')) o.push(['sada paklíčů', 12]);
     return o;
@@ -3767,6 +3780,19 @@ export class Game {
         pak();
       };
     setTimeout(cekej, 250);
+  }
+  /** Jak se hráč naposledy dostal do cizího bytu: potichu, nebo s ránou. Podle toho začne boj s tím, kdo je uvnitř. */
+  private vpad: { byt: string; tise: boolean; t: number } | null = null;
+  private vstoupil(d: Door, tise: boolean) {
+    const F = this.floor!;
+    this.vpad = { byt: fk(F.b.id, F.sec, F.f, d.flat), tise, t: S.t };
+  }
+  /** O kolik líp nebo hůř začíná boj v bytě, kam hráč právě vešel. */
+  private zaskoci(u: Unit): number {
+    const F = this.floor,
+      v = this.vpad,
+      r = F?.room(u.x, u.z);
+    return F && v && r && S.t - v.t < 15 && v.byt === fk(F.b.id, F.sec, F.f, r.flat) ? (v.tise ? ZASKOCI : -ZASKOCI) : 0;
   }
   async doorDo(d: Door, how: string) {
     if (!this.floor?.flat(d.flat)) return;
@@ -3843,6 +3869,7 @@ export class Game {
         if (um('zamVchod')) h.klic = 1;
       }
       this.odemkl(d);
+      this.vstoupil(d, true);
       this.setDoor(d, true);
       this.xp(5);
       cvic('zam', 12, 'klic');
@@ -3879,8 +3906,10 @@ export class Game {
       if (this.crowKind() === 'noha') {
         S.nrg = clamp(S.nrg - 4, 0, 100);
       }
+      if (!tise && slysiRanu(this, d.x, d.z, RANA_DVERI)) this.ui.toast('Rána je slyšet. Někdo jde ke dveřím', 'ear', -1);
     }
     if (v.ok) {
+      this.vstoupil(d, how === 'drat' || tise);
       this.xp(6 + d.lock * 3);
       this.odemkl(d);
       this.setDoor(d, true, how);
@@ -3950,6 +3979,7 @@ export class Game {
     }
     if (how === 'balkon') d.lock = 0;
     else this.odemkl(d);
+    this.vstoupil(d, how !== 'dynamit' && how !== 'zed');
     this.setDoor(d, true, how);
     void h;
     return 'otevreno';

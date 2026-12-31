@@ -16,7 +16,7 @@ import { audio } from '../audio/audio';
 import { thumbs } from '../world/yardview';
 import { spocitej, vyrobky, brzdy, hlad, type Brzda } from '../game/planovac';
 import { kusuN, plneni, premie, prikraslit, sanceVykazu, novaNorma, PRAPOR, zaDen, prapor } from '../game/norma';
-import { KYBL, skl, vKrabici } from '../game/yard';
+import { KYBL, setri, skl, vKrabici } from '../game/yard';
 import { misto } from '../data/mista';
 import { SIGNALU, SIGNALY } from '../game/rizeni';
 import { htmlCidla, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -113,7 +113,7 @@ export function prehledOkno(ui: Ui, t = '') {
               const c = d.startsWith('ceka:') ? d.slice(5) : '',
                 v = d.startsWith('vedl:') ? d.slice(5) : '';
               return c
-                ? 'čeká na ' + it(c).cs.toLowerCase()
+                ? setri(G.c, c).toLowerCase() || 'čeká na ' + it(c).cs.toLowerCase()
                 : v
                   ? it(v).cs.toLowerCase() + ' nemá kam téct'
                   : d === 'plno'
@@ -182,7 +182,7 @@ export function prehledOkno(ui: Ui, t = '') {
       chce = hlad(y, vyb, lide()) * vKrabici(vyb);
     data.v = [m, u, 'vyrobeno', 'spotřeba'];
     data.p = [kw, kn, 'vyrobeno', 'potřeba'];
-    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
+    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma na stavění. Stroje si pod tuhle hranici nevezmou, na trhu to neprodáš a řidiči to neodvezou. Když je toho míň, zásoba se doplní první.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
       i => {
         const a = (Q.m[i] || 0) * vKrabici(i),
           b = (Q.u[i] || 0) * vKrabici(i),

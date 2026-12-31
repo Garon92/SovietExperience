@@ -298,7 +298,7 @@ const PRIBEHY: Record<string, Pribeh> = {
       const v = K.vyber(c.k, { ...c.p, pen: c.p.pen * 1.5, och: 9 }, R);
       if (typeof v === 'string') return null;
       const cena = K.cenaK(c.k, v.s) * v.n,
-        p = clamp(0.55 + c.k.pov / 260 + mod('trade') / 400, 0.4, 0.95);
+        p = clamp(0.55 + c.k.pov / 260 + mod('trade') / 100, 0.4, 0.95);
       return host(
         c,
         'dluh',

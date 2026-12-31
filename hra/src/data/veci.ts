@@ -366,7 +366,7 @@ export const VECI: Item[] = [
     heat: 2,
     chlad: 2,
     look: 'satek',
-    mm: [['trade', 4]],
+    mm: [['trade', 1]],
     hint: 'na tržišti patříš mezi své'
   })
 ];

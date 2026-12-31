@@ -261,7 +261,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       });
     if ((has(S.inv, 'odznak') || has(S.inv, 'propustka') || S.uc.some(x => x.id === 'maska')) && !stranka('pravda')) {
       const p = Math.round(
-        clamp(34 + mod('talk') * 0.8 - (maRys(c, 'chytry') ? 18 : 0) + (maRys(c, 'prostoduchy') ? 25 : 0) - (maRys(c, 'podezrivy') ? 20 : 0), 4, 95)
+        clamp(28 + mod('talk') - (maRys(c, 'chytry') ? 18 : 0) + (maRys(c, 'prostoduchy') ? 25 : 0) - (maRys(c, 'podezrivy') ? 20 : 0), 4, 95)
       );
       o.push({
         id: 'urad',

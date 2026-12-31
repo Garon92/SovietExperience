@@ -22,9 +22,9 @@ export const DOV: Record<Dov, DovD> = {
   var: { cs: 'Vaření', ic: 'cook', jak: 'každé uvařené jídlo', m: { jidlo: 0.4 } },
   lec: { cs: 'Léčení', ic: 'bandage', jak: 'ošetřování sebe i jiných', m: { heal: 0.6 } },
   riz: { cs: 'Řízení', ic: 'truck', jak: 'kilometry za volantem', m: { nafta: -0.3 } },
-  obc: { cs: 'Obchod', ic: 'scales', jak: 'každý dobrý obchod', m: { trade: 0.22 } },
+  obc: { cs: 'Obchod', ic: 'scales', jak: 'každý dobrý obchod', m: { trade: 0.04 } },
   rec: { cs: 'Řeč', ic: 'conv', jak: 'rozhovory a smlouvání', m: { talk: 0.35 } },
-  vel: { cs: 'Velení', ic: 'crown', jak: 'co udělá tvoje parta', m: { veleni: 0.5 } }
+  vel: { cs: 'Velení', ic: 'crown', jak: 'co udělá tvoje parta', m: { veleni: 0.3 } }
 };
 export const DOVN = Object.keys(DOV) as Dov[];
 
@@ -211,7 +211,7 @@ export const CESTY: Cesta[] = [
     d: ['obc', 'rec'],
     t: 'všechno má cenu',
     jak: 'Koupíš cokoliv: nepřítele v boji, celý vchod i klid od nájezdu.',
-    m: { trade: 20, talk: 12 }
+    m: { trade: 5, talk: 12 }
   },
   {
     id: 'inzenyr',
@@ -252,7 +252,7 @@ export const STRANKY: Stranka[] = [
   { id: 'pamet', s: 1, cs: ['Paměť na tváře', 'Paměť na tváře'], ic: 'face', t: 'jméno a hlavní vlastnost poznáš na první pohled' },
   { id: 'psi', s: 1, cs: ['Psi tě milují', 'Psi tě milují'], ic: 'dog', t: 'psi na tebe neútočí' },
   { id: 'spi', s: 1, cs: ['Spí na povel', 'Spí na povel'], ic: 'sleep', t: 'odpočineš si za polovic' },
-  { id: 'smelina', s: 1, cs: ['Od rodiny z trhu', 'Od rodiny z trhu'], ic: 'scales', t: 'lepší ceny od začátku', m: { trade: 12 } },
+  { id: 'smelina', s: 1, cs: ['Od rodiny z trhu', 'Od rodiny z trhu'], ic: 'scales', t: 'lepší ceny od začátku', m: { trade: 3 } },
   { id: 'sest', s: 1, cs: ['Šestý smysl', 'Šestý smysl'], ic: 'ear', t: 'přepadení ucítíš předem' },
   { id: 'prsty', s: 1, cs: ['Klavírní prsty', 'Klavírní prsty'], ic: 'lock', t: 'zámky jdou líp', m: { lock: 18 } },
   { id: 'plice', s: 1, cs: ['Dobré plíce', 'Dobré plíce'], ic: 'rad', t: 'záření bereš z poloviny' },

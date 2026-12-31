@@ -70,7 +70,7 @@ export const SMERY: Smer[] = [
       ['Velkoobchodník', 'Velkoobchodnice', 'vydelek'],
       ['Král silnic', 'Královna silnic', 'milion']
     ],
-    m: [{ kg: 4 }, { trade: 3 }, { kg: 8 }, { trade: 5 }, { rare: 15 }],
+    m: [{ kg: 4 }, { trade: 1 }, { kg: 8 }, { trade: 2 }, { rare: 15 }],
     dar: ['cajovna', 'Čajovna. Všechny velké obchody se dělají tady.']
   },
   {

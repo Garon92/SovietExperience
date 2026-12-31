@@ -62,7 +62,8 @@ import {
 import { halaOkno, vyzkumOkno } from './tovarna';
 import { T as TT } from './rozhovor';
 import { ITEMS, Slot } from '../data/items';
-import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
+import { bod, bonusyT, kartaT } from '../game/bonusy';
+import { ATTR, Attr, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi, prekresli } from './kit';
@@ -121,7 +122,6 @@ const SLOTS: [Slot, string, string][] = [
   ['svetlo', 'torch', 'Světlo']
 ];
 const cOrd = (s: St) => poradiD(s.i) * 1000 - (s.q || 0) * 100 - it(s).q * 10;
-const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
 export class Panels {
   bn!: HTMLElement;
   /** S kým hráč zrovna mluví a s kým obchoduje; čtou to vysvětlivky. */
@@ -629,10 +629,10 @@ export class Panels {
           : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${S.pick!.map(
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
-                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${S.perks[id] ? ' ' + (S.perks[id] + 1) : ''}<small>${Object.entries(
-                  p.m
+                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${S.perks[id] ? ' ' + (S.perks[id] + 1) : ''}<small>${kartaT(
+                  p
                 )
-                  .map(([m, v]) => `${MOD[m as keyof typeof MOD][0]} ${plus(v!)}${MOD[m as keyof typeof MOD][1] === '%' ? ' %' : ''}`)
+                  .map(x => x.t + (x.z ? `<em>${x.z}</em>` : ''))
                   .join('<br>')}</small></button>`;
               }
             ).join('')}</div>`);
@@ -755,7 +755,7 @@ export class Panels {
         d = clamp(zbyva / Math.max(18, vaham, vahaj), -1, 1) * 17,
         Y = Math.sin((d * Math.PI) / 180) * 88,
         good = ok(),
-        p = Math.round(clamp(38 + mod('trade') * 0.7 + mod('talk') * 0.4 - n.lvl * 5 - (n.hot.sml || 0) * 14, 5, 92)),
+        p = Math.round(clamp(36 + mod('trade') * 2.5 + mod('talk') * 0.5 - n.lvl * 5 - (n.hot.sml || 0) * 14, 5, 92)),
         dno = thr() <= 0.5;
       // seznam zůstane odrolovaný a pod myší zůstane totéž; miska vah se přitom doopravdy zhoupne
       prekresli(
@@ -1159,11 +1159,7 @@ export class Panels {
       'captured',
       `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2>${rec ? `<p style="text-align:center;margin:8px 0 2px;font:italic 19px 'PT Sans Narrow';color:#a9d2ff">„${rec}“</p>` : ''}<div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit?</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
         r =>
-          `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${Object.entries(
-            r.m
-          )
-            .map(([m, v]) => MOD[m as keyof typeof MOD][0] + ' ' + plus(v!))
-            .join(', ')}</small></button>`
+          `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${bonusyT(r.m).join('<br>')}</small></button>`
       ).join('')}</div>`,
       { x: again }
     );

@@ -34,8 +34,8 @@ export const palba = (c: City) => stroje(c).reduce((a, m) => a + (m.k === 'kulom
 /** Kolik je na dvoře strojů, které stojí za řeč. */
 export const prodC = (c: City) => stroje(c).filter(m => m.hp > 0 && (STAVBY[m.k as Stavba]?.recs || m.k === 'sklad')).length;
 export const jeMaly = (c: City) => prodC(c) < 3;
-/** Obrana domova, když u ní hráč není: co ví a co má na sobě on, to doma chybí. */
-export const dumC = (c: City) => Math.max(8, obranaM(c) - Math.round((mod('def') + S.lvl * 1.5) * proud(c)));
+/** Obrana domova, když u ní hráč není: jeho zkušenosti doma chybí. Co postavil, zavedl a naučil, to platí dál. */
+export const dumC = (c: City) => Math.max(8, obranaM(c) - Math.round(S.lvl * 1.5 * proud(c)));
 /** Dvůr, u kterého hráč není: běží a kouří z něj, co by běželo a kouřilo, kdyby u něj v noci stál. */
 export const dvorekZdalky = (c: City): Dvorek => ({ c, sklad: (c.sklad ||= []), dum: dumC(c), ...nocniDvur(c) });
 /** Co je doma a dá se odnést, v rublech. */

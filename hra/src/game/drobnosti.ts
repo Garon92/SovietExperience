@@ -110,7 +110,7 @@ export function vyfot(G: Hra): boolean {
     return false;
   }
   A.push(k);
-  const c = Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 200) + G.c.danger * 2);
+  const c = Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 50) + G.c.danger * 2);
   kapsa(c);
   G.xp(zvl ? 30 : 12);
   vyfoceno(k);

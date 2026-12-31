@@ -4,7 +4,7 @@ import { zahod } from '../render/uklid';
 import { dojemStrach } from './dojem';
 import { domuLide, volnoDoma } from './obyvatele';
 import { zvukZbrane } from './strelba';
-import { jeJmeno } from '../data/rules';
+import { LAZARET, jeJmeno } from '../data/rules';
 import { dluznik } from './dluznik';
 import { rozprchni, pridejSe } from './civil';
 import { svedci, znamyPadl, znamySeVzdal, znamyVBoji } from './osudy';
@@ -1560,7 +1560,7 @@ export class Fight {
     return Math.hypot(u.x - x, u.z - z) <= r && this.G.lvl.los([x, z], [u.x, u.z]);
   }
   private silaHodu(moje: boolean) {
-    return 1 + (moje ? mod('chem') : 20) / 150;
+    return 1 + (moje ? mod('chem') : 13) / 100;
   }
   /** Rána hozené věci tomu, na koho dopadne přímo. Co nezraňuje, vrátí null. */
   ranaHodu(u: Unit): [number, number] | null {
@@ -1988,14 +1988,12 @@ export class Fight {
     if (jePan(u)) return cenaSefa(u.foe!.id.slice(4));
     return Math.max(
       8,
-      Math.round(
-        (u.foe!.xp * (1.1 + (u.D ?? this.G.c.danger) * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5)) / (1 + mod('trade') / 140)
-      )
+      Math.round((u.foe!.xp * (1.1 + (u.D ?? this.G.c.danger) * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5)) / (1 + mod('trade') / 30))
     );
   }
   sanceDost() {
     const L = this.foes.filter(poslechne);
-    return Math.round(clamp(28 + mod('talk') * 0.45 + (100 - L.reduce((a, u) => a + u.mor, 0) / Math.max(1, L.length)) * 0.6 - L.length * 5, 5, 95));
+    return Math.round(clamp(26 + mod('talk') * 0.5 + (100 - L.reduce((a, u) => a + u.mor, 0) / Math.max(1, L.length)) * 0.6 - L.length * 5, 5, 95));
   }
   private blizkeDvere() {
     const { x, z } = this.G.me;
@@ -2376,7 +2374,7 @@ export class Fight {
             q.lvl * 5 +
             (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 +
             (dal && maRys(q, 'strelec') ? 14 : 0) +
-            mod('veleni') * 0.15 +
+            mod('veleni') * 0.2 +
             (um('velCil') && f === this.terc() ? 15 : 0) +
             vedle(u, this.mates).n -
             // oslepený parťák trefuje stejně špatně jako oslepený hráč
@@ -2389,7 +2387,7 @@ export class Fight {
         await this.blow(u, f, d, hit, G);
         this.bil = u;
         if (hit)
-          await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (0.75 + q.lvl * 0.07) * (1 + mod('veleni') / 260) * (zuri ? 1.3 : 1), R.ch(0.08), d, u);
+          await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (0.75 + q.lvl * 0.07) * (1 + mod('veleni') / 100) * (zuri ? 1.3 : 1), R.ch(0.08), d, u);
         else G.ui.float(f.head, 'vedle', '#b9b29c');
         cvic('vel', 26, 'parta');
       } else {
@@ -3244,6 +3242,12 @@ export class Fight {
     G.me.fx = {};
     G.me.play('idle');
     this.poBoji(vyhra);
+    // polní lazaret: kdo si umí zavázat rány, ten je po výhře nemusí nést až domů
+    if (vyhra && S.hp > 0 && S.perks.felcar) {
+      const pred = S.hp;
+      S.hp = Math.min(maxHp(), S.hp + maxHp() * LAZARET * S.perks.felcar);
+      if (S.hp - pred >= 1) G.ui.toast(`Rány zavázané: zdraví +${Math.round(S.hp - pred)}`, 'bandage', 1);
+    }
     if (vyhra && !G.floor && S.hp > 0 && this.round > 1) svedci(G as any, 'ubranil', 18);
     (G as any).F = null;
     konecStretu();

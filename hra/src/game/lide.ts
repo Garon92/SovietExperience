@@ -349,9 +349,9 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
     ),
     hlad = clamp((cityS().danger - 1) * 4, 0, 24);
   if (co === 'nabor') {
-    z.push(['základ', 10]);
+    z.push(['základ', 5]);
     P('povaha', sklon(c.rysy, 'druz') * 0.8);
-    P('tvoje řeč', mod('talk') * 0.8);
+    P('tvoje řeč', mod('talk'));
     P('co si o tobě myslí', c.vz * 0.55 + n.mood * 6);
     P('pověst', povestM() * 0.3 + povestK() * 0.15);
     P('hlad ve městě', hlad);
@@ -373,8 +373,7 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
     if (S.eq.telo?.i === 'plast' && has(S.inv, 'odznak')) z.push(['kabát a odznak', 10]);
     if (um('recVaha')) z.push(['vážné slovo', 18]);
   } else if (co === 'tajemstvi') {
-    z.push(['základ', 8]);
-    P('řeč', mod('talk') * 0.7);
+    P('řeč', mod('talk'));
     P('co si o tobě myslí', c.vz * 0.8 + n.mood * 7);
     P('povaha', sklon(c.rysy, 'druz') * 0.5 - (maRys(c, 'mlcenlivy') ? 20 : 0) + (maRys(c, 'upovidany') ? 20 : 0));
     if (S.uc.some(u => u.id === 'opily')) z.push(['pili jste spolu', 18]);
@@ -386,8 +385,8 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
     if (maRys(c, 'hrac')) z.push([c.zn.includes('hrac') ? 'hraje často' : 'jistá ruka', -10]);
     if (maRys(c, 'lhar') || maRys(c, 'dlouhoprsty')) z.push([c.zn.some(x => x === 'lhar' || x === 'dlouhoprsty') ? 'podvádí' : 'něco nesedí', -8]);
   } else if (co === 'ukecat') {
-    z.push(['základ', 26]);
-    P('řeč', mod('talk') * 0.9);
+    z.push(['základ', 23]);
+    P('řeč', mod('talk'));
     P('povaha', sklon(c.rysy, 'dar') * 0.6 - sklon(c.rysy, 'vzt') * 0.4);
     P('co si o tobě myslí', c.vz * 0.5 + n.mood * 6);
     P('pověst', povestM() * 0.3);

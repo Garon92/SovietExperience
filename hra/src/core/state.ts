@@ -1838,59 +1838,127 @@ const RANA = new Set<Mod>(['melee', 'gun', 'hit', 'crit', 'quiet']);
 /** Kolik pancíře dá jeden kus výstroje i s tím, co má navíc. Na hráči i na parťákovi stejně. */
 export const pancirKusu = (s: St): number =>
   (it(s).arm || 0) + [...(s.m || []), ...(it(s).mm || [])].reduce((a, [k, n]) => a + (k === 'arm' ? n : 0), 0);
+/** Zkouška „co kdyby“: s bonusem navíc se číslo spočítá stejně, jako by ho hráč opravdu měl. */
+let NAVIC: [Mod, number] | null = null;
+export function kdyby<T>(m: Mod, n: number, f: () => T): T {
+  const z = NAVIC;
+  NAVIC = [m, n];
+  try {
+    return f();
+  } finally {
+    NAVIC = z;
+  }
+}
+/** Kdo k bonusu kolik přidal; sbírá se jen pro vysvětlivku. */
+let ZDROJE: { m: Mod; L: [string, number][] } | null = null;
+export function odkud(m: Mod): [string, number][] {
+  const L: [string, number][] = [],
+    o = new Map<string, number>();
+  ZDROJE = { m, L };
+  mod(m);
+  ZDROJE = null;
+  for (const [k, n] of L) o.set(k, (o.get(k) || 0) + n);
+  return [...o].filter(x => Math.abs(x[1]) >= 0.05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+}
 /** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň v ruce, to jí nepomůže */ naprazdno = false): number {
-  let v = POV[S.cls]?.m[m] || 0;
+  const Z = ZDROJE?.m === m ? ZDROJE.L : null,
+    P = (n: number | undefined, cs: string) => {
+      if (!n) return;
+      v += n;
+      if (Z) Z.push([cs, n]);
+    };
+  let v = 0;
+  if (NAVIC && NAVIC[0] === m) v += NAVIC[1];
+  P(POV[S.cls]?.m[m], 'povolání');
   for (const d of DOVN) {
     const k = DOV[d].m[m];
-    if (k) v += k * S.dov[d];
+    if (k) P(k * S.dov[d], DOV[d].cs);
   }
-  for (const u of S.umi) v += SCH[u]?.m?.[m] || 0;
-  for (const c of S.cesty) v += CESTY.find(x => x.id === c)?.m[m] || 0;
-  for (const x of S.str) v += STR[x]?.m?.[m] || 0;
-  if (S.smery) for (const q of SMERY) for (let n = S.smery.hod[q.id] || 0; n--;) v += q.m[n][m] || 0;
-  for (const u of S.uc) if (u.do > S.t) v += (UCINKY[u.id]?.m?.[m] || 0) * (u.n || 1);
-  for (const p of PERKS) if (S.perks[p.id]) v += (p.m[m] || 0) * S.perks[p.id];
+  for (const u of S.umi) P(SCH[u]?.m?.[m], SCH[u]?.cs);
+  for (const c of S.cesty) {
+    const x = CESTY.find(x => x.id === c);
+    P(x?.m[m], x?.cs || '');
+  }
+  for (const x of S.str) P(STR[x]?.m?.[m], 'povaha');
+  if (S.smery) for (const q of SMERY) for (let n = S.smery.hod[q.id] || 0; n--;) P(q.m[n][m], q.cs[S.zena ? 1 : 0]);
+  for (const u of S.uc) if (u.do > S.t) P((UCINKY[u.id]?.m?.[m] || 0) * (u.n || 1), UCINKY[u.id]?.cs);
+  for (const p of PERKS) if (S.perks[p.id]) P((p.m[m] || 0) * S.perks[p.id], p.cs);
   for (const [sl, s] of Object.entries(S.eq)) {
     // v ponožkách nejsou boty na nohou: nehřejí, nekryjí, nešustí a neuhýbá se v nich. Unést je hráč musí tak jako tak
     if (sl === 'nohy' && !S.boots && m !== 'kg') continue;
     // co patří k ráně, má jen zbraň v ruce; ostatní (třeba akce) platí i od té druhé
     if (!s || (sl.startsWith('zbran') && (naprazdno || S.hold !== sl) && RANA.has(m))) continue;
-    for (const [k, x] of s.m || []) if (k === m) v += x;
     const d = it(s);
-    for (const [k, x] of d.mm || []) if (k === m) v += x;
-    if (m === 'arm') v += d.arm || 0;
-    if (m === 'heat') v += d.heat || 0;
-    if (m === 'kg') v += d.cap || 0;
-    if (m === 'quiet' && d.quiet) v += d.quiet;
-    if (m === 'crit') v += d.crit || 0;
-    if (m === 'hit') v += d.hit || 0;
+    let x = 0;
+    for (const [k, n] of s.m || []) if (k === m) x += n;
+    for (const [k, n] of d.mm || []) if (k === m) x += n;
+    if (m === 'arm') x += d.arm || 0;
+    if (m === 'heat') x += d.heat || 0;
+    if (m === 'kg') x += d.cap || 0;
+    if (m === 'quiet' && d.quiet) x += d.quiet;
+    if (m === 'crit') x += d.crit || 0;
+    if (m === 'hit') x += d.hit || 0;
+    P(x, d.cs);
   }
-  for (const h of Object.values(cityS()?.houses || {})) if (h.my) v += MYRULES.find(r => r.id === h.my)?.m[m] || 0;
+  for (const h of Object.values(cityS()?.houses || {}))
+    if (h.my) {
+      const r = MYRULES.find(r => r.id === h.my);
+      P(r?.m[m], r?.cs || '');
+    }
   const a = S.a;
-  if (m === 'kg') v += 12 + a.sil * 3.5 + S.parta.reduce((k, q) => k + (q.rysy?.includes('silak') ? 20 : 8) + (q.eq?.zada ? 10 : 0), 0);
-  if (m === 'hp') v += 55 + a.vyd * 9 + S.lvl * 3 + (dar('k:kavkaz') ? 20 : 0) + (dar('zdravi') ? 15 : 0);
-  if (m === 'ap') v += 5 + a.mrs * 0.5;
-  if (m === 'rare' && dar('korist')) v += 14;
-  if (m === 'melee') v += (a.sil - 3) * 7;
-  if (m === 'hit') v += (a.mrs - 3) * 2;
-  if (m === 'crit') v += a.ste * 1.5;
-  if (m === 'dodge') v += (a.mrs - 2) * 2.5;
-  if (m === 'heat') v += druz('poc') + a.vyd + (!S.zena && (S.tvar?.vousy === 'plne' || S.tvar?.vousy === 'dlouhe') ? 2 : 0);
-  if (m === 'loot') v += a.ste * 4;
-  if (m === 'rare') v += a.ste * 7;
-  if (m === 'lock') v += a.mrs * 5;
-  if (m === 'quiet') v += a.mrs * 3 + (S.boots && !um('ticBoty') ? 0 : 35);
-  if (m === 'heal') v += a.roz * 6;
-  if (m === 'trade') v += a.vyr * 4;
-  if (m === 'talk') v += a.vyr * 5;
-  if (m === 'xp') v += a.roz * 3 + (dar('zkusenost') ? 16 : 0);
-  if (m === 'oprava') v += a.roz * 3;
-  if (m === 'chem') v += a.roz * 4;
-  if (m === 'veleni') v += a.vyr * 4;
-  if (m === 'melee' && cesta('hromotluk') && S.hp < maxHpRaw()) v += (1 - S.hp / maxHpRaw()) * 60;
+  if (m === 'kg') {
+    P(12, 'základ');
+    P(a.sil * 3.5, 'Síla');
+    P(
+      S.parta.reduce((k, q) => k + (q.rysy?.includes('silak') ? 20 : 8) + (q.eq?.zada ? 10 : 0), 0),
+      'parta'
+    );
+  }
+  if (m === 'hp') {
+    P(55, 'základ');
+    P(a.vyd * 9, 'Výdrž');
+    P(S.lvl * 3, 'úroveň');
+    P((dar('k:kavkaz') ? 20 : 0) + (dar('zdravi') ? 15 : 0), 'odměny');
+  }
+  if (m === 'ap') {
+    P(5, 'základ');
+    P(a.mrs * 0.5, 'Mrštnost');
+  }
+  if (m === 'rare' && dar('korist')) P(14, 'odměny');
+  if (m === 'melee') P((a.sil - 3) * 7, 'Síla');
+  if (m === 'hit') P((a.mrs - 3) * 2, 'Mrštnost');
+  if (m === 'crit') P(a.ste * 1.5, 'Štěstí');
+  if (m === 'dodge') P((a.mrs - 2) * 2.5, 'Mrštnost');
+  if (m === 'heat') {
+    P(druz('poc'), 'družice');
+    P(a.vyd, 'Výdrž');
+    if (!S.zena && (S.tvar?.vousy === 'plne' || S.tvar?.vousy === 'dlouhe')) P(2, 'vousy');
+  }
+  if (m === 'loot') P(a.ste * 4, 'Štěstí');
+  if (m === 'rare') P(a.ste * 7, 'Štěstí');
+  if (m === 'lock') P(a.mrs * 5, 'Mrštnost');
+  if (m === 'quiet') {
+    P(a.mrs * 3, 'Mrštnost');
+    if (!S.boots || um('ticBoty')) P(35, S.boots ? 'měkká podrážka' : 'v ponožkách');
+  }
+  if (m === 'heal') P(a.roz * 6, 'Rozum');
+  if (m === 'trade') P(a.vyr * 0.5, 'Výřečnost');
+  if (m === 'talk') P(a.vyr * 5, 'Výřečnost');
+  if (m === 'xp') {
+    P(a.roz * 3, 'Rozum');
+    if (dar('zkusenost')) P(16, 'odměny');
+  }
+  if (m === 'oprava') P(a.roz * 3, 'Rozum');
+  if (m === 'chem') P(a.roz * 4, 'Rozum');
+  if (m === 'veleni') P(a.vyr * 2, 'Výřečnost');
+  if (m === 'melee' && cesta('hromotluk') && S.hp < maxHpRaw()) P((1 - S.hp / maxHpRaw()) * 60, 'zranění');
   return v;
 }
+/** Tichý krok: z jak velkého dílu dálky je hráč ještě vidět a slyšet. +25 znamená čtyři pětiny, +100 polovinu. */
+export const ztiseni = () => 100 / (100 + Math.max(0, mod('quiet')));
+/** Kolikrát víc vrátí lék a kolikrát rychleji se rány hojí samy. */
+export const hojeniV = () => 1 + mod('heal') / 100;
 const maxHpRaw = () => Math.max(1, mod('hp'));
 export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   maxAp = () => Math.floor(mod('ap')),

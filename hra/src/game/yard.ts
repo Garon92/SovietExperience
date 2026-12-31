@@ -3,7 +3,28 @@
 // potrubí spojí všechno, čeho se dotkne.
 import { rukyHal } from './obyvatele';
 import { halaV, cenaStroje } from './vliv';
-import { S, JEN_RUKOU, City, Mach, Belt, Hala, St, YardS, add, mk, kusy, zKrabic, has, volne, spend, it, um, dayN, pribude } from '../core/state';
+import {
+  S,
+  JEN_RUKOU,
+  City,
+  Mach,
+  Belt,
+  Hala,
+  St,
+  YardS,
+  add,
+  mk,
+  kusy,
+  zKrabic,
+  has,
+  volne,
+  spend,
+  it,
+  um,
+  mod,
+  dayN,
+  pribude
+} from '../core/state';
 import {
   STAVBY,
   Stavba,
@@ -157,7 +178,16 @@ const kus = (i: string) => it(i).stack || 1;
 export const vKrabici = kus;
 export const skl = (i: string) => Math.floor(has(S.store, i) / kus(i));
 /** Má hala ve skladu na celou další dávku? */
-export const maNaDavku = (L: St[], R: Rec) => R.in.every(([i, n]) => volne(L, i) >= n * kus(i));
+/** Kolik kusů smí ze skladu vzít stroj: co si hráč nechává, to zůstane na stavění. Pod nulou = zásoba se teprve doplňuje. */
+export const proStroje = (c: City, L: St[], i: string) => volne(L, i) - (c.min?.[i] || 0) * kus(i);
+/** Zásoba, kterou si hráč nechává, je pod hranicí: napřed se doplní ona. */
+export const doplnuje = (c: City, L: St[], i: string) => !!c.min?.[i] && volne(L, i) / kus(i) < c.min[i] - 1 + 1e-6;
+export const maNaDavku = (c: City, L: St[], R: Rec) => R.in.every(([i, n]) => proStroje(c, L, i) >= n * kus(i));
+/** Proč stroj čeká, když té věci doma pár kusů je: nechává ji hráči. */
+export const setri = (c: City, i: string): string =>
+  c.min?.[i] && proStroje(c, S.store, i) < kus(i)
+    ? `Šetří ${it({ i, n: 1 }).cs.toLowerCase()}: máš ${has(S.store, i)}, necháváš si ${c.min[i] * kus(i)}`
+    : '';
 /** Vozík: 0 stojí ve vozovně, 1 veze, 2 vrací se. */
 export interface Vuz {
   st: 0 | 1 | 2;
@@ -318,9 +348,11 @@ export function cenaOpravyStroje(c: City, m: Mach, Ls: St[][]): [string, number]
   if (l <= 0) return [];
   if (m.kv && m.hp <= 0) return KRAJOVA[c.kraj || '']?.dil || [['soucastky', 2]];
   if (m.k === 'plot') return [['prkna', 1]];
-  const sv = Ls.some(L => has(L, 'svarecka') > 0) ? 0.5 : 1;
-  if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6))]];
-  return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv))]];
+  // šikovným rukám stačí míň materiálu
+  const ruce = 1 / (1 + mod('oprava') / 100),
+    sv = Ls.some(L => has(L, 'svarecka') > 0) ? 0.5 : 1;
+  if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6 * ruce))]];
+  return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv * ruce))]];
 }
 /** Opravář ve dvoře: napřed co stojí, pak co je jen potlučené, a jen z materiálu, který tam doopravdy je. Vrátí, kolik strojů spravil. */
 export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): number {
@@ -1621,10 +1653,10 @@ export class Yard {
     this.y.made['>' + i] = (this.y.made['>' + i] || 0) + n;
     this.pis('s', i, n);
   }
-  private zeSkladu(i: string, n: number): boolean {
+  private zeSkladu(i: string, n: number, /** věže si náboje vezmou vždycky */ vse = false): boolean {
     const u = n * kus(i);
     // pojmenovaný kus nikdo na pás nehodí: počítá se jen to, co jde opravdu vzít
-    if (volne(S.store, i) < u || !spend([S.store], i, u)) return false;
+    if ((vse ? volne(S.store, i) : proStroje(this.c, S.store, i)) < u || !spend([S.store], i, u)) return false;
     this.pis('s', i, -n);
     return true;
   }
@@ -1770,6 +1802,11 @@ export class Yard {
       sort = m.k === 'vyhybka' && n > 1,
       // přednostní směr jde první, ostatní až když je plno
       kola = sort ? 2 : 1;
+    // zásoba, kterou si hráč nechává, se doplní dřív, než dostanou sousedi
+    if (!sort && n > 1 && !zas && doplnuje(this.c, S.store, i)) {
+      const q = L.find(q => !this.isBelt(q) && (q as Mach).k === 'sklad' && this.accept(q as Mach, i));
+      if (q) return (this.give(q as Mach, i), true);
+    }
     for (let j = 0; j < kola * n; j++) {
       const k = j % n,
         a = (r.rr + k) % n,
@@ -2235,7 +2272,7 @@ export class Yard {
         m.p = 1e-6;
         // hnojivo ze skladu: na každou várku špetka, z ní je úroda skoro o polovinu větší
         if (k === 'pole' || k === 'sklenik') {
-          const h = (m.hn || 0) <= 0 && HNOJIVA.find(i => spend([S.store], i, 1));
+          const h = (m.hn || 0) <= 0 && HNOJIVA.find(i => proStroje(this.c, S.store, i) >= 1 && spend([S.store], i, 1));
           if (h) {
             m.hn = HNOJ_VAREK;
             if (h === HNOJIVA[0]) delete m.hz;
@@ -2573,7 +2610,7 @@ export class Yard {
         const ma = a.k === 'kulomet' ? (a.am || 0) / NABOJE[i] : a.in[i] || 0;
         if (ma >= max * 0.6 && ma >= nutne * 2) continue;
         const cek = ma + this.naCeste(a, i),
-          n = Math.min(this.uveze(m), Math.floor(max - cek), skl(i));
+          n = Math.min(this.uveze(m), Math.floor(max - cek), a.k === 'kulomet' ? skl(i) : Math.floor(proStroje(this.c, S.store, i) / kus(i)));
         if (n < 1) continue;
         const p = (cek < nutne ? 4 : 1.4) + (s.st === 'ceka' && s.miss === i ? 1 : 0) - q.d * 0.04 + n * 0.02;
         if (p > best) [best, B] = [p, { m: a, i, n, c: q.c }];
@@ -2589,7 +2626,7 @@ export class Yard {
       }
     }
     if (!B) return false;
-    if (B.n && !this.zeSkladu(B.i, B.n)) return false;
+    if (B.n && !this.zeSkladu(B.i, B.n, B.m.k === 'kulomet')) return false;
     Object.assign(v, { st: 1, c: B.c, s: 0, i: B.i, n: B.n, zi: '', zn: 0, m: B.m });
     return true;
   }
@@ -2678,7 +2715,7 @@ export class Yard {
     let k = 0;
     const L = m.k === 'ustav' ? (cil() ? barvy(cil()!) : VYKRESY) : m.k === 'kulomet' ? Object.keys(NABOJE) : (this.rec(m)?.in || []).map(q => q[0]);
     for (const i of L)
-      while (this.accept(m, i) && this.zeSkladu(i, 1)) {
+      while (this.accept(m, i) && this.zeSkladu(i, 1, m.k === 'kulomet')) {
         this.give(m, i);
         k++;
       }
@@ -2752,7 +2789,7 @@ export class Yard {
     if (!R || h.n < 1) return 'vyber';
     if (h.p > 0) return 'jede';
     if (!this.vejdeDavka(k, R)) return 'plno';
-    const mi = R.in.find(([i, n]) => volne(S.store, i) < n * kus(i));
+    const mi = R.in.find(([i, n]) => proStroje(this.c, S.store, i) < n * kus(i));
     return mi ? 'ceka:' + mi[0] : 'jede';
   }
   /** Hala bere z domácích zásob a zase je tam dává. */
@@ -2787,7 +2824,7 @@ export class Yard {
         this.doSkladu(R.out, R.n);
         h.p -= 1;
         // další várka jen z toho, co opravdu je; jinak se začne znovu od nuly
-        if (this.vejdeDavka(k, R) && maNaDavku(S.store, R)) {
+        if (this.vejdeDavka(k, R) && maNaDavku(this.c, S.store, R)) {
           vem(R);
           h.p = Math.max(1e-6, h.p);
         } else {

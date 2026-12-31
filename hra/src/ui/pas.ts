@@ -4,6 +4,7 @@ import { audio } from '../audio/audio';
 import { rng, Rng } from '../core/rng';
 import type { Pas, Tvar } from '../core/state';
 import { ATTR, Attr, MOD, Mod } from '../data/rules';
+import { hodnota } from '../game/bonusy';
 import { BODY, DOV, Dov, POV, POVOLANI, STR, STRANKY, VLASTNOSTI, Z_FOTKY, doPasu, rodem, tluceSe, typicky, zFotky } from '../data/postava';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { MESTO } from '../data/cities';
@@ -59,9 +60,7 @@ const sit = (w: number, h: number) => {
 const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(v);
 const stupne = (v: number) => String(v).replace('-', '−') + '°';
 export const mody = (m?: Partial<Record<Mod, number>>) =>
-  Object.entries(m || {})
-    .map(([k, v]) => `${MOD[k as Mod][0]}=${plus(v as number)}${MOD[k as Mod][1] === '%' ? ' %' : MOD[k as Mod][1] ? ' ' + MOD[k as Mod][1] : ''}`)
-    .join(';');
+  (Object.entries(m || {}) as [Mod, number][]).map(([k, v]) => `${MOD[k][0]}=${hodnota(k, v)}`).join(';');
 /** Dlouhé jméno se zmenší, ať je v pase vidět celé. */
 const velJm = (n: string) => Math.max(13, Math.min(21, Math.floor(345 / Math.max(1, n.length)))) + 'px';
 /** Karty začátků: obrázky jsou z těch míst, v pořadí jako tady. */

@@ -6,7 +6,8 @@ import { S, cityS, dayN } from '../core/state';
 import { zuri } from '../game/vanice';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
-import { MYRULES, MOD } from '../data/rules';
+import { MYRULES } from '../data/rules';
+import { bonusyT } from '../game/bonusy';
 import { jeDum, jmenoDomu, ikonaDomu, obytny, ucelDomu } from '../world/domy';
 import type { Bld } from '../world/panelak';
 import { coDa } from '../game/vynosy';
@@ -40,7 +41,6 @@ import { audio } from '../audio/audio';
 import { ic, prazdno, prekresli } from './kit';
 import { T } from './rozhovor';
 const bytovy = (B?: Bld) => !!B && (obytny(B) || jeDum(B));
-const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
 /** Pět věcí, na kterých záleží, jestli někdo přijde. */
 const VECI: Record<Strop, { cs: string; ic: string; t: string }> = {
   misto: { cs: 'Byty', ic: 'window', t: 'Kde jde proud a topení, tam se dá bydlet.' },
@@ -264,11 +264,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
         : 'ještě se tu bydlet nedá'
       : 'dává: ' + (coDa(ucelDomu(B)) || 'nic')
   }${
-    r
-      ? `<br><small>${r.cs}: ${Object.entries(r.m)
-          .map(([m, v]) => MOD[m as keyof typeof MOD][0].toLowerCase() + ' ' + plus(v!))
-          .join(', ')}</small>`
-      : ''
+    r ? `<br><small>${r.cs}: ${bonusyT(r.m).join(', ')}</small>` : ''
   }</p><div class="ac3">${h?.mine && byt ? `<button class="bt sm" data-h="${k}">${ic('rule')}${r ? 'Změnit pravidlo' : 'Pravidlo'}</button>` : ''}${
     h?.mine && (hala || !halaJde(G as any, k))
       ? `<button class="bt sm" data-hala="${k}">${ic('hala')}Hala${hala ? ' ' + hala.n + ' p.' : ''}</button>`

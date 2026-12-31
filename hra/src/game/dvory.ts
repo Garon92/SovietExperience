@@ -11,7 +11,7 @@ import { ITEMS } from '../data/items';
 import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { maDomov, domov, jeDomov, postav } from './svet';
 import { cisloObd } from './obdobi';
-import { HNOJIVA, HORI, Yard, ZABRANY, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
+import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, kybl, maNaDavku, proStroje, podleKlice, skl, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
@@ -186,6 +186,8 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
       s.store = c.sklad || [];
       s.city = id;
     }
+    // zásoby v kopii jsou jen na oko: buď se právě doplňuje, co si hráč nechává, a nikdo jiný nic nedostane, nebo na tom nezáleží
+    c.min = Object.fromEntries(spori(c, s.store).map(i => [i, 1e9]));
     const strop = (i: string) => limV(c, i) ?? kapDvora(c),
       ma = (i: string) => has(s.store, i) / kus(i),
       dej = (i: string, n: number) => {
@@ -338,10 +340,11 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
       ...(u === null ? [] : [u ? u.b + u.t : '-']),
       'd' + otisk(c),
       stupenTempa(c),
-      'h' + [...stoji].sort()
+      'h' + [...stoji].sort(),
+      ...(spori(c, L).length ? ['m' + spori(c, L)] : [])
     ].join('|'),
     // co tehdy chybělo a teď je: platilo to za jiných okolností
-    plati = (ch?: string[]) => !ch?.some(i => volne(L, i) / kus(i) >= 1);
+    plati = (ch?: string[]) => !ch?.some(i => proStroje(c, L, i) / kus(i) >= 1);
   let q = P.get(k);
   if (q && !plati(q.ch)) q = undefined;
   if (!q && c.tokK === k && plati(c.tokC)) {
@@ -494,6 +497,11 @@ function denDoopravdy(G: Hra, id: string, casti: [boolean, number, boolean][], d
   delete c.tokD;
   mereno += performance.now() - zac;
 }
+/** Čeho je míň, než kolik si hráč nechává: všechno, co přijde, napřed zůstane. */
+const spori = (c: City, L: St[]) =>
+  Object.keys(c.min || {})
+    .filter(i => ITEMS[i] && doplnuje(c, L, i))
+    .sort();
 /** Čeho je ve skladu po vlastní strop. */
 const plneV = (c: City, L: St[]) => new Set(Object.keys(c.lim || {}).filter(i => ITEMS[i] && volne(L, i) / kus(i) >= limV(c, i)!));
 /** Haly, které teď nemají z čeho nebo kam vyrábět: neberou ani proud. */
@@ -502,7 +510,7 @@ const stojiciH = (c: City, L: St[]) =>
     Object.entries(c.haly || {})
       .filter(([d, h]) => {
         const R = receptHaly(c, d);
-        return !R || h.n < 1 || (h.p <= 0 && !(vejdeH(c, d, R, volne(L, R.out) / kus(R.out)) && maNaDavku(L, R)));
+        return !R || h.n < 1 || (h.p <= 0 && !(vejdeH(c, d, R, volne(L, R.out) / kus(R.out)) && maNaDavku(c, L, R)));
       })
       .map(q => q[0])
   );
@@ -513,9 +521,10 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
   const c = S.cities[id],
     L = skladV(id)!,
     ma = (i: string) => volne(L, i) / kus(i),
+    /** co z toho smí stroje: zásoba, kterou si hráč nechává, zůstane */ zbude = (i: string) => Math.max(0, proStroje(c, L, i) / kus(i)),
     d0 = (c.tokK || '').split('|')[1] || '',
     dnes = new Set<string>(),
-    doslo = new Set(d0.split(',').filter(i => ITEMS[i] && ma(i) < 1)),
+    doslo = new Set([...d0.split(','), ...Object.keys(c.min || {})].filter(i => ITEMS[i] && zbude(i) < 1)),
     plnoJe = () => plneV(c, L),
     /** Celé kusy z toho, co za tu dobu přibylo nebo ubylo; zlomek počká na příště. Vstup i výrobek se tak hýbou stejně. */
     cele = (k: string, x: number) => {
@@ -540,7 +549,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
     haly = (r: Record<string, number>, t: number) => {
       const kroku = Math.max(1, Math.ceil((t / MIN_DEN) * 12)),
         zac = (d: string, h: Hala, R: Rec) => {
-          if (!vejdeH(c, d, R, ma(R.out)) || !maNaDavku(L, R)) return false;
+          if (!vejdeH(c, d, R, ma(R.out)) || !maNaDavku(c, L, R)) return false;
           for (const [i, n] of R.in) {
             spend([L], i, n * kus(i));
             den[i] = (den[i] || 0) - n;
@@ -623,8 +632,11 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
         for (const i of Object.keys(q.s)) {
           const l = limV(c, i),
             v = q.s[i] * (tok[i] || 0) > 0 ? tok[i] : 0,
-            x = v < -MALO && !doslo.has(i) ? ma(i) / -v : v > MALO && l != null && !plno.has(i) ? (l - ma(i)) / v : Infinity;
+            x = v < -MALO && !doslo.has(i) ? zbude(i) / -v : v > MALO && l != null && !plno.has(i) ? (l - ma(i)) / v : Infinity,
+            // až se doplní, co si hráč nechává, začnou z toho zase brát stroje
+            y = v > MALO && doplnuje(c, L, i) ? (c.min![i] - ma(i)) / v : Infinity;
           if (x < t) ((t = Math.max(0, x)), (kdo = i));
+          if (y < t) ((t = y), (kdo = ''));
         }
       const z = prep < 40 ? prepne(c, tok, mimo) : null;
       if (z && z.t < t) {
@@ -637,9 +649,9 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
       for (const [k, v] of Object.entries(q.r || {})) if (k) uberZeStroje(c, k, v * t, cele);
       for (const [i, v] of Object.entries(q.s)) {
         const halou = Math.abs((tok[i] || 0) - v) > MALO,
-          x = posl?.i === i && !halou ? presne * Math.sign(v) : i === kdo && v < 0 ? -Math.floor(ma(i)) : cele('s:' + i, v * t);
+          x = posl?.i === i && !halou ? presne * Math.sign(v) : i === kdo && v < 0 ? -Math.floor(zbude(i)) : cele('s:' + i, v * t);
         if (x < 0) {
-          const n = Math.min(Math.floor(ma(i)), -x);
+          const n = Math.min(Math.floor(zbude(i)), -x);
           if (!n) continue;
           den[i] = (den[i] || 0) - n;
           spend([L], i, n * kus(i));

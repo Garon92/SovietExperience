@@ -31,7 +31,7 @@ import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, vKrabici } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, vKrabici } from '../game/yard';
 import { hlidkuji } from '../game/domov';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -154,7 +154,9 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
   if (m.k === 'cajovna' && r.st === 'ceka') return ['Došlo: ' + (ITEMS[r.miss]?.cs || 'pití').toLowerCase(), 'no'];
   if (r.st === 'ceka') {
     // hned po načtení ještě stroj nic nezkusil: chybí mu první věc z receptu
-    const i = r.miss || q?.in?.[0]?.[0] || '';
+    const i = r.miss || q?.in?.[0]?.[0] || '',
+      s = setri(Y.c, i);
+    if (s) return [s, 'no'];
     return [
       'Chybí ' +
         (ITEMS[i]?.cs || 'materiál').toLowerCase() +
@@ -418,7 +420,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       kwz = zdr ? (m.k === 'akumulator' ? 0 : Y.vykon(m)) : 0,
       tk = q?.out ? takt(ui, m) : null,
       chce = m.k === 'ustav' ? (cil() ? barvy(cil()!) : []) : (q?.in || []).map(x => x[0]),
-      jdeNap = m.hp > 0 && !m.po && chce.some(i => skl(i) > 0 && Y.accept(m, i)),
+      jdeNap = m.hp > 0 && !m.po && chce.some(i => proStroje(Y.c, S.store, i) >= vKrabici(i) && Y.accept(m, i)),
       vz = vDosahu();
     const h =
       `<h3><i class="pc3" style="background-image:url(${pic[m.k]})"></i><span>${d.cs}${m.lv ? `<em ${T(STUPNE[m.lv].cs, `Jede ${cz(STUPNE[m.lv].k)}× rychleji.`)}>${'★'.repeat(m.lv)}</em>` : ''}<small class="${s[1]}">${s[0]}</small></span></h3>` +

@@ -37,6 +37,7 @@ import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { hledaSe, uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
+import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
 import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pouzijZ } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
@@ -48,7 +49,7 @@ import { KRAJ } from '../data/kraje';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
-import { ic, im, itm, zamek, facts, qn, score, U, imK, sg, potrva } from './kit';
+import { ic, im, itm, zamek, facts, qn, score, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
 import { jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
@@ -561,8 +562,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     return P.length
       ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">${P.map(
           p =>
-            `<span class="tag" data-tip="${p.cs}||${Object.entries(p.m)
-              .map(([m, v]) => `${MOD[m as Mod][0]}=${sg(v! * S.perks[p.id])}${MOD[m as Mod][1] === '%' ? ' %' : ''}`)
+            `<span class="tag" data-tip="${p.cs}|${p.t ? p.t(S.perks[p.id]) + '.' : ''}|${(Object.entries(p.m) as [Mod, number][])
+              .map(([m, v]) => `${MOD[m][0]}=${hodnota(m, v * S.perks[p.id])}`)
               .join(';')}">${ic(p.ic)}${S.perks[p.id] > 1 ? S.perks[p.id] : ''}</span>`
         ).join('')}</div>`
       : '';

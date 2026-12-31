@@ -132,7 +132,7 @@ function coBylo(G: Hra): Porazka {
       : { id: 'dum', cs: 'Nechali tě ležet', t: 'V oknech nad tebou zase hrají televize.', ic: 'tv', L, o: [] };
   }
   if (VOJACI.includes(z.id) && S.rub + 1 > 0) {
-    const uplatek = Math.round((30 + S.lvl * 9 + G.c.danger * 14) * (1 - clamp(mod('trade'), 0, 60) / 150)),
+    const uplatek = Math.round((30 + S.lvl * 9 + G.c.danger * 14) * (1 - clamp(mod('trade'), 0, 15) / 40)),
       utek = Math.round(clamp(22 + S.dov.tic * 0.4 + S.dov.zam * 0.5 + S.a.mrs * 3, 5, 92)),
       zbr = vezmou(0.2, false);
     if (zbr.length)

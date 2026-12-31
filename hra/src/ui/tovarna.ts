@@ -25,7 +25,7 @@ import {
   cekaVec
 } from '../game/vyzkum';
 import { trva } from './cas';
-import { skl } from '../game/yard';
+import { setri, skl } from '../game/yard';
 import { ic, im, por, obr, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
 import { T } from './rozhovor';
@@ -368,7 +368,7 @@ export function halaOkno(ui: Ui, k: string) {
             : stav === 'plno'
               ? ['Sklad je plný', 'no']
               : stav.startsWith('ceka')
-                ? ['Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no']
+                ? [setri(G.c, stav.slice(5)) || 'Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no']
                 : ['Jede', ''],
       ruce = rukyHal(G.c),
       ne = coChybi(i => G.count(i), c);

@@ -112,7 +112,7 @@ export const JMENA: Jmeno[] = [
   J('turban', 'tubetejka', 'Chánův turban', 'všude ti dají lepší cenu', 'asie', {
     sef: 1,
     f(o) {
-      o.mm = [...(o.mm || []), ['trade', 34], ['talk', 14]];
+      o.mm = [...(o.mm || []), ['trade', 8], ['talk', 14]];
     }
   })
 ];

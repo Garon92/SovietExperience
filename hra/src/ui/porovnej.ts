@@ -1,6 +1,7 @@
 // Porovnání výbavy: v čem je kus lepší a v čem horší než jiný. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
 import { it, St } from '../core/state';
 import { MOD, Mod } from '../data/rules';
+import { hodnota } from '../game/bonusy';
 import { score, sg, zaTah } from './kit';
 
 /** Od jakého rozdílu už na tom záleží. Záporný práh = lepší je míň. */
@@ -69,7 +70,7 @@ export function rozdily(s: St, od: St): Rozdil[] {
     const m = k.startsWith('m:') ? (k.slice(2) as Mod) : undefined,
       p = m ? (PRAHM[m] || 6) * (MIN.has(m) ? -1 : 1) : PRAH[k],
       [cs, j] = m ? MOD[m] : CISLO[k];
-    L.push({ cs, o: sg(a - b) + (j ? ' ' + j : ''), v: (a - b) / p });
+    L.push({ cs, o: m ? hodnota(m, a - b) : sg(a - b) + (j ? ' ' + j : ''), v: (a - b) / p });
   }
   return L.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
 }

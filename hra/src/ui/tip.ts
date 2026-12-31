@@ -27,7 +27,9 @@ import { UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
 import { jidloZ, ucinkyJidla, zlePoBrecce } from '../game/hrnec';
-import { ATTR, Attr, FOES, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
+import { bod, hodnota, zdroje } from '../game/bonusy';
+import { dalekKrok } from '../game/plizeni';
+import { ATTR, BEH_NRG, Attr, FOES, MOD, Mod, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
 import { TAHY } from '../data/najezdy';
 import { jmenoPana, panDomova } from '../game/pani';
 import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, jmHaldy } from '../data/vyroba';
@@ -427,6 +429,7 @@ const proti = (s: St, mam: St | undefined, lepsi: boolean, cizi = false) => {
   const v = mam !== s && (lepsi || vynika(s, mam)) ? vymena(s, mam) : '';
   return lepsi ? `▲ lepší než ${it(mam).cs}${v ? ': ' + v : ''}` : v ? `Proti ${it(mam).cs}: ${v}` : '';
 };
+const metry = (v: number) => cs(Math.round(v * 10) / 10) + ' m';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const CO: Record<string, [string, string, string]> = {
@@ -457,6 +460,7 @@ const potreba: Say = (e, t) => {
   } else r.push(f < 0 ? ['vydrží', cas(v / -f), v / -f < 120 ? -1 : 0] : ['tady', 'neubývá', 1]);
   if (ved >= 1 && (k === 'warm' || k === 'water' || k === 'nrg'))
     r.push(k === 'warm' ? ['vedro', 'svlékni se'] : ['vedro ubírá', `o ${Math.round(ved * (k === 'water' ? 6 : 5))} % víc`, -1]);
+  if (k === 'nrg') r.push(['sto kroků během', '−' + cs(Math.round(BEH_NRG * 1000) / 10)]);
   r.push(['na nule', 'ubývá zdraví', v <= 0 ? -1 : 0]);
   if (naVlaku() && k !== 'warm') {
     // ve vlaku se jí a pije samo: tady je vidět, kdy se to stane, odkud se bere a co to bylo naposled
@@ -478,45 +482,20 @@ const potreba: Say = (e, t) => {
   }
   return { ic: ic(k), h, p, r, d: k === 'nrg' ? 'Klik: odpočinek.' : 'Klik: co z batohu pomůže.' };
 };
-const VLIV: Record<Attr, [string, number, string][]> = {
+/** Co vlastnost zvedá a mezi bonusy to není: rovnou po bodech. */
+const MIMO: Partial<Record<Attr, Row[]>> = {
   sil: [
-    ['nosnost', 3.5, 'kg'],
-    ['rány zblízka', 7, '%'],
-    ['vyrážení dveří', 6, '%'],
-    ['vyhrožování', 5, '%']
+    ['vyrážení dveří', '+6 %'],
+    ['vyhrožování', '+5 %']
   ],
-  mrs: [
-    ['akce v boji', 0.5, ''],
-    ['přesnost', 2, '%'],
-    ['úhyb', 2.5, '%'],
-    ['zámky', 5, '%'],
-    ['ticho', 3, '%']
-  ],
-  vyd: [
-    ['zdraví', 9, ''],
-    ['teplo', 1, '°']
-  ],
-  roz: [
-    ['zkušenosti', 3, '%'],
-    ['léčení', 6, '%'],
-    ['sluch za dveřmi', 9, '%']
-  ],
-  vyr: [
-    ['řeči', 5, '%'],
-    ['ceny', 4, '%']
-  ],
-  ste: [
-    ['kořist', 4, '%'],
-    ['vzácné věci', 7, '%'],
-    ['kritický', 1.5, '%']
-  ]
+  roz: [['sluch za dveřmi', '+9 %']]
 };
 const vlastnost = (a: Attr): T => ({
   ic: ic(ATTR[a][1]),
   h: ATTR[a][0],
   s: String(S.a[a]),
-  p: 'Každý bod přidá:',
-  r: VLIV[a].map(([n, v, u]) => [n, `${sg(v)}${u ? ' ' + u : ''}`])
+  p: 'S dalším bodem:',
+  r: [...bod(a), ...(MIMO[a] || [])]
 });
 const STAT: Record<string, string> = {
   zdraví: 'Kolik ran vydržíš. Zvedá Výdrž a úroveň.',
@@ -529,41 +508,19 @@ const STAT: Record<string, string> = {
   nosnost: 'Kolik uneseš, než tě náklad zpomalí. Zvedá Síla, batoh a parta.',
   ticho: 'O kolik později si tě všimnou.'
 };
-const CISLO: Record<string, () => number> = {
-  zdraví: maxHp,
-  akce: maxAp,
-  ochrana: () => mod('arm'),
-  teplo: () => mod('heat'),
-  přesnost: () => mod('hit'),
-  kritický: () => mod('crit'),
-  úhyb: () => mod('dodge'),
-  nosnost: maxKg,
-  ticho: () => mod('quiet')
+const CISLO: Record<string, Mod> = {
+  zdraví: 'hp',
+  akce: 'ap',
+  ochrana: 'arm',
+  teplo: 'heat',
+  přesnost: 'hit',
+  kritický: 'crit',
+  úhyb: 'dodge',
+  nosnost: 'kg',
+  ticho: 'quiet'
 };
-/** Z čeho je číslo složené: spočítá se znovu bez výbavy, bez účinků a bez party, rozdíl je jejich díl. */
-const dily = (n: string): Row[] => {
-  const f = () => Math.round(CISLO[n]()),
-    { eq, uc, parta } = S,
-    a = f();
-  S.eq = {};
-  const b = f();
-  S.uc = [];
-  const c = f();
-  S.parta = [];
-  const d = f();
-  Object.assign(S, { eq, uc, parta });
-  const r = (
-    [
-      ['výbava', a - b],
-      ['účinky', b - c],
-      ['parta', c - d]
-    ] as [string, number][]
-  )
-    .filter(x => x[1])
-    .map(([k, v]): Row => [k, sg(v), v > 0 ? 1 : -1]);
-  // když je všechno z postavy, rozpis by jen zopakoval nadpis
-  return r.length ? [['postava', cs(d)], ...r] : [];
-};
+/** Z čeho je číslo složené: kdo k němu kolik přidal. */
+const dily = (n: string): Row[] => zdroje(CISLO[n]).map(([k, v]): Row => [k, sg(v), v > 0 ? 1 : -1]);
 const stats = (n: string): Row[] => [...dily(n), ...navic(n)];
 /** Co číslo znamená v praxi. */
 const navic = (n: string): Row[] =>
@@ -1297,11 +1254,16 @@ const RULE: [string, Say][] = [
   ],
   [
     '[data-a=pliz]',
-    () => ({
+    (_, t) => ({
       ic: ic('pliz'),
       h: document.querySelector('[data-a=pliz].on') ? 'Plížíš se' : 'Plížit se',
       p: 'Pomalu a potichu. Koho překvapíš, toho první rána bolí víc.',
-      r: [['G', 'hodit kamínek, ať se jdou podívat jinam']],
+      r: [
+        ['plížení je slyšet na', metry(dalekKrok(t.G, false, true)), 1],
+        ['chůze', metry(dalekKrok(t.G, false, false))],
+        ['běh', metry(dalekKrok(t.G, true, false)) + ', a unaví', -1],
+        ['G', 'hodit kamínek, ať se jdou podívat jinam']
+      ],
       d: `${key('C')}: ${document.querySelector('[data-a=pliz].on') ? 'vstát' : 'přikrčit se'}.`
     })
   ],
@@ -1538,10 +1500,8 @@ const RULE: [string, Say][] = [
             ic: ic(p.ic),
             h: p.cs,
             s: `${S.perks[p.id]} z ${p.max || 1}`,
-            r: Object.entries(p.m).map(([m, v]) => [
-              MOD[m as keyof typeof MOD][0],
-              sg(v! * S.perks[p.id]) + (MOD[m as keyof typeof MOD][1] === '%' ? ' %' : '')
-            ])
+            p: p.t ? p.t(S.perks[p.id]) + '.' : undefined,
+            r: (Object.entries(p.m) as [Mod, number][]).map(([m, v]) => [MOD[m][0], hodnota(m, v * S.perks[p.id])])
           }
         : null;
     }

@@ -2,9 +2,10 @@
 import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
-import { MOD, Mod } from '../data/rules';
+import type { Mod } from '../data/rules';
+import { bonusT } from '../game/bonusy';
 import { sytiV } from '../game/souprava';
-import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp } from '../core/state';
+import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp, hojeniV } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW, tvarPodle } from '../render/portret/lide';
@@ -214,7 +215,7 @@ export const zaTah = (s: St): number => {
 export const coUdela = (s: St): [string, string, number][] => {
   const d = it(s),
     J = (1 + mod('jidlo') / 100) * sytiV(),
-    H = 1 + mod('heal') / 100,
+    H = hojeniV(),
     syr = SYROVE.has(s.i);
   return (
     [
@@ -244,8 +245,7 @@ export const facts = (s: St): string[] => {
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
   for (const [, t, v] of coUdela(s)) o.push(`${t} ${sg(v)}`);
-  for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])])
-    o.push(`${MOD[m][0]} ${sg(v)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}`);
+  for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])]) o.push(bonusT(m, v));
   if (d.hint) o.push(d.hint);
   o.push(`${String(Math.round(d.kg * s.n * 100) / 100).replace('.', ',')} kg`);
   return o;

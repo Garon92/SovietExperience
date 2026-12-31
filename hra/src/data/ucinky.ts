@@ -45,7 +45,7 @@ export const UCINKY: Record<string, UcD> = {
   hostina: { cs: 'Po hostině', ic: 'syty', t: 'Všem je na chvíli dobře.', dob: 1, m: { talk: 6, xp: 8, hp: 8 } },
   odvaha: { cs: 'Odvaha', ic: 'heart', t: 'Teď tě nic nezastaví.', dob: 1, m: { crit: 6, melee: 6, gun: 6 } },
   improvizace: { cs: 'Pancíř z ničeho', ic: 'shield', t: 'Ochrana do konce boje.', dob: 1, boj: 1, m: { arm: 8 } },
-  cisty: { cs: 'Umyto', ic: 'water', t: 'Lidé si k tobě stoupnou blíž.', dob: 1, m: { talk: 6, trade: 4 } },
+  cisty: { cs: 'Umyto', ic: 'water', t: 'Lidé si k tobě stoupnou blíž.', dob: 1, m: { talk: 6, trade: 1 } },
   maska: { cs: 'Cizí průkaz', ic: 'badge', t: 'Berou tě za jednoho z nich.', dob: 1 },
   stopa: { cs: 'Někdo tě sleduje', ic: 'spy', t: 'Čekej návštěvu.' }
 };

@@ -12,7 +12,7 @@ import { STAV_V } from '../data/vztahy';
 import { PRN, TJ } from '../data/lide';
 import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
-import { MOD } from '../data/rules';
+import { bonusyT } from './bonusy';
 import { QN } from '../data/items';
 import type { Hra } from './base';
 import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, variRano, zabava } from './domov';
@@ -265,15 +265,7 @@ const naDalku = (k: Clovek, id: string) =>
   ['nic', 'karta', 'ven'].includes(id) || (id === 'prani' && (!!ukolOd(k.id)?.hot || ['dluh', 'hrob'].includes(k.prani!)));
 /** Jaký kus výbavy to je: jakost, opotřebení a co má navíc. */
 const jakyKus = (s: St) =>
-  it(s).slot
-    ? [
-        QN[s.q || 0],
-        (s.o || 0) > 4 ? `opotřebení ${Math.round(s.o!)} %` : '',
-        ...(s.m || []).map(([m, v]) => `${MOD[m][0]} ${zn(Math.round(v * 10) / 10).replace('.', ',')}${MOD[m][1] === '%' ? ' %' : ''}`)
-      ]
-        .filter(Boolean)
-        .join(', ')
-    : undefined;
+  it(s).slot ? [QN[s.q || 0], (s.o || 0) > 4 ? `opotřebení ${Math.round(s.o!)} %` : '', ...bonusyT(s.m || [])].filter(Boolean).join(', ') : undefined;
 /** Oheň, plotna nebo samovar na dosah. */
 const uOhne = (G: Hra) => (!!G.floor && obytny(G.floor.b)) || naVlaku() || G.fireNear();
 /** Kolik si toho za den vezme. */

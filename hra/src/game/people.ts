@@ -294,7 +294,7 @@ const cenaU = (n: Npc, s: St, mine: boolean) => {
   // stejné ceny jako na trhu, jen lidé je tolik nehrotí
   let v = val(s) * Math.pow(nasobek(s.i), 0.6);
   if (mine) {
-    v *= 0.62 + mod('trade') / 260;
+    v *= Math.min(0.95, 0.66 + mod('trade') / 100);
     if (d.food && (n.trait === 'zoufaly' || cityS().danger > 2)) v *= 1.5;
     if (c && maRys(c, 'sberatel') && d.cat === 'cennost') v *= 2;
     if (c && maRys(c, 'opilec') && ['vodka', 'vino'].includes(s.i)) v *= 1.9;
@@ -302,7 +302,7 @@ const cenaU = (n: Npc, s: St, mine: boolean) => {
     if (c && maRys(c, 'zimomrivy') && d.heat && d.heat > 3) v *= 1.5;
     if (n.trait === 'lakomy') v *= 0.88;
   } else {
-    v *= 1.18 - mod('trade') / 420;
+    v *= Math.max(1, 1.16 - mod('trade') / 100);
     if (n.trait === 'lakomy') v *= 1.15;
     if (n.trait === 'hodny') v *= 0.9;
     if (c) v *= 1 - Math.max(-0.1, Math.min(0.15, c.vz / 400)) + sklon(c.rysy, 'obch') / 500;

@@ -665,10 +665,10 @@ export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string 
   return o;
 }
 /** Oprava: hlavní surovina a kolik, podle opotřebení. */
-export function opravaZa(d: Item, mt: string[] | undefined, o: number, pul = false): [string, number][] {
+export function opravaZa(d: Item, mt: string[] | undefined, o: number, /** kolik z materiálu stačí: šikovné ruce míň */ dil = 1): [string, number][] {
   const z = mt?.[0] && MAT[mt[0]] ? mt[0] : puvodni(d)[0],
-    n = Math.max(1, Math.ceil((o / 100) * (druhVeci(d) === 'zelezo' ? 4 : 3) * (pul ? 0.5 : 1)));
+    n = Math.max(1, Math.ceil((o / 100) * (druhVeci(d) === 'zelezo' ? 4 : 3) * dil));
   const R: [string, number][] = [[z, n]];
-  if (d.ammo && o > 30 && !pul) R.push(['soucastky', 1]);
+  if (d.ammo && o > 30 && dil > 0.5) R.push(['soucastky', 1]);
   return R;
 }

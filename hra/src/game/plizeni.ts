@@ -2,13 +2,14 @@
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, clamp, kg, maxKg, maJm, mod, storm, um, weapon, it } from '../core/state';
+import { S, clamp, kg, maxKg, maJm, storm, um, weapon, it, ztiseni } from '../core/state';
 import { R } from '../core/rng';
 import { audio } from '../audio/audio';
 import { povrch } from './sluch';
 import { vstan } from './cinnost';
 import { cvic } from './vyvoj';
 import * as umim from './umim';
+import { KROK, KROK_BEH } from '../data/rules';
 /** Po čem je krok slyšet dál a po čem míň. */
 const NESE: Partial<Record<ReturnType<typeof povrch>, number>> = {
   snih: 0.85,
@@ -27,9 +28,9 @@ export function dalekKrok(G: Game, run = G.me.run, pliz = G.me.pliz): number {
   // v Domovojových valenkách není v domě slyšet nic
   if (G.floor && maJm('domovoj')) return 0;
   return (
-    (run ? 10 : pliz ? 1.7 : 4.6) *
+    (run ? KROK_BEH : pliz ? 1.7 : KROK) *
     (NESE[povrch(G, G.me.x, G.me.z)] ?? 1) *
-    (1 - clamp(mod('quiet'), 0, 90) / 200) *
+    ztiseni() *
     (kg() > maxKg() ? 1.35 : 1) *
     (S.boots && !um('ticBoty') ? 1 : 0.7) *
     (G.floor ? 1 : 1 - 0.45 * storm())
@@ -86,6 +87,17 @@ export function slysiKrok(G: Game) {
     if (me.pliz) u.pozor = Math.min(0.9, u.pozor + 0.3);
     zpozorni(G, u, me.x, me.z, me.run || me.pliz || sl > 1);
   }
+}
+/** Rána do dveří: kdo ji slyší, jde se tam podívat. Vrátí, kolik jich jde. */
+export function slysiRanu(G: Game, x: number, z: number, r: number): number {
+  let n = 0;
+  for (const u of G.units) {
+    if (!nevi(G, u) || umim.uspany(u)) continue;
+    if (Math.hypot(u.x - x, u.z - z) > r * (G.lvl.los([u.x, u.z], [x, z]) ? 1 : 0.75)) continue;
+    zpozorni(G, u, x, z, true);
+    n++;
+  }
+  return n;
 }
 /** Hodí kamínek: kdo ho slyší, jde se tam podívat. */
 let hozeno = 0;

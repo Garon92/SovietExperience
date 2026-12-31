@@ -8,7 +8,7 @@ import type { P2 } from '../world/level';
 import type { Vol } from '../data/events';
 import type { Lamp } from '../render/engine';
 import { Unit, SPD } from './units';
-import { S, clamp, dayN, it, mod, propusti, uber, kapsa } from '../core/state';
+import { S, clamp, dayN, it, mod, propusti, uber, kapsa, ztiseni } from '../core/state';
 import { R, hash, lerp } from '../core/rng';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -278,7 +278,7 @@ const ticho: Modul = {
     u.mer = Math.max(0, u.mer - dt * 6.5);
     if (u.krok !== u.d.k) {
       u.d.k = u.krok;
-      u.mer += (G.me.run ? 8.5 : 1.3) * (1 - clamp(mod('quiet'), 0, 80) / 160);
+      u.mer += (G.me.run ? 8.5 : 1.3) * ztiseni();
     }
     const n = u.mer > 72 ? 2 : u.mer > 34 ? 1 : 0;
     if (n > (u.d.n || 0)) {

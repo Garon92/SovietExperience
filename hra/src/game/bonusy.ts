@@ -1,0 +1,121 @@
+// Co který bonus doopravdy dělá: jedna krátká věta a číslo „teď → potom“. Počítá se stejnými vzorci jako hra, takže nemůže slibovat víc.
+import { S, clamp, has, hojeniV, kdyby, maxAp, maxHp, maxKg, mod, odkud, propusti, ztiseni, City } from '../core/state';
+import { ITEMS } from '../data/items';
+import { Attr, KROK, MOD, Mod, Perk } from '../data/rules';
+import { prirazka } from './obchod';
+import { naftaV } from './doprava';
+import { obranaM } from './obyvatele';
+import { domov } from './svet';
+
+interface Ucinek {
+  /** jedna věta: co se zlepší */ t: string;
+  /** jméno čísla */ n: string;
+  j: string;
+  f: () => number;
+  /** rozdíl proti běžnému člověku, tak má znaménko a nula znamená „nic navíc“ */ pr?: 1;
+}
+const doma = (): City | undefined => S.cities[domov()];
+export const UCINEK: Record<Mod, Ucinek> = {
+  kg: { t: 'Uneseš víc, než tě náklad zpomalí.', n: 'nosnost', j: ' kg', f: maxKg },
+  hp: { t: 'Vydržíš víc ran.', n: 'zdraví', j: '', f: maxHp },
+  ap: { t: 'V boji stihneš v jednom tahu víc.', n: 'akce', j: '', f: maxAp },
+  melee: { t: 'Zbraně nablízko i pěsti bijí víc.', n: 'rány nablízko', j: ' %', f: () => mod('melee'), pr: 1 },
+  gun: { t: 'Každý výstřel bolí víc.', n: 'rány střelbou', j: ' %', f: () => mod('gun'), pr: 1 },
+  hit: { t: 'Přičte se k šanci, že zasáhneš.', n: 'přesnost', j: ' %', f: () => mod('hit'), pr: 1 },
+  crit: { t: 'Šance na kritickou ránu, která bolí 1,8×.', n: 'kritická rána', j: ' %', f: () => mod('crit') },
+  dodge: { t: 'Odečte se od šance, že tě trefí.', n: 'úhyb', j: ' %', f: () => mod('dodge'), pr: 1 },
+  arm: { t: 'Každá rána tě bolí míň.', n: 'rány menší o', j: ' %', f: () => (1 - propusti(mod('arm'))) * 100 },
+  heat: { t: 'Mrznout začneš až ve větší zimě.', n: 'nemrzneš do', j: '°', f: () => 16 - mod('heat') },
+  loot: { t: 'Ve skříních a bednách najdeš víc věcí.', n: 'nalezené věci', j: ' %', f: () => mod('loot'), pr: 1 },
+  rare: { t: 'Vzácné věci a lepší jakost padají častěji.', n: 'vzácné věci', j: ' %', f: () => mod('rare'), pr: 1 },
+  lock: {
+    t: 'Šperhák povolí spíš. Platí na dveře i na trezory.',
+    n: 'běžný zámek',
+    j: ' %',
+    f: () => clamp(40 + mod('lock') + (has(S.inv, 'paklice') ? 12 : 0), 5, 97)
+  },
+  quiet: { t: 'Vidí a slyší tě až z menší dálky.', n: 'krok je slyšet na', j: ' m', f: () => KROK * ztiseni() },
+  heal: { t: 'Léky vrátí víc a rány se hojí rychleji.', n: 'obvaz vrátí', j: ' zdraví', f: () => (ITEMS.obvaz.hp || 0) * hojeniV() },
+  trade: { t: 'Levněji nakoupíš a dráž prodáš.', n: 'zboží za 100 ₽ koupíš za', j: ' ₽', f: () => 100 * (1 + prirazka()) },
+  talk: { t: 'Lidi spíš přesvědčíš: nábor, prosby, hrozby, tajemství.', n: 'přemlouvání', j: ' %', f: () => mod('talk'), pr: 1 },
+  xp: { t: 'Za všechno dostaneš víc zkušeností.', n: 'zkušenosti', j: ' %', f: () => mod('xp'), pr: 1 },
+  eat: { t: 'Hlad a žízeň přicházejí pomaleji.', n: 'hlad a žízeň', j: ' %', f: () => mod('eat'), pr: 1 },
+  light: { t: 'Ve tmě uvidíš dál.', n: 'dohled', j: ' m', f: () => mod('light'), pr: 1 },
+  def: {
+    t: 'Domov se lépe ubrání, i když jsi pryč.',
+    n: 'obrana domova',
+    j: '',
+    f: () => {
+      const c = doma();
+      return c ? obranaM(c) : mod('def');
+    }
+  },
+  oprava: { t: 'Opravy stojí míň, ze šrotu vytěžíš víc a co vyrobíš, je lepší.', n: 'vytěžený materiál', j: ' %', f: () => mod('oprava'), pr: 1 },
+  chem: { t: 'Co hodíš, to zraní víc.', n: 'síla hodu', j: ' %', f: () => mod('chem'), pr: 1 },
+  jidlo: { t: 'Každé jídlo víc zasytí.', n: 'sytost jídla', j: ' %', f: () => mod('jidlo'), pr: 1 },
+  nafta: { t: 'Auto spálí míň.', n: 'spotřeba auta', j: ' %', f: () => 100 * (naftaV() - 1), pr: 1 },
+  veleni: { t: 'Tvoji lidé víc vydrží a silněji bijí.', n: 'síla party', j: ' %', f: () => mod('veleni'), pr: 1 }
+};
+const cs = (v: number) => String(v).replace('.', ',').replace('-', '−');
+/** Kroky jsou krátké, tam rozhodují desetiny; jinde stačí celá čísla. */
+const kolik = (m: Mod, v: number) => {
+  const x = m === 'quiet' ? Math.round(v * 10) / 10 : Math.round(v);
+  return (UCINEK[m].pr && x > 0 ? '+' : '') + cs(x);
+};
+const plus = (v: number) => (v > 0 ? '+' : '−') + cs(Math.abs(Math.round(v * 10) / 10));
+/** Číslo bonusu do seznamu: „+12 %“, „+8 kg“. Znaménko a jednotka všude stejně. */
+export const hodnota = (m: Mod, v: number) => plus(v) + (MOD[m][1] === '°' || !MOD[m][1] ? MOD[m][1] : ' ' + MOD[m][1]);
+/** „lepší ceny +10 %“ */
+export const bonusT = (m: Mod, v: number) => `${MOD[m][0]} ${hodnota(m, v)}`;
+export const bonusyT = (o: Partial<Record<Mod, number>> | [Mod, number][] = {}, krat = 1): string[] =>
+  ((Array.isArray(o) ? o : Object.entries(o)) as [Mod, number][]).filter(x => x[1]).map(([m, v]) => bonusT(m, v * krat));
+/** Jak je na tom hráč s bonusem dohromady: „obvaz vrátí“, „32 zdraví“. */
+export const celkem = (m: Mod): [string, string] => {
+  const u = UCINEK[m],
+    v = kolik(m, u.f());
+  return [u.n, u.pr && v === '0' ? 'nic navíc' : v + u.j];
+};
+/** Co se stane, když bonus přibude: „obvaz vrátí 24 → 32 zdraví“. Když se číslo nehne, řekne jen, kde stojí. */
+export function potom(m: Mod, v: number): string {
+  const u = UCINEK[m],
+    a = kolik(m, u.f()),
+    b = kolik(m, kdyby(m, v, u.f));
+  return `${u.n} ${a === b ? a : `${a} → ${b}`}${u.j}`;
+}
+/** Karta zvyku: ke každému číslu věta a proměna, a co umí navíc. */
+export const kartaT = (p: Perk): { t: string; z: string }[] => [
+  ...(Object.entries(p.m) as [Mod, number][]).map(([m, v]) => ({ t: UCINEK[m].t, z: potom(m, v).replace(/ (?=[^ ]+$)/, '\u00a0') })),
+  ...(p.t ? [{ t: p.t((S.perks[p.id] || 0) + 1).replace(/ %/g, '\u00a0%') + '.', z: '' }] : [])
+];
+/** Kdo všechno k bonusu přispěl. Drobnosti se sečtou do jednoho řádku. */
+export function zdroje(m: Mod, nej = 6): [string, number][] {
+  const L = odkud(m);
+  if (L.length <= nej) return L;
+  return [...L.slice(0, nej - 1), ['ostatní', L.slice(nej - 1).reduce((a, x) => a + x[1], 0)]];
+}
+/** Které bonusy zvedá která vlastnost. */
+const Z_BODU: Record<Attr, Mod[]> = {
+  sil: ['kg', 'melee'],
+  mrs: ['ap', 'hit', 'dodge', 'lock', 'quiet'],
+  vyd: ['hp', 'heat'],
+  roz: ['heal', 'xp', 'oprava', 'chem'],
+  vyr: ['talk', 'trade', 'veleni'],
+  ste: ['loot', 'rare', 'crit']
+};
+/** Co udělá další bod vlastnosti: jméno čísla a „teď → potom“. */
+export function bod(a: Attr): [string, string][] {
+  const L = Z_BODU[a],
+    f = () => L.map(m => kolik(m, UCINEK[m].f())),
+    ted = f();
+  S.a[a]++;
+  const pak = f();
+  S.a[a]--;
+  return L.map((m, i) => [UCINEK[m].n, (ted[i] === pak[i] ? ted[i] : `${ted[i]} → ${pak[i]}`) + UCINEK[m].j]);
+}
+/** Všechny bonusy postavy po skupinách, v pořadí podle toho, kde je hráč potká. */
+export const PREHLED: [string, string, Mod[]][] = [
+  ['Boj', 'swords', ['hp', 'ap', 'arm', 'melee', 'gun', 'hit', 'crit', 'dodge', 'chem', 'veleni']],
+  ['Hledání', 'eye', ['loot', 'rare', 'lock', 'quiet', 'light', 'kg']],
+  ['Přežití', 'heart', ['heal', 'heat', 'eat', 'jidlo', 'nafta']],
+  ['Lidé a domov', 'conv', ['trade', 'talk', 'def', 'oprava', 'xp']]
+];

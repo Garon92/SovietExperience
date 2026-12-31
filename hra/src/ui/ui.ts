@@ -27,7 +27,7 @@ import { drziVse, jmenoPana } from '../game/pani';
 import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
-import { ZABRANY } from '../game/yard';
+import { setri, ZABRANY } from '../game/yard';
 import { fk, hk } from '../game/game';
 import { hledany, nutne, proPin, shanim, stavHledaneho } from '../game/dilna';
 import { ITEMS } from '../data/items';
@@ -133,6 +133,7 @@ import type { P2 } from '../world/level';
 import { POCASI, obloha } from '../game/nebe';
 import { PROPS } from '../world/props';
 import { MOD, Mod } from '../data/rules';
+import { hodnota } from '../game/bonusy';
 import { CITIES } from '../data/cities';
 import { misto } from '../data/mista';
 import { hotovoZ } from '../game/ukoly';
@@ -302,6 +303,8 @@ export class Ui extends Panels implements UI {
       audio.sfx('click');
       return this.menu();
     }
+    // sklonit kameru jde vždycky, stejně jako klávesou: v boji, při stavění i při zařizování
+    if (a === 'shora') return this.prepniShora();
     if (G.mode === 'boj') return a.startsWith('n:') ? undefined : bojCmd(this, a);
     if (a.startsWith('n:')) return G.lock || G.mode === 'konec' ? undefined : doplnOkno(this, a.slice(2));
     if (G.mode === 'konec' || G.lock) return;
@@ -358,7 +361,6 @@ export class Ui extends Panels implements UI {
       G.sense();
       this.hud();
     } else if (a === 'pliz') prepniPlizeni(G);
-    else if (a === 'shora') this.prepniShora();
     else if (a === 'boots') {
       // zouvá se jen u cizích, jinde klávesa nesmí víc než tlačítko
       if (!G.floor || G.isHome()) return this.toast(G.floor ? 'Doma chodíš potichu i tak' : 'Zouvá se jen u cizích v domě', 'boots');
@@ -492,11 +494,8 @@ export class Ui extends Panels implements UI {
         .filter(u => u.do > S.t && UCINKY[u.id])
         .map(u => {
           const d = UCINKY[u.id];
-          return `<i class="${d.dob ? 'd' : ''}" data-tic="${d.ic}" data-tip="${d.cs}|${d.t}|${Object.entries(d.m || {})
-            .map(
-              ([m, v]) =>
-                `${MOD[m as Mod]?.[0] || m}=${v! > 0 ? '+' : '−'}${Math.abs(v! * (u.n || 1))}${MOD[m as Mod]?.[1] ? ' ' + MOD[m as Mod][1] : ''}`
-            )
+          return `<i class="${d.dob ? 'd' : ''}" data-tic="${d.ic}" data-tip="${d.cs}|${d.t}|${(Object.entries(d.m || {}) as [Mod, number][])
+            .map(([m, v]) => `${MOD[m][0]}=${hodnota(m, v * (u.n || 1))}`)
             .concat(d.hp ? [`zdraví za hodinu=${String(d.hp).replace('-', '−')}`] : [])
             .join(
               ';'
@@ -1135,7 +1134,7 @@ export class Ui extends Panels implements UI {
               : stav === 'jede'
                 ? it(R.out).cs
                 : stav.startsWith('ceka')
-                  ? 'Chybí ' + it(stav.slice(5)).cs.toLowerCase()
+                  ? (setri(G.c, stav.slice(5)) ? 'Šetří ' : 'Chybí ') + it(stav.slice(5)).cs.toLowerCase()
                   : 'Hala stojí',
             f: () => halaOkno(this as any, F.b.id + '/' + F.sec)
           });

@@ -278,7 +278,7 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
     um0 = S.dov[DOVM[r.st]],
     kus = d.slot ? r.n * k : 1;
   for (let i = 0; i < kus; i++) {
-    const s = kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava') * 0.4, Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0)));
+    const s = kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava'), Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0)));
     if (d.slot && r.id !== r.out) s.rc = r.id;
     if (pol) add(V!, s);
     else uloz(G, s);
@@ -470,7 +470,8 @@ export const dnoOpravy = (G: Hra) =>
         0,
         Math.round((G.isHome() || um('mecDilna') || ponkVsude() ? 28 : 42) - S.dov.mec * 0.45 - uroven(G, 'ponk') * 6 - (rodak('stred') ? 10 : 0))
       );
-export const cenaOpravy = (s: St): [string, number][] => opravaZa(ITEMS[s.i], s.mt, s.o || 0, um('mecLevne') || ponkVsude());
+export const cenaOpravy = (s: St): [string, number][] =>
+  opravaZa(ITEMS[s.i], s.mt, s.o || 0, (um('mecLevne') || ponkVsude() ? 0.5 : 1) / (1 + mod('oprava') / 100));
 export function braniOprave(G: Hra, s: St): string {
   if ((s.o || 0) <= dnoOpravy(G) + 1) return (s.o || 0) < 2 ? 'jako nová' : 'líp to neumíš';
   if (!dosah(G, s) && !ponkVsude()) return 'chybí ponk';

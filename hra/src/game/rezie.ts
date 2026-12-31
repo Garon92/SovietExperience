@@ -449,7 +449,7 @@ export function sanceV(v: Vol): { p: number; z: [string, number][] } {
   if (v.dvora) return { p: v.p, z: [['obrana dvora', v.p]] };
   const z: [string, number][] = [['základ', v.p]];
   if (v.m) {
-    const b = Math.round(mod(v.m) * (v.m === 'dodge' || v.m === 'light' ? 1 : 0.35));
+    const b = Math.round(mod(v.m) * (v.m === 'trade' ? 2 : v.m === 'dodge' || v.m === 'light' ? 1 : 0.5));
     if (b) z.push([MOD[v.m][0], b]);
   }
   const s = (S.a.ste - 4) * 2;

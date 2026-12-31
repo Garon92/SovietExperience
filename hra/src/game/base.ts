@@ -28,7 +28,29 @@ import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
 import { ceka, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
-import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
+import {
+  S,
+  City,
+  Crew,
+  hojeniV,
+  add,
+  mk,
+  has,
+  pridejBonus,
+  spend,
+  take,
+  mod,
+  save,
+  dayN,
+  it,
+  maxHp,
+  clamp,
+  stat,
+  St,
+  hour,
+  kgOf,
+  temp
+} from '../core/state';
 import { ITEMS } from '../data/items';
 import { lezi } from '../data/odkud';
 import { STATIONS, MYRULES, SAY } from '../data/rules';
@@ -1767,7 +1789,8 @@ export class Hra extends Dvur {
     this.sleeping = this.usnul = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
-    if (safe) S.hp = clamp(S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
+    if (safe)
+      S.hp = clamp(S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.13 + lek * 0.2) * hojeniV() * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;

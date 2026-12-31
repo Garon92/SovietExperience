@@ -5,11 +5,11 @@ import type { Look } from '../render/actors';
 export type Attr = 'sil' | 'mrs' | 'vyd' | 'roz' | 'vyr' | 'ste';
 export const ATTR: Record<Attr, [string, string, string]> = {
   sil: ['Síla', 'str', 'nosnost, rány'],
-  mrs: ['Mrštnost', 'run', 'akce, zámky, úhyb'],
+  mrs: ['Mrštnost', 'run', 'akce, šperhák, úhyb'],
   vyd: ['Výdrž', 'heart', 'zdraví, zima'],
-  roz: ['Rozum', 'brain', 'opravy, léky, odhad'],
-  vyr: ['Výřečnost', 'conv', 'lidé, obchod'],
-  ste: ['Štěstí', 'luck', 'kořist, kritické']
+  roz: ['Rozum', 'brain', 'léky, zručnost, učení'],
+  vyr: ['Výřečnost', 'conv', 'lidé, ceny, parta'],
+  ste: ['Štěstí', 'luck', 'nálezy, kritické rány']
 };
 /** Všechny číselné bonusy hry jsou v jednom slovníku: dávají je schopnosti, výbava i pravidla domu. */
 export type Mod =
@@ -39,33 +39,34 @@ export type Mod =
   | 'jidlo'
   | 'nafta'
   | 'veleni';
+/** Bonusy jménem, které řekne, co se zlepší. Číslo vždycky znamená to, co se opravdu stane: +20 % kořisti je o pětinu víc věcí. */
 export const MOD: Record<Mod, [string, string]> = {
   kg: ['nosnost', 'kg'],
   hp: ['zdraví', ''],
   ap: ['akce', ''],
   melee: ['rány zblízka', '%'],
-  gun: ['střelba', '%'],
+  gun: ['rány střelbou', '%'],
   hit: ['přesnost', '%'],
-  crit: ['kritický', '%'],
+  crit: ['kritické rány', '%'],
   dodge: ['úhyb', '%'],
   arm: ['ochrana', ''],
-  heat: ['teplo', ''],
-  loot: ['kořist', '%'],
+  heat: ['teplo', '°'],
+  loot: ['víc kořisti', '%'],
   rare: ['vzácné věci', '%'],
-  lock: ['zámky', '%'],
-  quiet: ['ticho', '%'],
-  heal: ['léčení', '%'],
-  trade: ['obchod', '%'],
-  talk: ['řeči', '%'],
+  lock: ['šperhák', '%'],
+  quiet: ['tichý krok', '%'],
+  heal: ['léky a hojení', '%'],
+  trade: ['lepší ceny', '%'],
+  talk: ['přemlouvání', '%'],
   xp: ['zkušenosti', '%'],
-  eat: ['hlad', '%'],
+  eat: ['hlad a žízeň', '%'],
   light: ['dohled', 'm'],
   def: ['obrana domu', ''],
-  oprava: ['opravy', '%'],
-  chem: ['chemie', '%'],
+  oprava: ['zručnost', '%'],
+  chem: ['házené věci', '%'],
   jidlo: ['účinek jídla', '%'],
-  nafta: ['spotřeba', '%'],
-  veleni: ['parta', '%']
+  nafta: ['spotřeba auta', '%'],
+  veleni: ['síla party', '%']
 };
 export interface Perk {
   id: string;
@@ -74,26 +75,43 @@ export interface Perk {
   q: number;
   m: Partial<Record<Mod, number>>;
   max?: number;
+  /** co umí navíc a do čísla se to nevejde; n = kolikátá úroveň karty */ t?: (n: number) => string;
 }
+/** Na kolik metrů je slyšet krok v botách po obyčejné podlaze. */
+export const KROK = 4.6;
+/** Totéž u běhu. */
+export const KROK_BEH = 10;
+/** Kolik odpočinku vezme jeden krok během. */
+export const BEH_NRG = 0.035;
+/** Kolik zdraví vrátí po výhře jedna úroveň Polního lazaretu. */
+export const LAZARET = 0.15;
 export const PERKS: Perk[] = [
   { id: 'zada', cs: 'Široká záda', ic: 'bag', q: 0, m: { kg: 8 }, max: 3 },
-  { id: 'kozich', cs: 'Hroší kůže', ic: 'cold', q: 0, m: { heat: 4 }, max: 2 },
+  { id: 'kozich', cs: 'Hroší kůže', ic: 'cold', q: 0, m: { heat: 5 }, max: 2 },
   { id: 'zdravi', cs: 'Tuhý kořínek', ic: 'hp', q: 0, m: { hp: 18 }, max: 4 },
   { id: 'pes', cs: 'Málo stačí', ic: 'food', q: 0, m: { eat: -20 }, max: 2 },
   { id: 'ucho', cs: 'Kočičí krok', ic: 'cat', q: 0, m: { quiet: 25 }, max: 2 },
   { id: 'pest', cs: 'Těžká ruka', ic: 'fist', q: 0, m: { melee: 18 }, max: 3 },
   { id: 'muska', cs: 'Klidná muška', ic: 'target', q: 0, m: { hit: 8 }, max: 3 },
   { id: 'nos', cs: 'Čich na věci', ic: 'search', q: 0, m: { loot: 20 }, max: 3 },
-  { id: 'jazyk', cs: 'Hbitý jazyk', ic: 'conv', q: 0, m: { talk: 12, trade: 8 }, max: 3 },
+  { id: 'jazyk', cs: 'Hbitý jazyk', ic: 'conv', q: 0, m: { talk: 12, trade: 2 }, max: 3 },
   { id: 'svetlo', cs: 'Dobrý zrak', ic: 'eye', q: 0, m: { light: 4 }, max: 2 },
   { id: 'zamky', cs: 'Cit v prstech', ic: 'lock', q: 1, m: { lock: 25 }, max: 2 },
   { id: 'strelec', cs: 'Těžká ráže', ic: 'gun', q: 1, m: { gun: 20, crit: 4 }, max: 2 },
   { id: 'rvac', cs: 'Škola ulice', ic: 'swords', q: 1, m: { melee: 25, crit: 4 }, max: 2 },
-  { id: 'felcar', cs: 'Polní lazaret', ic: 'bandage', q: 1, m: { heal: 40 }, max: 2 },
-  { id: 'kupec', cs: 'Nos na kšefty', ic: 'scales', q: 1, m: { trade: 20 }, max: 2 },
+  {
+    id: 'felcar',
+    cs: 'Polní lazaret',
+    ic: 'bandage',
+    q: 1,
+    m: { heal: 40 },
+    max: 2,
+    t: n => `Po výhře se vrátí ${Math.round(LAZARET * n * 100)} % zdraví`
+  },
+  { id: 'kupec', cs: 'Nos na kšefty', ic: 'scales', q: 1, m: { trade: 5 }, max: 2 },
   { id: 'uhyb', cs: 'Úskok', ic: 'flee', q: 1, m: { dodge: 9 }, max: 2 },
-  { id: 'domovnik', cs: 'Dobré sousedství', ic: 'rule', q: 1, m: { quiet: 35, talk: 8 } },
-  { id: 'zednik', cs: 'Pevnost', ic: 'brick', q: 1, m: { def: 12 }, max: 2 },
+  { id: 'domovnik', cs: 'Dobré sousedství', ic: 'rule', q: 1, m: { talk: 12 }, t: () => 'Cizí dům kvůli tobě ztrácí klid o polovinu pomaleji' },
+  { id: 'zednik', cs: 'Pevnost', ic: 'brick', q: 1, m: { def: 15 }, max: 2 },
   { id: 'stesti', cs: 'Narození v košili', ic: 'luck', q: 2, m: { rare: 30, crit: 5 }, max: 2 },
   { id: 'rychly', cs: 'O krok napřed', ic: 'bolt', q: 2, m: { ap: 1 }, max: 2 },
   { id: 'pancir', cs: 'Pancíř', ic: 'armor', q: 2, m: { arm: 5 }, max: 2 },
@@ -441,7 +459,7 @@ export const MYRULES: { id: string; cs: string; ic: string; m: Partial<Record<Mo
   { id: 'delit', cs: 'Kdo má, ten dá', ic: 'food', m: { eat: -15 } },
   { id: 'zbran', cs: 'Zbraň u dveří', ic: 'gun', m: { def: 15 } },
   { id: 'topit', cs: 'Topí se všem', ic: 'fire', m: { heat: 3 } },
-  { id: 'nekrast', cs: 'Nekrást sousedům', ic: 'hand', m: { trade: 10, talk: 6 } },
+  { id: 'nekrast', cs: 'Nekrást sousedům', ic: 'hand', m: { trade: 2, talk: 6 } },
   { id: 'ucit', cs: 'Děti se učí', ic: 'book', m: { xp: 12 } },
   { id: 'hledat', cs: 'Každý něco přinese', ic: 'crate', m: { loot: 12 } }
 ];

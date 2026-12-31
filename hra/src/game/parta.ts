@@ -7,7 +7,7 @@ import { addStroj } from '../world/stroje';
 import type { Game } from './game';
 import { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, Crew, City, St, mod, um, cesta, clamp, cityS, stat, stranka, dar, it, take, jeZam } from '../core/state';
+import { S, Crew, City, St, mod, um, cesta, clamp, cityS, stat, stranka, dar, it, take, jeZam, hojeniV } from '../core/state';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { soucetV } from '../data/vagony';
@@ -29,7 +29,7 @@ export const mistVeVlaku = () => (S.auta || []).reduce((n: number, a: any) => Ma
 /** Kolik lidí jde ven s hráčem. */
 export const kolikParty = () => (um('velCeta') ? 5 : um('velDruhy') ? 2 : 1) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0) + mistVeVlaku();
 export const zivoty = (q: Crew) =>
-  Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 320) * (maRys(q, 'hrdina') ? 1.25 : 1));
+  Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 100) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */
 export const naUroven = (l: number) => 50 + l * l * 35;
 /** Stojí na nohou a není pryč. `zran` je čas, do kdy leží, ne ano a ne. */
@@ -99,7 +99,7 @@ export function denZdravi(G: Game, c: City): Crew[] {
   return V;
 }
 /** Kolik uleví jeden lék druhému člověku. */
-const ulevi = (i: string) => Math.round((ITEMS[i].hp || 0) * (1 + mod('heal') / 100));
+const ulevi = (i: string) => Math.round((ITEMS[i].hp || 0) * hojeniV());
 /** Čím ho ošetřit: nejmenší lék, který ránu pokryje, jinak ten nejsilnější. Co je zamčené, zůstane. */
 export function lekPro(chybi: number, z: St[][]): St | undefined {
   const L = z

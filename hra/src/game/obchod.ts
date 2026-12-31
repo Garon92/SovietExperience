@@ -126,18 +126,20 @@ const pevna = (zb: string) => {
   const p = S.pevna;
   return p && um('obcPevna') && p.zb === zb && p.do >= dayN() ? p.m : undefined;
 };
-/** Co si obchodník nechá pro sebe. */
+/** Co si obchodník nechá pro sebe. Jeden bod lepších cen je jedno procento z ceny, při nákupu i při prodeji. */
 export const prirazka = () =>
   maJm('perla')
     ? 0
     : clamp(
-        (0.17 - mod('trade') / 700 - povestM() / 900 - (cityS()?.kraj === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() -
+        (0.2 - mod('trade') / 100 - povestM() / 900 - (cityS()?.kraj === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() -
           prirazkaM() -
           dojemCena(),
         0.02,
-        0.26
+        0.28
       );
 const MENE = 0.42;
+/** Kolik z ceny dostane za výbavu. Víc než tři čtvrtiny nikdo nedá, jinak by šlo totéž zase levněji koupit. */
+const zaVybavu = () => Math.min(0.75, MENE + mod('trade') / 100);
 /** Velikost obchodu v kusech základní věci: věci ze stejné skupiny se přepočítají podle hodnoty. */
 const ekv = (d: Item, n: number) => (n * d.val) / ITEMS[ZB[d.zb!].i].val;
 export function cenaKoupe(i: string, n: number, mesto = S.city): number {
@@ -163,7 +165,7 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
   if (s.i === 'zlato') return v * 0.9;
   // z katakomb jde zboží mimo celnici
   const pod = darPodz('kata', mesto) ? 1.08 : 1;
-  if (!d.zb) return v * nasobek(s.i, mesto) * MENE * vykupV() * kupci * pod * (1 + mod('trade') / 260) * znakKvality(s.i);
+  if (!d.zb) return v * nasobek(s.i, mesto) * zaVybavu() * vykupV() * kupci * pod * znakKvality(s.i);
   return (
     (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) *
     v *
@@ -1012,7 +1014,7 @@ export const PUJCKY = () => {
   const k = 1 + Math.max(0, S.pov['f:koop'] || 0) / 40 + S.dov.obc / 60;
   return [zaokr(250 * k), zaokr(1200 * k), zaokr(6000 * k)].filter((v, i) => i === 0 || S.lvl >= i * 4);
 };
-export const urok = () => (prizen('koop') >= 2 ? 0 : Math.round(clamp(28 - mod('trade') / 12 - (S.pov['f:koop'] || 0) / 8, 8, 35)));
+export const urok = () => (prizen('koop') >= 2 ? 0 : Math.round(clamp(28 - mod('trade') / 3 - (S.pov['f:koop'] || 0) / 8, 8, 35)));
 export function pujc(v: number) {
   kapsa(v);
   (S.dluhy ||= []).push({ kdo: 'koop', kolik: Math.round(v * (1 + urok() / 100)), do: dayN() + 14, mesto: S.city, den: dayN() });
@@ -1226,7 +1228,7 @@ export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | '
   povest('f:vor', 2);
   povest('f:armada', -1);
   cvic('obc', 24, 'pult');
-  const p = clamp(0.13 - mod('trade') / 900 - Math.max(0, S.pov['f:vor'] || 0) / 700, 0.01, 0.2);
+  const p = clamp(0.13 - mod('trade') / 150 - Math.max(0, S.pov['f:vor'] || 0) / 700, 0.01, 0.2);
   if (R.ch(p) && !x.s.jm) {
     // co se do plného auta nevejde, to hráči zůstane v ruce
     add(vejde(kam, 'cihly') ? nakladK(kam) : S.inv, mk('cihly', 1));
@@ -1262,7 +1264,7 @@ export const PASOVANE = [
   'pancir',
   'titan'
 ];
-export const cenaPult = (s: St) => naCenu(val(s) * nasobek(s.i) * (0.92 + mod('trade') / 500 + Math.max(0, S.pov['f:vor'] || 0) / 500));
+export const cenaPult = (s: St) => naCenu(val(s) * nasobek(s.i) * (0.92 + mod('trade') / 100 + Math.max(0, S.pov['f:vor'] || 0) / 500));
 
 // ——— nový den v ekonomice ———
 export function denSvazu(G: Hra, N: string[], /** auto, ve kterém hráč zrovna jede */ jede?: { up: string[] } | null) {

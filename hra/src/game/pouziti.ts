@@ -33,7 +33,8 @@ import {
   nabiti,
   temp,
   jeZam,
-  radsiNe
+  radsiNe,
+  hojeniV
 } from '../core/state';
 import type { Prisel } from '../core/state';
 import { R } from '../core/rng';
@@ -394,7 +395,7 @@ export function kolikDa(G: Hra, s: St, k: 'food' | 'water' | 'warm' | 'nrg' | 'h
     v = d[k] || 0;
   if (!v || s.jm) return 0;
   if (k === 'food') return v * (SYROVE.has(s.i) ? (jdeTopit(G) ? sytiVarene : sytiSyrove) : 1) * (1 + mod('jidlo') / 100) * sytiV();
-  return k === 'hp' || (k === 'rad' && d.cat === 'leky') ? v * (1 + mod('heal') / 100) : v;
+  return k === 'hp' || (k === 'rad' && d.cat === 'leky') ? v * hojeniV() : v;
 }
 /** Jaká je šance, že bude z téhle porce zle. Totéž číslo vidí hráč předem i při jídle. */
 export function hroziZle(G: Hra, s: St): number {
@@ -522,7 +523,7 @@ export function pouzijVec(G: Hra, s: St): boolean {
     return f(G, s) !== false;
   }
   const lek = d.cat === 'leky',
-    H = (1 + mod('heal') / 100) * (lek ? 1 : 1),
+    H = hojeniV(),
     syrove = SYROVE.has(s.i),
     zle = hroziZle(G, s),
     varit = syrove && jdeTopit(G) && zatop(G),

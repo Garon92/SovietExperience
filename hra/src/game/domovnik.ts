@@ -40,8 +40,8 @@ const sance = (zaklad: number, L: [string, number][]): Sance => {
 /** Po dobrém: rozhoduje řeč a jak se v tom domě hráč chová. */
 export const sanceDomluva = (G: Game, u: Unit): Sance => {
   const h = G.house(G.floor!.b.id, G.floor!.sec);
-  return sance(24, [
-    ['řeč', mod('talk') * 0.6],
+  return sance(13, [
+    ['řeč', mod('talk')],
     ['klid v domě', (h.klid - 60) * 0.5],
     ['pozdrav', G.zdravil(u) ? 8 : 0]
   ]);

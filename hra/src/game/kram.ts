@@ -647,4 +647,4 @@ export function predejObj(G: Hra, o: Objednavka): boolean {
   return true;
 }
 /** Šance u pultu: obchodnický um, pověst krámu a jak moc hráč přestřelil. */
-export const sanceK = (k: Kram, zaklad: number) => clamp(zaklad + mod('trade') / 220 + (k.pov - 45) / 300, 0.05, 0.95);
+export const sanceK = (k: Kram, zaklad: number) => clamp(zaklad + mod('trade') / 50 + (k.pov - 45) / 300, 0.05, 0.95);

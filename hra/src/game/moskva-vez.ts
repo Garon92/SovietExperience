@@ -8,7 +8,7 @@ import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
 import { Unit, SPD } from './units';
 import type { Mood } from '../render/engine';
-import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni, kapsa } from '../core/state';
+import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni, kapsa, ztiseni } from '../core/state';
 import { R, hash, rng, lerp } from '../core/rng';
 import { wmat, WU } from '../render/materials';
 import { GB } from '../render/geo';
@@ -688,7 +688,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       if (q.krok !== q.d.k) {
         q.d.k = q.krok;
         const vrz = q.d.vrz.has(q.krok),
-          tich = 1 - clamp(mod('quiet'), 0, 80) / 160;
+          tich = ztiseni();
         q.mer += ((G.me.run ? 15 : G.me.pliz ? 1.4 : 4) + (vrz ? 24 : 0)) * tich;
         if (vrz) audio.sfx('skrip', { vol: 0.4, rate: R.f(0.8, 1.2) });
         if (q.mer > 62) G.ui.float(R.pick(N).head, 'Hm?', '#c9d2dc');

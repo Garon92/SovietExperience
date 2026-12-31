@@ -6,10 +6,11 @@ import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
 import { spravStroje } from './yard';
-import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne, kapsa } from '../core/state';
+import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne, kapsa, cityS } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
+import { MYRULES } from '../data/rules';
 import { bytyPatra, jeDum, obytny } from '../world/domy';
 import { platny } from './domov';
 import { kolikParty } from './parta';
@@ -207,6 +208,10 @@ export function rukyHal(c: City): number {
 }
 /** Kolik jídla si za den vypěstují. V mrazu jen ve sklepích a za okny. */
 export const zahrady = (c: City) => prace(c).zahrady * (tempV(c) > 4 ? 1.1 : 0.55);
+/** Co k obraně přidá hráč. Pravidla domů platí v tom městě, kde domy stojí, ne tam, kde je zrovna on. */
+const pravidlaObrany = (c?: City) =>
+    Object.values(c?.houses || {}).reduce((a, h) => a + (h.my ? MYRULES.find(r => r.id === h.my)?.m.def || 0 : 0), 0),
+  obranaV = (c: City) => mod('def') - pravidlaObrany(cityS()) + pravidlaObrany(c);
 /** Obrana domova: zbrojnice, hlídka, parta a hráč. */
 export function obranaM(c: City): number {
   return Math.round(
@@ -214,7 +219,7 @@ export function obranaM(c: City): number {
       [0, 15, 30, 60][c.stations.zbrojnice || 0] +
       6.5 * prace(c).hlidka ** 0.55 +
       c.crew.reduce((a, q) => a + (lezi(q) || q.vyp ? 0 : 3 + 3 * platny(q, 'hlida')), 0) +
-      mod('def') +
+      obranaV(c) +
       (c.id === domov() ? zDaru('obrana') : 0) +
       S.lvl * 1.5) *
       proud(c)
