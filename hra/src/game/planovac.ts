@@ -2,7 +2,7 @@
 import type { Mach } from '../core/state';
 import type { Yard } from './yard';
 import type { Rec, Stavba } from '../data/vyroba';
-import { STAVBY, PORADI, MODULY, RUCNE } from '../data/vyroba';
+import { STAVBY, PORADI, MODULY, RUCNE, LAZEN } from '../data/vyroba';
 import { S } from '../core/state';
 import { ITEMS } from '../data/items';
 import { mazlicek, rid, umiStavet } from './yard';
@@ -19,12 +19,14 @@ export interface Radek {
   kw: number;
   kour: number;
   /** stroj ještě není vyzkoumaný */ zam?: boolean;
+  /** teď kvůli počasí stojí: na co čeká */ ceka?: string;
 }
 export interface Plan {
   L: Radek[];
   /** co při tom vznikne navíc a musí mít kam téct: kusů za minutu */ vedl: [string, number][];
   kw: number;
   kour: number;
+  /** kolik proudu chce lázeň, aby se vůbec rozjela. Průměr na to nestačí */ lazen?: number;
 }
 /** Kolikrát rychleji než úplně první jede nový stroj. */
 const novy = () => 1 + silaN('n_tempo');
@@ -45,6 +47,8 @@ const stroje = (Y: Yard, k: Stavba, r: Rec) =>
     const q = m.k === k && m.hp > 0 ? Y.rec(m) : undefined;
     return !!q && rid(q) === rid(r);
   });
+/** Jede stroj v tomhle ročním období? Tavič chce sníh, pole teplo. */
+export const jedeTed = (Y: Yard, k: Stavba) => (k === 'tavic' ? Y.env.snih : k !== 'pole' || (Y.env.obd > 0 && !Y.env.spi));
 /** Čím se věc v tomhle kraji dělá: přednost má to, co už stojí, pak to, co jde postavit. */
 export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean } | null {
   let o: { k: Stavba; r: Rec; zam: boolean; b: number } | null = null;
@@ -57,7 +61,8 @@ export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean
       const zam = !umiStavet(k) || (!!r.v && !S.vyz.includes(r.v)) || !Y.umim([{ ...r, h: undefined }]).length,
         // z domácího napřed: recept na věc odjinud se nabídne, až když jiný není
         dalek = r.in.some(([j]) => ITEMS[j].jen && ITEMS[j].jen !== Y.c.kraj) ? 3 : 0,
-        b = stroje(Y, k, r).length * 10 + (zam ? 0 : 5) + (k === 'rypadlo' ? 2 : 1) - dalek;
+        // co teď kvůli počasí stojí, to se poradí, až když nic jiného není
+        b = (jedeTed(Y, k) ? stroje(Y, k, r).length * 10 : -40) + (zam ? 0 : 5) + (k === 'rypadlo' ? 2 : 1) - dalek;
       if (!o || b > o.b) o = { k, r, zam, b };
     }
   }
@@ -97,7 +102,19 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
       kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : D.kw || 0,
       // moduly i Naplno mění kouř stejně, jako když stroj doopravdy jede
       kour1 = M.length ? M.reduce((a, m) => a + Y.dym(m), 0) / M.length : (D.kour || 0) * (S.vyz.includes('filtry') ? 0.5 : 1);
-    return { i, n: q.n, h: q.h, k: d.k, r: d.r, s, mam: M.length, kw: s * kw1, kour: s * kour1, zam: d.zam };
+    return {
+      i,
+      n: q.n,
+      h: q.h,
+      k: d.k,
+      r: d.r,
+      s,
+      mam: M.length,
+      kw: s * kw1,
+      kour: s * kour1,
+      zam: d.zam,
+      ceka: jedeTed(Y, d.k) ? undefined : d.k === 'tavic' ? 'čeká na sníh' : 'v zimě neroste'
+    };
   });
   // vedlejší produkty: co z nich plán sám spotřebuje, to se odečte
   const V = new Map<string, number>();
@@ -105,7 +122,11 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
   for (const q of L) if (q.r?.b) V.set(q.r.b[0], (V.get(q.r.b[0]) || 0) + (q.n / q.r.n / (1 + navicPrumer(Y, q.k!, q.r))) * q.r.b[1]);
   const vedl = [...V].map(([i, n]) => [i, n - (need.get(i)?.n || 0)] as [string, number]).filter(q => q[1] > 0.05);
   L.sort((a, b) => a.h - b.h || b.n - a.n);
-  return { L, vedl, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
+  // lázeň se rozjede, jen když na ni najednou zbude dost: jede-li desetinu času, průměr vypadá desetkrát menší
+  const lazen = L.filter(q => q.k === 'elektrolyza').map(q =>
+    Math.ceil(LAZEN.sat * (q.mam ? Math.max(...stroje(Y, q.k!, q.r!).map(m => Y.kwOf(m))) : STAVBY.elektrolyza!.kw || 0))
+  )[0];
+  return { L, vedl, lazen, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
 }
 /** O kolik víc kusů je z jedné dávky. Rychlejší stroj jich udělá víc, tak má i větší slovo. */
 const navicPrumer = (Y: Yard, k: Stavba, r: Rec) => {

@@ -39,7 +39,7 @@ export const SIDLO: Record<string, BK[]> = {
 /** Co se stane, když kraj svítí celý: dar, který platí všude a navždy. */
 export const DAR: Record<string, { cs: string; ic: string; t: string }> = {
   sever: { cs: 'Polární výstroj', ic: 'cold', t: 'mráz ti bere o třetinu míň' },
-  stred: { cs: 'Tulští mistři', ic: 'anvil', t: 'co opravíš, je zase jako nové' },
+  stred: { cs: 'Tulští mistři', ic: 'anvil', t: 'v dílně opravíš výbavu do původního stavu' },
   povolzi: { cs: 'Splav', ic: 'lod', t: 'lodě uvezou o polovinu víc' },
   ural: { cs: 'Uralská ocel', ic: 'hut', t: 'zbraně i zbroj se opotřebí o polovinu míň' },
   zsibir: { cs: 'Ropovod', ic: 'ropa', t: 'deset ropy denně do skladu' },
@@ -189,7 +189,7 @@ export const FRAKCE: Frakce[] = [
       ['vyzkum', 'výzkum o šestinu levnější'],
       ['radio', 'předem víš o bouřích i klidu zóny'],
       ['plan', 'každý týden nový plán'],
-      ['atom', 'velké stavby hotové o den dřív']
+      ['atom', 'delší fáze velké stavby o den kratší']
     ],
     zada: [
       ['elektronka', 8],
@@ -311,7 +311,7 @@ export const STAVBY5: Stavba5[] = [
     id: 'vysilac',
     cs: 'Vysílač',
     ic: 'vysilac',
-    t: 'Mluvíš k celému Svazu, znáš jeho ceny a lidé jdou za hlasem.',
+    t: 'Mluvíš k celému Svazu, denně chytíš ceny z desítek měst a lidé jdou za hlasem.',
     // doma stojí i v nejmenší vsi: mluvit do éteru smí každý, ne jen hlavní města
     kde: 'doma, nebo svítící hlavní město',
     smi: m => HLAVNI[m.kraj] === m.id,

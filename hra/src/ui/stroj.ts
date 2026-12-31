@@ -30,6 +30,7 @@ import { ITEMS, ORDER } from '../data/items';
 import { JEN_Z } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
+import { jedeTed } from '../game/planovac';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
 import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, vKrabici } from '../game/yard';
@@ -99,7 +100,7 @@ export const kdoVyrobi = (Y: Ui['G']['yard'], i: string, koho = ''): string => {
     z = vazne(i, kraj);
   if (z?.i === i && !zatimNe(i, kraj)) return '. Tady nevzniká, musí se dovézt';
   const tady = L.filter(k => dela(STAVBY[k]!.recs!.filter(r => !r.kr || r.kr.includes(kraj))) && (k !== 'pole' || kdyRoste(kraj).length)),
-    jede = (k: Stavba) => (k === 'tavic' ? Y.env.snih : k !== 'pole' || (Y.env.obd > 0 && !Y.env.spi)),
+    jede = (k: Stavba) => jedeTed(Y, k),
     umim = tady.filter(k => umiStavet(k) && dela(Y.umim(STAVBY[k]!.recs!))),
     hned = umim.some(jede) || !tady.some(jede) ? umim.filter(k => jede(k) || !umim.some(jede)) : [],
     pak = tady.filter(k => jede(k) || !tady.some(jede)),
@@ -311,21 +312,39 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
           : '')
       );
     },
+    dopUp = () => tov.dopad(Y, m, { lv: (m.lv || 0) + 1 }),
+    /** Lázeň by na to neměla proud: rozjetá várka doběhne, další se už nerozjede. */
+    lazenT = (D: tov.Dopad) =>
+      D.lazen
+        ? `Lázeň pak chce aspoň ${D.lazen[0]} kW a dostane ${D.lazen[1]}. ${m.p > 0 ? 'Tahle várka doběhne, další už ne.' : 'Nerozjede se.'}`
+        : '',
     moduly = () => {
       const n = tov.mistaM(m);
       if (!n) return '';
-      const L = m.mo || [];
+      const L = m.mo || [],
+        // co přidává ten, který už tam je
+        bezM = (k: number) => {
+          const bez = { ...m, mo: L.filter((_, q) => q !== k) };
+          return tov.dopad(Y, bez, { mo: [...bez.mo, L[k]] }).r;
+        };
       return `<div class="mod"><span ${T('Moduly', 'Místo přibude s každým vylepšením stroje.')}>${ic('modul')}</span>${Array.from(
         { length: n },
         (_, i) =>
           L[i]
-            ? `<button class="it s sel" data-m="mo:-${i}" ${T(it(L[i]).cs, MODULY[L[i]].h[0].toUpperCase() + MODULY[L[i]].h.slice(1) + '.', [], 'Klik: vyndat.')}>${im(L[i])}</button>`
+            ? `<button class="it s sel" data-m="mo:-${i}" ${T(it(L[i]).cs, '', bezM(i), 'Klik: vyndat.')}>${im(L[i])}</button>`
             : `<i class="pr"></i>`
       ).join('')}<u></u>${Object.keys(MODULY)
-        .map(
-          i =>
-            `<button class="it s ${G.count(i) && L.length < n ? '' : 'off'}" data-m="mo:${i}" ${T(it(i).cs, MODULY[i].h[0].toUpperCase() + MODULY[i].h.slice(1) + '.', [['máš', String(G.count(i))]], 'Klik: vložit.')}>${im(i)}<span class="n">${G.count(i)}</span></button>`
-        )
+        .map(i => {
+          // co modul udělá s tímhle strojem, ne co umí obecně: pekárna proud nebere a úsporu nemá na čem
+          const D = tov.dopad(Y, m, { mo: [...L, i] }),
+            nic = !D.r.length;
+          return `<button class="it s ${G.count(i) && L.length < n && !nic ? '' : 'off'}" ${nic ? 'data-nic="1"' : ''} data-m="mo:${i}" ${T(
+            it(i).cs,
+            nic ? 'Tady nic nezmění: proud to nebere a nekouří.' : lazenT(D),
+            [...D.r, ['máš', String(G.count(i))]],
+            nic ? '' : 'Klik: vložit.'
+          )}>${im(i)}<span class="n">${G.count(i)}</span></button>`;
+        })
         .join('')}</div>`;
     },
     ustav = () => {
@@ -531,7 +550,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         : '') +
       (m.hp > 0 && m.hp < max ? `<div class="hp" style="margin:4px 0"><i style="width:${(m.hp / max) * 100}%"></i></div>` : '') +
       (up && m.hp > 0 && maVyz(up.v)
-        ? `<div class="ac3 lep"><button class="bt" data-m="up" ${G.can(up.cena) ? '' : 'disabled'} ${T('Vylepšit', `Pojede ${cz(up.k)}× rychleji než nový.`, [['proud', '×' + cz(up.kw)], ...(maVyz('moduly') ? [['místo na modul', '+1'] as [string, string]] : [])])}>${ic('stupen')}Vylepšit</button><div class="cst">${ui.cost(up.cena)}</div></div>`
+        ? `<div class="ac3 lep"><button class="bt" data-m="up" ${G.can(up.cena) ? '' : 'disabled'} ${T('Vylepšit', lazenT(dopUp()), [...dopUp().r, ...(maVyz('moduly') ? [['místo na modul', '+1'] as [string, string]] : [])])}>${ic('stupen')}Vylepšit</button><div class="cst">${ui.cost(up.cena)}</div></div>`
         : '') +
       (um('mecTrikrat') && muzeMazlit(m.k) && m.hp > 0
         ? `<div class="ac3 lep"><button class="bt ${m.obl ? 'g' : ''}" data-m="obl" ${T('Mazlíček', 'Jeden stroj na dvoře jede třikrát rychleji.')}>${ic('heart')}${m.obl ? 'Tvůj mazlíček' : 'Vybrat za mazlíčka'}</button></div>`
@@ -600,6 +619,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       Y.index();
       G.save();
     } else if (a.startsWith('mo:-')) tov.vyndejModul(G, m, +a.slice(4));
+    else if (a.startsWith('mo:') && b.dataset.nic) ui.toast('Tady by ten modul nic nezměnil', 'modul', -1);
     else if (a.startsWith('mo:')) {
       if (!tov.vlozModul(G, m, a.slice(3)))
         ui.toast((m.mo?.length || 0) >= tov.mistaM(m) ? 'Další modul se nevejde' : 'Modul vyrobí montáž', 'modul', -1);

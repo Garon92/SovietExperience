@@ -14,6 +14,8 @@ import { autaTu, autoJm, kamy, nakladK, presunVec, skladMesta, vejde, vlakSklad,
 import type { Auto, Kam } from './obchod';
 import { naVlaku } from './souprava';
 import { coMam, type Chteji } from './sebou';
+import { navic, nejlip } from './odmeny';
+import { ITEMS } from '../data/items';
 import { jeSpoj } from './koleje';
 import { hl, presne, sig, sigH, vel } from './hlasy';
 import { dejUc } from './ucinky';
@@ -39,6 +41,37 @@ export function chteji(h: HlasS, auto?: Auto | null): Chteji[] {
   if (!v?.chce || !h.st || !presne(h)) return [];
   // co se někomu dává do ruky, z toho zamčené nepůjde; na opravu ano
   return coMam(v.chce, auto, i => ((v.o as Vol[]) || []).some(o => zRukyJde(o) && o.da?.some(q => q[0] === i)));
+}
+/** Odměny, na které to, co „chtějí“, nestačí: která věc a co na ni přivézt. Kdo jede pro sekeru, nesmí přijet se šrotem na helmu. */
+export function naOdmenu(h: HlasS, auto?: Auto | null): { i: string; L: Chteji[] }[] {
+  const v = vel(h.id);
+  if (!v || !h.st || !presne(h)) return [];
+  return v.vez.flatMap(i => {
+    if (i[0] === '@') return [];
+    const c = nejlip(v, i),
+      dar = !!c && zRukyJde(c.v),
+      L = coMam(navic(v, i), auto, () => dar),
+      M = c?.v.ma || [];
+    if (M.length) {
+      const q = coMam(
+          M.map(m => [m, 1]),
+          auto
+        ),
+        ma = q.find(m => m.ma) || q.find(m => m.sklad) || q[0];
+      L.push(M.length > 1 ? { ...ma, nebo: M.map(m => ITEMS[m].cs.toLowerCase()).join(' nebo ') } : ma);
+    }
+    return L.length ? [{ i, L }] : [];
+  });
+}
+/** Všechno, co se vyplatí přibalit: co chtějí, i co je navíc na jednotlivé odměny. Každá věc jednou, v tom největším množství. */
+export function naCestu(h: HlasS, auto?: Auto | null): Chteji[] {
+  const o = chteji(h, auto);
+  for (const q of naOdmenu(h, auto).flatMap(x => x.L)) {
+    const k = o.findIndex(x => x.i === q.i);
+    if (k < 0) o.push(q);
+    else if (o[k].n < q.n) o[k] = q;
+  }
+  return o;
 }
 // ——— stupnice ———
 /** Stanice, která přestala vysílat: na jejím místě je jen ticho, dokud k ní hráč nedojde. */

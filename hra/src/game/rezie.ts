@@ -69,7 +69,8 @@ import { jeSpoj } from './koleje';
 import { naVlaku } from './souprava';
 import { objev, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
-import { hl, uzavri, vel, volbaZ } from './hlasy';
+import { hl, hlasTady, uzavri, vel, volbaZ } from './hlasy';
+import { hromada, jehoKonec } from './odmeny';
 import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
@@ -584,7 +585,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     uloz(k.n.c);
   }
   if (f.loot) {
-    const L = zTabulky(f.loot, f.n || 3, 40);
+    const w = uHlasu ? hlasTady()?.v : undefined,
+      L = w && jehoKonec(w, f) ? hromada(w, f, zTabulky, 40) : zTabulky(f.loot, f.n || 3, 40);
     for (const s of L) {
       got.push({ ...s });
       add(S.inv, s);

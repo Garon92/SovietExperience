@@ -120,7 +120,7 @@ export function slib(G: Hra, c: Clovek): string {
   G.ui.toast(ukolCs(u) + (u.kde ? ' · ' + u.kde : ''), u.ic);
   return veta(
     {
-      domu: 'Budu nést půlku věcí. Slibuju.',
+      domu: 'Nebudu tě zdržovat. Slibuju.',
       pomsta: 'Až to bude, řekni jim moje jméno.',
       vzkaz: 'Dej to do ruky. Jen do ruky.',
       najit: 'Tady bydlel. Dávej pozor.',

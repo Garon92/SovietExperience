@@ -222,15 +222,24 @@ export function prehledOkno(ui: Ui, t = '') {
     if (!V.length) return prazdno('kalk', 'Tady se zatím nic vyrobit nedá', 'Postav na dvoře první stroj.');
     if (!V.includes(cil2)) cil2 = V.includes('v_cerv') ? 'v_cerv' : V[0];
     const P = spocitej(y, cil2, kolik / vKrabici(cil2), lide());
-    return `<div class="pl2"><div class="tm vyb">${V.map(i => `<button class="it s ${i === cil2 ? 'sel' : ''}" data-c="${i}" ${T(it(i).cs)}>${im(i)}</button>`).join('')}</div><div class="tm"><div class="kol">${im(cil2)}${it(cil2).cs}<button class="ib" data-k="-">−</button><em>${kolik}</em><button class="ib" data-k="+">+</button>za minutu<small><span ${T('Proud', 'Kolik všechno dohromady vezme.')}>${ic('bolt')}${Math.round(P.kw)} kW</span><span ${T('Kouř', 'O kolik víc budete vidět.')}>${ic('komin')}${Math.round(P.kour)}</span></small></div>${P.L.map(
+    return `<div class="pl2"><div class="tm vyb">${V.map(i => `<button class="it s ${i === cil2 ? 'sel' : ''}" data-c="${i}" ${T(it(i).cs)}>${im(i)}</button>`).join('')}</div><div class="tm"><div class="kol">${im(cil2)}${it(cil2).cs}<button class="ib" data-k="-">−</button><em>${kolik}</em><button class="ib" data-k="+">+</button>za minutu<small><span ${T(
+      'Proud v průměru',
+      P.lazen ? `Lázeň elektrolýzy se rozjede, jen když na ni zbude aspoň ${P.lazen} kW najednou.` : 'Kolik všechno dohromady vezme.',
+      P.lazen
+        ? [
+            ['průměr', Math.round(P.kw) + ' kW'],
+            ['k rozjetí lázně', P.lazen + ' kW', -1]
+          ]
+        : []
+    )}>${ic('bolt')}${Math.round(P.kw)} kW${P.lazen && P.lazen > P.kw ? `, rozjezd ${P.lazen}` : ''}</span><span ${T('Kouř', 'O kolik víc budete vidět.')}>${ic('komin')}${Math.round(P.kour)}</span></small></div>${P.L.map(
       q => {
         // i zlomek stroje je jeden stroj
         const nn = Math.max(q.s > 0 ? 1 : 0, Math.ceil(q.s - 0.02));
         return `<div class="rp">${im(q.i)}<b>${it(q.i).cs}</b><em>${cz(q.n * vKrabici(q.i))}/min</em>${
           q.k
-            ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}</span><em class="${q.mam >= nn ? 'ok' : 'no'}" ${T(
+            ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam || q.ceka ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}${q.ceka ? ', ' + q.ceka : ''}</span><em class="${q.mam >= nn && !q.ceka ? 'ok' : 'no'}" ${T(
                 'Strojů',
-                q.mam >= nn ? 'Máš jich dost.' : `Chybí ${nn - q.mam}.`,
+                q.ceka ? `Teď ${q.ceka} a nic jiného to tu neumí.` : q.mam >= nn ? 'Máš jich dost.' : `Chybí ${nn - q.mam}.`,
                 [
                   ['potřeba', q.s > 0 && q.s < 0.05 ? 'míň než 0,1' : cz(q.s)],
                   ['stojí', String(q.mam)]

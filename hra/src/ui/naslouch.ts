@@ -26,6 +26,7 @@ import {
   kdoDriv,
   kruh,
   potkani,
+  presne,
   rad,
   sigH,
   slova,
@@ -40,8 +41,23 @@ import {
 import { kmM } from '../game/doprava';
 import { cz } from '../game/obchod';
 import { mamQ } from '../game/rezie';
+import { nejlip } from '../game/odmeny';
 import { vlnaD } from '../game/uhlasu';
-import { DOSED, chteji, prehravac, prijimac, signal, silaBodu, stupnice, tichyDum, uJehly, zachyt, zpravy, zpravyDnes } from '../game/radio';
+import {
+  DOSED,
+  chteji,
+  naOdmenu,
+  prehravac,
+  prijimac,
+  signal,
+  silaBodu,
+  stupnice,
+  tichyDum,
+  uJehly,
+  zachyt,
+  zpravy,
+  zpravyDnes
+} from '../game/radio';
 import type { Bod } from '../game/radio';
 import { barvaH, bod, mistoH } from '../map/kresba';
 import { odkud, studio, tedNe } from '../game/vysilani';
@@ -69,7 +85,7 @@ export const NASCSS = `
 .nkc .nvm{position:absolute;right:-20px;top:-16px;font-size:128px;color:#ffb454;opacity:.075;pointer-events:none;text-decoration:none;line-height:1}
 .nkc:hover{box-shadow:inset 0 0 0 1px #8c6a34}.nkc.velky:hover{box-shadow:inset 0 0 0 1px var(--zar),inset 3px 0 0 var(--zar),0 0 30px #ff9a3c2e}.nkc.on{box-shadow:inset 0 0 0 1.5px var(--zar),0 0 28px #ffb45430}.nkc.velky.on{box-shadow:inset 0 0 0 1.5px var(--zar),inset 4px 0 0 var(--zar),0 0 36px #ffb4544a}.nkc.pod{box-shadow:inset 0 0 0 1.5px var(--zar2)}
 .nkc .ndl{padding:0 12px 11px;display:grid;gap:8px}.nkc.velky .ndl{padding:0 13px 12px}.nkc .ndl p{margin:0;font:17px/1.22 'PT Sans Narrow';color:var(--t2)}.nkc .nvz{display:flex;gap:6px;align-items:center;font:14px 'PT Mono';color:var(--t3)}.nkc .nvz span{display:grid;place-items:center;width:38px;height:38px;border-radius:3px;background:#0b0a08cc;box-shadow:inset 0 0 0 1px var(--l2);font-size:23px;color:var(--zar2);cursor:help}.nkc .nvz .im{width:34px;height:34px}.nkc .nhl .nvz span{width:28px;height:28px;font-size:18px}.nkc .nhl .nvz .im{width:26px;height:26px}
-.nkc .nob{display:flex;flex-wrap:wrap;gap:7px 16px}.nkc .nob .nvz{flex-wrap:wrap}.nvz em,.cht em{font:400 16px 'PT Sans Narrow';color:var(--t2);margin-right:1px}.nkc .nvz .chc{width:auto;display:flex;align-items:center;gap:6px;padding:0 9px 0 3px;font:400 16px 'PT Sans Narrow'}.nkc .nhl .nvz .chc{width:28px;padding:0;justify-content:center}.chc{color:var(--t1)!important}.chc.z{box-shadow:inset 0 0 0 1.5px #a5482e!important}.chc.d{box-shadow:inset 0 0 0 1.5px #6f8a45!important}.nkc .chc b,.cesp .chc b{font:400 16px 'Russo One';text-shadow:none}.nkc .chc.z b,.cesp .chc.z b{color:var(--zle)}.nkc .chc.d b,.cesp .chc.d b{color:var(--dobre)}.nsi{width:0;height:0;border:5px solid transparent;border-left:7px solid var(--t3);margin:0 -4px 0 1px}
+.nkc .nob{display:flex;flex-wrap:wrap;gap:7px 16px}.nkc .nob .nvz{flex-wrap:wrap}.nvz em,.cht em{font:400 16px 'PT Sans Narrow';color:var(--t2);margin-right:1px}.nkc .nvz .chc{width:auto;display:flex;align-items:center;gap:6px;padding:0 9px 0 3px;font:400 16px 'PT Sans Narrow'}.nkc .nhl .nvz .chc{width:28px;padding:0;justify-content:center}.chc{color:var(--t1)!important}.chc.z{box-shadow:inset 0 0 0 1.5px #a5482e!important}.chc.d{box-shadow:inset 0 0 0 1.5px #6f8a45!important}.nkc .chc b,.cesp .chc b{font:400 16px 'Russo One';text-shadow:none}.nvz em.nza{margin:0 -3px 0 -1px;font-size:15px}.nkc .chc.z b,.cesp .chc.z b{color:var(--zle)}.nkc .chc.d b,.cesp .chc.d b{color:var(--dobre)}.nsi{width:0;height:0;border:5px solid transparent;border-left:7px solid var(--t3);margin:0 -4px 0 1px}
 .nkc .npo{display:flex;gap:8px;align-items:center;color:var(--t1)}.nkc .npo svg{font-size:19px;color:var(--t3)}.nkc .nbt{display:flex;gap:8px}.nkc .nbt .bt{flex:1;min-height:40px}.nkc .nbt .tb{min-height:40px;padding:5px 12px}.nkc .nbt .tb.on{color:var(--zle);background:linear-gradient(#3a150c,#24100a);box-shadow:inset 0 0 0 1px #a5482e}.nkc .bt.vola,.cesp .bt.vola{animation:nvola 2.2s ease-in-out infinite}@keyframes nvola{50%{box-shadow:inset 0 0 0 1px #ffc56b,inset 0 1px 0 #ffe0a044,0 0 34px #ffb45470}}
 .nkc .ncim{display:inline-block;vertical-align:-3px;margin-right:5px;font-size:17px;line-height:1;color:var(--t3)}.nkc .ncim.z{color:var(--zle)}
 .nkc.nez{height:48px;background:#0a0908d9;box-shadow:inset 0 0 0 1px #2a261d;animation:none}.nkc.nez .sum{position:absolute;inset:0;width:auto;height:auto;opacity:.1}.nkc.nez:hover .sum{opacity:.2}.nkc.nez.on .sum{opacity:.3}.nkc.nez i:last-child{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#6d6047;font-size:21px;display:grid}
@@ -202,13 +218,39 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
 
   // ——— karty ———
   /** Odměna: co hráč z cesty má. zadarmo = nikdo za to nic nechce, a to se musí říct, ať to nevypadá jako úkol něco dovézt. */
-  const vez = (L: string[], zadarmo = false) =>
-      L.map(i => {
-        if (i[0] !== '@')
-          return `<span ${T(ITEMS[i].cs, `${zadarmo ? 'Odměna, nic nosit nemusíš. ' : ''}Tohle si odtud můžeš odnést${ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : ''}.`)}>${im(i)}</span>`;
-        const [k, t] = i.slice(1).split(':');
-        return `<span ${T(t[0].toUpperCase() + t.slice(1), zadarmo ? 'Tvoje odměna. Nic tam nosit nemusíš.' : 'Tohle za to dostaneš.')}>${ic(k)}</span>`;
-      }).join(''),
+  const vez = (h: HlasS, w: NonNullable<ReturnType<typeof vel>>, kolik = 9, cele = false) => {
+      const jasne = !!h.st && presne(h),
+        N = cele ? naOdmenu(h) : [];
+      return w.vez
+        .slice(0, kolik)
+        .map(i => {
+          if (i[0] === '@') {
+            const [k, t] = i.slice(1).split(':');
+            return `<span ${T(t[0].toUpperCase() + t.slice(1), w.chce?.length ? 'Tohle za to dostaneš.' : 'Tvoje odměna. Nic tam nosit nemusíš.')}>${ic(k)}</span>`;
+          }
+          const c = jasne ? nejlip(w, i) : null,
+            v = c?.v,
+            R: [string, string][] = [
+              ...(v?.da || []).map(([q, n]) => ['chtějí za to', `${n}× ${ITEMS[q].cs.toLowerCase()}`] as [string, string]),
+              ...(v?.ma ? [['chce to mít', v.ma.map(q => ITEMS[q].cs.toLowerCase()).join(' nebo ')] as [string, string]] : []),
+              ...(v?.jid ? [['chtějí za to', `${v.jid}× jídlo`] as [string, string]] : []),
+              ...(v?.rub ? [['stojí to', `${cz(v.rub)} ₽`] as [string, string]] : []),
+              ...(v?.strel ? [['chce to', 'nabitou zbraň'] as [string, string]] : [])
+            ],
+            lepsi = ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : '',
+            q = N.find(x => x.i === i);
+          return `<span ${ITEMS[i].slot ? `data-co="${i}"` : ''} ${T(
+            ITEMS[i].cs,
+            // kdo zve a nabízí, ten slibuje: jestli mluví pravdu, to se pozná až z toho, jak to říká
+            w.d === 'nabidka' || w.d === 'past'
+              ? `Tohle ti slibují${lepsi}.`
+              : `Tohle si odtud můžeš odnést${lepsi}.${c && !R.length ? ' Nic tam nosit nemusíš.' : ''}`,
+            R,
+            c && !c.jiste && w.d !== 'past' ? 'Jisté to není, záleží, jak to tam dopadne.' : ''
+          )}>${im(i)}</span>${q ? `<em class="nza">za</em>${chtejiHtml(q.L, false, ITEMS[i].cs + ' chce')}` : ''}`;
+        })
+        .join('');
+    },
     carky = (s: number) => {
       const k = s < 0.08 ? 0 : Math.ceil(clamp(s) * 4 - 0.01);
       return `<div class="nsg" ${T('Signál', k > 3 ? 'Slyšíš každé slovo.' : k > 1 ? 'Některá slova sežere šum. V noci to bývá lepší.' : 'Skoro nic. V noci nebo blíž to půjde líp.')}>${[
@@ -245,7 +287,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       return `<div class="nkc ${w.maly ? (w.maly.moc ? 'moc' : '') : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
         D.cs[0].toUpperCase() + D.cs.slice(1),
         D.t
-      )}>${ic(w.ic)}</i><b ${w.cs.length > 17 ? 'class="dl"' : ''}>${w.cs}</b>${na || !(w.vez.length || ch.length) ? carky(sigH(h)) : `<div class="nvz">${ch.length ? chtejiHtml(ch.slice(0, 1), true) + '<i class="nsi"></i>' : ''}${vez(w.vez.slice(0, ch.length ? 2 : 3), !ch.length)}</div>`}<div class="nin"><em class="slo ${s}" ${T(
+      )}>${ic(w.ic)}</i><b ${w.cs.length > 17 ? 'class="dl"' : ''}>${w.cs}</b>${na || !(w.vez.length || ch.length) ? carky(sigH(h)) : `<div class="nvz">${ch.length ? chtejiHtml(ch.slice(0, 1), true) + '<i class="nsi"></i>' : ''}${vez(h, w, ch.length ? 2 : 3)}</div>`}<div class="nin"><em class="slo ${s}" ${T(
         SLOVA[s].cs[0].toUpperCase() + SLOVA[s].cs.slice(1),
         SLOVA[s].t
       )}>${SLOVA[s].cs}</em><span>${cas}</span>${
@@ -261,7 +303,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
             }${
               ch.length || w.vez.length
                 ? `<div class="nob">${ch.length ? `<div class="nvz"><em>chtějí</em>${chtejiHtml(ch)}${veDvou(ch) ? `<span class="z" ${T('Ve dvou vozech', 'Pojedeš jen jedním. Přelož všechno do něj.')}>${ic('truck')}ve dvou autech</span>` : ''}</div>` : ''}${
-                    w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(w.vez, !w.chce?.length)}</div>` : ''
+                    w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(h, w, 9, true)}</div>` : ''
                   }</div>`
                 : ''
             }<div class="nbt">${

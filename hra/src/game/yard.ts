@@ -1420,6 +1420,7 @@ export class Yard {
   kwOf(m: Mach) {
     const kw = this.def(m.k).kw || 0;
     if (kw <= 0) return kw;
+    if (m.dob && m.p > 0) return m.dob;
     let k = 1;
     for (const i of m.mo || []) k += MODULY[i]?.kw || 0;
     return (kw + Math.max(0, (m.voz || 0) - VOZY.zaklad) * 4) * STUPNE[m.lv || 0].kw * Math.max(0.2, k) * 0.95 ** (silaN('n_uspora') * 20);
@@ -1436,18 +1437,18 @@ export class Yard {
     return n >= 0 ? this.nets[n].s[this.trida(m)] : 0;
   }
   /** Kolik proudu by stroj dostal, kdyby se teď rozjel. Kdo stojí, ten se do odběru nepočítá, a sám by si připadal zásobený i z jednoho kilowattu. */
-  satKdyby(m: Mach): number {
+  satKdyby(m: Mach, kw = this.kwOf(m)): number {
     const r = this.rt.get(m),
       N = r && r.net >= 0 ? this.nets[r.net] : null;
     if (!N) return 0;
-    if (r!.st === 'jede') return this.satM(m);
+    const byl = r!.st === 'jede' ? this.kwOf(m) : 0;
+    if (byl === kw) return this.satM(m);
     const t = this.trida(m),
-      kw = this.kwOf(m),
       // nabíjení akumulátorů počká na každého, kdo proud opravdu chce
       n = (q: number) => N.n[q] - (q === 2 ? N.nab : 0);
     let zb = N.have + N.aku;
     for (let q = 0; q < t; q++) zb -= n(q);
-    return Math.max(0, Math.min(1, zb / (n(t) + kw)));
+    return Math.max(0, Math.min(1, zb / (n(t) - byl + kw)));
   }
   /** Dosvítí tenhle reflektor na ten kulomet? Měří se od středu ke středu, stejně jako kruh při stavění. */
   dosviti(q: Mach, m: Mach): boolean {
@@ -2291,6 +2292,9 @@ export class Yard {
       zbyva -= d;
       if (m.p < 1 - 1e-9) break;
       m.p = 0;
+      // doběhla na starý příkon: na další várku si lázeň řekne znovu, a když proud nestačí, suroviny zůstanou celé
+      const dobeh = m.dob;
+      delete m.dob;
       // podzim je sklizeň
       let n = (k === 'pole' && this.env.obd === 3 ? R.n + 1 : R.n) + (kom ? 1 : 0);
       if ((m.hn || 0) > 0) {
@@ -2321,7 +2325,7 @@ export class Yard {
       }
       m.out += n;
       this.vyrob(R.out, n);
-      if (zbyva <= 1e-9) break;
+      if (dobeh || zbyva <= 1e-9) break;
     }
     // co si vezme tahle lázeň, to už další, která se rozbíhá ve stejnou chvíli, nedostane
     if (k === 'elektrolyza' && r.st !== 'jede' && r.net >= 0) {

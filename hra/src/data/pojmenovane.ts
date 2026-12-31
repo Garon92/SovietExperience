@@ -12,6 +12,8 @@ export interface Jmeno {
   /** co na ní musí platit vždycky, ať je z čehokoliv a s jakoukoliv úpravou */ g?(o: Item): void;
 }
 const J = (id: string, i: string, cs: string, t: string, kr: string, o: Partial<Jmeno> = {}): Jmeno => ({ id, i, cs, t, kr: kr.split(' '), ...o });
+/** Od kolika stupňů Ledovka bije dvojnásob. */
+export const LEDOVKA_OD = -13;
 export const JMENA: Jmeno[] = [
   J('tichatana', 'puska', 'Tichá Taťána', 'výstřel nikdo neslyší', 'jakut vsibir', {
     f(o) {
@@ -21,11 +23,11 @@ export const JMENA: Jmeno[] = [
       o.noise = 1;
     }
   }),
-  J('ledovka', 'sekera', 'Ledovka', 'v mrazu bije dvojnásob', 'sever jakut'),
+  J('ledovka', 'sekera', 'Ledovka', `od ${LEDOVKA_OD} °C bije dvojnásob`.replace('-', '−'), 'sever jakut'),
   J('dedova', 'savle', 'Dědova šaška', 'každý padlý vrátí 4 akce', 'jih kavkaz'),
   J('posledni', 'revolver', 'Poslední slovo', 'poslední náboj vždycky sedne', 'jih ukraj'),
   J('hladove', 'pacidlo', 'Hladové páčidlo', 'otevře každé dveře napoprvé', 'ural stred', { kapsa: 1 }),
-  J('argument', 'kladivo', 'Pádný argument', 'pohrůžka s ním vždycky zabere', 'ural kazach'),
+  J('argument', 'kladivo', 'Pádný argument', 'pohrůžka vždycky zabere, na domovníky často', 'ural kazach'),
   J('bilatma', 'kozich', 'Bílá tma', 'v noci venku tě nikdo neuvidí', 'jakut sever', {
     f(o) {
       o.heat! += 3;
@@ -116,4 +118,6 @@ export const JMENA: Jmeno[] = [
     }
   })
 ];
+/** Co z toho umí i parťák, když to má v ruce nebo na sobě. Ostatní platí jen u hráče a na kartě party to stojí. */
+export const JM_DRUH = new Set('plamen kotva domaci smrtka dlouhanoc atamanka ledovka dedova chirurg uralka dyka oko kosile olovo hrda'.split(' '));
 export const JM: Record<string, Jmeno> = Object.fromEntries(JMENA.map(j => [j.id, j]));

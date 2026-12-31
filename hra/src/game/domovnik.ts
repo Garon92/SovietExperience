@@ -1,7 +1,7 @@
 // Klidný domovník: jak od něj dostat vchod bez boje. Po dobrém, nebo hrozbou.
 import type { Game } from './game';
 import type { Unit } from './units';
-import { S, add, mk, mod, clamp, dayN, stat, maxHp } from '../core/state';
+import { S, add, mk, mod, clamp, dayN, stat, maxHp, maJm } from '../core/state';
 import { R } from '../core/rng';
 import { hod } from '../core/stesti';
 import { cvic } from './vyvoj';
@@ -52,6 +52,7 @@ export const sanceHrozba = (G: Game, u: Unit): Sance =>
     ['síla', clamp((maxHp() / u.max - 1) * 45, -24, 30)],
     ['tvoji lidé', Math.min(24, G.druzi.length * 9)],
     ['jak vypadáš', dojemStrach()],
+    ['Pádný argument', maJm('argument') ? 35 : 0],
     ['řeč', mod('talk') * 0.2]
   ]);
 /** Pustil dům: klíče i vchod patří hráči hned, ať se hra zavře kdykoliv. Řeč, odchod a volba pravidla jsou až potom. */

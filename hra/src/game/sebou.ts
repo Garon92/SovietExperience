@@ -18,6 +18,7 @@ export interface Chteji {
   /** má jich dost, ale zamčené */ zam?: 1;
   /** dává se to z ruky do ruky: zamčené se na to nebere */ dar?: 1;
   /** ve kterém voze to leží, když to nemá hráč u sebe */ kde?: string;
+  /** stačí i něco jiného: celý výčet slovy */ nebo?: string;
   /** veze to jiný vůz než ten, který má většinu: jedním autem to nedojede */ jinde?: string;
 }
 /** Sklad, ze kterého se tu dá brát: doma ten pod okny, ve vlaku ten, který je za oknem. Náklad vlaku sám se sebou se nepřekládá. */

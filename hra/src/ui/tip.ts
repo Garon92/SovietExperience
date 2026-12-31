@@ -27,7 +27,7 @@ import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, sv
 import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
-import { JM } from '../data/pojmenovane';
+import { JM, JM_DRUH, LEDOVKA_OD } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
 import { jidloZ, ucinkyJidla, zlePoBrecce } from '../game/hrnec';
 import { bod, hodnota, zdroje } from '../game/bonusy';
@@ -383,6 +383,9 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;
   if (komu && jeZam(s) && mam !== s) r.push(['zamčené', 'odemkneš v batohu', -1]);
   if (komu && s.m?.some(m => d.dmg || m[0] !== 'arm')) r.push(['bonusy', 'využiješ je jen ty']);
+  // co na věci s jménem je zvláštního, to neumí každý a neplatí pořád
+  if (komu && s.jm && !JM_DRUH.has(s.jm)) r.push(['zvláštnost', 'platí jen u tebe', -1]);
+  if (s.jm === 'ledovka') r.push(['teď venku', `${cs(temp())}°, ${temp() <= LEDOVKA_OD ? 'platí' : 'neplatí'}`, temp() <= LEDOVKA_OD ? 1 : -1]);
   if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
@@ -400,7 +403,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
   if (radsiNe(s) && zlePoBrecce()) r.push(['může ti být zle', Math.round(zlePoBrecce() * 100) + ' %', -1]);
-  const U = uziti(s.i),
+  const U = uziti(s.i).filter((x, _, A) => !A.some(y => y !== x && y.includes(x))),
     kde = odkudKratce(s.i, true),
     z = s.jm || d.slot || jidlo || !maDomov(cityS()) ? undefined : vazne(s.i);
   return {
@@ -1102,15 +1105,28 @@ const RULE: [string, Say][] = [
       return { ...v, p: z?.p || v.p, r: [...(z?.r || []), ...v.r.filter(q => q[0] !== 'doma i u sebe')] };
     }
   ],
+  // odměna z rádia: který kus výbavy to bude, se odsud nepozná, a jeho čísla by lhala
+  ['.nvz span[data-co]', e => ({ ...zapis(e)!, ic: `<i class="ti">${im(e.dataset.co!)}</i>` })],
   ['[data-tip]', zapis],
   ['.ib.x', () => ({ h: 'Zavřít', d: 'Jde to i klávesou Esc nebo pravým tlačítkem vedle okna.' })],
   [
     '.it[data-i], .im[data-i]',
     (e, t) => {
       // výbava má svůj popis i s kvalitou a zásobníkem
-      if (e.closest('.wp .sl, .vyf .sl, .flw .c1[data-co]')) return null;
-      const o = (e.closest('.it[data-i], .sl[data-i]') || e) as HTMLElement;
-      return vec(stack(o), o, t);
+      if (e.closest('.wp .sl, .vyf .sl, .flw .c1[data-co], .nvz span[data-co]')) return null;
+      const o = (e.closest('.it[data-i], .sl[data-i]') || e) as HTMLElement,
+        v = vec(stack(o), o, t),
+        // obrázek uvnitř cedulky o téže věci: napřed to, co říká okno (kolik jich chtějí, co udělá modul), pak věc sama
+        c = e.closest<HTMLElement>('[data-tip]'),
+        z = c && c !== o && c.querySelectorAll('.im').length === 1 ? zapis(c) : null;
+      if (!v || z?.h !== v.h.replace(/ ×\d+$/, '')) return v;
+      const maj = new Set([
+        ...(z.r || []).map(q => q[0]),
+        'váha',
+        'hodnota',
+        ...(z.r?.some(q => /^(máš|doma|po ruce)/.test(q[0])) ? ['doma i u sebe'] : [])
+      ]);
+      return { ...v, p: z.p || v.p, r: [...(z.r || []), ...v.r.filter(q => !maj.has(q[0]))], d: z.d || v.d };
     }
   ],
   // horní lišta

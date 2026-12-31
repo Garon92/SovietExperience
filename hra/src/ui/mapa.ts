@@ -39,7 +39,7 @@ import { zna } from '../game/cestuj';
 import { procSem } from '../game/stehovani';
 import { SLOVA, vybavaTam } from '../game/sila';
 import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../game/hlasy';
-import { chteji, prijimac } from '../game/radio';
+import { chteji, naCestu, naOdmenu, prijimac } from '../game/radio';
 import { rozdel, vezmiSebou } from '../game/sebou';
 import { vlnaD } from '../game/uhlasu';
 import { hodiny, slunce } from '../game/nebe';
@@ -806,6 +806,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
+      // co je navíc na jednotlivé odměny, a co z toho všeho se dá přibalit jedním klikem
+      odm = hlas ? naOdmenu(hlas, c.auto || null) : [],
+      bal = hlas ? naCestu(hlas, c.auto || null) : [],
       vraky = D.vrakyVim(id),
       jedou = vraky.filter(a => !vynech.has(a.id)),
       // na všechny vybrané opravy se bere z jedné hromady: co spotřebuje první, na druhou už nezbude
@@ -1019,7 +1022,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
       ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
-      ${ch.length ? `<div class="kol cht"><em>chtějí</em>${chtejiHtml(ch)}${vzitHtml(ch, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
+      ${bal.length ? `<div class="kol cht">${ch.length ? `<em>chtějí</em>${chtejiHtml(ch)}` : ''}${odm.map(q => `<em>${it(q.i).cs.toLowerCase()} za</em>${chtejiHtml(q.L, false, it(q.i).cs + ' chce')}`).join('')}${vzitHtml(bal, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
       ${
         vraky.length
           ? `<div class="kol cht vrd">${vraky
@@ -1041,7 +1044,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               ['za', dni(O.dnyRadio(id))],
               ['dopravné', '12 %']
             ])}>${ic('radio')}Rádiem</button>`
-          : ''
+          : O.mamRadio() && !naVlaku() && !jeMale(id) && id !== obecM(S.city)
+            ? `<button class="bt" disabled ${T('Obchod po rádiu', `Čekáš na ceny z města ${misto(id)!.cs}. Rádio je časem zachytí, na místě je uvidíš hned.`)}>${ic('radio')}Rádiem</button>`
+            : ''
       }${
         c.auto && !naVlaku() && !D.jeSpoj(c.auto) && !jeMale(id) && !jeMale(zde) && !c.ne
           ? `<button class="bt" data-tr ${T('Stálá trasa', 'Bude jezdit bez tebe tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
@@ -1101,7 +1106,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       const dl = t.closest('[data-dily]') as HTMLElement | null;
       if (dl || t.closest('[data-vzit]')) {
         const jen = (dl || (t.closest('[data-vzit]') as HTMLElement)).dataset,
-          n = vezmiSebou(dl ? dily.vse : ch, c.auto, (jen.dily || jen.vzit) === 'l');
+          n = vezmiSebou(dl ? dily.vse : bal, c.auto, (jen.dily || jen.vzit) === 'l');
         audio.sfx(n ? 'loot' : 'locked', { vol: 0.6 });
         if (!n) ui.toast('Batoh je plný, víc neuneseš', 'weight', -1);
         else G.save();

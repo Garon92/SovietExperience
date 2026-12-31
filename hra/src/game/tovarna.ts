@@ -19,6 +19,7 @@ import {
   slotu,
   MODULY,
   VOZY,
+  LAZEN,
   PRESTAVBY,
   PrestId,
   Prestavba,
@@ -87,6 +88,7 @@ export function vylepsi(G: Game, m: Mach): boolean {
   const s = dalsiStupen(m);
   if (!s || !maVyz(s.v) || !(G as Dv).can(s.cena)) return false;
   (G as Dv).pay(s.cena);
+  dobehne(G.yard, m);
   m.lv = (m.lv || 0) + 1;
   if (novyStupen(G.yard, m)) {
     stat('vylepseno');
@@ -101,12 +103,40 @@ export function vylepsi(G: Game, m: Mach): boolean {
   G.save();
   return true;
 }
+/** Co se se strojem stane, když dostane modul nebo stupeň. Jen to, co se opravdu změní. */
+export interface Dopad {
+  r: [string, string, number?][];
+  /** lázeň by na to neměla dost proudu: kolik aspoň chce a kolik dostane */ lazen?: [number, number];
+}
+export function dopad(Y: Game['yard'], m: Mach, z: Partial<Mach>): Dopad {
+  const a = { ...m, dob: undefined },
+    b = { ...a, ...z },
+    c = (n: number) => String(Math.round(n * 10) / 10).replace('.', ','),
+    r: Dopad['r'] = [],
+    zmena = (cs: string, p: number, q: number, j: string, lip: 1 | -1) => {
+      if (c(p) !== c(q)) r.push([cs, `${c(p)} → ${c(q)}${j}`, q > p === lip > 0 ? 1 : -1]);
+    };
+  zmena('tempo', Y.tempoStale(a) * 100, Y.tempoStale(b) * 100, ' %', 1);
+  zmena('kusů navíc', Y.navic(a) * 100, Y.navic(b) * 100, ' %', 1);
+  zmena('proud', Y.kwOf(a), Y.kwOf(b), ' kW', -1);
+  zmena('kouř', Y.dym(a), Y.dym(b), '', -1);
+  const o: Dopad = { r },
+    kw = Y.kwOf(b);
+  if (m.k === 'elektrolyza' && kw > Y.kwOf(a) && Y.satKdyby(m, kw) < LAZEN.sat)
+    o.lazen = [Math.ceil(kw * LAZEN.sat), Math.floor(Y.satKdyby(m, kw) * kw)];
+  return o;
+}
+/** Lázeň s rozjetou várkou dostává modul nebo stupeň: várka doběhne na starý příkon, jinak by ztuhla a suroviny by byly pryč. */
+const dobehne = (Y: Game['yard'], m: Mach) => {
+  if (m.k === 'elektrolyza' && m.p > 0) m.dob ??= Y.kwOf(m);
+};
 // ——— moduly a vozíky ———
 /** Kolik má stroj míst na moduly; dokud se nevyzkoumají, žádné. */
 export const mistaM = (m: Mach) => (maVyz('moduly') ? slotu(m.k, m.lv) : 0);
 export function vlozModul(G: Game, m: Mach, i: string): boolean {
   if (!MODULY[i] || (m.mo?.length || 0) >= mistaM(m) || (G as Dv).count(i) < 1) return false;
   (G as Dv).pay([[i, 1]]);
+  dobehne(G.yard, m);
   (m.mo ||= []).push(i);
   // učí jen modul navíc: vyndat ho a vrátit umí každý
   const n = novychModulu(G.yard, 1);
@@ -136,6 +166,8 @@ const novychVoziku = (Y: Game['yard']) =>
 export function vyndejModul(G: Game, m: Mach, n: number): boolean {
   const i = m.mo?.[n];
   if (!i) return false;
+  // vyndat úsporu taky přidá
+  dobehne(G.yard, m);
   m.mo!.splice(n, 1);
   if (!m.mo!.length) ((m.mo = undefined), (m.vb = m.vbp = undefined));
   add(S.store, mk(i, 1));

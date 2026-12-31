@@ -78,6 +78,7 @@ export const MALE: Maly[] = [
     dar: ['lavicka', 'Lavička z výměny. Někdy na ní leží něco k jídlu.'],
     jinak: {
       v: ['Měním prstýnek. Jenom jeden. Za jídlo.', 'Dva prstýnky mám. Jeden už nepotřebuju.'],
+      vez: ['zlato'],
       s: '„Vlastně ho měnit nechci. Jen se mi nechtělo jíst {samotnému|samotné}.“',
       o: [
         V(

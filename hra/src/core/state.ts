@@ -565,6 +565,7 @@ export interface Cidlo {
   /** vrak z prvního dne: opraví se jinými díly než ostatní stroje */ kv?: 1;
   /** překladiště a kombajn: co má na rampě nebo v násypce */ pri?: [string, number][];
   /** elektrolýza: kolik vteřin už lázeň tuhne */ zt?: number;
+  /** lázeň: rozjetá várka doběhne na starý příkon, i když stroj mezitím dostal modul nebo stupeň */ dob?: number;
   /** rampa: kdy naposled vystřelila */ den?: number;
   /** kdy má běžet; bez něj pořád */ kdy?: Rizeni;
   /** proud dostane: 1 první, −1 až co zbude */ pt?: 1 | -1;

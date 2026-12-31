@@ -442,7 +442,7 @@ export const VELKE: Velky[] = [
     'bell',
     1,
     'Zvony. Jeden z nich je prasklý.',
-    ['zlato', '@bell:zvon'],
+    ['ikona', '@bell:zvon'],
     'Bílé zdi a modré kopule. Jedna chybí.',
     {
       hra: 'zvony',
@@ -820,7 +820,7 @@ export const VELKE: Velky[] = [
     'dul',
     3,
     'Haló, nahoře. Slyší nás někdo?',
-    ['krumpac', 'zlato'],
+    ['krumpac', 'ruda'],
     'Výtah jezdí. Nahoru prázdný, dolů taky.',
     {
       s: 'Klepeš na trubku třikrát. Trubka odpoví. Třikrát.',
@@ -1029,7 +1029,7 @@ export const VELKE: Velky[] = [
     'plant',
     1,
     'Gramofon. Pod ním zpívají ptáci.',
-    ['caj', 'penicilin', '@plant:zahrada'],
+    ['bylinky', 'penicilin', '@plant:zahrada'],
     'Uprostřed zimy zelené světlo.',
     {
       hra: 'flasinet',
@@ -1142,7 +1142,7 @@ export const VELKE: Velky[] = [
     'tank',
     4,
     'Tady Granit. Uvolněte koleje.',
-    ['naboje762', 'granat', 'ocel'],
+    ['naboje762', 'granat'],
     'Jede bez světel. Pražce o něm vědějí dřív.',
     {
       trasa: ['omsk', 'novosibirsk', 'kemerovo', 'novokuzneck', 'barnaul', 'rubcovsk'],
@@ -1574,7 +1574,7 @@ export const VELKE: Velky[] = [
     'fire',
     2,
     'Bručení. Jako by hrála sama zem.',
-    ['sul', '@people:vypravěčka'],
+    ['kozesina', '@people:vypravěčka'],
     'Oheň uprostřed a kolem něj kly místo stromů.',
     {
       hra: 'drumla',
@@ -2477,7 +2477,7 @@ export const VELKE: Velky[] = [
     'heart2',
     1,
     'Svatební autobus. Hledáme svědka.',
-    ['vino', 'cukr'],
+    ['vino'],
     'Harmonika, troubení a nevěsta na střeše.',
     {
       trasa: ['kisinev', 'tiraspol', 'odesa', 'nikolajev', 'cherson', 'simferopol'],
@@ -2556,7 +2556,7 @@ export const VELKE: Velky[] = [
     'trap',
     3,
     'Nepouštějte je ven. Nepouštějte je ven.',
-    ['morfium', 'cokolada'],
+    ['morfium'],
     'Palmy, klece a všechna dvířka dokořán.',
     {
       s: 'Na podlaze mokré stopy. Malé. Drží se za ruce.',
@@ -3075,7 +3075,7 @@ export const VELKE: Velky[] = [
     'hrozny',
     1,
     'Dutar a voda. Někdo se tiše směje.',
-    ['@music:píseň zahrady', 'kniha'],
+    ['@music:píseň zahrady'],
     'Hliněná zeď, za ní zeleno.',
     {
       hra: 'dutar',
@@ -3240,9 +3240,14 @@ const T = (kraj: string, u: string, p: [number, number], cs: string, stanice: st
   s,
   zli,
   o: [
-    V('Opravit vysílač', 'wrench', 100, { t: 'Červené světlo na špičce. A pod ním znovu hudba.', hl: 1, xp: 180, pov: { k: 14 } }, undefined, {
-      da: DILY_VYS
-    }),
+    V(
+      'Opravit vysílač',
+      'wrench',
+      100,
+      { t: 'Červené světlo na špičce. A pod ním znovu hudba.', hl: 1, xp: 180, pov: { k: 14 } },
+      undefined,
+      { da: DILY_VYS }
+    ),
     dal('Bez dílů to nepůjde. Stožár počká.', 'Vrátit se s díly')
   ],
   dar: ['radar', '']

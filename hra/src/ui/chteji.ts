@@ -27,7 +27,7 @@ export const chtejiHtml = (L: Chteji[], mal = false, co = 'Chtějí'): string =>
             : q.sklad
               ? `Ve skladu máš ${q.sklad}.`
               : odkudKratce(q.i);
-    return `<span class="chc ${q.ma >= q.n ? 'd' : 'z'}" ${T(`${co}: ${ITEMS[q.i].cs.toLowerCase()}`, kde, [
+    return `<span class="chc ${q.ma >= q.n ? 'd' : 'z'}" ${T(`${co}: ${q.nebo || ITEMS[q.i].cs.toLowerCase()}`, kde, [
       ['třeba', `${q.n}×`],
       [q.tam ? 'dohromady máš' : q.kde ? 'u sebe a ve voze' : 'máš u sebe', `${q.ma}×`, q.ma >= q.n ? 1 : -1],
       ...(q.tam ? [['z toho v cíli', `${Math.min(q.tam, q.n)}×`] as [string, string]] : [])
