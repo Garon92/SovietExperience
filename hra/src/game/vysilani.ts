@@ -130,7 +130,7 @@ export function volby(kde: Odkud, kz = pasky()[0] || ''): Volba[] {
       id: 'ceny',
       cs: 'Zvu kupce',
       ic: 'trade',
-      co: `${VYS.kupci} dny platí o ${Math.round(VYS.drazsi * 100)} % víc a přivezou, co chybí`,
+      co: `${VYS.kupci} dny platí +${Math.round(VYS.drazsi * 100)} %, vezou ${jmena(chybi)}`,
       ne: c ? undefined : 'nemáš je kam pozvat',
       ja: [tady, `${kde === 'vez' ? `V místě ${M} chybí` : 'Chybí nám'} ${jmena(chybi)}.`, 'Kdo má vůz, ať zapřahá.']
     },
