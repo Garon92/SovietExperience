@@ -19,7 +19,8 @@ import { dluznik } from '../game/dluznik';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { dohotov } from '../game/vyzkum';
-import { cekaUroven } from '../game/vyvoj';
+import { cekaUroven, stropVl } from '../game/vyvoj';
+import { STROP_PAS } from '../data/postava';
 import { novinyHtml } from './noviny';
 import { srovnej } from '../game/noviny';
 import { kmM } from '../game/doprava';
@@ -589,8 +590,9 @@ export class Panels {
     const zPasu = (S.pasB || 0) > 0;
     if (!zPasu && !S.pick?.length) S.pick = this.G.offer();
     const e = this.win('level', '', { x: true }),
-      /** v pase končí vlastnosti na deseti, s body z něj to platí i později */ plna = (k: Attr) =>
-        zPasu && S.a[k] >= 10 && (Object.keys(ATTR) as Attr[]).some(q => S.a[q] < 10),
+      /** v pase končí vlastnosti na deseti, s body z něj to platí i později; za úrovně jdou výš */ strop = () =>
+        !zPasu ? stropVl() : (Object.keys(ATTR) as Attr[]).some(q => S.a[q] < STROP_PAS) ? STROP_PAS : stropVl(),
+      plna = (k: Attr) => S.a[k] >= strop(),
       bodPasu = (k: Attr) => {
         const pred = maxHp();
         S.a[k]++;
@@ -625,11 +627,11 @@ export class Panels {
             : ''
         }` +
         (!a
-          ? `<div class="mono" style="text-align:center;margin-bottom:10px">Vlastnost +1${zPasu ? ` · ${S.pasB! > 1 && S.pasB! < 5 ? 'zbývají' : 'zbývá'} ${mn(S.pasB!, 'bod', 'body', 'bodů')}` : ''}</div><div class="atr" style="width:min(560px,calc(var(--vw)*90))">${(Object.keys(ATTR) as Attr[]).map((k, i) => `<button class="o" data-a2="${k}" ${plna(k) ? 'disabled' : ''}><i class="num">${i + 1}</i>${ic(ATTR[k][1])}<span>${ATTR[k][0]}<br><small>${ATTR[k][2]}</small></span><span class="p">${S.a[k]}</span></button>`).join('')}</div>`
+          ? `<div class="mono" style="text-align:center;margin-bottom:10px">Vlastnost +1${zPasu ? ` · ${S.pasB! > 1 && S.pasB! < 5 ? 'zbývají' : 'zbývá'} ${mn(S.pasB!, 'bod', 'body', 'bodů')}` : ''}</div><div class="atr" style="width:min(560px,calc(var(--vw)*90))">${(Object.keys(ATTR) as Attr[]).map((k, i) => `<button class="o" data-a2="${k}" ${plna(k) ? 'disabled' : ''}><i class="num">${i + 1}</i>${ic(ATTR[k][1])}<span>${ATTR[k][0]}<br><small>${ATTR[k][2]}</small></span><span class="p">${S.a[k]}${strop() < 1e9 ? `<em>z ${strop()}</em>` : ''}</span></button>`).join('')}</div>`
           : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${S.pick!.map(
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
-                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${S.perks[id] ? ' ' + (S.perks[id] + 1) : ''}<small>${kartaT(
+                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${(p.max || 1) > 1 ? `<i class="kolz">${(S.perks[id] || 0) + 1} z ${p.max}</i>` : ''}<small>${kartaT(
                   p
                 )
                   .map(x => x.t + (x.z ? `<em>${x.z}</em>` : ''))

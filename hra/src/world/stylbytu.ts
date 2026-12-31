@@ -55,6 +55,38 @@ export function stylBytu(r: Rng, kraj: string, o: Partial<StylBytu> = {}): StylB
     ...o
   };
 }
+/** Jak bývá vymalováno podle toho, jak si lidé žili: 0 bída až 4 zámožný byt. Prostřední se nechá náhodě. */
+const PODLE: [Tap[], Pod[], Zav[], [number, number]][] = [
+  [
+    ['olej', 'noviny', 'hola', 'olej'],
+    ['prkna', 'beton', 'prkna', 'natrena'],
+    ['noviny', 'deka', 'nic', 'prkna'],
+    [0.6, 0.95]
+  ],
+  [
+    ['olej', 'pruhy', 'krize', 'kosy'],
+    ['natrena', 'lino', 'lino2', 'prkna'],
+    ['zaclona', 'noviny', 'nic', 'zavesy'],
+    [0.35, 0.7]
+  ],
+  [[], [], [], [0, 0.5]],
+  [
+    ['kvety', 'ovaly', 'pruhy', 'medailony', 'vlna'],
+    ['parkety', 'koberec', 'rybina'],
+    ['zavesy', 'tylova', 'zaclona'],
+    [0, 0.25]
+  ],
+  [
+    ['medailony', 'oblozeni', 'medailony', 'ovaly'],
+    ['rybina', 'rybina', 'koberec'],
+    ['zavesy', 'zavesy', 'tylova'],
+    [0, 0.08]
+  ]
+];
+export function stylBlaha(bl: number, r: Rng): Partial<StylBytu> {
+  const [t, p, z, s] = PODLE[bl];
+  return t.length ? { tap: r.pick(t), pod: r.pick(p), zav: r.pick(z), stari: r.f(...s) } : {};
+}
 type Q4 = (g: GB, x0: number, y0: number, x1: number, y1: number, z: number, c: string, sh?: [number, number, number, number], j?: number) => void;
 const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const smes = (a: string, b: string, t: number) => {

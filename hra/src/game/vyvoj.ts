@@ -1,6 +1,6 @@
 // Vývoj postavy: dovednosti rostou používáním, na 25, 50, 75 a 100 se vybírá schopnost, na 50 se nabídne cesta.
 import { S, um } from '../core/state';
-import { CESTY, Cesta, DOV, Dov, dvojice, PRAHY, SCH } from '../data/postava';
+import { CESTY, Cesta, DOV, Dov, dvojice, PRAHY, SCH, STROP_VL } from '../data/postava';
 /** Kolik bodů dá jeden pokus s obtížností 100 úplnému začátečníkovi. */
 const ZISK = 0.42;
 /**
@@ -68,6 +68,8 @@ export function vezmi(id: string) {
 export const cestSmi = () => (S.lvl >= 20 ? 2 : 1);
 export const cestaJde = (c: Cesta) => !S.cesty.includes(c.id) && S.cesty.length < cestSmi() && Math.max(S.dov[c.d[0]], S.dov[c.d[1]]) >= 50;
 export const cekaCesta = () => CESTY.some(cestaJde);
+/** Kam až jde za úrovně zvednout vlastnost. Kdo má na stropu všechny, toho už nic nedrží. */
+export const stropVl = () => (Object.values(S.a).every(x => x >= STROP_VL) ? Infinity : STROP_VL);
 /** Čeká na hráče nová úroveň nebo body, které mu zbyly z pasu? */
 export const cekaUroven = () => S.pts > 0 || (S.pasB || 0) > 0;
 /** Co všechno si hráč může hned vybrat. */

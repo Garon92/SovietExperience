@@ -7,11 +7,36 @@ import { maDomov } from '../game/svet';
 import { ic } from './kit';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
+import { OBDOBI, dayN, obdobi } from '../core/state';
+import { TYDEN, coDoba, denObdobi, doRoku, rok, zaDni } from '../game/rok';
 /** „2 h 30 min“ */
 export const trva = (h: number) => {
   const m = Math.round(h * 60);
   return [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ');
 };
+const st = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+/** Celý rok na jednom řádku: čtyři období po sedmi dnech, kde v něm hráč je a co které znamená v tomhle městě. */
+function rokPas(): string {
+  const ted = obdobi(),
+    dn = denObdobi();
+  return `<div class="rokp">${OBDOBI.map(([n, i], o) => {
+    const D = coDoba(o),
+      za = ((o - ted + 4) % 4) * TYDEN - dn + 1;
+    return `<div class="${o === ted ? 'on' : ''}" ${T(
+      n[0].toUpperCase() + n.slice(1),
+      o === ted ? `Dnes je ${dn}. den ze ${TYDEN}.` : `Přijde ${zaDni(za)}, trvá ${TYDEN} dní.`,
+      [
+        ['teplota', `${st(D.od)} až ${st(D.do)} °C`],
+        ['světlo', D.svetlo === 24 ? 'celý den' : D.svetlo ? `${D.svetlo} h denně` : 'vůbec'],
+        ['cesty', D.cesty],
+        ['pole', D.pole, D.pole === 'stojí' ? -1 : D.pole === 'dají víc' ? 1 : 0],
+        ...(D.led ? [['řeky', 'zamrzlé'] as [string, string]] : []),
+        ...(D.tuzsi ? [['tužší než první zima', `o ${String(D.tuzsi).replace('.', ',')} °C`, -1] as [string, string, number]] : [])
+      ],
+      o === ted ? 'teď' : ''
+    )}>${ic(i)}<b>${n}</b><i>${Array.from({ length: TYDEN }, (_, k) => `<u class="${o === ted ? (k + 1 < dn ? 'by' : k + 1 === dn ? 'dn' : '') : ''}"></u>`).join('')}</i></div>`;
+  }).join('')}</div><small class="rokn">${rok()}. rok, den ${dayN()}. Nový rok ${zaDni(doRoku())}.</small>`;
+}
 export function casOkno(ui: Ui) {
   const G = ui.G,
     doma = G.isHome(),
@@ -112,6 +137,7 @@ export function casOkno(ui: Ui) {
     const chip = (t: string, n: number) =>
       n >= 0.5 && n <= 16 ? `<button data-n="${n}" class="${Math.abs(n - h) < 0.02 ? 'on' : ''}">${t}</button>` : '';
     e.innerHTML = `<h2>${ic('clock')}ČAS</h2>
+    ${rokPas()}
     <div class="cash"><b>${trva(h)}</b><span>teď ${hodCs(S.t)}, potom ${hodCs(S.t + h * 60)}</span></div>
     <input type="range" min=".5" max="16" step=".5" value="${h}" aria-label="Jak dlouho">
     <div class="casc">${chip('hodina', 1)}${den ? chip('do večera', doVecera) : ''}${chip('do rána', doRana)}${chip('8 hodin', 8)}</div>

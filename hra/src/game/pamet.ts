@@ -1,5 +1,6 @@
 // Byt si pamatuje: trofej po každém pánovi, zbraň, která si odsloužila své, a koutek každého, kdo s hráčem chodí.
 // Co je na kusu nábytku zvláštního, nese si sebou i do ruky a do komory.
+import { BIDA, LUXUS, podobaN } from '../data/bohatstvi';
 import type { Hra } from './base';
 import type { City, Crew, St } from '../core/state';
 import { S, add, dayN, it, take } from '../core/state';
@@ -19,6 +20,8 @@ export interface Pamet {
   /** zbraň, která na zdi visí */ vec?: St;
   /** den, od kterého to tu je */ den?: number;
 }
+/** Trofej, zbraň nebo něčí kout, ne jen hezčí gauč. */
+const jePam = (p: Pamet) => p.txt != null && !podobaN(p.txt);
 export const pametKusu = (p: Pamet): Pamet => ({
   ...(p.txt != null ? { txt: p.txt } : {}),
   ...(p.od ? { od: p.od, kdo: p.kdo } : {}),
@@ -55,6 +58,8 @@ export function jmenoPameti(k: string, p: Pamet): string {
 const kdeJe = (id?: string) => S.parta.some(q => q.id === id) || Object.values(S.cities).some(c => c.crew?.some(q => q.id === id));
 /** Jedna věta k tomu. */
 export function vetaPameti(k: string, p: Pamet): string {
+  if (p.txt === LUXUS) return 'Drahý kus.';
+  if (p.txt === BIDA) return 'Otlučený kus.';
   if (k === 'trofej') return vezT(p.txt) ? `${vezT(p.txt)!.cs}. Zase svítí.` : SEFOVE[p.txt || ''] ? `${SEFOVE[p.txt!].cs} už nevládne.` : '';
   if (k === 'zbran_zed') return 'Odsloužila si své.';
   if (k === 'mapa_svaz') return 'Svítí kraje, odkud už doma něco máš.';
@@ -163,7 +168,7 @@ export function vratSkryte() {
       for (const p of c.puts?.[k] || []) {
         const o = obrys(p),
           id = `${k.slice(0, k.lastIndexOf('/'))}:${p.k}${o.x},${o.z}`;
-        if (p.txt == null || !c.gone?.[id]) continue;
+        if (!jePam(p) || !c.gone?.[id]) continue;
         delete c.gone[id];
         const i = (c.komora || []).findIndex(q => q.k === p.k && q.txt == null);
         if (i >= 0) c.komora!.splice(i, 1);
@@ -174,10 +179,10 @@ export function pamatky(c: City): Kus[] {
   const L: Kus[] = [];
   for (const k of c.own)
     if (c.puts[k]) {
-      L.push(...c.puts[k].filter(p => p.txt != null).map(p => ({ k: p.k as string, seed: p.seed, ...pametKusu(p) })));
-      c.puts[k] = c.puts[k].filter(p => p.txt == null);
+      L.push(...c.puts[k].filter(p => jePam(p)).map(p => ({ k: p.k as string, seed: p.seed, ...pametKusu(p) })));
+      c.puts[k] = c.puts[k].filter(p => !jePam(p));
     }
-  const K = (c.komora || []).filter(q => q.txt != null);
-  if (K.length) c.komora = c.komora!.filter(q => q.txt == null);
+  const K = (c.komora || []).filter(q => jePam(q));
+  if (K.length) c.komora = c.komora!.filter(q => !jePam(q));
   return [...L, ...K];
 }

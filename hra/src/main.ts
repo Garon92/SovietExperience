@@ -35,6 +35,7 @@ import { audio, peek } from './audio/audio';
 import { POV } from './data/postava';
 import { KRAJ } from './data/kraje';
 import { VYVCSS } from './ui/vyvoj';
+import { PREDCSS } from './ui/prerozdel';
 import { PASCSS, pasOkno } from './ui/pas';
 import { BOJCSS, bojKlavesa } from './ui/boj';
 import { DRZCSS } from './ui/drz';
@@ -194,6 +195,7 @@ st.textContent =
     CSS +
       PASCSS +
       VYVCSS +
+      PREDCSS +
       BOJCSS +
       DRZCSS +
       BYTCSS +

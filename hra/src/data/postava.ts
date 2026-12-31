@@ -297,6 +297,9 @@ const NESPOLU: [string, string][] = [
 export const tluceSe = (id: string, s: string[]): string =>
   NESPOLU.map(([a, b]) => (a === id ? b : b === id ? a : '')).find(x => x && s.includes(x)) || '';
 export const BODY = 27;
+/** Kam nejvýš jde vlastnost v pase a kam za úrovně. Kdo má na stropu všechny, může dál. */
+export const STROP_PAS = 10,
+  STROP_VL = 15;
 /** Mužský, nebo ženský tvar. */
 export const rodem = (cs: [string, string], z?: boolean) => cs[z ? 1 : 0];
 

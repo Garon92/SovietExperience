@@ -9,6 +9,7 @@ import { FOES, SCRAP } from './rules';
 import { PROPS } from '../world/props';
 import { NEPRATELE } from './nepratele';
 import { patri, vKraji } from './korist';
+import { vahaZ } from './bohatstvi';
 import { KRAJ } from './kraje';
 /** Kam hráč sahá, česky. */
 export const TRUHLY: Record<string, string> = {
@@ -120,11 +121,11 @@ export function lezi(i: string): [string, number][] {
  * Jak často na tu věc hráč narazí v téhle schránce v tomhle kraji, 0 až 1. Počítá se stejně jako kořist: co je z jiného kraje,
  * to tu v konkrétním ponku neleží, i když jinde v ponku bývá.
  */
-export function sanceV(i: string, tbl: string, kraj: string): number {
+export function sanceV(i: string, tbl: string, kraj: string, mesto = ''): number {
   const d = ITEMS[i],
     L = LOOT[tbl] || LOOT.krabice;
   if (!d || (d.jen && d.jen !== kraj)) return 0;
-  const vaha = (x: string, w: number) => w * vKraji(ITEMS[x]?.kr, kraj);
+  const vaha = (x: string, w: number) => w * vKraji(ITEMS[x]?.kr, kraj) * (mesto ? vahaZ(x, mesto) : 1);
   let c = 0,
     w = 0;
   for (const [x, v] of L) {

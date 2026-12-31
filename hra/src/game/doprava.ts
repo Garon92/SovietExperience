@@ -548,9 +548,8 @@ export function palivoNa(a: Auto, od: string, kam: string, km: number, L?: strin
 }
 const ks = (n: number) => (n > 0 ? '+' : '−') + Math.abs(Math.round(n * 100)) + ' %';
 /** Sníh, bláto nebo suchá cesta: průměr obou konců. */
-export function stavCest(a: string, b: string): 'snih' | 'bahno' | 'sucho' | 'led' {
+export function stavCest(a: string, b: string, o = obdobi()): 'snih' | 'bahno' | 'sucho' | 'led' {
   const K = [krajM(a), krajM(b)],
-    o = obdobi(),
     t = (mrazM(a)[o] + mrazM(b)[o]) / 2;
   // v zimě se jezdí po zamrzlých řekách: Volha, Ob, Lena
   if (t < -2) return K.some(k => ['povolzi', 'zsibir', 'jakut'].includes(k.id)) && o === 0 ? 'led' : 'snih';

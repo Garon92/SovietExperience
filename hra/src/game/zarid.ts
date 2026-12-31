@@ -3,6 +3,7 @@
 import type { Hra } from './base';
 import type { City, St } from '../core/state';
 import { S, add, clamp, dayN } from '../core/state';
+import { LUXUS } from '../data/bohatstvi';
 import { pametKusu, vratZbran, sundejZeSkladu, type Pamet } from './pamet';
 import { audio } from '../audio/audio';
 import type { Box } from '../world/level';
@@ -190,9 +191,10 @@ export const zKomory = (G: G, i: number): VRuce | null => {
 export function bodyUtulna(c: City): number {
   return bodyZ(doma(c));
 }
-const doma = (c: City) => c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string));
+const doma = (c: City) => c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k + (p.txt === LUXUS ? '+' : '')));
 /** Co by domovu přidal další takový kus. Kus, který už stojí, se počítá s tím, že by zmizel. */
-export function pridaUtulna(c: City, k: string, stoji = false): number {
+export function pridaUtulna(c: City, k: string, stoji = false, txt?: string): number {
+  if (txt === LUXUS) k += '+';
   const P = doma(c),
     i = stoji ? P.indexOf(k) : -1,
     bez = i < 0 ? P : P.filter((_, j) => j !== i);
@@ -201,7 +203,10 @@ export function pridaUtulna(c: City, k: string, stoji = false): number {
 function bodyZ(P: string[]): number {
   const dalsi = (k: string) => Math.max(0, P.filter(q => q === k).length - 1);
   // každá další trofej a každý další kout jsou jiné, ty se počítají i navíc
-  return [...new Set(P)].reduce((a, k) => a + (UTULNE[k] || 0), 0) + Math.min(8, dalsi('trofej')) + Math.min(5, dalsi('koutek'));
+  // drahý kus přidá o bod víc než obyčejný stejného druhu
+  const D = new Set(P.map(k => k.replace('+', ''))),
+    lux = [...new Set(P)].filter(k => k.endsWith('+') && UTULNE[k.slice(0, -1)]).length;
+  return [...D].reduce((a, k) => a + (UTULNE[k] || 0), 0) + lux + Math.min(8, dalsi('trofej')) + Math.min(5, dalsi('koutek'));
 }
 export const utulno = (c: City): number => STUPNE_UTULNA.filter(([n]) => bodyUtulna(c) >= n).length - 1;
 // ——— z cizího bytu domů ———
@@ -223,6 +228,9 @@ export function kOdneseni(G: G): Box[] {
       .slice(0, 1)
   );
 }
+/** Drahý nebo otlučený kus: tahle podoba jde s ním. */
+export const podobaB = (G: G, b: Box) =>
+  G.floor?.puts.find(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)?.txt;
 export const minutOdnest = (b: Box) => 15 + b.w * b.d * 10;
 /** Odnese kus z cizího bytu domů do komory. */
 export function odnes(G: G, b: Box) {

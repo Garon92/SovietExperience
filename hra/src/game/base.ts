@@ -28,6 +28,7 @@ import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
 import { ceka, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
+import { denRoku } from './rok';
 import {
   S,
   City,
@@ -1907,6 +1908,7 @@ export class Hra extends Dvur {
     denNormy(this, N);
     denVyprav(this, N);
     denUmeni(this, N, get);
+    denRoku(N);
     denMoci(this, N);
     denZdi(N);
     denNoci(this, N);

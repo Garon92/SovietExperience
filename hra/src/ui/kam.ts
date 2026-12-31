@@ -208,7 +208,7 @@ function kSkrini(ui: Ui, i: string): Kam | null {
     // počítá se s krajem, kde hráč stojí: věc, která je jen z Pobaltí, ve vorkutském ponku nebude
     L = Object.keys(LOOT)
       .filter(t => TRUHLY[t] && !SCHVALNE.has(t))
-      .map(t => [t, sanceV(i, t, kraj)] as const),
+      .map(t => [t, sanceV(i, t, kraj, S.city)] as const),
     nejv = Math.max(...L.map(x => x[1])),
     kde = new Set(L.filter(x => x[1] > Math.max(NADEJE, nejv * 0.25)).map(x => x[0])),
     ma = (b: Box) => kde.has(b.tbl) && G.neprohledana(b),

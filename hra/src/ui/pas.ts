@@ -5,7 +5,24 @@ import { rng, Rng } from '../core/rng';
 import type { Pas, Tvar } from '../core/state';
 import { ATTR, Attr, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
-import { BODY, DOV, Dov, POV, POVOLANI, STR, STRANKY, VLASTNOSTI, Z_FOTKY, doPasu, rodem, tluceSe, typicky, zFotky } from '../data/postava';
+import {
+  BODY,
+  STROP_PAS,
+  STROP_VL,
+  DOV,
+  Dov,
+  POV,
+  POVOLANI,
+  STR,
+  STRANKY,
+  VLASTNOSTI,
+  Z_FOTKY,
+  doPasu,
+  rodem,
+  tluceSe,
+  typicky,
+  zFotky
+} from '../data/postava';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { MESTO } from '../data/cities';
 import { jmeno } from '../data/jmena';
@@ -201,7 +218,7 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
     <div class="vyb"><small>s sebou</small><b data-tip="Rubly|Peníze do začátku. V malých místech neplatí.">${c.rub} ₽</b><div>${[...[...zFotky(p.tvar), ...c.eq].map(i => [i, 1] as [string, number]), ...c.start].map(([i, n]) => `<span class="it s">${im(i)}${n > 1 ? `<span class="n">${n}</span>` : ''}</span>`).join('')}</div></div>
     <div class="vlj">${AT.map(
       a =>
-        `<div class="vl" data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${[6, 8, 10].map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}`).join(';')}"><button data-m="${a}" ${p.a[a] <= 1 ? 'disabled' : ''}>−</button><div>${ic(ATTR[a][1])}<b>${p.a[a]}</b><small>${ATTR[a][0]}</small></div><button data-q="${a}" ${z <= 0 || p.a[a] >= 10 ? 'disabled' : ''}>+</button></div>`
+        `<div class="vl" data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${[6, 8, 10].map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}`).join(';')}|tady nejvýš ${STROP_PAS}, úrovněmi až ${STROP_VL}"><button data-m="${a}" ${p.a[a] <= 1 ? 'disabled' : ''}>−</button><div>${ic(ATTR[a][1])}<b>${p.a[a]}</b><small>${ATTR[a][0]}</small></div><button data-q="${a}" ${z <= 0 || p.a[a] >= STROP_PAS ? 'disabled' : ''}>+</button></div>`
     ).join(
       ''
     )}</div><div class="zb ${z < 0 ? 'no' : ''}">${z > 0 ? `${z > 1 && z < 5 ? 'zbývají' : 'zbývá'} ${mn(z, 'bod', 'body', 'bodů')}` : z < 0 ? `uber ${-z}` : 'body rozdané'}</div></div></div>

@@ -107,10 +107,19 @@ export function bod(a: Attr): [string, string][] {
   const L = Z_BODU[a],
     f = () => L.map(m => kolik(m, UCINEK[m].f())),
     ted = f();
-  S.a[a]++;
-  const pak = f();
-  S.a[a]--;
-  return L.map((m, i) => [UCINEK[m].n, (ted[i] === pak[i] ? ted[i] : `${ted[i]} → ${pak[i]}`) + UCINEK[m].j]);
+  /** jak by čísla vypadala o 1, 2, 3… body výš */
+  const dal: string[][] = [];
+  for (let k = 0; k < 5; k++) {
+    S.a[a]++;
+    dal.push(f());
+  }
+  S.a[a] -= 5;
+  return L.map((m, i) => {
+    const k = dal.findIndex(x => x[i] !== ted[i]),
+      j = UCINEK[m].j;
+    // číslo, se kterým nehne ani pět bodů, už výš nejde
+    return [UCINEK[m].n, k < 0 ? `${ted[i]}${j}, strop` : `${k ? `za ${k + 1} ${k < 4 ? 'body' : 'bodů'} ` : ''}${ted[i]} → ${dal[k][i]}${j}`];
+  });
 }
 /** Všechny bonusy postavy po skupinách, v pořadí podle toho, kde je hráč potká. */
 export const PREHLED: [string, string, Mod[]][] = [

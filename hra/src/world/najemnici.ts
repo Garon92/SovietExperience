@@ -739,6 +739,42 @@ const BEZNE: Record<string, string[]> = {
   P: ['police_kompoty @NW | police_kompoty', '60% krabice', '40% hromada_brambor'],
   O: ['50% lyze_kout', 'krabice', '40% susak', '30% kvetina']
 };
+/** Totéž v bytě, kde na nic nebylo: spí se na matraci, stůl je bedna a topí se plechovými kamny. */
+const BIDNE: Record<string, string[]> = {
+  L: ['matrace', 'bedna 0 0; zidle 1 0 3? | bedna', '55% kamna_plech @NW', '40% svicky*', '45% krabice', '35% noviny_stoh', '25% lahve'],
+  B: ['matrace | postel', '45% matrace', '55% krabice', '40% bedna', '30% svicky*'],
+  D: ['postylka | matrace', '60% matrace', '30% hracky', '60% kresby @NW', '50% krabice'],
+  S: ['matrace | postel', '50% bedna', '40% krabice', '35% noviny_stoh', '30% svicky*'],
+  K: ['=kuchyn', '=jidlo', '45% kybliky', '45% hromada_brambor', '40% sudy_voda', '30% svicky*', '20% lednice @NW'],
+  H: ['botnik', '40% krabice', '45% noviny_stoh', '20% kybliky'],
+  P: ['60% police_kompoty @NW', '60% hromada_brambor', '40% krabice'],
+  O: ['50% krabice', '40% susak', '30% kybliky']
+};
+/** Co přibude tam, kde si lidé žili dobře. */
+const ZAMOZNE: Record<string, string[]> = {
+  L: [
+    '=telka',
+    '75% vitrina @NW',
+    '55% hodiny_zed @NW',
+    '60% obrazy @NW',
+    '45% piano 0 0; zidle 0 1 2 | piano @NW',
+    '50% palma',
+    '40% gramofon',
+    '40% knihovna @NW',
+    '35% stul_prostreny 0 0; zidle 0 1 2; zidle 1 1 2? | stul_prostreny',
+    '45% stenka @NW'
+  ],
+  B: ['=postel', '=skrine', '60% obrazy @NW', '45% kober_zem', '40% palma', '30% gramofon'],
+  D: ['postylka | postel', '50% postel', 'hracky', '60% knihovna @NW', '45% globus', '50% skrin @NW', '40% kober_zem'],
+  S: ['=psaci', '=cteni', '60% knihovna @NW', '50% obrazy @NW', '45% globus', '40% postel', '30% hodiny_zed @NW'],
+  K: ['=kuchyn', 'lednice @NW | lednice', '=jidlo', '45% samovar_stolek', '50% radiotocka @NW', '35% vitrina @NW', '35% police_kompoty @NW'],
+  H: ['=chodba', '65% telefon', '45% obrazy @NW', '35% palma', '30% hodiny_zed @NW'],
+  P: ['police_kompoty @NW | police_kompoty', '60% police_kompoty', '40% krabice'],
+  O: ['60% citronik', '50% kvetina', '40% susak', '30% lyze_kout']
+};
+/** Ve skromném a slušném bytě je od obojího kousek: každá místnost jednou tak, jednou tak. */
+const vybaveni = (bl: number, p: string, r: Rng) =>
+  (bl === 0 || (bl === 1 && r.ch(0.4)) ? BIDNE : bl === 4 || (bl === 3 && r.ch(0.4)) ? ZAMOZNE : BEZNE)[p];
 const PISMENO: Partial<Record<RT, string>> = {
   obyvak: 'L',
   garsonka: 'L',
@@ -886,10 +922,11 @@ export function zaridPokoj(F: Floor, R: Room, B: Flat, r: Rng, on: boolean, stav
       dalsiLednice = (s: string) => /^(\d+% )?lednice/.test(s) && F.puts.some(q => q.room === R.id && q.k === ('lednice' as string));
     if (R.type === 'garsonka') {
       for (const s of N.L.slice(0, 4)) z.krok(s);
-      for (const s of ['=postel', '=jidlo', 'skrin @NW', '60% lednice @NW']) if (!dalsiLednice(s)) z.krok(s);
+      for (const s of B.bl ? ['=postel', '=jidlo', 'skrin @NW', '60% lednice @NW'] : ['matrace | postel', '=jidlo', 'bedna', '60% kamna_plech @NW'])
+        if (!dalsiLednice(s)) z.krok(s);
     } else {
       for (const s of V) if (!dalsiLednice(s)) z.krok(s);
-      if (!N.jen?.includes(p)) for (const s of BEZNE[p]) if (!V.includes(s) && !dalsiLednice(s)) z.krok(s);
+      if (!N.jen?.includes(p)) for (const s of vybaveni(B.bl, p, r)) if (!V.includes(s) && !dalsiLednice(s)) z.krok(s);
     }
   }
 }

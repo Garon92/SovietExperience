@@ -45,6 +45,7 @@ import {
   chunk
 } from './props-street';
 
+import { BIDA, LUXUS } from '../data/bohatstvi';
 const Z0 = -0.48,
   BRASS = '#a88a48',
   CHROME = '#a3a39b',
@@ -310,10 +311,341 @@ const slipper = (g: GB, x: number, z: number, a: number, c: Cl, y = 0) => {
   g.pop();
 };
 
+// ——— podoby podle peněz: samet a politura z bohatého bytu, otlučený a slepený kus z chudého ———
+const podleP = <T>(o: { txt?: string }, r: Rng, lux: T[], bid: T[], bezne: T[]): T => r.pick(o.txt === LUXUS ? lux : o.txt === BIDA ? bid : bezne);
+/** Potah po pruzích: samet je z jednoho kusu, jen se střídá lesk. */
+const POHOVKA_LUX = [
+    ['#6a1f28', '#752530', '#7e2c36', '#5c1a22'],
+    ['#1f4a3a', '#255544', '#2b5f4c', '#1a4032'],
+    ['#24385e', '#2a416c', '#314a78', '#1e3052'],
+    ['#6a4a1e', '#765424', '#82602c', '#5c4018']
+  ],
+  POHOVKA_BID = [
+    ['#5f574a', '#6f6655', '#7c725e', '#4a4238'],
+    ['#54564a', '#63655a', '#71725f', '#43453a']
+  ],
+  POVLAK_LUX = [
+    ['#7a2230', '#d0a850'],
+    ['#24406a', '#d8c69a'],
+    ['#2a5a46', '#d0b060']
+  ],
+  POVLAK_BID = [
+    ['#4a4c44', '#5e5a4c'],
+    ['#54483c', '#6e6350']
+  ],
+  ZLATO = '#d0a648';
+/** Mosazné cvočky v řadě od a do b. */
+const cvocky = (g: GB, a: V3, b: V3, n: number, q = 0.013) => {
+  for (let i = 0; i < n; i++) {
+    const t = n > 1 ? i / (n - 1) : 0.5;
+    g.at(lp(a[0], b[0], t), lp(a[1], b[1], t), lp(a[2], b[2], t), g => blob(g, q, q, q, ZLATO, { seg: 5, n: 3 }));
+  }
+};
+/** Sametová pohovka: oblé područky s cvočky, prošitá záda, třásně a točené nohy. */
+function drahaPohovka(g: GB, c: string) {
+  const t = dk(c, 1.12);
+  for (const m of [-1, 1]) {
+    pipe(
+      g,
+      [
+        [m * 0.9, 0.58, -0.42],
+        [m * 0.9, 0.58, 0.33]
+      ],
+      0.085,
+      t,
+      { seg: 9, cap: true }
+    );
+    g.at(m * 0.9, 0.3, 0.335, g => bb(g, 0.13, 0.26, 0.02, dk(c, 0.9), { b: 0.01 }));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      g.at(m * 0.9 + Math.cos(a) * 0.062, 0.58 + Math.sin(a) * 0.062, 0.338, g => blob(g, 0.011, 0.011, 0.011, ZLATO, { seg: 5, n: 3 }));
+    }
+  }
+  // prošívané opěradlo
+  for (let j = 0; j < 2; j++)
+    for (let i = 0; i < 6 - j; i++)
+      g.at(-0.7 + (i + j * 0.5) * 0.28, 0.6 + j * 0.13, -0.235 - j * 0.035, g => blob(g, 0.017, 0.017, 0.014, ZLATO, { seg: 6, n: 3 }));
+  // třásně dole a nohy
+  for (let i = 0; i < 44; i++) {
+    const x = -0.9 + (i / 43) * 1.8;
+    ln(g, [x, 0.13, 0.355], [x, 0.045, 0.36], 0.026, [0, 0, 1], i % 2 ? ZLATO : '#a07c30');
+  }
+  pipe(
+    g,
+    [
+      [-0.9, 0.9, -0.42],
+      [0.9, 0.9, -0.42]
+    ],
+    0.022,
+    ZLATO,
+    { seg: 5, cap: true }
+  );
+  g.push().t(0.58, 0.455, 0.03).ry(-0.25).rz(-0.1).rx(1.12).t(0, 0, -0.2);
+  pad(g, 0.4, 0.1, 0.4, 6, i => (i % 5 ? '#d0b060' : '#8a6a28'), { r: 0.05, puff: 0.035, top: 3, k1: 2 });
+  g.pop();
+}
+/** Záplata na látce: čtverec jiné barvy se stehy. */
+function zaplata(g: GB, r: Rng, x: number, y: number, z: number, q: number) {
+  const c = r.pick(['#4f6a74', '#8a5a3a', '#5d6b45', '#83494a']),
+    a = r.f(-0.4, 0.4);
+  g.push().t(x, y, z).ry(a);
+  patch(
+    g,
+    3,
+    3,
+    (u, v) => [(u - 0.5) * q, 0.012, (0.5 - v) * q],
+    (p, u, v) => dk(c, 0.85 + 0.3 * nz(u * 5, v * 5))
+  );
+  for (let i = 0; i < 5; i++)
+    for (const m of [-1, 1]) {
+      const t = (i / 4 - 0.5) * q * 0.9;
+      ln(g, [t, 0.016, m * q * 0.44], [t, 0.016, m * q * 0.54], 0.01, [0, 1, 0], '#cfc6a8');
+      ln(g, [m * q * 0.44, 0.016, t], [m * q * 0.54, 0.016, t], 0.01, [0, 1, 0], '#cfc6a8');
+    }
+  g.pop();
+}
+/** Prosezená pohovka: záplaty, vylezlá vycpávka, místo nohy cihly a přes roh přehozená deka. */
+function bidnaPohovka(g: GB, r: Rng, s: number) {
+  zaplata(g, r, -0.3 + r.f(-0.2, 0.2), 0.462, 0.1, 0.26);
+  if (r.ch(0.6)) zaplata(g, r, 0.35, 0.462, 0.02, 0.2);
+  g.at(0.62, 0.45, 0.27, g => blob(g, 0.11, 0.045, 0.07, '#b5a888', { seg: 8, n: 4, amp: 0.5, s }));
+  for (const y of [0, 0.065]) g.at(0.84, y, 0.27, g => g.box(0.24, 0.06, 0.12, y ? '#7a4030' : '#8a4a36'));
+  const c = r.pick(['#5a5348', '#4b5548', '#5e4a40']);
+  patch(
+    g,
+    6,
+    8,
+    (u, v) => [
+      -0.86 + u * 0.55 + 0.02 * Math.sin(v * 9 + s),
+      v < 0.5 ? lp(0.93, 0.5, v * 2) + 0.02 * Math.sin(u * 8 + s) : 0.485 + 0.012 * Math.sin(u * 9 + v * 7),
+      v < 0.5 ? lp(-0.42, -0.2, v * 2) : lp(-0.2, 0.3, v * 2 - 1)
+    ],
+    (p, u, v) => dk(c, (Math.floor(v * 8) % 4 === 0 ? 1.35 : 0.9) * (0.85 + 0.3 * nz(p[0] * 9, p[2] * 9))),
+    { both: true }
+  );
+}
+/** Ušák: vysoké boky k hlavě a cvočky v opěradle. */
+function usak(g: GB, c: string, s: number) {
+  for (const m of [-1, 1]) {
+    g.push()
+      .t(m * 0.29, 0.58, -0.27)
+      .rx(-0.2)
+      .ry(m * -0.18);
+    bb(g, 0.075, 0.44, 0.24, p => dk(c, 0.9 + 0.25 * nz(p[1] * 6 + s, p[2] * 6)), { b: 0.032 });
+    cvocky(g, [m * 0.02, 0.05, 0.124], [m * 0.02, 0.4, 0.124], 6, 0.011);
+    g.pop();
+  }
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 3 - (j % 2); i++)
+      g.at(-0.15 + (i + (j % 2) * 0.5) * 0.15, 0.56 + j * 0.12, -0.232 - j * 0.037, g => blob(g, 0.016, 0.016, 0.013, ZLATO, { seg: 6, n: 3 }));
+}
+/** Čelo a pelest z leštěného dřeva a saténový přehoz s třásněmi. */
+function celoPostele(g: GB, c: string, s: number) {
+  const W = wood('#4a170d', s, 2, 0.42);
+  for (const [x, H] of [
+    [-0.955, 1.14],
+    [0.955, 0.66]
+  ]) {
+    g.at(x, 0.05, 0, g => bb(g, 0.055, H - 0.05, 0.9, W, { b: 0.014 }));
+    patch(
+      g,
+      1,
+      10,
+      (u, v) => {
+        const z = (v - 0.5) * 0.92;
+        return [x + (u - 0.5) * 0.075, H + 0.1 * (1 - (z / 0.46) ** 2), z];
+      },
+      W,
+      { both: true }
+    );
+    pipe(
+      g,
+      Array.from({ length: 11 }, (_, i) => [x, H + 0.1 * (1 - ((i / 5 - 1) * 1) ** 2), (i / 10 - 0.5) * 0.92] as V3),
+      0.024,
+      ZLATO,
+      { seg: 5, cap: true }
+    );
+    const q = Math.sign(-x) * 0.031;
+    g.at(x + q, H * 0.72, 0, g => blob(g, 0.012, 0.11, 0.16, dk('#8a3a1c', 1.1), { seg: 10, n: 5 }));
+  }
+  // přehoz visí přes bok až k zemi
+  patch(
+    g,
+    18,
+    5,
+    (u, v) => [-0.36 + u * 1.2, 0.5 - v * 0.36, 0.425 + 0.018 * Math.sin(u * 40) * v],
+    (p, u, v) => (v > 0.82 ? C(ZLATO) : dk(c, 0.8 + 0.35 * nz(u * 22, v * 3))),
+    { both: true }
+  );
+  g.push().t(-0.56, 0.535, 0.02).rz(0.12);
+  pad(g, 0.36, 0.12, 0.6, 6, i => (i % 5 ? '#ded5be' : ZLATO), { r: 0.055, puff: 0.04, s });
+  g.pop();
+}
+/** Mosazný proužek po obvodu dvířek. */
+function mosaz(g: GB, x0: number, x1: number, y0: number, y1: number, z: number) {
+  for (const y of [y0 + 0.03, y1 - 0.05]) g.at((x0 + x1) / 2, y, z + 0.004, g => g.box(x1 - x0, 0.022, 0.014, ZLATO, { ao: 0 }));
+  for (const x of [x0 + 0.012, x1 - 0.012]) g.at(x, y0, z + 0.004, g => g.box(0.02, y1 - y0, 0.014, ZLATO, { ao: 0 }));
+}
+/** Odřený nátěr a přitlučené prkno. */
+function oprysk(g: GB, r: Rng, x0: number, x1: number, y0: number, y1: number, z: number) {
+  for (let i = 0; i < 6; i++) {
+    const x = r.f(x0, x1 - 0.1),
+      y = r.f(y0, y1 - 0.2),
+      w = r.f(0.04, 0.12),
+      h = r.f(0.05, 0.2);
+    q4(g, [x, y, z], [x + w, y + 0.02, z], [x + w * 0.8, y + h, z], [x + 0.01, y + h * 0.9, z], '#4a3f30', '#4a3f30', '#5c4e3a');
+  }
+  g.push()
+    .t((x0 + x1) / 2, r.f(0.5, 1.1), z + 0.008)
+    .rz(r.f(-0.25, 0.25));
+  g.box(x1 - x0 + 0.06, 0.09, 0.018, '#8a7350');
+  for (const x of [x0, x1]) g.at(x - (x0 + x1) / 2, 0.04, 0.012, g => g.box(0.014, 0.014, 0.008, '#3a3a3a'));
+  g.pop();
+}
+/** Vyleštěný stůl na sloupku: krajková dečka, broušená váza, porcelán a svícen. */
+function stulLux(g: GB, r: Rng, s: number, w: number, d: number) {
+  const W = wood('#4a170d', s, 0, 0.46);
+  g.at(0, 0.7, 0, g => bb(g, w, 0.05, d, W, { b: 0.02 }));
+  g.at(0, 0.62, 0, g => bb(g, w - 0.2, 0.08, d - 0.2, dk('#4a170d', 1.1), { b: 0.01 }));
+  for (const x of [-0.42, 0.42]) {
+    g.at(x, 0.08, 0, g =>
+      g.lathe(
+        [
+          [0.05, 0],
+          [0.09, 0.08],
+          [0.045, 0.16],
+          [0.075, 0.32],
+          [0.04, 0.46],
+          [0.08, 0.55]
+        ],
+        '#5a1e10',
+        { seg: 10 },
+        false
+      )
+    );
+    g.at(x, 0, 0, g => bb(g, 0.1, 0.085, d - 0.12, W, { b: 0.025 }));
+    for (const z of [-1, 1]) g.at(x, 0.02, (z * (d - 0.14)) / 2, g => blob(g, 0.055, 0.03, 0.04, ZLATO, { seg: 6, n: 4 }));
+  }
+  const y = 0.754;
+  patch(
+    g,
+    16,
+    8,
+    (u, v) => {
+      const a = u * TAU,
+        R = v * (1 + 0.05 * Math.cos(a * 12));
+      return [Math.cos(a) * R * 0.52, y, -Math.sin(a) * R * 0.29];
+    },
+    (p, u, v) => dk('#ded8c8', (Math.round(u * 32) + Math.round(v * 16)) % 3 ? 1 : 0.76),
+    { wrap: true }
+  );
+  lat(
+    g,
+    0,
+    y + 0.004,
+    0,
+    VASE.map(([q, h]) => [q * 1.7, h * 1.7] as V2),
+    CRYS,
+    9
+  );
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + s;
+    g.at(Math.cos(a) * 0.075, y + 0.34 + (i % 3) * 0.035, Math.sin(a) * 0.075, g =>
+      blob(g, 0.036, 0.036, 0.036, r.pick(['#a8303c', '#c8505a', '#d8c8a0']), { seg: 6, n: 4 })
+    );
+    ln(g, [0, y + 0.22, 0], [Math.cos(a) * 0.07, y + 0.34 + (i % 3) * 0.035, Math.sin(a) * 0.07], 0.01, [0, 0, 1], '#3f6a3a');
+  }
+  plate(g, -0.52, y, 0.16, 0.115, '#e4e0d4', ZLATO);
+  plate(g, 0.52, y, -0.16, 0.115, '#e4e0d4', ZLATO);
+  for (const [x, z] of [
+    [-0.34, -0.2],
+    [0.34, 0.2]
+  ])
+    lat(g, x, y, z, GOB, CRYS, 8);
+}
+/** Stůl z dveří na kozách: noviny místo ubrusu, plechový hrnek a konzerva. */
+function stulBid(g: GB, r: Rng, s: number, w: number, d: number) {
+  const W = wood('#80705a', s, 0, 0.05);
+  for (const x of [-0.5, 0.5]) {
+    for (const [z0, z1] of [
+      [-0.32, -0.06],
+      [0.32, 0.06]
+    ])
+      pipe(
+        g,
+        [
+          [x, 0, z0],
+          [x, 0.7, z1]
+        ],
+        0.026,
+        '#6e5c44',
+        { seg: 4 }
+      );
+    g.at(x, 0.3, 0, g => g.box(0.03, 0.045, 0.46, '#5f4e3a'));
+  }
+  g.push().rz(0.012);
+  g.at(0, 0.7, 0, g => bb(g, w, 0.045, d, W, { b: 0.006 }));
+  // byly to dveře: výplň a díra po klice
+  for (const x of [-0.36, 0.36]) g.at(x, 0.742, 0, g => g.box(0.58, 0.006, d - 0.24, '#6f604a'));
+  const y = 0.75;
+  for (const [x, z, a] of [
+    [-0.25, 0.06, 0.12],
+    [0.28, -0.08, -0.2]
+  ]) {
+    g.push()
+      .t(x, y + 0.004, z)
+      .ry(a);
+    patch(
+      g,
+      6,
+      6,
+      (u, v) => [(u - 0.5) * 0.52, 0.004 * Math.sin(u * 9), (0.5 - v) * 0.38],
+      (p, u, v) => dk('#b8b19a', Math.floor(v * 24) % 2 && Math.abs(u - 0.5) > 0.04 ? 0.72 : 1)
+    );
+    g.pop();
+  }
+  lat(
+    g,
+    0.05,
+    y,
+    0.18,
+    [
+      [0.045, 0],
+      [0.045, 0.09],
+      [0.038, 0.088]
+    ],
+    '#8d9494',
+    8
+  );
+  lat(
+    g,
+    -0.38,
+    y,
+    -0.2,
+    [
+      [0.05, 0],
+      [0.05, 0.07],
+      [0.04, 0.066]
+    ],
+    '#7a6a4a',
+    8
+  );
+  loaf(g, 0.42, y, 0.12, r.f(0, 2));
+  g.pop();
+}
+/** Koberec: drahý má syté barvy a zlatý lem, chudý je vyšlapaný do šeda. */
+const koberec =
+  (R: (i: number, k: number) => Cl, o: { txt?: string }, nx: number, ny: number) =>
+  (i: number, k: number): Cl => {
+    const c = R(i, k);
+    if (o.txt === LUXUS) return i === 1 || k === 1 || i === nx - 2 || k === ny - 2 ? ZLATO : dk(c, 1.22);
+    if (o.txt === BIDA) return mx(c, '#6b6455', 0.45 + 0.4 * sst(9, 2, Math.hypot(i - nx / 2, (k - ny / 2) * 1.3)));
+    return c;
+  };
 export const FURN: Record<string, Draw> = {
   pohovka(g, r, o) {
     const s = r.f(0, 40),
-      P = r.pick([
+      P = podleP(o, r, POHOVKA_LUX, POHOVKA_BID, [
         ['#6b3f22', '#b5803c', '#c4ae80', '#8a4a26'],
         ['#4f5a35', '#8c8a52', '#bdb286', '#3d4429'],
         ['#5f2c26', '#a05238', '#bf9f6a', '#3a2220'],
@@ -337,9 +669,11 @@ export const FURN: Record<string, Draw> = {
     }
     q4(g, [0.9, 0.1, -0.44], [-0.9, 0.1, -0.44], [-0.9, 0.78, -0.46], [0.9, 0.78, -0.46], '#4a3424', '#4a3424', '#5f452f');
     g.push().t(-0.6, 0.455, 0.03).ry(0.22).rz(0.1).rx(1.12).t(0, 0, -0.2);
-    const q = r.pick(['#9a4a36', '#7f8a4e', '#5b7a88']);
+    const q = podleP(o, r, ['#c9a24a', '#d8c08a'], ['#6e675a', '#7b6a55'], ['#9a4a36', '#7f8a4e', '#5b7a88']);
     pad(g, 0.4, 0.1, 0.4, 6, (i, k) => ((i + k) % 2 ? q : '#c4b48c'), { r: 0.05, puff: 0.035, top: 3, k1: 2 });
     g.pop();
+    if (o.txt === LUXUS) drahaPohovka(g, P[0]);
+    if (o.txt === BIDA) bidnaPohovka(g, r, s);
     if (o.broken) {
       g.at(0.35, 0.44, 0.1, g => {
         blob(g, 0.22, 0.05, 0.16, '#a89a78', { seg: 9, n: 4, amp: 0.5, s });
@@ -385,8 +719,12 @@ export const FURN: Record<string, Draw> = {
   },
   postel(g, r, o) {
     const s = r.f(0, 40),
-      fr = worn(r.pick(['#a9a896', '#6d8a8c', '#7d8a66']), 0.26, { s, low: 0.3 }),
-      bl = r.pick([
+      fr = worn(
+        podleP(o, r, ['#b8923e', '#c29a48'], ['#6d6a5e', '#75705f'], ['#a9a896', '#6d8a8c', '#7d8a66']),
+        o.txt === LUXUS ? 0.04 : o.txt === BIDA ? 0.5 : 0.26,
+        { s, low: 0.3 }
+      ),
+      bl = podleP(o, r, POVLAK_LUX, POVLAK_BID, [
         ['#5b6055', '#8f3a32'],
         ['#4a5a48', '#b09a5c'],
         ['#6b4a3a', '#c0a878'],
@@ -431,6 +769,7 @@ export const FURN: Record<string, Draw> = {
       for (const z of [-0.28, 0.28]) g.at(x, H + 0.03, z, g => blob(g, 0.03, 0.03, 0.03, BRASS, { seg: 6, n: 3 }));
     }
     for (const z of [-0.38, 0.38]) g.at(0, 0.33, z, g => g.box(1.86, 0.045, 0.03, hx(fr([0, 0.4, z]))));
+    if (o.txt === LUXUS) celoPostele(g, bl[0], s);
     if (o.broken) {
       for (let i = 0; i < 8; i++) ln(g, [-0.92, 0.37, -0.32 + i * 0.09], [0.92, 0.35, -0.32 + i * 0.09], 0.012, [0, 1, 0], '#8a7d68');
       for (let i = 0; i < 11; i++) ln(g, [-0.8 + i * 0.155, 0.365, -0.37], [-0.8 + i * 0.155, 0.365, 0.37], 0.012, [0, 1, 0], '#75695a');
@@ -487,13 +826,13 @@ export const FURN: Record<string, Draw> = {
   },
   stenka(g, r, o) {
     const s = r.f(0, 40),
-      L = r.pick(['#5c3018', '#6b3a1c', '#4f2a1c']),
+      L = podleP(o, r, ['#4a160c', '#3a120c', '#54200e'], ['#7c7766', '#6d7470', '#7a6a52'], ['#5c3018', '#6b3a1c', '#4f2a1c']),
       W = wood(L, s, 1, 0.34),
       X = wood(L, s + 3, 0, 0.3),
       zF = -0.05,
       D = 0.42,
       zc = -0.27,
-      line = '#a87a44',
+      line = o.txt === LUXUS ? '#d8b04e' : '#a87a44',
       V = (x: number, h = 2.1) => {
         const e = Math.abs(x) > 1 ? 4 : 1,
           f = Math.sign(x) || 1,
@@ -650,7 +989,7 @@ export const FURN: Record<string, Draw> = {
   },
   skrin(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#7a4c28', '#8a5a30', '#5f3a22', '#94733f']),
+      c = podleP(o, r, ['#4a170d', '#3a130c', '#5a2410'], ['#7d7664', '#6b746c', '#80694c'], ['#7a4c28', '#8a5a30', '#5f3a22', '#94733f']),
       W = wood(c, s, 1, 0.3),
       w = 0.94,
       d = 0.56,
@@ -660,6 +999,8 @@ export const FURN: Record<string, Draw> = {
     g.at(0, 1.78, z + 0.01, g => bb(g, w + 0.05, 0.045, d + 0.05, wood(c, s + 2, 0), { b: 0.015 }));
     g.at(0, 0.04, z, g => bb(g, w - 0.04, 0.07, d - 0.06, dk(c, 0.5), { b: 0.005 }));
     for (const x of [-0.42, 0.42]) g.at(x, 0, zF - 0.06, g => g.box(0.05, 0.05, 0.05, hx(dk(c, 0.6))));
+    if (o.txt === LUXUS) mosaz(g, -0.47, 0.47, 0.1, 1.8, zF);
+    if (o.txt === BIDA) oprysk(g, r, -0.44, 0.0, 0.16, 1.7, zF + 0.012);
     if (o.broken) {
       q4(g, [-0.44, 0.14, zF], [0.0, 0.14, zF], [0, 1.74, zF], [-0.44, 1.74, zF], DARK, DARK, '#2a1c12');
       for (let i = 0; i < 4; i++)
@@ -702,6 +1043,8 @@ export const FURN: Record<string, Draw> = {
     const s = r.f(0, 40),
       w = 1.56,
       d = 0.8;
+    if (o.txt === LUXUS) return stulLux(g, r, s, w, d);
+    if (o.txt === BIDA) return stulBid(g, r, s, w, d);
     legs(g, w - 0.22, d - 0.2, 0.73, wood('#6b4426', s), 0.02, 0.032);
     g.at(0, 0.64, 0, g => bb(g, w - 0.16, 0.09, d - 0.14, wood('#6b4426', s, 0), { b: 0.008 }));
     g.at(0, 0.72, 0, g => bb(g, w - 0.01, 0.03, d - 0.01, '#6b4426', { b: 0.006 }));
@@ -812,7 +1155,7 @@ export const FURN: Record<string, Draw> = {
         .t(0, 0, 0);
     if (r.seed % 3) {
       // ohýbaná židle z Bystřice
-      const c = r.pick(['#6b3f20', '#4a2a18', '#84542c']),
+      const c = podleP(o, r, ['#3a170d', '#4a2010'], ['#8a7c62', '#767264'], ['#6b3f20', '#4a2a18', '#84542c']),
         W = wood(c, s, 0, 0.3);
       g.at(0, 0.44, 0, g => {
         g.lathe(
@@ -831,6 +1174,7 @@ export const FURN: Record<string, Draw> = {
           .rx(-PI / 2);
         disc(g, 0.182, dk(c, 1.35), { seg: 14, mid: dk(c, 1.7) });
         g.pop();
+        if (o.txt === LUXUS) g.at(0, 0.035, 0, g => pad(g, 0.32, 0.05, 0.32, 5, () => (s < 20 ? '#7a2230' : '#2c4a3a'), { r: 0.03, puff: 0.02, s }));
         if (o.broken) {
           g.push().rx(PI / 2);
           disc(g, 0.186, dk(c, 0.75), { seg: 14, mid: dk(c, 1.1) });
@@ -938,7 +1282,13 @@ export const FURN: Record<string, Draw> = {
   },
   kreslo(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#8c7434', '#5f6a38', '#94502c', '#3f5f66', '#7a3530']),
+      c = podleP(
+        o,
+        r,
+        ['#5a2418', '#2f2420', '#23402f', '#4a1c2a'],
+        ['#6f6858', '#73604a', '#5c6058'],
+        ['#8c7434', '#5f6a38', '#94502c', '#3f5f66', '#7a3530']
+      ),
       W = wood('#7d4f2a', s, 2, 0.3),
       tx = (i: number, k: number) => dk(mx(c, '#4a4030', 0.35 * nz(i * 0.9 + s, k * 0.8)), 0.86 + 0.22 * nz(i * 2.1, k * 2.3 + s));
     g.push().ry(r.f(-0.12, 0.12));
@@ -951,6 +1301,8 @@ export const FURN: Record<string, Draw> = {
       .t(0, 0, -0.27);
     pad(g, 0.56, 0.12, 0.62, 8, tx, { r: 0.05, puff: 0.025, s: s + 5, top: 4, bot: dk(c, 0.7) });
     g.pop();
+    if (o.txt === LUXUS) usak(g, c, s);
+    if (o.txt === BIDA) zaplata(g, r, 0, 0.452, 0.08, 0.3);
     for (const x of [-0.33, 0.33]) {
       g.push().t(x, 0.56, -0.02).rx(0.06);
       bb(g, 0.055, 0.03, 0.58, W, { b: 0.012 });
@@ -1009,7 +1361,7 @@ export const FURN: Record<string, Draw> = {
   },
   televize(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#6b3e1e', '#7d5128', '#54301a']),
+      c = podleP(o, r, ['#2a1410', '#3a170d'], ['#6f6654', '#6b5a44'], ['#6b3e1e', '#7d5128', '#54301a']),
       W = wood(c, s, 0, 0.32),
       Y = 0.46,
       w = 0.74,
@@ -1167,7 +1519,7 @@ export const FURN: Record<string, Draw> = {
   },
   knihovna(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#6b3f22', '#7d532e', '#54331f']),
+      c = podleP(o, r, ['#46180d', '#3a130c'], ['#7f7866', '#80694c'], ['#6b3f22', '#7d532e', '#54331f']),
       W = wood(c, s, 1, 0.28),
       w = 0.92,
       d = 0.3,
@@ -1640,7 +1992,7 @@ export const FURN: Record<string, Draw> = {
       ny = 22,
       w = 2.78,
       d = 1.82,
-      R = rug(nx, ny, r.int(0, 11)),
+      R = koberec(rug(nx, ny, r.int(0, 11)), o, nx, ny),
       s = r.f(0, 40);
     g.push().ry(r.f(-0.03, 0.03));
     tiles(
@@ -1684,7 +2036,7 @@ export const FURN: Record<string, Draw> = {
       w = 1.9,
       h = 1.32,
       y0 = 0.78,
-      R = rug(nx, ny, r.int(0, 11)),
+      R = koberec(rug(nx, ny, r.int(0, 11)), o, nx, ny),
       s = r.f(0, 40),
       f = (u: number, v: number): V3 => [(u - 0.5) * w, y0 + v * h - (1 - v) * 0.015 * Math.sin(u * 5 + s), Z0 + 0.022 + 0.008 * Math.sin(v * 5 + s)];
     tiles(g, nx, ny, f, (i, k) => (gone(i, k) ? null : R(i, k)), { merge: true, j: 0.07 });
@@ -1795,7 +2147,7 @@ export const FURN: Record<string, Draw> = {
   },
   lampa(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#c08a4a', '#b8653a', '#a8a06a', '#b0503c']),
+      c = podleP(o, r, ['#8a2430', '#c9a24a', '#2f5a48'], ['#a59c80', '#8f8a74'], ['#c08a4a', '#b8653a', '#a8a06a', '#b0503c']),
       on = !!o.on;
     g.push()
       .t(0, 0, -0.12)
@@ -2131,7 +2483,11 @@ export const FURN: Record<string, Draw> = {
   // ——— kuchyň a koupelna ———
   lednice(g, r, o) {
     const s = r.f(0, 40),
-      P = enam(s, r.pick(['#cdc8b5', '#c4c2ac', '#b9c2b4']), 0.15),
+      P = enam(
+        s,
+        podleP(o, r, ['#e6e3d8', '#dfe4e2'], ['#a39c84', '#949784'], ['#cdc8b5', '#c4c2ac', '#b9c2b4']),
+        o.txt === LUXUS ? 0.02 : o.txt === BIDA ? 0.42 : 0.15
+      ),
       w = 0.6,
       d = 0.56,
       z = Z0 + 0.02 + d / 2,
@@ -2598,7 +2954,7 @@ export const FURN: Record<string, Draw> = {
   },
   kuch_stul(g, r, o) {
     const s = r.f(0, 40),
-      c = r.pick(['#b59a52', '#7d9aa0', '#a8543c', '#8fa07a']),
+      c = podleP(o, r, ['#d8d2c4', '#cfd6d2'], ['#8f8468', '#7c7a68'], ['#b59a52', '#7d9aa0', '#a8543c', '#8fa07a']),
       M = worn(CHROME, 0.25, { s, low: 0.3 });
     g.push().t(0, 0, -0.13);
     for (const x of [-0.3, 0.3])

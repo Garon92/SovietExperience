@@ -1,5 +1,6 @@
 // Malá okénka u dveří, u vchodu a nad lidmi: co všechno s tím jde udělat, s jakou šancí a proč.
 import { uvodVchod } from '../game/uvod';
+import { DVERE_B } from '../data/bohatstvi';
 import { oken } from '../game/obyvatele';
 import { jmeno } from '../game/people';
 import { napadni } from '../game/misto';
@@ -37,8 +38,10 @@ export function dverePop(U: Ui, d: Door, f: Flat) {
   let msg = '';
   const draw = () => {
     if (!G.floor) return;
+    // jak se za dveřmi žilo, je poznat už zvenku: podle toho se dá vybrat, které vypáčit
+    const dv = G.floor.byty && !d.brick && f.theme !== 'zaklad' && !d.open ? DVERE_B[f.bl] : '';
     const [hi, ht] = um('zamSluch') ? ['ear', umim.kdoTam(G, d)] : U.hear(d);
-    e.innerHTML = `<div class="plate"><b>${d.no ?? f.no}</b>${d.brick ? 'zazděno' : f.name}<span>${ic(hi)}${ht}</span></div>${msg ? `<div class="sp pp" style="min-height:0;padding:7px 11px;font-size:16px;margin-bottom:7px">${msg}</div>` : ''}<div class="op">${umim
+    e.innerHTML = `<div class="plate"><b>${d.no ?? f.no}</b>${d.brick ? 'zazděno' : f.name}<span>${ic(hi)}${ht}</span></div>${dv ? `<div class="dvb">${dv}</div>` : ''}${msg ? `<div class="sp pp" style="min-height:0;padding:7px 11px;font-size:16px;margin-bottom:7px">${msg}</div>` : ''}<div class="op">${umim
       .dvere(G, d)
       .map(volba)
       .join('')}</div>`;

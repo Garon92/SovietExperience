@@ -25,7 +25,8 @@ import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
 import { bytVeze, doplnVerejnou, kroky, maPodoby, vysilani, zaridBytVeze, zaridVerejnou } from './zarizeni-verejne';
 import { hlavniVec, vyjevyPatra, type Vyjev } from './vyjevy';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
-import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
+import { BIDA, DVOJI, LUXUS, stupenB } from '../data/bohatstvi';
+import { podlahaBytu, proMistnost, Stav, StylBytu, stylBlaha, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
 import type { Lamp } from '../render/engine';
 import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
@@ -55,6 +56,55 @@ export interface Room {
 }
 /** Kdo v bytě bydlel: klíč do BYDLELI, z něj se bere i to, co se tu najde. */
 export type Theme = string;
+/** Barva světlejší nebo tmavší. */
+const stin = (c: string, k: number) =>
+  '#' +
+  [1, 3, 5]
+    .map(i =>
+      Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('');
+/** Dveře obité koženkou: polštářky v kosočtverci, cvočky, mosazné číslo, klika a kukátko. */
+function kozenka(g: GB, c: string) {
+  const sl = 4,
+    ra = 9,
+    w = 0.74 / sl,
+    h = 1.84 / ra;
+  for (let j = 0; j < ra; j++)
+    for (let i = 0; i < sl; i++) {
+      const x = -0.37 + i * w,
+        y = 0.1 + j * h,
+        mx = x + w / 2,
+        my = y + h / 2,
+        z = 0.03,
+        v = 0.062;
+      // čtyři strany polštářku: horní světlejší, spodní ve stínu
+      g.tri([x, y, z], [x + w, y, z], [mx, my, v], stin(c, 0.66), { j: 0.02 });
+      g.tri([x + w, y, z], [x + w, y + h, z], [mx, my, v], stin(c, 0.85), { j: 0.02 });
+      g.tri([x + w, y + h, z], [x, y + h, z], [mx, my, v], stin(c, 1.6), { j: 0.02 });
+      g.tri([x, y + h, z], [x, y, z], [mx, my, v], stin(c, 1.1), { j: 0.02 });
+    }
+  for (let j = 0; j <= ra; j++) for (let i = 0; i <= sl; i++) Q(g, -0.382 + i * w, 0.088 + j * h, -0.358 + i * w, 0.112 + j * h, 0.05, '#c9a24a');
+  Q(g, -0.1, 1.55, 0.1, 1.66, 0.075, '#d8b45a');
+  Q(g, -0.025, 1.4, 0.025, 1.45, 0.078, '#1a1712');
+  g.at(0.33, 0.98, 0.07, g => g.box(0.06, 0.16, 0.03, '#c9a24a'));
+  g.at(0.29, 1.0, 0.1, g => g.box(0.15, 0.028, 0.022, '#e0bf66'));
+}
+/** Odřené dveře v chudém domě: loupe se barva, dole prkno přes díru. */
+function odrene(g: GB, h: number) {
+  for (let i = 0; i < 7; i++) {
+    const x = -0.36 + (((h >> i) % 13) / 13) * 0.6,
+      y = 0.12 + (((h >> (i + 3)) % 17) / 17) * 1.6;
+    Q(g, x, y, x + 0.05 + (h % 5) * 0.02, y + 0.09 + ((h >> i) % 4) * 0.05, 0.042, i & 1 ? '#8d7a5e' : '#3c3228');
+  }
+  g.push()
+    .t(0, 0.34, 0.045)
+    .rz(((h % 7) - 3) * 0.03);
+  g.box(0.78, 0.12, 0.02, '#7a6546');
+  g.pop();
+}
 export interface Flat {
   n: number;
   no: number;
@@ -64,6 +114,7 @@ export interface Flat {
   lock: number;
   /** byl zazděný a hráč ho otevřel */ odzdeno?: boolean;
   /** měl být zazděný, jenže hráče sem někdo poslal */ ceka?: boolean;
+  /** jak si jeho lidé žili: 0 bída až 4 zámožný (data/bohatstvi.ts) */ bl: number;
   /** jak je vymalovaný a co se s ním stalo */ styl: StylBytu;
 }
 export interface Put extends Pamet {
@@ -260,6 +311,8 @@ export class Floor {
       own?: Set<number>;
       gone?: Record<string, 1 | 2>;
       kraj?: string;
+      /** bohatství města, −1 až 1 */ bl?: number;
+      /** byt, ve kterém hra začala */ prvni?: (flat: number) => boolean;
       /** jak vysoko je na oknech sníh z velké vánice, 0–1 */ snih?: number;
       /** město svítí, proud jde do každé zásuvky */ proud?: boolean;
       /** co stojí na kartonu, který visí v okénku staré nádražní pokladny */ karton?: string;
@@ -445,21 +498,31 @@ export class Floor {
           // nájemník má vlastní náhodu: komu byt patří, se nesmí změnit s tím, co hráč udělá s patrem
           rn = rng(hash([seed, b.id, no, 'nájemník'].join('/'))),
           pokoju = this.rooms.filter(q => q.flat === n && ['obyvak', 'loznice', 'detsky', 'pokoj', 'garsonka'].includes(q.type)).length,
-          th = own
+          // první byt je hráčův odjakživa; do ostatních se nastěhoval po někom a vymalováno tam zůstalo
+          prvni = own && !!o.prvni?.(n),
+          kdo = prvni
             ? 'zaklad'
             : flats
               ? najemnik(b, seed, no, o.kraj || '', rn, pokoju)
               : this.nova && jeDum(b)
                 ? najemnikDomu(o.kraj || '', rn)
                 : 'prazdny',
+          th = own ? 'zaklad' : kdo,
           zed = !own && flats && f > 0 && r.ch(0.16) && !o.novy,
           ceka = zed && !!o.gone?.['byt|' + [b.id, sec, f, n].join('/')],
-          brick = zed && !ceka;
+          brick = zed && !ceka,
+          bl = prvni || !(flats || jeDum(b)) ? 2 : stupenB(o.bl || 0, kdo, rng(hash([seed, b.id, no, 'blaho'].join('/')))());
         this.flats.push({
           n,
           no,
           theme: th,
-          styl: stylBytu(rn, b.styl || '', { ...stylNajemnika(th), stav: own || !flats ? 'ok' : this.coSeStalo(rn, n, th) }),
+          bl,
+          // vlastní náhoda: vymalováno zůstane stejně, ať se bytu stane cokoliv a i když se do něj hráč nastěhuje
+          styl: stylBytu(rng(hash([seed, b.id, no, 'tapety'].join('/'))), b.styl || '', {
+            ...stylBlaha(bl, rng(hash([seed, b.id, no, 'malba'].join('/')))),
+            ...stylNajemnika(kdo),
+            stav: own || !flats ? 'ok' : this.coSeStalo(rn, n, th)
+          }),
           name: zvonek(o.kraj || '', r()),
           brick,
           ceka,
@@ -1057,6 +1120,13 @@ export class Floor {
     const i = this.lvl.i(x, z);
     return !!this.lvl.solid[i] || this.keep.has(i);
   }
+  /** Nábytek ukáže, jak si lidé žili: v bohatém bytě samet a politura, v chudém otlučený a slepený. */
+  private podlePenez(p: Put) {
+    const fl = this.byty && p.txt == null && DVOJI.has(p.k) ? this.flat(this.rooms[p.room]?.flat) : undefined;
+    if (!fl || fl.bl === 2 || this.o.own?.has(fl.n)) return;
+    // ve slušném a skromném bytě je takový jen některý kus
+    if (fl.bl === 4 || fl.bl === 0 || hash(p.seed + 'peníze') % 5 < 2) p.txt = fl.bl > 2 ? LUXUS : BIDA;
+  }
   /** Vezme věc zpátky, ať se dá zkusit jiné místo. */
   zrus(p: Put) {
     const L = this.lvl,
@@ -1087,6 +1157,7 @@ export class Floor {
   }
   private add(p: Put, x: number, z: number, w: number, h: number) {
     this.podleOkna(p);
+    this.podlePenez(p);
     if (VISI_NA.has(p.k as string) && this.o.prazdne?.(this.lvl.id + ':' + p.k + x + ',' + z)) p.broken = true;
     this.puts.push(p);
     if (NASTENNE.has(p.k)) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.visi.add(this.lvl.i(x + i, z + j));
@@ -2095,9 +2166,19 @@ export class Floor {
     for (const d of L.doors) {
       if (d.brick) continue;
       const g = new GB(hash(d.id)),
-        c = d.kind === 'byt' ? ['#5c3a24', '#4a4f3a', '#6b4a30', '#3f3a3c', '#6d2f26'][hash(d.id) % 5] : '#8f8872';
+        /** dveře prozradí, jak se za nimi žilo: od odřených prken po koženku s mosaznými cvočky */
+        bl = (d.kind === 'byt' && this.byty && this.flat(d.flat)?.bl) ?? 2,
+        c =
+          d.kind !== 'byt'
+            ? '#8f8872'
+            : bl === 4
+              ? ['#4a1f1c', '#2c2320', '#3b2a1c', '#23302a'][hash(d.id) % 4]
+              : bl === 0
+                ? ['#6a5a48', '#5a5648', '#74634c'][hash(d.id) % 3]
+                : ['#5c3a24', '#4a4f3a', '#6b4a30', '#3f3a3c', '#6d2f26'][hash(d.id) % 5];
       g.at(0.43, 0.02, 0, g => {
         g.box(0.86, 2.02, 0.05, c, { ao: 0.15 });
+        if (d.kind === 'byt' && bl === 4) return kozenka(g, c);
         for (const [a, b] of [
           [0.18, 0.85],
           [1.05, 1.85]
@@ -2105,7 +2186,8 @@ export class Floor {
           Q(g, -0.32, a, 0.32, b, 0.031, c, [0.72, 0.72, 0.8, 0.8]);
           Q(g, -0.28, a + 0.04, 0.28, b - 0.04, 0.036, c, [0.95, 0.95, 1.1, 1.1]);
         }
-        if (d.kind === 'byt') {
+        if (d.kind === 'byt' && bl === 0) odrene(g, hash(d.id));
+        if (d.kind === 'byt' && bl > 0) {
           Q(g, -0.1, 1.52, 0.1, 1.62, 0.045, '#b59a4a');
           for (let i = 0; i < 9; i++) for (const s of [-0.36, 0.36]) Q(g, s - 0.012, 0.15 + i * 0.2, s + 0.012, 0.175 + i * 0.2, 0.04, '#a08a4a');
         }

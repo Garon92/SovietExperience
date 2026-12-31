@@ -48,6 +48,7 @@ import { trasaOkno } from './trasa';
 import { cz } from '../game/obchod';
 import { HORI } from '../game/stanice';
 import { chtejiHtml, vzitHtml } from './chteji';
+import { blahoM, kategorie } from '../data/bohatstvi';
 import { naslouch, poprve, SLOUPEC } from './naslouch';
 import type { Naslouch } from './naslouch';
 export { krajObr } from '../map/kresba';
@@ -471,6 +472,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       r: [
         ['proti tomu, co máš', SLOVA[s].cs, SLOVA[s].k],
         ['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k],
+        ...(male ? [] : [['zásobování', kategorie(id)[1], blahoM(id) >= 0.12 ? 1 : blahoM(id) < -0.3 ? -1 : 0] as [string, string, number]]),
         ['cesta', jak(c.den)],
         ...(stojiTu(id) ? [['stojí tu', stojiTu(id), 1] as [string, string, number]] : []),
         ...D.vrakyVim(id).map(a => ['na opravu', AUT[a.t].cs] as [string, string]),
@@ -488,12 +490,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       d: sviti(id)
         ? 'Svítí.'
         : S.cities[id]
-          ? 'Byl jsi tu.'
+          ? 'Byl jsi tu.' + (male ? '' : ' ' + kategorie(id)[2])
           : S.depa?.includes(id)
             ? 'V depu prý stojí stará pára.'
             : D.vrakyVim(id).length
               ? 'Prý tam stojí odstavený diesel.'
-              : ''
+              : male
+                ? ''
+                : kategorie(id)[2]
     };
   };
   ui.wm = wm;

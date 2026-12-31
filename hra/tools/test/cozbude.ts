@@ -1,5 +1,6 @@
 // Peníze a kořist: co hráč vzal zpátky, to se nestalo; co jen viděl na pultu, to nenašel; z jednoho chlapa není
 // dvakrát totéž; a kde se má najít to nejlepší.
+import { blahoM } from '../../src/data/bohatstvi';
 import '../../src/game/obdobi';
 import { Game } from '../../src/game/game';
 import { POV } from '../../src/data/postava';
@@ -320,7 +321,11 @@ for (const f of Object.values(FOES)) {
       let q3 = 0,
         vse = 0,
         q2 = 0;
-      const fl = { theme: opt.theme || 'rodina', brick: !!opt.brick },
+      const fl = {
+          theme: opt.theme || 'rodina',
+          /* stejně bohatý jako město, ať se srovnává jen zámek */ brick: !!opt.brick,
+          bl: 2 + 2 * blahoM('vorkuta')
+        },
         F = { f: 2, b: { id: 5, kind: opt.kind || 'p5' }, sec: 0, byty: opt.kind ? false : true, rooms: [{ flat: 1 }], flat: () => fl };
       if (opt.muj) (cityS() as any).own = ['5/0/2/1'];
       S.stats.prohledano = 999;

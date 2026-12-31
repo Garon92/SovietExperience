@@ -180,7 +180,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   pinM: 1
 };
 /** Co si z počítadel svět nepamatuje: vousy, cigarety, léky. */
-const MOJE = ['holeni', 'kour', 'kourdo', 'morfium'];
+const MOJE = ['holeni', 'kour', 'kourdo', 'morfium', 'predel'];
 /** Co se dnes vyčerpalo věcem, domu a sousedům, ne člověku. */
 const DOMA_DNES = /^(hudba.*|sirena|placici|hostina|koupel|lazen|ryby|telefon|stanice:.*)$/;
 

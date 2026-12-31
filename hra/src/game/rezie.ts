@@ -1,4 +1,5 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
+import { vahaZ } from '../data/bohatstvi';
 import { zajizdi } from './nadrazi';
 import { dejPohlednici } from './pohlednice';
 import { domuLide, volnoDoma, volnoJmen, oken } from './obyvatele';
@@ -468,7 +469,8 @@ export function sanceV(v: Vol): { p: number; z: [string, number][] } {
 /** Kořist z tabulky. */
 export function zTabulky(tbl: string, n: number, bonus = 0): St[] {
   const kraj = (CESTA && misto(CESTA.kam)?.kraj) || cityS().kraj || 'stred',
-    T = LOOT[tbl]?.map(([i, w, m]) => [i, w * vKraji(ITEMS[i].kr, kraj), m] as [string, number, number?]),
+    kde = CESTA?.kam || S.city,
+    T = LOOT[tbl]?.map(([i, w, m]) => [i, w * vKraji(ITEMS[i].kr, kraj) * vahaZ(i, kde), m] as [string, number, number?]),
     o: St[] = [];
   if (!T) return o;
   const tot = T.reduce((a, x) => a + x[1], 0);

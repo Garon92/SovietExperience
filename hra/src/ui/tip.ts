@@ -1,7 +1,8 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
 import { vymena, vynika } from './porovnej';
-import { kOdneseni, minutOdnest, pridaUtulna } from '../game/zarid';
+import { kategorie, STUPNE_B } from '../data/bohatstvi';
+import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
 import { vazne, zatimNe } from '../game/odjinud';
@@ -40,6 +41,7 @@ import { POV, rodem } from '../data/postava';
 import { SKILL, KAM as MIR, Part, ranaPesti } from '../game/combat';
 import { znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
+import { TYDEN, denObdobi, doObdobi, zaDni } from '../game/rok';
 import { smiVic } from './vchod';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { delat, trvaV } from '../game/venku';
@@ -795,7 +797,14 @@ const znacka: Say = (e, t) => {
     return {
       h: m.l || '',
       p: 'Uložíš si ho doma do komory a klávesou Z ho postavíš.',
-      r: [...(b ? [['trvá', minutOdnest(b) + ' min'] as Row, ['útulno', '+' + pridaUtulna(S.cities[domov()] || G.c, b.kind as string)] as Row] : [])],
+      r: [
+        ...(b
+          ? [
+              ['trvá', minutOdnest(b) + ' min'] as Row,
+              ['útulno', '+' + pridaUtulna(S.cities[domov()] || G.c, b.kind as string, false, podobaB(G, b))] as Row
+            ]
+          : [])
+      ],
       d: klik('dojít tam a odnést to', false)
     };
   }
@@ -814,7 +823,8 @@ const znacka: Say = (e, t) => {
               ? 'Tady jsi už hledal, něco tam zbylo.'
               : m.ic === 'hrob'
                 ? 'Zapálíš tu svíčku, nebo budeš kopat. To druhé lidi neodpouštějí.'
-                : 'Ještě neprohledané.',
+                : 'Ještě neprohledané. Co vybereš, to už se nedoplní.',
+      r: m.ic === 'bag' ? [] : bohatB(G, k.slice(1)),
       d: klik(
         m.ic === 'bag'
           ? 'dojít tam a vzít si je'
@@ -1018,13 +1028,24 @@ const TAG: Record<string, string> = {
   uhli: 'uhlí',
   poust: 'poušť'
 };
+/** Jak se v bytě žilo: podle toho je, co ve skříních bývá. */
+const bohatB = (G: Ui['G'], id: string): Row[] => {
+  const F = G.floor,
+    b = F?.byty && G.lvl.boxes.find(q => q.id === id),
+    f = b && F!.flat(F!.rooms[b.room!]?.flat);
+  return f && f.theme !== 'zaklad' && f.bl !== 2 ? [['byt', STUPNE_B[f.bl], f.bl > 2 ? 1 : -1]] : [];
+};
 /** Město na mapě země. */
 export const mesto = (id: string, km: number, been: boolean): T => {
   const c = CITIES.find(x => x.id === id)!;
   return {
     h: c.cs,
     s: ['', 'městečko', 'menší město', 'město', 'velké město', 'přes milion lidí'][c.pop],
-    r: [['daleko', km + ' km'], ...c.tags.filter(t => TAG[t] && t !== 'velkomesto').map(t => ['', TAG[t]] as Row)],
+    r: [
+      ['daleko', km + ' km'],
+      ['zásobování', kategorie(id)[1]] as Row,
+      ...c.tags.filter(t => TAG[t] && t !== 'velkomesto').map(t => ['', TAG[t]] as Row)
+    ],
     d: been ? 'Tady už máš základnu.' : ''
   };
 };
@@ -1132,7 +1153,12 @@ const RULE: [string, Say][] = [
   ],
   [
     '#hud .xp',
-    () => ({ ic: ic('star'), h: 'Zkušenosti', p: 'Za boj, hledání, úkoly, stavění i mluvení.', r: [['do další úrovně', need(S.lvl) - S.xp]] })
+    () => ({
+      ic: ic('star'),
+      h: 'Zkušenosti',
+      p: 'Za boj, hledání, úkoly, stavění i mluvení. Úroveň přidá bod vlastnosti, jeden zvyk a doplní zdraví.',
+      r: [['do další úrovně', need(S.lvl) - S.xp]]
+    })
   ],
   [
     '.clk .w, .clk > div:nth-child(2)',
@@ -1155,8 +1181,8 @@ const RULE: [string, Say][] = [
             : zitra && zitra.up == null
               ? [['zítra slunce', slunce(12.6, undefined, dayN() + 1) > 0 ? 'nezapadne' : 'nevyjde']]
               : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : (zitra || d).up!)]]) as Row[]),
-          ['období', `${OBDOBI[obdobi()][0]}, ${((dayN() - 1) % 7) + 1}. den ze 7`],
-          ...((dayN() - 1) % 7 > 3 ? [['přijde', OBDOBI[(obdobi() + 1) % 4][0]] as Row] : []),
+          [OBDOBI[obdobi()][0], `${denObdobi()}. den ze ${TYDEN}`],
+          [OBDOBI[(obdobi() + 1) % 4][0], zaDni(doObdobi())],
           ...(prizen('vedci') >= 2 && boureCeka() > hour() ? [['dnes vánice od', hod(boureCeka()), -1] as Row] : [])
         ],
         p: pj ? POCASI[pj][2] : n ? 'V noci chodí víc nepřátel a je zima.' : 'Ve dne vidíš dál a je tepleji.'

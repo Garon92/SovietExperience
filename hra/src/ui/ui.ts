@@ -66,6 +66,8 @@ import {
   need,
   clockS,
   dayN,
+  obdobi,
+  OBDOBI,
   temp,
   pocasi,
   weapon,
@@ -132,6 +134,7 @@ import { stavStroje } from './stroj';
 import { type Kam, kamByt, kamJob, kamSlib, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
 import type { P2 } from '../world/level';
 import { POCASI, obloha } from '../game/nebe';
+import { TYDEN, denObdobi } from '../game/rok';
 import { PROPS } from '../world/props';
 import { MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
@@ -571,7 +574,7 @@ export class Ui extends Panels implements UI {
       pj = nb.sila > 0.25 && nb.druh ? (nb.druh === 'snih' && nb.sila > 0.4 ? 'vanice' : nb.druh) : '';
     this.set(R.sky, ic(pj ? POCASI[pj][1] : obloha()));
     this.set(R.time, clockS());
-    this.set(R.day, 'den ' + dayN());
+    this.set(R.day, `${OBDOBI[obdobi()][0]} ${denObdobi()}/${TYDEN} · den ${dayN()}`);
     this.set(R.temp, `<span style="${temp() < -10 && !G.floor ? 'color:var(--chlad)' : ''}">${String(temp()).replace('-', '−')}°</span>`);
     this.set(
       R.wp,

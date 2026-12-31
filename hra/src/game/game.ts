@@ -116,6 +116,7 @@ import { ITEMS, LOOT, THEME } from '../data/items';
 import { dozrajiPlany, planZVraku } from './dilna';
 import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
+import { blahoB, blahoM, pocetB, vahaZ } from '../data/bohatstvi';
 import { MISTNI, pojmenovana } from './nalezy';
 import { BEH_NRG, KROK_BEH, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
@@ -174,7 +175,7 @@ import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
 import { plizFrame, slysiKrok, slysiRanu } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
-import { silaD, tvrdost } from './sila';
+import { silaD, tvrdost, zacatek } from './sila';
 import { kolikPadlo, odtahli, partaV, postavPartu, znajiTe } from './prespolni';
 import { tempoDvora, tempoLidu } from './dvory';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
@@ -1168,6 +1169,8 @@ export class Game {
     const hala = f >= 0 && patraHaly(this as any, hk(b, sec)).includes(f) ? this.c.haly![hk(b, sec)] : undefined;
     return {
       hala: hala && { h: hala, proud: !!this.city.sviti || (this.yard.halaNet.get(hk(b, sec)) ?? -1) >= 0 },
+      bl: blahoM(this.c.id),
+      prvni: (n: number) => this.c.id === zacatek() && this.c.own[0] === fk(b, sec, f, n),
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
       karton: f === 0 ? kartonKasy(this.city, this.city.blds[b]) : '',
       sklizen: prepravka(),
@@ -3565,7 +3568,10 @@ export class Game {
           .map(i => [i, ITEMS[i].slot || ITEMS[i].q > 2 ? 0.5 : 1.4, ITEMS[i].jen && ITEMS[i].val < 10 ? 8 : undefined] as any)
       ),
       luck = mod('rare'),
-      W = (x: [string, number, number?]) => x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 100 : 1) * vKraji(ITEMS[x[0]].kr, kraj),
+      // co ve skříni je, záleží na tom, jak na tom bylo město a člověk, který tu bydlel
+      bl = fl && th && (F!.byty || jeDum(F!.b)) && !this.c.own.includes(fk(F!.b.id, F!.sec, F!.f, fl.n)) ? blahoB(fl.bl) : blahoM(this.c.id),
+      W = (x: [string, number, number?]) =>
+        x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 100 : 1) * vKraji(ITEMS[x[0]].kr, kraj) * vahaZ(x[0], this.c.id, bl),
       out: St[] = [],
       poor = fl?.theme === 'prazdny' ? 0.45 : 1,
       far = F ? 1 + F.f * 0.04 : 1,
@@ -3578,7 +3584,7 @@ export class Game {
         !VYJIMKY.has(b.tbl) &&
         !this.c.own.includes(fk(F!.b.id, F!.sec, F!.f, F!.rooms[b.room!].flat)),
       jak = bezny ? clamp(0.4 + 0.2 * (this.c.danger - 1), 0.4, 1) : 1,
-      avg = (b.tbl === 'garaz' || b.tbl === 'vojsko' ? 3 : b.tbl === 'odpad' ? 1.1 : 1.75) * poor * far * (1 + mod('loot') / 100);
+      avg = (b.tbl === 'garaz' || b.tbl === 'vojsko' ? 3 : b.tbl === 'odpad' ? 1.1 : 1.75) * poor * far * pocetB(bl) * (1 + mod('loot') / 100);
     let n = Math.floor(avg + R.f(-0.9, 1.3));
     if (R.ch(0.13) && !(b.tbl === 'vojsko')) n = 0;
     if (R.ch(0.06)) n += 2;
@@ -3592,7 +3598,7 @@ export class Game {
       for (const x of L) {
         k -= W(x);
         if (k <= 0) {
-          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8, 0, jak));
+          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8 + bl * 18, 0, jak));
           break;
         }
       }
