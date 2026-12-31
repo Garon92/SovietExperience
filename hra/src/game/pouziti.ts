@@ -426,12 +426,17 @@ export function coDoplni(
 /** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
 export const snimSam = (G: Hra, s: St): boolean => vezmeSi(s, jdeTopit(G));
 /** Totéž dopředu, ještě z nástupiště. `varit` = ve vlaku jsou kamna a je čím zatopit. */
+/** Nají se tím člověk hned, z ruky? Voda, sůl ani syrové brambory nejsou oběd a po vodce se jen motá hlava. */
+export const kJidlu = (s: St, varit = false): boolean => {
+  const d = it(s);
+  return !!d.food && d.cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || varit);
+};
 export function vezmeSi(s: St, varit: boolean): boolean {
   const d = it(s);
   if (jeZam(s) || s.jm) return false;
   // svařák ani víno z hrnce si k jídlu nikdo nevezme bez ptaní: motá se po nich hlava
   if (s.i === 'esus') return !radsiNe(s) && !jidloZ(s).e.some(x => x[0] === 'opily');
-  return !!d.food && d.cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || varit);
+  return kJidlu(s, varit);
 }
 /** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. S tělem udělá totéž, jako když si hráč vezme sám. */
 /** Láhev, která v batohu večer nevydrží. Zamčená vydrží. */

@@ -357,6 +357,7 @@ export interface City {
   // ——— moc ———
   /** opravené trafostanice (bity) a kolik kW odsud může do města */ trafo?: number;
   kwp?: number;
+  /** kolik z toho dávají obsazené budovy: druh → kolik jich je a kolik kW dají dohromady */ kwb?: Record<string, [n: number, kw: number]>;
   /** druhy budov, které tu hráč drží */ druhy?: string[];
   /** vyhláška a kdy se dala */ vyhl?: string;
   vyhlD?: number;
@@ -1980,6 +1981,10 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
   if (m === 'melee' && cesta('hromotluk') && S.hp < maxHpRaw()) P((1 - S.hp / maxHpRaw()) * 60, 'zranění');
   return v;
 }
+/** Nejmenší spotřeba, na jakou jde hlad a žízeň stlačit. Úplně bez jídla se žít nedá. */
+export const HLAD_MIN = 0.25;
+/** Kolikrát rychleji než obvykle přichází hlad a žízeň. Stejně počítá čas, zásoby na cestu i to, co hra ukazuje. */
+export const hladK = () => Math.max(HLAD_MIN, 1 + mod('eat') / 100);
 /** Tichý krok: z jak velkého dílu dálky je hráč ještě vidět a slyšet. +25 znamená čtyři pětiny, +100 polovinu. */
 export const ztiseni = () => 100 / (100 + Math.max(0, mod('quiet')));
 /** Kolikrát víc vrátí lék a kolikrát rychleji se rány hojí samy. */
@@ -2215,7 +2220,7 @@ export const vyjasni = (min: number) => void (S.jasno = Math.max(S.jasno || 0, S
 /** Kolik minut vydrží hráč venku, než mu něco dojde. */
 export const lasts = (/** o kolik stupňů je mu líp, než ukazuje teploměr */ lip = 0, /** kolikrát větší žízeň */ zizen = 1): [number, string] => {
   const w = tokTepla(temp() + lip),
-    eat = 1 + mod('eat') / 100,
+    eat = hladK(),
     L: [number, string][] = [
       [w < 0 ? S.warm / -w : 1e9, 'zima'],
       [S.food / (0.047 * eat * hladV()), 'hlad'],

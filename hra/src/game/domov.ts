@@ -2,7 +2,7 @@
 import { duchV, konecParu, manzel, naucene, spoluVenku } from './vztahy';
 import { utulno } from './zarid';
 import { stupenU } from './mojeulice';
-import { dolej, proudRano } from './stanice';
+import { dolej, proud, proudRano } from './stanice';
 import { kamVeci, nechaVystroj } from './druh';
 import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
@@ -114,6 +114,8 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
   if (!q.zran) q.hp = zbylaRana(q);
   return q;
 }
+/** Kde bydlí a pracuje. */
+const bydli = (q: Crew): City => (cityS().crew?.includes(q) ? cityS() : Object.values(S.cities).find(c => c.crew?.includes(q)) || cityS());
 /** Jak moc je v dané práci platný: 1 = obyčejný člověk. */
 export function platny(q: Crew, job = q.job): number {
   if (q.vyp) return 0;
@@ -124,13 +126,16 @@ export function platny(q: Crew, job = q.job): number {
   if (maRys(q, 'liny')) k *= 0.67;
   if (job === 'hlida' && maRys(q, 'nespavec')) k *= 2;
   // jaká je tam, kde pracuje, ne tam, kde je zrovna hráč
-  const c = cityS().crew?.includes(q) ? cityS() : Object.values(S.cities).find(c => c.crew?.includes(q)) || cityS();
+  const c = bydli(q);
   if (maRys(q, 'zimomrivy') && tempV(c) < -10 && !q.eq?.telo) k *= 0.8;
   if (maRys(q, 'pedant') && Object.values(c.houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
   const L = S.cities[domov()]?.crew;
   if (L?.includes(q)) k *= duchV(q, L);
   return k * (q.mood < -1 ? 0.6 : q.mood > 1.5 ? 1.12 : 1) * (lezi(q) ? 0 : 1);
 }
+/** Co z něj doma opravdu je i s proudem z generátoru. Obranu násobí proud až vcelku a krám na něm nestojí, tam se nepočítá podruhé. */
+const pomaha = (job: string, c: City): number => (job === 'hlida' || (job === 'prodava' && S.kram?.m === c.id) ? 1 : proud(c));
+export const seProudem = (q: Crew, job = q.job, c: City = bydli(q)): number => platny(q, job) * pomaha(job, c);
 /** O kolik minut léčení ráno zkrátí doktor, který je platný na `k`. */
 const LECI = 1440 * 0.5;
 /**
@@ -147,9 +152,9 @@ export function variRano(c: City): number {
     };
   try {
     for (const q of c.crew) vstan(q, q.vyp ? 0 : naLuzku(c));
-    const D = c.crew.filter(q => q.job === 'leci').map(q => [q, platny(q)] as const);
+    const D = c.crew.filter(q => q.job === 'leci').map(q => [q, seProudem(q)] as const);
     for (const [q, k] of D) if (k) for (const x of c.crew) if (x !== q && !x.vyp && lezet(x)) vstan(x, LECI * k);
-    return c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0);
+    return c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + seProudem(q), 0);
   } finally {
     c.crew.forEach((q, i) => (q.zran = bylo[i]));
   }
@@ -293,7 +298,7 @@ export function priStehovani<T>(f: () => T): T {
 /** Jeden den. get = přidá věc do skladu a ohlásí ji. bezTebe = hráč byl ten den jinde. */
 export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => void, bezTebe = false) {
   const c = G.c,
-    P = G.power(),
+    P = proud(c),
     j = (q: Crew) => q.name.split(' ')[0],
     lidi = c.crew.slice(),
     // kdo jde s hráčem, spí a jí s ním: doma ze skladu, ve vlaku i z toho, co veze, jinde z batohu
@@ -302,7 +307,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     zas = doma ? [S.store] : vlak ? [S.store, S.inv] : [S.inv];
   for (const q of denZdravi(G, c)) N.push(`${j(q)} je zase na nohou`);
   // doktor napřed: koho postaví na nohy, ten dneska ještě pracuje, ať je v seznamu před ním, nebo za ním
-  const smena = new Map(lidi.filter(q => q.job === 'leci').map(q => [q, platny(q)]));
+  const smena = new Map(lidi.filter(q => q.job === 'leci').map(q => [q, seProudem(q)]));
   for (const [q, k] of [...smena])
     for (const x of lidi)
       // kdo jede s výpravou nebo ho drží pán, na toho doktor nedosáhne
@@ -311,19 +316,20 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
         // komu pomohl na nohy, tomu ležení skončilo hned: co se mu stane potom, je nová rána
         if (!lezi(x)) ((x.zran = x.hp = undefined), N.push(`${j(x)} je zase na nohou`));
       }
-  for (const q of lidi) if (!smena.has(q)) smena.set(q, platny(q));
+  for (const q of lidi) if (!smena.has(q)) smena.set(q, seProudem(q));
   // vaří ten, kdo dnes na směnu nastoupil, i když ho doktor postavil na nohy teprve ráno
   const vari = lidi.filter(q => q.job === 'vari').reduce((a, q) => a + smena.get(q)!, 0);
   for (const q of lidi) {
     const k = smena.get(q)!,
+      /** kolik z toho je on sám: proud pomáhá rukám, ne hlavě */ sam = k / pomaha(q.job, c),
       ch = maRys(q, 'chytry') || povol('ucitel') ? 2 : 1;
     // učí se ten, kdo pracuje. Zajatý a zraněný ne, a kdo je na výpravě, má zkušenosti z ní
     if (!k) continue;
-    roste(G, [q], Math.round(9 + 4 * k));
+    roste(G, [q], Math.round(9 + 4 * sam));
     const d = PRACED[q.job];
     if (d && q.dov) q.dov[d] = Math.min(100, (q.dov[d] || 0) + 0.7 * ch * (1 - (q.dov[d] || 0) / 110));
     if (q.job === 'hleda') {
-      const n = Math.round(R.f(0.6, 1.7) * (1 + k));
+      const n = Math.round(R.f(0.6, 1.7) * (1 + sam) * P);
       for (let i = 0; i < n; i++) get(zHledani());
       if (R.ch(0.035 * k)) {
         const v = R.pick(['civka', 'elektronka', 'klice', 'obvaz', 'med', 'naboje9', 'filtr', 'aku', 'cip']);
@@ -342,11 +348,11 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
         stroju = G.spraviSam(n),
         L = (bezTebe ? S.store : Object.values(S.eq).concat(S.inv, S.store)).filter((s): s is St => !!s && (s.o || 0) > 0);
       if (stroju) N.push(`${j(q)}: opraven${stroju === 1 ? 'ý stroj' : stroju < 5 ? 'é stroje ' + stroju + '×' : 'ých strojů ' + stroju}`);
-      for (const s of L.sort((a, b) => b.o! - a.o!).slice(0, n - stroju)) s.o = Math.max(0, s.o! - 14 * k);
+      for (const s of L.sort((a, b) => b.o! - a.o!).slice(0, n - stroju)) s.o = Math.max(0, s.o! - 14 * sam);
       get(R.pick(['soucastky', 'drat', 'izolepa', 'hrebiky']));
     } else if (q.job === 'pestuje') {
       const g = c.stations.truhlik || 0;
-      if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k * P)));
+      if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k)));
     } else if (q.job === 'prodava' && S.kram?.m !== c.id) {
       const r = Math.round(R.f(4, 9) * k * zakazniku(G));
       kapsa(r);

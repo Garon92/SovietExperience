@@ -665,7 +665,7 @@ export const STATIONS: Station[] = [
     cs: 'Generátor',
     ic: 'bolt',
     prop: 'generator',
-    fx: ['práce lidí, zahrádka a obrana +25 %', 'práce lidí, zahrádka a obrana +50 %', 'práce lidí, zahrádka a obrana +100 %'],
+    fx: ['práce party doma, zahrádka a obrana +25 %', 'práce party doma, zahrádka a obrana +50 %', 'práce party doma, zahrádka a obrana +100 %'],
     cost: [
       [
         ['soucastky', 8],

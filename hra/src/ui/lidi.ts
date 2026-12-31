@@ -19,8 +19,10 @@ import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
+import { PROBL } from '../data/problemy';
+import { proud } from '../game/stanice';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
-import { naCo, platny, PRACED, jobsCs, zakazniku } from '../game/domov';
+import { naCo, platny, seProudem, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, slibNe, ukolOd } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, clenove, kolikVyprav, nebezpeci, slibena, vysli } from '../game/vyprava';
@@ -55,13 +57,47 @@ export const LIDCSS = `
 .ld.jen{display:block;height:auto;width:min(340px,100%);margin:10px auto 0}
 `;
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Dovednosti, na které se ptají rozbité věci ve městech: poradí ten, kdo to umí nejlíp. */
+const RADI = new Set<Dov>(Object.values(PROBL).map(p => p.tech[2]));
+/** K čemu ta dovednost u parťáka opravdu je: co s ní udělá doma, na které výpravě rozhoduje a co dá na cestách. */
+export const kCemu = (d: Dov, f?: 1 | boolean): string => {
+  // co si doma nikdo sám nevybere, to se neslibuje
+  const doma = Object.keys(PRACED)
+      .filter(k => PRACED[k] === d && naCo({ [d]: 1 }) === k)
+      .map(k => JOBS[k][0].toLowerCase()),
+    ven = (Object.keys(VYPRAVY) as TypV[]).filter(t => VYPRAVY[t].dov === d).map(t => VYPRAVY[t].cs.toLowerCase());
+  return (
+    [
+      doma.length && `Doma: ${doma.join(', ')}.`,
+      ven.length && `Výprava: ${ven.join(', ')}.`,
+      d === 'tez' && 'V boji víc vydrží a zblízka líp trefí.',
+      d === 'str' && 'V boji líp trefí na dálku.',
+      RADI.has(d) && 'Když jde s tebou, poradí s opravami ve městech.',
+      d === 'mec' && 'Stroje na dvoře jedou rychleji, ať doma dělá cokoliv.',
+      d === 'riz' && 'Za volantem na trase se spíš vyhne přepadení.'
+    ]
+      .filter(Boolean)
+      .join(' ') || `Zatím ji nemá kde použít. ${f ? 'Naučila' : 'Naučil'} se ji dřív.`
+  );
+};
+/** Totéž v číslech, spočítané stejně jako ve hře. */
+const umiR = (d: Dov, q: Crew): [string, string, number?][] => {
+  const v = q.dov?.[d] || 0;
+  return [
+    ...((Object.keys(VYPRAVY) as TypV[]).some(t => VYPRAVY[t].dov === d) && v >= 1
+      ? [['výprava přinese víc o', `+${Math.round((v / 90) * 100)} %`, 1] as [string, string, number]]
+      : []),
+    ...(d === 'riz' && v >= 1 ? [['přepadení na trase', `−${Math.round(Math.min(100, v) / 2.5)} %`, 1] as [string, string, number]] : [])
+  ];
+};
 /** Co z něj v té práci bude, jedním krátkým číslem. */
 export const vynos = (G: any, q: Crew, j: string): string => {
-  const k = platny(q, j);
+  const k = seProudem(q, j, G.c),
+    P = j === 'hleda' ? proud(G.c) : 1;
   if (!k) return q.vyp === 'pan' ? 'není doma' : q.vyp ? 'je na cestě' : 'stůně';
   return (
     {
-      hleda: `asi ${n1(1.15 * (1 + k))} věcí denně`,
+      hleda: `asi ${n1(1.15 * (P + k))} věcí denně`,
       hlida: `obrana +${Math.round(11 * k)}`,
       pestuje: G.c.stations.truhlik ? `+${Math.max(1, Math.round(G.c.stations.truhlik * k))} jídla denně` : 'chybí zahrádka',
       leci: `+${Math.round(14 * k)} zdraví ráno`,
@@ -210,14 +246,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           ([d, v]) =>
             `<div ${T(
               DOVCS[d],
-              'Hodí se na: ' +
-                (Object.keys(PRACED)
-                  // co si doma nikdo sám nevybere, to se neslibuje
-                  .filter(k => PRACED[k] === d && naCo({ [d]: 1 }) === k)
-                  .map(k => JOBS[k][0].toLowerCase())
-                  .join(', ') || 'výpravy') +
-                '.' +
-                (d === 'mec' ? ' Stroje na dvoře jedou rychleji, ať doma dělá cokoliv.' : '')
+              kCemu(d, q.f),
+              umiR(d, q)
             )}>${ic(DOV[d].ic)}<span>${DOVCS[d]}</span><u><i style="width:${v}%"></i></u><b>${Math.round(v)}</b></div>`
         )
         .join('')}</div></div>${
@@ -286,10 +316,11 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                     : jdou.has(x.id)
                       ? 'Půjde. Kliknutím zůstane doma.'
                       : 'Kliknutím půjde taky.',
-                (Object.entries(x.dov || {}) as [Dov, number][])
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 3)
-                  .map(([d, v]) => [DOVCS[d], Math.round(v)])
+                // na čem u které výpravy záleží, ne to, co umí nejlíp doma
+                (Object.keys(VYPRAVY) as TypV[]).map(t => [
+                  `${VYPRAVY[t].cs.toLowerCase()}: ${DOVCS[VYPRAVY[t].dov].toLowerCase()}`,
+                  Math.round(x.dov?.[VYPRAVY[t].dov] || 0)
+                ])
               )}>${por(x.por, true)}</button>`;
             }).join('')}</div><div class="vpt">${(Object.keys(VYPRAVY) as TypV[])
               .map(t => {

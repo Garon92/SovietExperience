@@ -184,7 +184,9 @@ export const RECI: Record<string, string[]> = {
     'Neptej se, komu to vezu. {da} a balíme.',
     'Přesně tohle stálo u nás na klavíru. {da}.'
   ],
-  velke: ['Celý barák se složil. Dáme {da} za všechno.', 'Beru to všechno. Jen mi slev: {da} dohromady.', 'Vaříme pro čtyřicet lidí. {da}?'],
+  velke: ['Celý barák se složil: {co}. Dáme {da}.', 'Beru toho hodně: {co}. Jen mi slev: {da} dohromady.'],
+  velkeM: ['Celý barák se složil: {co}. Dáme {da}.', 'Opravujeme celý vchod. {co} za {da}?'],
+  velkeJ: ['Celý barák se složil: {co}. Dáme {da}.', 'Vaříme pro celý barák. {co} za {da}?', 'Zítra máme svatbu. {co}, {da} dohromady?'],
   stiznost: ['Tohle jsem u tebe koupil{|a}. Včera to dosloužilo.', 'Vrať mi peníze. Je to zmetek!', 'Vydrželo to jednu noc. Jednu!'],
   kontrola: [
     'Hygiena. Nebo co po ní zbylo. Vzorek zboží by pomohl.',

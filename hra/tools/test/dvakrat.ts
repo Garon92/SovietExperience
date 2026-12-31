@@ -6,7 +6,7 @@ import * as tov from '../../src/game/tovarna';
 import * as M from '../../src/game/moc';
 import * as K from '../../src/game/karty';
 import * as P from '../../src/game/people';
-import { PROUD_DOMU, VYNOS, coDa, proudDomu } from '../../src/game/vynosy';
+import { PROUD_DOMU, VYNOS, coDa } from '../../src/game/vynosy';
 import { radaPana, viM } from '../../src/game/moskva';
 import { nastup } from '../../src/game/jizda-vlaku';
 import { novyClovek, odhal, uloz as ulozCl } from '../../src/game/lide';
@@ -104,10 +104,7 @@ for (const druh of ['', ...Object.keys(PROUD_DOMU)])
       if (dival) M.zmer(G);
       if (jak === 'auto') presun(G, 'inta');
       else nastup(G, q.a);
-      over(
-        S.cities.vorkuta.kwp === 30 + proudDomu(druh ? [druh] : []),
-        `${druh || 'bez domu'}, ${jak}, díval se ${dival}: ${S.cities.vorkuta.kwp} kW`
-      );
+      over(S.cities.vorkuta.kwp === 30 + (PROUD_DOMU[druh] || 0), `${druh || 'bez domu'}, ${jak}, díval se ${dival}: ${S.cities.vorkuta.kwp} kW`);
       // o dům přišel: ani na dálku už nic nedává
       if (druh && jak === 'auto') {
         presun(G, 'vorkuta');

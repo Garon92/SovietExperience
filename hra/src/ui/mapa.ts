@@ -15,7 +15,7 @@ import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
 import { bod, hlasPod, ikona, mistoH, poPristavech, poTrati, vrstvy } from '../map/kresba';
 import type { Vrstvy } from '../map/kresba';
-import { S, it, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, sviti, kdeSviti } from '../core/state';
+import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, sviti, kdeSviti } from '../core/state';
 import { zijeProblem, hodnost, svitiSvaz } from '../game/moc';
 import { CITIES, MEST_SVAZU } from '../data/cities';
 import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
@@ -66,7 +66,7 @@ export const MAPCSS = `
 .slo.zvladnes{color:var(--dobre)}.slo.tesne{color:var(--zar)}.slo.jestene{color:var(--zle)}.cesp{position:absolute;right:16px;bottom:calc(16px + var(--sb));width:372px;max-height:calc(var(--vh)*100 - 90px);overflow:auto;padding:14px 16px;border-radius:4px;pointer-events:auto;animation:cespin .22s ease-out}@keyframes cespin{from{opacity:0;transform:translateY(10px)}}.cesp h3{font-size:22px;display:flex;align-items:center;gap:9px;margin:0;padding-right:30px}.cesp .zv{position:absolute;right:8px;top:8px;width:30px;height:30px;font-size:15px}.cesp .pod{font:15px 'PT Mono';color:var(--t2);margin:2px 0 9px;display:flex;gap:4px 12px;flex-wrap:wrap}.cesp .pod span{display:inline-flex;gap:5px;align-items:center}
 .cesp .cim{display:flex;gap:5px;padding-bottom:3px;margin-bottom:8px;flex-wrap:wrap}.cesp .cim button{flex:0 0 auto;min-width:74px;height:62px;border-radius:3px;background:var(--p3);color:var(--t2);font:400 13px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 7px;box-shadow:inset 0 0 0 1px var(--l3)}.cesp .cim button svg{font-size:23px}.cesp .cim button small{font:13px 'PT Mono';color:var(--t3)}.cesp .cim button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .cim button.on small{color:var(--t2)}.cesp .cim button.ne{opacity:.5}
 .cesp .skt{display:flex;gap:8px;align-items:center;margin:0 0 9px}.cesp .skt button{display:flex;align-items:center;gap:4px;min-height:36px;padding:3px 10px 3px 5px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:16px 'PT Sans Narrow'}.cesp .skt button span{margin-left:5px;white-space:nowrap}.cesp .skt .por{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px #000,0 0 0 1px var(--l3)}.cesp .skt [data-kdo]>.i{margin-left:5px;color:var(--t3)}.cesp .skt .tb{margin-left:auto}.cesp .skt .tb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .neb .tb{margin-left:auto;flex:none}
-.cesp .uk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk span{overflow:hidden;text-overflow:ellipsis}.cesp .uk b{font:inherit;margin-left:auto;flex:none}
+.cesp .uk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk .cel{grid-column:1/-1}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk span{overflow:hidden;text-overflow:ellipsis}.cesp .uk b{font:inherit;margin-left:auto;flex:none}
 .mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
 .cesp .zb{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}.cesp .zb span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);border-radius:3px;font:15px 'PT Mono';color:var(--t1);cursor:help}.cesp .zb .im{width:26px;height:26px}.cesp .zb .d{color:var(--dobre)}.cesp .zb .z{color:var(--zle)}.cesp .bts{display:flex;gap:8px}.cesp .bts .bt{flex:1}
@@ -96,9 +96,15 @@ const JMK: Record<string, P2> = {
   asie: [39.9, 61.5]
 };
 const mrz = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n) + ' °C';
-/** Jak dlouho, slovy. */
+/** Jak dlouho: do hodiny na minuty, do dvou dnů na hodiny, dál na dny. Hodí se i za „za“. */
 export const jak = (d: number) =>
-  d < 0.09 ? 'hodina' : d < 0.3 ? mn(Math.round(d * 24), 'hodina', 'hodiny', 'hodin') : d < 0.8 ? 'půl dne' : dni(Math.round(d) || 1);
+  d * 1440 < 59.5 ? `${Math.max(1, Math.round(d * 1440))} min` : d < 2 ? `${Math.round(d * 24)} h` : dni(Math.round(d));
+/** Kdy to bude: „zítra 8:46“. Co je dál než pozítří, u toho stačí, za jak dlouho. */
+export const kdyBude = (d: number, dlouze = false) => {
+  const t = S.t + d * 1440,
+    z = dayN(t) - dayN();
+  return z > 2 ? (dlouze ? `${dayN(t)}. den ${clockS(t)}` : jak(d)) : `${['dnes', 'zítra', 'pozítří'][z]} ${clockS(t)}`;
+};
 /** Co v tom městě bývalo a co z toho plyne: jedna ikona, jedno slovo. */
 const ZNAK: Record<string, [string, string]> = {
   vesmir: ['raketa', 'kosmodrom'],
@@ -436,7 +442,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   /** Nejbližší osobní vlak podle jízdního řádu. Na trati, kde nic nejezdí, mlčí. */
   const oVlaku = (id: string): [string, string] | null => {
     const q = jeMale(id) ? undefined : jizdniRad(id).find(q => !q.nakl);
-    return q ? ['vlak', q.za ? 'přijede za ' + jak(q.za / 1440) : 'stojí v nádraží'] : null;
+    return q ? ['vlak', q.za ? 'přijede za ' + jak(q.za / 1440) : 'stojí tu, odjede za ' + jak(q.stoji / 1440)] : null;
   };
   const podzO = (id: string): [string, string, number] | null => {
     const d = jeMale(id) ? undefined : podzemiM(id),
@@ -793,6 +799,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       cestuji = D.zaCestujici(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
+      /** jak dlouho bude cesta opravdu trvat, ve dnech */ trva = D.minutCesty(c) / 1440,
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
       zas = ok ? D.zeZasoby(c, nal?.L) : [],
@@ -819,7 +826,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           : ''
       }
       ${stojiTu(id) ? `<div class="kol"><b>${ic('truck')}Stojí tu: ${stojiTu(id)}</b></div>` : ''}
-      <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(q.den)}</small></button>`).join('')}</div>
+      <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(D.minutCesty(q) / 1440)}</small></button>`).join('')}</div>
       <div class="skt"><button data-kdo ${T(
         'Kdo jde s tebou',
         S.parta.length ? 'Klik: poslat někoho domů, nebo vzít někoho dalšího.' : 'Nikdo s tebou nejde. Klik: vzít někoho s sebou.',
@@ -853,7 +860,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           : ''
       }
       <div class="uk ${bezCesty ? 'nic' : ''}">
-        <div ${T(
+        <div class="cel" ${T(
           'Vzdálenost a rychlost',
           c.pres && c.pres.length > 2
             ? 'Přes: ' +
@@ -862,8 +869,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                   .map(q => misto(q)!.cs)
                   .join(', ')
             : '',
-          c.rych as any
-        )}>${ic('clock')}<span>${cz(c.km)} km</span><b>${jak(c.den)}</b></div>
+          [...((c.rych || []) as any[]), ...(c.ne ? [] : [['přijedeš', kdyBude(trva, true), 1]])],
+          c.ne ? '' : 'Když tě cestou nic nezdrží.'
+        )}>${ic('clock')}<span>${cz(c.km)} km, ${jak(c.ne ? c.den : trva)}</span><b>${c.ne ? '' : kdyBude(trva)}</b></div>
         <div class="${c.jidlo > c.mam ? 'z' : ''}" ${T('Jídlo na cestu', c.jidlo > c.mam ? 'Dorazíš o hladu.' : 'Vezme se to nejlevnější.', [
           ['třeba kusů', c.jidlo],
           ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),

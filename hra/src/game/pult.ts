@@ -14,6 +14,7 @@ import { objednany, type Npc } from './people';
 import { podobaParty, podobaVenku } from './podoba';
 import { cz, naCenu, oKomSeMluvi, svaz, ix, zapisCeny } from './obchod';
 import { zuri } from './vanice';
+import { kJidlu } from './pouziti';
 import * as K from './kram';
 import { povest } from './rezie';
 import { jeSnih } from './hrnec';
@@ -82,7 +83,7 @@ const jm = (s: St) => it(s).cs.toLowerCase(),
   },
   konec = (k: string, n: Npc) => veta(vyb(VYSL_K[k]), !!n.f);
 let cislo = 0;
-function clovek(d: DruhK): Npc {
+export function clovek(d: DruhK): Npc {
   const L = LIDE_K[d],
     sk = !L.vek ? undefined : L.vek[0] > 58 ? 3 : L.vek[1] < 27 ? 0 : R.int(1, 2);
   return objednany('zak' + dayN() + ':' + cislo++, hash('zak' + S.t + cislo), '', { vek: sk });
@@ -141,6 +142,12 @@ interface Pribeh {
   f: (c: Ctx) => Host | null;
 }
 const naRegalu = (c: Ctx) => c.k.Z.filter(s => s.n > 0);
+/** Nejlevnější, čím se hladový z regálu opravdu nají. Drobek nestačí, když je tam i něco pořádného. */
+const obed = (c: Ctx): St | undefined => {
+  const L = naRegalu(c).filter(s => kJidlu(s)),
+    M = L.filter(s => it(s).food! >= 12);
+  return (M.length ? M : L).sort((a, b) => K.obvykla(c.k, a) - K.obvykla(c.k, b))[0];
+};
 const PRIBEHY: Record<string, Pribeh> = {
   // prostý nákup: buď platí, co je na cenovce, nebo smlouvá
   kup: {
@@ -247,9 +254,10 @@ const PRIBEHY: Record<string, Pribeh> = {
           {
             cs: 'Slíbit',
             ic: 'papir',
+            v: `${rub(da)} · do ${dni} dnů`,
             g: 1,
             ne: () => (c.k.ob.length > 3 ? 'Víc objednávek už nestihneš' : ''),
-            t: 'Zapíše se do objednávek krámu. Věc může přijít ze skladu, z batohu i z regálu.',
+            t: `Zapíše se do objednávek krámu. Věc může přijít ze skladu, z batohu i z regálu. Když to do ${dni} dnů nestihneš, pověst krámu klesne o ${K.NESPLNENO}.`,
             f: () => {
               c.k.ob.push({ i: s.i, n, c: da, do: dayN() + dni, kdo: c.n.name, por: c.n.por });
               return { t: 'Přijdu se zeptat.', q: 1 };
@@ -264,10 +272,10 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   dite: {
     v: 7,
-    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo' && it(s).val < 30),
+    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo' && K.proDite(s)),
     f: c => {
       c.n = clovek((c.p.d = 'dite'));
-      const L = c.k.Z.filter(s => it(s).cat === 'jidlo' && it(s).val < 30),
+      const L = c.k.Z.filter(s => it(s).cat === 'jidlo' && K.proDite(s)),
         s = L.find(s => s.i === 'cokolada') || R.pick(L),
         cena = K.cenaK(c.k, s),
         da = naCenu(Math.max(0.3, cena * R.f(0.1, 0.35))),
@@ -443,9 +451,16 @@ const PRIBEHY: Record<string, Pribeh> = {
       return host(
         c,
         'velke',
-        rekni('velke', c.n, { co: `${n}× ${jm(s)}`, da: rub(da) }),
+        rekni(kJidlu(s, true) ? 'velkeJ' : it(s).cat === 'material' ? 'velkeM' : 'velke', c.n, { co: `${n}× ${jm(s)}`, da: rub(da) }),
         [
-          { cs: 'Prodat všechno', ic: 'crate', v: rub(da), g: 1, da: [[s, n]], f: () => prodej(c, s, n, da, 'Barák ti děkuje.') },
+          {
+            cs: n === s.n ? 'Prodat všechno' : `Prodat ${n} ks`,
+            ic: 'crate',
+            v: rub(da),
+            g: 1,
+            da: [[s, n]],
+            f: () => prodej(c, s, n, da, 'Barák ti děkuje.')
+          },
           {
             cs: 'Bez slevy',
             ic: 'fist',
@@ -562,9 +577,9 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   hudba: {
     v: 4,
-    kdy: c => !hraje(c.k) && c.k.Z.some(s => it(s).cat === 'jidlo'),
+    kdy: c => !hraje(c.k) && !!obed(c),
     f: c => {
-      const s = c.k.Z.filter(s => it(s).cat === 'jidlo').reduce((a, b) => (K.obvykla(c.k, b) < K.obvykla(c.k, a) ? b : a));
+      const s = obed(c)!;
       return host(
         c,
         'hudba',
@@ -676,9 +691,9 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   chudak: {
     v: 4,
-    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo'),
+    kdy: c => !!obed(c),
     f: c => {
-      const s = c.k.Z.filter(s => it(s).cat === 'jidlo').reduce((a, b) => (K.obvykla(c.k, b) < K.obvykla(c.k, a) ? b : a));
+      const s = obed(c)!;
       return host(
         c,
         'chudak',

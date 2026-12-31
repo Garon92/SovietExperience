@@ -12,7 +12,7 @@ import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { MYRULES } from '../data/rules';
 import { bytyPatra, jeDum, obytny } from '../world/domy';
-import { platny } from './domov';
+import { platny, seProudem } from './domov';
 import { kolikParty } from './parta';
 import { proud } from './stanice';
 import { vedleHrnce } from './paluba';
@@ -198,7 +198,8 @@ export function prace(c: City): Record<Smer, number> {
   return { stroje: v('stroje'), hlidka: v('hlidka'), sber: v('sber'), zahrady: v('zahrady') };
 }
 /** O kolik rychleji jede dvůr: každý další člověk u strojů pomůže o něco míň. */
-export const tempoLidi = (c: City) => Math.min(0.9, 0.028 * prace(c).stroje ** 0.78) + c.crew.reduce((a, q) => a + 0.08 * platny(q, 'vyrabi'), 0);
+export const tempoLidi = (c: City) =>
+  Math.min(0.9, 0.028 * prace(c).stroje ** 0.78) + c.crew.reduce((a, q) => a + 0.08 * seProudem(q, 'vyrabi', c), 0);
 /** Kdo z party je doma a na nohou: raněný ani ten, kdo je na výpravě, u stroje nestojí. */
 export const rukyParty = (c: City) => c.crew.filter(q => !q.vyp && !lezi(q)).length;
 /** Kolik rukou má jedno patro haly, 0 až 1. Čtyři lidé na patro. */

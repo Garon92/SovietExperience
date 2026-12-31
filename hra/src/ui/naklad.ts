@@ -8,6 +8,7 @@ import { audio } from '../audio/audio';
 import { AUT, veVete } from '../data/auta';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { SYROVE } from '../data/items';
+import { mrazPal } from '../game/doprava';
 import { davkaZ, dopln, jenVBatohu, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
 import * as O from '../game/obchod';
 import type { Auto, Kam } from '../game/obchod';
@@ -74,9 +75,9 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           ? [
               im(D[0][0]),
               km(m),
-              `${it(D[0][0]).cs.toLowerCase()}, na kolik to ujede`,
+              `${it(D[0][0]).cs.toLowerCase()}, na kolik to ujede${mrazPal(a, a.kde) > 1 ? ' v tomhle mrazu' : ''}`,
               '500 km',
-              `Naloží palivo na dalších pět set kilometrů${D[1] ? `. Co chybí, doplní ${it(D[1][0]).cs.toLowerCase()}` : '.'}`
+              `Naloží palivo na dalších pět set kilometrů${D[1] ? `. Co chybí, doplní ${it(D[1][0]).cs.toLowerCase()}.` : '.'}${mrazPal(a, a.kde) > 1 ? ' V jakutském mrazu spálí motor o polovinu víc.' : ''}`
             ]
           : z === 'jidlo'
             ? [

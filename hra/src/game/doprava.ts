@@ -6,6 +6,7 @@ import { hojeni, zdravy } from './parta';
 import { jeVlak, odVlaku } from '../data/mista';
 import { vykupVagonu } from '../data/vagony';
 import {
+  hladK,
   pan,
   S,
   take,
@@ -128,7 +129,7 @@ import { odpracuj, stranou } from './prace';
 // ——— vzdálenosti ———
 const RAD = Math.PI / 180;
 /** Kolik toho řidič spálí proti ostatním: dovednost, výbava, lehká noha. */
-export const naftaV = () => (1 + mod('nafta') / 100) * (um('rizNafta') ? 0.5 : 1);
+export const naftaV = () => Math.max(0.25, 1 + mod('nafta') / 100) * (um('rizNafta') ? 0.5 : 1);
 /** Po silnici mezi dvěma místy, i malými. */
 export function kmM(a: string, b: string): number {
   const A = misto(a),
@@ -532,6 +533,17 @@ export function zastNaCeste(L: string[]) {
 }
 /** Kolik krokem přes zbořený most, ve dnech. */
 const MOST = 0.06;
+/** Kolikrát víc spálí motor v jakutské zimě: stačí, že tam cesta začíná nebo končí. Kotle na uhlí a zvířat se to netýká. */
+export const mrazPal = (a: Auto, ...mesta: string[]): number =>
+  mrazMotoru() &&
+  ['ropa', 'kanystr'].includes(AUT[a.t].pali?.[0] || '') &&
+  mesta.some(m => krajM(m)?.id === 'jakut') &&
+  obdobi() === 0 &&
+  S.rod !== 'jakut'
+    ? 1.5
+    : 1;
+/** Kolik paliva spálí na kilometr odtud, kde stojí: i s vrakem na laně a s mrazem. Stejně to počítá náklad, plán cesty i to, co zbude v cíli. */
+export const naKm = (a: Auto, od = a.kde, kam = od): number => spalNaKm(a) * zaVlek(a, od) * mrazPal(a, od, kam);
 /** Kolik paliva spálí na cestě po `L`, na jednotku přesně, a jakou její část krmí opravené vodárny. */
 export function palivoNa(a: Auto, od: string, kam: string, km: number, L?: string[] | null): { i: string; n: number; voda: number } | null {
   const d = AUT[a.t],
@@ -541,11 +553,7 @@ export function palivoNa(a: Auto, od: string, kam: string, km: number, L?: strin
       d.kudy === 'koleje' && L && km
         ? Math.min(1, zastNaCeste(L).reduce((s, q) => s + (q.z.typ === 'z_voda' && opravenaZ(q.z.id) ? q.km : 0), 0) / km)
         : 0,
-    zimni =
-      mrazMotoru() && (i === 'ropa' || i === 'kanystr') && [od, kam].some(m => krajM(m).id === 'jakut') && obdobi() === 0 && S.rod !== 'jakut'
-        ? 1.5
-        : 1,
-    n = km * spalNaKm(a) * zimni * zaVlek(a, od) * (1 - voda * 0.5);
+    n = km * naKm(a, od, kam) * (1 - voda * 0.5);
   // co z kanystru nedohoří, zůstane v nádrži na příště
   return { i, n: i === 'kanystr' ? Math.max(0.1, Math.ceil(n * 10) / 10) : Math.max(1, Math.ceil(n)), voda };
 }
@@ -799,6 +807,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   let pal: Cesta['pal'] = null;
   if (d?.pali && (km || !naVode)) {
     const { i, n, voda } = palivoNa(auto!, od, kam, km, pres)!;
+    if (mrazPal(auto!, od, kam) > 1) rych.push(['jakutský mráz', '+50 % paliva']);
     if (voda > 0.02) rych.push(['vodárny na trati', `−${Math.round(voda * 50)} % paliva`]);
     pal = [i, n, palivo(i, auto)];
     // vlak bez paliva nezůstane stát: na chybějící kus se topí, co se u trati nasbírá, a to se vleče
@@ -827,7 +836,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   const tajga = S.rod === 'vsibir' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
     // kuchař v jídelním voze nakrmí ze stejných zásob víc lidí
     syti = 1 + nejV(auto?.vag, 'syti') / 100,
-    jidla = (k: number) => Math.ceil((den * 2 * strav(lidi) * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
+    jidla = (k: number) => Math.ceil((den * 2 * strav(lidi) * hladK() * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
     // z okna osobního vlaku se ryby nechytají
     jidlo = !jeSpoj(auto) && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
     porce = [...S.inv, ...S.store, ...(skladMesta() || []), ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
@@ -1043,7 +1052,7 @@ export function zbudePaliva(a: Auto, c: Cesta, L: [string, number][] = []): { n:
   const i = c.pal[0],
     ma = (x: string) => volne(S.inv, x) + volne(a.nak, x) + L.reduce((n, q) => n + (q[0] === x ? q[1] : 0), 0),
     n = Math.max(0, ma(i) + (i === 'kanystr' ? a.nad || 0 : 0) + (i === 'uhli' ? Math.floor(ma('drevo') / POLEN) : 0) - c.pal[1]);
-  return { n, km: n / Math.max(1e-6, spalNaKm(a) * zaVlek(a)) };
+  return { n, km: n / Math.max(1e-6, spalNaKm(a) * zaVlek(a) * mrazPal(a, c.kam)) };
 }
 /** Co se musí před odjezdem přeložit do vlaku, protože to leží jen na nádraží. `ne` = proč to nejde. */
 export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string } {
@@ -1091,7 +1100,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
       ma = L.find(q => q[0] === i),
       zbude = uvnitr(i) + (a.nad || 0) + (ma?.[1] || 0) - c.pal[1],
       n = Math.min(
-        Math.ceil(REZERVA * spalNaKm(a) * zaVlek(a) - zbude),
+        Math.ceil(REZERVA * spalNaKm(a) * zaVlek(a) * mrazPal(a, c.kam) - zbude),
         Math.floor((venku(i) - (ma?.[1] || 0)) / 2),
         Math.floor(naNadrazi(a).reduce((q, l) => q + nadNechane(l, i), 0) - (ma?.[1] || 0)),
         Math.floor((Math.max(0, misto) + (tece(i) ? nadrz : 0)) / objem(i) + 1e-6)

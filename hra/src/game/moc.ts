@@ -63,7 +63,9 @@ import { zapis } from './denik';
 import { povest, sanceV } from './rezie';
 import { hod } from '../core/stesti';
 import { bylVeMeste, objev, zna } from './cestuj';
-import { proudDomu } from './vynosy';
+import { kwBudov, proudBudov } from './vynosy';
+import { DOMY } from '../world/domy';
+import type { BK } from '../world/panelak';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
 import { prijdou, zije, oken } from './obyvatele';
@@ -97,16 +99,17 @@ export function zmer(G: Hra) {
   const c = G.c;
   if (!c || jeMale(c.id)) return;
   // hned po příjezdu a po přestavbě drátů ještě nic neteče: do té doby platí, co dvůr dával naposled
-  const dvur = !G.yard ? 0 : G.yard.mereno || !G.yard.y.m.length ? Math.round(G.yard.prebytek) : Math.max(0, (c.kwp || 0) - proudDomu(c.druhy));
+  const dvur = !G.yard ? 0 : G.yard.mereno || !G.yard.y.m.length ? Math.round(G.yard.prebytek) : Math.max(0, (c.kwp || 0) - kwBudov(c));
   c.druhy = [
     ...new Set(
       Object.entries(c.houses)
         .filter(([, h]) => h.mine)
-        .map(([k]) => G.city.blds[+k.split('/')[0]]?.kind)
+        .map(([k, h]) => G.city.blds[+k.split('/')[0]]?.kind || h.druh)
         .filter(Boolean) as string[]
     )
   ];
-  c.kwp = dvur + proudDomu(c.druhy);
+  c.kwb = proudBudov(G, c);
+  c.kwp = dvur + kwBudov(c);
 }
 export const potreba = (id: string) => POTREBA[M(id)?.pop || 1];
 export const kwMesta = (id: string) => zaznamy(id).reduce((a, c) => a + (c.kwp || 0), 0);
@@ -182,7 +185,12 @@ export function rozsv(G: Hra, id: string): Rozsv {
     chce = potreba(id),
     vlastni = kwMesta(id),
     z: [string, number][] = [];
-  if (vlastni) z.push(['místní dvory a budovy', vlastni]);
+  // každý zdroj zvlášť: na druhé kotelně má být vidět, co přidala
+  const bud: Record<string, [number, number]> = {};
+  for (const c of zaznamy(id)) for (const [d, [n, kw]] of Object.entries(c.kwb || {})) bud[d] = [(bud[d]?.[0] || 0) + n, (bud[d]?.[1] || 0) + kw];
+  const zDomu = Object.values(bud).reduce((a, q) => a + q[1], 0);
+  if (vlastni > zDomu) z.push(['dvůr', vlastni - zDomu]);
+  for (const [d, [n, kw]] of Object.entries(bud)) z.push([DOMY[d as BK].cs.toLowerCase() + (n > 1 ? ` ${n}×` : ''), kw]);
   let ved: Rozsv['ved'],
     ma = vlastni;
   // proud z elektráren kraje teče sám, z jiného města jen po vedení

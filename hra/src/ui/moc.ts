@@ -132,14 +132,14 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       ${radek(
         r.kw.ma >= r.kw.chce,
         'bolt',
-        `Proud ${Math.round(r.kw.ma)} z ${r.kw.chce} kW`,
+        `Proud ${Math.round(r.kw.ma)} / ${r.kw.chce} kW`,
         `<div class="li"><i style="width:${clamp((r.kw.ma / r.kw.chce) * 100, 0, 100)}%"></i></div>`,
         '',
         T(
           'Proud',
           'Přebytek z dvora, zabrané elektrárny a vedení odjinud.',
           r.kw.z.map(([a, n]) => [a, Math.round(n) + ' kW', 1] as any),
-          'Kotel dá 60, agregát 90, zabraná elektrárna 120 kW.'
+          'Kotel dá 60, agregát 90 kW. Každá zabraná elektrárna 120 a každá kotelna 20, i druhá a třetí.'
         )
       )}
       ${

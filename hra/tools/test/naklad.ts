@@ -307,7 +307,7 @@ for (const [kan, lah] of [
   S.store = [mk('kanystr', kan), mk('vodka', lah), mk('chleb', 4)].filter(s => s.n > 0);
   const a: any = { id: 'a', t: 'motorova', kde: S.city, st: 100, up: [], nak: [], vag: ['sluzba'] };
   S.auta = [a];
-  const { L, ne } = D.nalozit(a, { pal: ['kanystr', 1.1, 9], jidlo: 2 } as any);
+  const { L, ne } = D.nalozit(a, { kam: 'inta', pal: ['kanystr', 1.1, 9], jidlo: 2 } as any);
   D.naloz(a, L);
   over(!ne && has(a.nak, 'kanystr') + has(a.nak, 'vodka') / 5 >= 1.1, `drezína z ${kan} kanystrů a ${lah} lahví: naloženo ${JSON.stringify(L)}`);
 }

@@ -57,6 +57,7 @@ import { FH, Bld } from '../world/panelak';
 import { PROPS, propBox, STAVI } from '../world/props';
 import { vyradNezname } from './nezname';
 import {
+  hladK,
   ceka,
   S,
   City,
@@ -2402,7 +2403,7 @@ export class Game {
   /** Kolik čeho ubyde za minutu: jídlo, voda, teplo, odpočinek. */
   tok(o: { rest?: boolean; fire?: boolean; pytel?: boolean } = {}): [number, number, number, number] {
     // svačina na cestu platí za jízdy stejně, ať se jede po mapě, nebo uvnitř
-    const eat = (1 + mod('eat') / 100) * (o.rest ? 0.5 : 1) * (jedeVlak() && um('varCesta') ? 0.5 : 1),
+    const eat = hladK() * (o.rest ? 0.5 : 1) * (jedeVlak() && um('varCesta') ? 0.5 : 1),
       h = prehrati(!!this.floor);
     return [
       0.047 * eat * hladV(),

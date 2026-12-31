@@ -1,5 +1,5 @@
 // Co který bonus doopravdy dělá: jedna krátká věta a číslo „teď → potom“. Počítá se stejnými vzorci jako hra, takže nemůže slibovat víc.
-import { S, clamp, has, hojeniV, kdyby, maxAp, maxHp, maxKg, mod, odkud, propusti, ztiseni, City } from '../core/state';
+import { S, clamp, has, hladK, hojeniV, kdyby, maxAp, maxHp, maxKg, mod, odkud, propusti, ztiseni, City } from '../core/state';
 import { ITEMS } from '../data/items';
 import { Attr, KROK, MOD, Mod, Perk } from '../data/rules';
 import { prirazka } from './obchod';
@@ -39,7 +39,7 @@ export const UCINEK: Record<Mod, Ucinek> = {
   trade: { t: 'Levněji nakoupíš a dráž prodáš.', n: 'zboží za 100 ₽ koupíš za', j: ' ₽', f: () => 100 * (1 + prirazka()) },
   talk: { t: 'Lidi spíš přesvědčíš: nábor, prosby, hrozby, tajemství.', n: 'přemlouvání', j: ' %', f: () => mod('talk'), pr: 1 },
   xp: { t: 'Za všechno dostaneš víc zkušeností.', n: 'zkušenosti', j: ' %', f: () => mod('xp'), pr: 1 },
-  eat: { t: 'Hlad a žízeň přicházejí pomaleji.', n: 'hlad a žízeň', j: ' %', f: () => mod('eat'), pr: 1 },
+  eat: { t: 'Hlad a žízeň přicházejí pomaleji.', n: 'hlad a žízeň', j: ' %', f: () => 100 * (hladK() - 1), pr: 1 },
   light: { t: 'Ve tmě uvidíš dál.', n: 'dohled', j: ' m', f: () => mod('light'), pr: 1 },
   def: {
     t: 'Domov se lépe ubrání, i když jsi pryč.',
@@ -85,6 +85,22 @@ export function potom(m: Mod, v: number): string {
     a = kolik(m, u.f()),
     b = kolik(m, kdyby(m, v, u.f));
   return `${u.n} ${a === b ? a : `${a} → ${b}`}${u.j}`;
+}
+/** Pravidlo vchodu: co s hráčem opravdu udělá, i když už podobných platí víc. */
+export function pravidloT(h: { my?: string }, r: { id: string; m: Partial<Record<Mod, number>> }): string[] {
+  const my = h.my;
+  return (Object.entries(r.m) as [Mod, number][]).map(([m, v]) => {
+    const u = UCINEK[m],
+      ted = (id?: string) => ((h.my = id), kolik(m, u.f()));
+    try {
+      const a = ted(),
+        b = ted(r.id);
+      const j = u.j.replace(' ', '\u00a0');
+      return a === b ? `${u.n} ${a}${j}, ${Math.abs(v) < 1 ? 'skoro stejně' : 'víc to nejde'}` : `${u.n} ${a} → ${b}${j}`;
+    } finally {
+      h.my = my;
+    }
+  });
 }
 /** Karta zvyku: ke každému číslu věta a proměna, a co umí navíc. */
 export const kartaT = (p: Perk): { t: string; z: string }[] => [

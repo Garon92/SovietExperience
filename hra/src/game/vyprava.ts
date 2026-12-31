@@ -133,7 +133,7 @@ export function denVyprav(G: Hra, N: string[]) {
         sum.set(w, (sum.get(w) || 0) + 1);
       }
       for (const [i, n] of sum) pribude(sk, i, n, 20);
-      const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 6);
+      const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]);
       N.push(
         `${jm} se vrátil${L.length > 1 ? (L.every(q => q.f) ? 'y' : 'i') : L[0].f ? 'a' : ''}: ` +
           (vec.map(([i, n]) => `${zKrabic(i, n)}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')

@@ -110,9 +110,9 @@ export function kramOkno(ui: Ui, t0?: Tab) {
   const vyprodane = (k: K.Kram) => {
     const L = Object.keys(k.d).filter(i => k.d[i] && ITEMS[i] && !k.Z.some(s => s.i === i));
     return L.length
-      ? `<div class="kxg"><h4>${ic('swap')}Doplní se ráno</h4>${L.map(i => {
-          const ma = doma() ? clamp(nadZasobu(S.city, i), 0, has(S.store, i)) : 0;
-          return `<div class="kxr vy" data-vypr="${i}">${im(i)}<b>${ITEMS[i].cs}<small class="${ma ? '' : 'z'}">0/${k.d[i]} · ${ma ? 'doplní se ráno' : 've skladu není z čeho'}</small></b><span></span>
+      ? `<div class="kxg"><h4>${ic('swap')}Vyprodané</h4>${L.map(i => {
+          const { n: ma, ne } = K.doplniSe(k, i);
+          return `<div class="kxr vy" data-vypr="${i}">${im(i)}<b>${ITEMS[i].cs}<small class="${ma ? '' : 'z'}">0/${k.d[i]} · ${ma ? (ma < k.d[i] ? `ráno přibude ${ma}` : 'doplní se ráno') : ne}</small></b><span></span>
           <button class="ib on" data-dv="${i}" ${T('Doplňovat ze skladu', `Každé ráno se doplní do ${k.d[i]} ks. Co si necháváš doma, zůstane. Klik to zruší.`)}>${ic('swap')}</button><span></span></div>`;
         }).join('')}</div>`
       : '';

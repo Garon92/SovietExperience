@@ -26,8 +26,25 @@ interface Vynos {
 const nalada = (c: City, n: number) => c.crew.forEach(q => q.vyp || (q.mood = Math.min(3, (q.mood || 0) + n)));
 /** Kolik kW dá budova městu; dvůr si vyrábí svoje. */
 export const PROUD_DOMU: Record<string, number> = { elektrarna: 120, kotelna: 20 };
-/** Kolik dají městu všechny budovy těchhle druhů. */
-export const proudDomu = (druhy: string[] = []) => druhy.reduce((a, k) => a + (PROUD_DOMU[k] || 0), 0);
+/**
+ * Kolik kW dají městu obsazené budovy, podle druhu: každá budova jednou, ať má vchodů kolik chce.
+ * Kde zůstali pracovat zachránění lidé, tam je druhá směna a proudu dvakrát tolik.
+ */
+export function proudBudov(G: Hra, c: City): Record<string, [n: number, kw: number]> {
+  const B = new Map<string, [string, number]>();
+  for (const [k, h] of Object.entries(c.houses)) {
+    const d = h.mine && druhDomu(G, c, k),
+      kw = (d && PROUD_DOMU[d]) || 0,
+      b = k.split('/')[0];
+    if (kw) B.set(b, [d as string, Math.max(B.get(b)?.[1] || 0, kw * (h.lide ? 2 : 1))]);
+  }
+  const o: Record<string, [number, number]> = {};
+  for (const [d, kw] of B.values()) o[d] = [(o[d]?.[0] || 0) + 1, (o[d]?.[1] || 0) + kw];
+  return o;
+}
+/** Kolik z proudu, který město má, dávají budovy. */
+export const kwBudov = (c: City) =>
+  c.kwb ? Object.values(c.kwb).reduce((a, q) => a + q[1], 0) : (c.druhy || []).reduce((a, k) => a + (PROUD_DOMU[k] || 0), 0);
 export const VYNOS: Partial<Record<BK | 'letiste', Vynos>> = {
   gastronom: {
     t: 'každý den chleba a konzerva',

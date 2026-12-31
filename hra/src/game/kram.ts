@@ -26,7 +26,7 @@ import {
   kapsa
 } from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
-import { ITEMS } from '../data/items';
+import { OPIJE, ITEMS } from '../data/items';
 import { druhyV, type DruhV } from '../data/druhy';
 import { LIDE_K, KRAMY, JMENA_K, type DruhK } from '../data/kram';
 import { lakaU } from './mojeulice';
@@ -434,9 +434,11 @@ export function prani(k: Kram, r: Rng, d = druhR(k, r)): Prani {
   return { d, cat: r.w(W), pen: r.f(...L.pen) * bohatost, och: r.f(...L.och) * 1.07 };
 }
 const NARAZ: Record<string, number> = { jidlo: 4, leky: 2, material: 14, naboje: 40 };
+/** Co se dá prodat dítěti: levné a nic, po čem se motá hlava. */
+export const proDite = (s: St) => ITEMS[s.i].val < 30 && !OPIJE.has(s.i);
 /** Co si z regálů vybere: [věc, kusů], nebo proč nic. */
 export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas' | 'drahe' | 'chude' {
-  const L = k.Z.filter(s => it(s).cat === p.cat && (p.d !== 'dite' || ITEMS[s.i].val < 30));
+  const L = k.Z.filter(s => it(s).cat === p.cat && (p.d !== 'dite' || proDite(s)));
   if (!L.length) return 'nemas';
   const J = L.filter(s => kratK(k, s) <= p.och);
   if (!J.length) return 'drahe';
@@ -464,6 +466,8 @@ export function slevaPov(k: Kram, s: St, n: number, c: number): number {
   return q.pov - k.pov;
 }
 export const SLEVA = 1.4;
+/** O kolik klesne pověst krámu, když hráč slíbenou objednávku nesplní včas. */
+export const NESPLNENO = 2;
 /** Peníze do kapsy a do knihy: tržba, odbyt i součet, ať se prodalo přes pult, na dluh nebo na objednávku. */
 function zapisProdej(k: Kram, i: string, n: number, c: number) {
   trzba(k, c);
@@ -595,16 +599,41 @@ export function denKram(N: string[]) {
         N.push(`${d.kdo}: dluh v krámě zaplacen, +${Math.round(d.c)} ₽`);
       } else N.push(`${d.kdo}: dluh v krámě už nikdo nezaplatí`);
     }
-  for (const o of [...k.ob]) if (o.do < dayN()) (k.ob.splice(k.ob.indexOf(o), 1), povest(k, -2));
+  for (const o of [...k.ob]) if (o.do < dayN()) (k.ob.splice(k.ob.indexOf(o), 1), povest(k, -NESPLNENO));
   // doplňování ze skladu
   const sk = c && (c.id === S.city ? S.store : c.sklad);
   if (sk && k.m === domov())
     for (const i in k.d) {
-      const ma = k.Z.filter(s => s.i === i).reduce((a, s) => a + s.n, 0);
-      // co si hráč doma nechává, to se samo neprodá
-      let n = Math.min(k.d[i] - ma, kPrevozu(c.id, i));
+      let n = doplniSe(k, i).n;
       for (const s of sk.filter(s => s.i === i && jdeProdat(s))) if (n > 0) n -= vystav(sk, s, n);
     }
+}
+/** Kolik kusů se ráno samo doplní ze skladu, a když nic, tak proč. Počítá to stejně ráno i okno krámu. */
+export function doplniSe(k: Kram, i: string): { n: number; ne: string } {
+  const c = S.cities[k.m],
+    sk = c && (c.id === S.city ? S.store : c.sklad),
+    ne = (t: string) => ({ n: 0, ne: t });
+  if (!sk || k.m !== domov()) return ne('sklad je jinde než krám');
+  const chce = (k.d[i] || 0) - k.Z.filter(s => s.i === i).reduce((a, s) => a + s.n, 0),
+    L = sk.filter(s => s.i === i),
+    P = L.filter(jdeProdat);
+  if (chce <= 0) return ne('');
+  if (!L.length) return ne('ve skladu není z čeho');
+  if (!P.length) return ne(L.some(s => jeZam(s)) ? 've skladu je zamčené' : 'neprodejné');
+  // co si hráč doma nechává, to se samo neprodá
+  const smi = kPrevozu(c.id, i);
+  if (smi <= 0) return ne('necháváš si to doma');
+  const vejde = Math.max(...P.map(s => vejdeK(k, s)));
+  if (vejde <= 0) return ne('na regálu není místo');
+  return {
+    n: Math.min(
+      chce,
+      smi,
+      vejde,
+      P.reduce((a, s) => a + s.n, 0)
+    ),
+    ne: ''
+  };
 }
 // ——— objednávky ———
 /** Objednávka je prodej: co je zamčené, to z batohu ani ze skladu nejde. Co už hráč vystavil na regál, to ano. */
