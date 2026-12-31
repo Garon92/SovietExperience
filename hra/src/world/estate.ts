@@ -207,7 +207,7 @@ export function zaber(E: Estate, p: Prop, v?: { x: number; z: number; w: number;
 export const klicVeci = (E: Estate, i: number) => (E.stale === undefined || i < E.stale ? 'p' + i : podleMista(E.props[i]));
 const podleMista = (p: Prop) => `v|${p.k}|${p.x.toFixed(1)}|${p.z.toFixed(1)}`;
 /** Věci, které hráč odnesl, porazil nebo rozebral, zase zmizí i z města postaveného znovu. */
-export function odnes(E: Estate, gone: Record<string, 1 | 2>) {
+export function odnes(E: Estate, gone: Record<string, number>) {
   const nove = new Map<string, number>();
   for (const [k, v] of Object.entries(gone)) {
     let i = -1;

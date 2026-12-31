@@ -100,7 +100,7 @@ import { cvic } from './vyvoj';
 import { dejUc, rozsvit, zrusUc } from './ucinky';
 import { Efekty } from './efekty';
 import { castice, podNohama, zasahni } from './zivot';
-import { SEFOVE } from '../data/nepratele';
+import { SEFOVE, jeVojak } from '../data/nepratele';
 import { jmenovana } from './nalezy';
 import { cenaSefa, sefDohoda, sefPadl } from './moc';
 import { samo } from './samo';
@@ -792,7 +792,7 @@ export class Fight {
       if (d.rng! > 12 && r < 2.5) P('moc blízko', -14);
       if (!oko && this.cover(u)) P('je krytý', -18);
       if (this.ef.vKouri(G.me.x, G.me.z, u.x, u.z)) P('kouř', -40);
-      if (S.a.mrs < 6 && this.d().kg > 4) P('těžká zbraň', -6);
+      if (S.a.mrs < 6 && this.d().kg > 4) P('těžká střelná zbraň', -6);
     } else P('zblízka', 10);
     const tma = (G.night() > 0.6 && !S.torch && !G.floor) || this.dark;
     if (tma && strili(d) && !povol('hornik') && !stranka('nocni') && !(d.ef?.svetlo && S.light > 0))
@@ -1221,7 +1221,7 @@ export class Fight {
     w.o = Math.min(
       100,
       (w.o || 0) +
-        (d.ammo ? 0.35 * Math.sqrt(d.use || 1) : 0.45) * (stranka('smolar') ? 1.6 : 1) * (d.id === 'kytara' ? 12 : 1) * (d.ot ?? 1) * opotrV()
+        (d.ammo ? 0.35 * Math.sqrt(d.use || 1) : 0.45) * (stranka('smolar') ? 1.5 : 1) * (d.id === 'kytara' ? 12 : 1) * (d.ot ?? 1) * opotrV()
     );
   }
   /** Rána sedla: kolik, kam a co udělá navíc. `bodl` = bylo to bajonetem, ne zbraní samotnou. */
@@ -3232,7 +3232,7 @@ export class Fight {
     if (u.rad === 'zhasni') h += S.torch ? 12 : -34;
     if (this.oslnen(u)) h -= 12;
     if (ja && this.sit() === 'silnice' && um('rizKryt')) h -= 22;
-    if (ja && u.foe!.id === 'vojak' && S.a.mrs >= 8) h -= 12;
+    if (ja && S.a.mrs >= 8 && jeVojak(u.foe!)) h -= 12;
     return clamp(h, 6, 95);
   }
   private sit() {

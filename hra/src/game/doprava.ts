@@ -43,7 +43,7 @@ import {
   skafV,
   zizenCesty,
   kapsa,
-  clockS
+  kdyS
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -476,6 +476,7 @@ export interface Cesta {
   /** po kolejích: po kolika minutách je vlak na kterém podílu cesty */ prub?: Prubeh;
   /** přepadnout ho může někdo jen v noci */ noc?: 1;
   /** kolik minut se cestou ušetřilo zkratkou */ zk?: number;
+  /** kolik minut se napřed čeká na nástupišti, než vlak odjede */ ceka?: number;
 }
 /** Vlak dojel k zátarasu: pamatuje si, ze které strany, ať ho dalším kliknutím neprojede. */
 export function prijelK(a: Auto, pres?: string[]) {
@@ -891,7 +892,13 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   const ex = jeExpres(auto) && od === S.city ? expresem(od, kam) : null;
   if (ex) {
     den = (ex.za + ex.jede) / 1440;
-    rych.push(['odjezd ' + clockS(S.t + ex.za), ex.za < 60 ? `za ${Math.round(ex.za)} min` : `za ${Math.round(ex.za / 60)} h`]);
+    // jede podle jízdního řádu: sníh ani pětiletka s ním nehnou, tak se tu o nich nemluví
+    rych.length = 0;
+    rych.push(
+      ['odjezd ' + kdyS(S.t + ex.za), ex.za < 60 ? `za ${Math.round(ex.za)} min` : `za ${Math.round(ex.za / 60)} h`],
+      ['jízda', ex.jede < 90 ? `${Math.round(ex.jede)} min` : `${Math.round(ex.jede / 60)} h`],
+      ['příjezd', kdyS(S.t + ex.za + ex.jede)]
+    );
   }
   const prvni = jeSpoj(auto) && !ex && od === S.city && pres ? prvniSpoj(pres) : null;
   if (prvni) {
@@ -899,7 +906,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     rych.push(
       prvni.stoji
         ? ['vlak už stojí', 'nečeká se']
-        : ['odjezd ' + clockS(S.t + prvni.za), prvni.za < 60 ? `za ${Math.round(prvni.za)} min` : `za ${Math.round(prvni.za / 60)} h`]
+        : ['odjezd ' + kdyS(S.t + prvni.za), prvni.za < 60 ? `za ${Math.round(prvni.za)} min` : `za ${Math.round(prvni.za / 60)} h`]
     );
   }
   if (zbyde) rych.push([d!.rozbita ? `rozbitá trať, ${Math.round(zbyde)} km` : `koleje se přendávají, ${Math.round(zbyde)} km`, ks(rozb - 1)]);
@@ -1061,6 +1068,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     ceta: T?.ceta.length ? T.ceta : undefined,
     sucho,
     prub,
+    ceka: ex ? ex.za : prvni && !prvni.stoji ? prvni.za : undefined,
     cest: d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne ? cestujici(auto.vag, od, kam, km, lidi, auto.up) : undefined,
     vlek
   };

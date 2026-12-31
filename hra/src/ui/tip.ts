@@ -50,7 +50,7 @@ import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { TYDEN, denObdobi, doObdobi, zaDni } from '../game/rok';
 import { smiVic } from './vchod';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { delat, delatUvnitr, trvaV } from '../game/venku';
+import { delat, delatUvnitr, dlazdice, trvaV } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
 import { volby } from '../core/volby';
@@ -923,7 +923,9 @@ const znacka: Say = (e, t) => {
     const uvn = k[0] === 'w',
       p = (uvn ? t.G.floor!.puts : t.G.city.props)[+k.slice(1)] as never as Parameters<typeof delat>[0],
       d = p && (uvn ? delatUvnitr(t.G as never, p) : delat(p)),
-      ne = d?.ne?.(t.G, p);
+      ne = d?.ne?.(t.G, p),
+      // s dozimetrem se pozná předem, co se tam za tu dobu schytá i z té nejlepší strany
+      zar = !uvn && d && !ne ? Math.round(t.G.ciste(dlazdice(p as never), trvaV(d))?.davka || 0) : 0;
     if (d)
       return {
         ic: ic(d.ic),
@@ -932,6 +934,7 @@ const znacka: Say = (e, t) => {
         r: [
           ...(ne ? [['teď ne', ne, -1] as Row] : []),
           ['trvá', trvaV(d) + ' min'],
+          ...(zar ? [['ozáření', '+' + zar, -1] as Row] : []),
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],
         d: ne ? '' : klik('dojít tam a pustit se do toho')

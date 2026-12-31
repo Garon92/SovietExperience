@@ -18,7 +18,7 @@ import type { Maly } from '../data/hlasy-male';
 import { STANICE, xKraje } from '../data/radio';
 import { kmM } from './doprava';
 import { domov } from './svet';
-import { dnyTam } from './kudytam';
+import { dnyBezExpresu, dnyTam } from './kudytam';
 import { silaTed, skore, slovo, slovoM, zacatek } from './sila';
 import type { Slovo } from './sila';
 import { objev } from './cestuj';
@@ -367,7 +367,7 @@ function maly(H: HlasyS, r: Rng, kd: typeof dnyTam, od = 0, max = 1.3): string |
 /** Vybere hlas na jedno ze tří míst: blízký, na který hráč stačí, troufalý a daleký. Stejná hra ve stejný den vybere pokaždé stejně. */
 export function vyberHlas(sl: 0 | 1 | 2): string | null {
   const H = hl(),
-    kd = dnyTam,
+    kd = dnyBezExpresu,
     r = rng(hash(S.seed + '/hlas/' + sl + '/' + dayN() + '/' + Object.keys(H.h).length + '/' + H.mal.length)),
     K = kandidati(H, kd),
     // kde už hráč hodně hlasů našel, odtud volá čím dál míň lidí a víc jich volá zdaleka
@@ -462,7 +462,7 @@ export function pridejHlas(sl: 0 | 1 | 2, id = vyberHlas(sl)): HlasS | null {
     return null;
   }
   const m = v.trasa ? rad(v, 1)[0].m : v.maly ? v.u : mistoHlasu(v.id),
-    dny = v.trasa ? potkani(v).den : dnyTam(m),
+    dny = v.trasa ? potkani(v, dnyBezExpresu).den : dnyBezExpresu(m),
     d = dayN(),
     daleko = !v.maly && dny > 9,
     h: HlasS = { id: v.id, m, x: naStupnici(H, v, sl), od: d, do: d + clamp(Math.ceil(dny * 1.8 + 5), 7, daleko ? 45 : 15), st: 0, sl };

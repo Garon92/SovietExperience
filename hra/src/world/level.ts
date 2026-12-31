@@ -191,6 +191,7 @@ export class Level {
       busy?: (x: number, z: number) => boolean;
       max?: number;
       /** o kolik se kvůli zavřeným dveřím vyplatí obejít to jinudy */ dvere?: number;
+      /** o kolik kroků navíc má cenu se té dlaždici vyhnout */ zar?: (x: number, z: number) => number;
     } = {}
   ): P2[] | null {
     const G = (Array.isArray(goal[0]) ? goal : [goal]) as P2[],
@@ -283,7 +284,11 @@ export class Level {
             n = this.i(X, Z);
           // obsazeným políčkem se neprochází, ani když je hned vedle cíle
           if (done[n] || o.busy?.(X, Z)) continue;
-          const w = g[c] + (dx && dz ? 1.414 : 1) + (o.shut && (dx === 0 || dz === 0) && this.edge(x, z, dx, dz) === E_SHUT ? (o.dvere ?? 4) : 0);
+          const w =
+            g[c] +
+            (dx && dz ? 1.414 : 1) +
+            (o.shut && (dx === 0 || dz === 0) && this.edge(x, z, dx, dz) === E_SHUT ? (o.dvere ?? 4) : 0) +
+            (o.zar?.(X, Z) || 0);
           if (w < g[n]) {
             g[n] = w;
             from[n] = c;

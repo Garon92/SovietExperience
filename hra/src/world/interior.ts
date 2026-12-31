@@ -372,7 +372,8 @@ export class Floor {
     public o: {
       fixed?: Record<number, Put[]>;
       own?: Set<number>;
-      gone?: Record<string, 1 | 2>;
+      gone?: Record<string, number>;
+      /** teď, v minutách hry */ ted?: number;
       kraj?: string;
       /** bohatství města, −1 až 1 */ bl?: number;
       /** byt, ve kterém hra začala */ prvni?: (flat: number) => boolean;
@@ -392,7 +393,7 @@ export class Floor {
       /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
       /** co na chodbě zůstalo po lidech z vlaku */ poVlaku?: { lucerna?: boolean; krida?: boolean };
       /** stupeň vybavení domova, které hráč postavil: od druhého je na něm vidět, co přibylo */ stupen?: (flat: number, p: Put) => number;
-      /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
+      /** ve kterých místnostech bytu stojí palandy hráčových lidí a jestli v nich někdo spí */ palandy?: (flat: number) => [string, boolean][];
       bydli?: (flat: number) => boolean;
       /** patro přestavěné na halu */ hala?: HalaO;
       /** schránka, kterou už hráč vybral do dna */ prazdne?: (id: string) => boolean;
@@ -662,6 +663,7 @@ export class Floor {
     if (o.hala) this.hala = zaridHalu(this, o.hala);
     else this.furnish();
     this.palandyLidem();
+    this.zbylaSut();
     // v novém domě není co hledat: je tu jen to, co si lidé přinesli
     if (o.novy || o.zije || o.hala) L.boxes = [];
     // za modrým oknem bývala televize: postaví se dřív, než se odečte, co si hráč odnesl, jinak by tam pořád dorůstala nová
@@ -679,6 +681,13 @@ export class Floor {
     if (o.plan) for (const p of this.puts) if (p.k === 'plan_ulic') p.txt = o.plan;
     if (o.karton) for (const p of this.puts.filter(p => p.k === 'pokladna').slice(0, 1)) ((p.txt = o.karton), (p.on = false));
     for (const [n, w] of okna) if (w !== undefined) this.rozsvit(n, w === MODRA ? 0x8fc7ff : undefined);
+    // kde na palandách někdo spí, tam svítí petrolejka, a z ulice je to vidět
+    if (o.palandy && f >= 0)
+      for (const q of this.flats)
+        for (const [ch, sv] of q.brick || o.own?.has(q.n) || !o.bydli?.(q.n) ? [] : o.palandy(q.n)) {
+          const R = sv && this.rooms.find(x => x.flat === q.n && x.ch === ch);
+          if (R) this.rozsvitPokoj(R, 0xe08a3c);
+        }
     this.zavriKouty();
     this.usad();
     this.build();
@@ -1056,18 +1065,42 @@ export class Floor {
     const jinam = R.cells.some(c => L.i(...c) !== tu && !L.solid[L.i(...c)] && !T.includes(L.i(...c)));
     return !jinam || this.vid![tu] !== this.vidT ? 'Zavřelo by tě to v koutě' : '';
   }
-  /** V bytech, kde bydlí lidé od hráče, stojí i palandy, které jim nechal postavit. */
+  /** Co má který byt za palandy; podle toho se pozná, že sousedům přibyla. */ palandy = new Map<number, string>();
+  /** V bytech, kde bydlí lidé od hráče, stojí i palandy, které jim nechal postavit: v tom pokoji, který kvůli nim svítí na fasádě. */
   private palandyLidem() {
-    const n = this.o.palandy || 0;
-    if (!n || !this.o.bydli || this.o.zije) return;
+    if (!this.o.palandy || !this.o.bydli) return;
     for (const f of this.flats) {
       if (f.brick || this.o.own?.has(f.n) || !this.o.bydli(f.n)) continue;
-      const r = rng(hash(this.lvl.id + 'palandy' + f.n));
-      let k = Math.min(2, n);
-      for (const R of this.rooms
-        .filter(q => q.flat === f.n && !['koupelna', 'schody', 'predsin', 'skala'].includes(q.type))
-        .sort((a, b) => +(b.type === 'loznice') - +(a.type === 'loznice') || b.cells.length - a.cells.length))
-        while (k > 0 && this.place(R, 'palanda', { walls: 'NWE', r })) k--;
+      const P = this.o.palandy(f.n);
+      this.palandy.set(f.n, String(P));
+      for (const [ch] of P) {
+        const R = this.rooms.find(q => q.flat === f.n && q.ch === ch);
+        if (!R) continue;
+        const r = rng(hash([this.lvl.id, 'palandy', f.n, ch].join()));
+        // do pokoje, který je zastavěný celý, uvolní sousedi místo: napřed co nic neschovává, pak i skříně
+        if (!this.vmestnej([R], 'palanda', { walls: 'NWE', r }))
+          for (const p of this.puts
+            .filter(p => p.room === R.id && PROPS[p.k].solid)
+            .sort((a, b) => +!!(PROPS[a.k] as any).box - +!!(PROPS[b.k] as any).box)) {
+            const o = obrys(p);
+            this.uber(q => q === p);
+            this.lvl.boxes = this.lvl.boxes.filter(b => b.room !== R.id || b.x !== o.x || b.z !== o.z);
+            if (this.place(R, 'palanda', { r })) break;
+          }
+        this.place(R, 'palanda', { walls: 'NWE', r });
+      }
+    }
+  }
+  /** Kdo se nastěhoval za zeď, ten si ji rozebral. Pár dní je to na chodbě znát. */
+  private zbylaSut() {
+    for (const f of this.flats) {
+      const t = this.o.gone?.['byt|' + [this.b.id, this.sec, this.f, f.n].join('/')] || 0;
+      if (!f.ceka || !this.o.bydli?.(f.n) || t < 2 || this.o.ted! - t > 5 * 1440) continue;
+      const d = this.lvl.doors.find(q => q.kind === 'byt' && q.flat === f.n),
+        R = this.rooms.find(q => q.type === 'schody');
+      if (!d || !R) continue;
+      const C = R.cells.slice().sort((a, b) => Math.hypot(a[0] - d.x, a[1] - d.z) - Math.hypot(b[0] - d.x, b[1] - d.z));
+      for (const [x, z] of C.slice(0, 14)) if (this.polozka(R, 'sut', x, z, 0)) break;
     }
   }
   /** Pracoviště hlasatele v domku u stožáru. */
@@ -1443,6 +1476,28 @@ export class Floor {
         };
       });
   }
+  /** Postaví věc i do plného bytu: napřed kam se vejde, a když nikam, vynese se jeden kus, který nic neschovává a překáží. */
+  vmestnej(kam: Room[], k: PropKind, o: { walls?: string; r?: Rng; on?: boolean } = {}): Put | null {
+    const L = this.lvl;
+    for (const R of kam) {
+      const p = (o.walls && this.place(R, k, o)) || this.place(R, k, { ...o, walls: undefined });
+      if (p) return p;
+    }
+    for (const R of kam)
+      for (const q of this.puts.filter(p => p.room === R.id && PROPS[p.k].solid && !(PROPS[p.k] as any).box && p.k !== k)) {
+        const { puts, seats } = this,
+          bylo = [L.solid.slice(), L.low.slice()];
+        this.uber(p => p === q);
+        const p = this.place(R, k, { ...o, walls: undefined });
+        if (p) return p;
+        // nepomohlo to, tak zůstane, kde byl
+        this.puts = puts;
+        this.seats = seats;
+        bylo[0].forEach((v, i) => (L.solid[i] = v));
+        bylo[1].forEach((v, i) => (L.low[i] = v));
+      }
+    return null;
+  }
   /** Dodatečně uklidí věci, které se na své místo nehodí. */
   uber(co: (p: Put) => boolean) {
     const L = this.lvl;
@@ -1454,7 +1509,7 @@ export class Floor {
     this.puts = this.puts.filter(p => !co(p));
   }
   /** Vyhodí rozebraný nábytek (až po rozmístění, ať zbytek zůstane na svém místě). */
-  private strip(gone: Record<string, 1 | 2>) {
+  private strip(gone: Record<string, number>) {
     const L = this.lvl;
     for (const b of [...L.boxes, ...this.nabytek()].filter(b => gone[b.id])) {
       // co visí na zdi nebo leží na zemi, to nikomu v cestě nestálo: pod kobercem může být postel a ta tam zůstala

@@ -212,7 +212,7 @@ export const DRUHY: DruhM[] = [
     'letiste',
     'Letiště',
     'plane',
-    'Pruh trávy a hangár na zámek.',
+    'Pruh trávy a hangár s vraty dokořán.',
     4,
     2,
     ['Letiště Severní', 'Letiště Aeroflot 3', 'Letiště Kukuruznik', 'Polní letiště'],

@@ -11,7 +11,7 @@ import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { MYRULES } from '../data/rules';
-import { bytyPatra, jeDum, obytny } from '../world/domy';
+import { bytyPatra, jeDum, obytny, patro } from '../world/domy';
 import { platny, seProudem } from './domov';
 import { kolikParty } from './parta';
 import { proud } from './stanice';
@@ -110,10 +110,7 @@ export function prepocti(G: Hra) {
       const B = G.city.blds[b];
       h.okn = B && jeDum(B) && h.byt ? bytyDomu(G, b, s).length : undefined;
       if (G.view?.pokoje && B)
-        h.pok = (jeDum(B) ? bytyDomu(G, b, s) : obytny(B) ? volneByty(G, b, s) : []).reduce(
-          (a, x) => a + Math.max(0, G.view.pokoje(x).length - 1),
-          0
-        );
+        h.pok = (jeDum(B) ? bytyDomu(G, b, s) : obytny(B) ? volneByty(G, b, s) : []).reduce((a, x) => a + pokojeSpani(G, x).slice(1).length, 0);
     }
   KDE.k = '';
 }
@@ -186,28 +183,78 @@ export function obyvane(G: Hra): Set<string> {
   return (KDE.s = V);
 }
 export const bydli = (G: Hra, k: string) => !!G.c.lidi && obyvane(G).has(k);
+/** Kde se dá spát. V kuchyni, na lodžii ani ve spíži nikdo bydlet nebude. */
+export const SPACI = ['obyvak', 'garsonka', 'svetnice', 'pokoj', 'loznice', 'detsky'];
+/** Místnosti bytu s oknem na fasádě, kde se dá spát: napřed ta, kde se žije, za ní druhé pokoje na palandy. */
+export function pokojeSpani(G: Hra, k: string): string[] {
+  const [b, s, f] = k.split('/').map(Number),
+    B = G.city.blds[b],
+    m = B && patro(B, s, f)?.map;
+  if (!m || !G.view?.pokoje) return [];
+  const L: string[] = G.view.pokoje(k).filter((ch: string) => SPACI.includes(m[ch])),
+    hl = L.find(ch => SPACI.indexOf(m[ch]) < 3) ?? L[0];
+  return hl ? [hl, ...L.filter(ch => ch !== hl)] : [];
+}
 /** Lampa u palandy: petrolejka, slabší než světlo v pokoji. */
 export const LAMPA = 0xe08a3c;
+/** Druhé pokoje obydlených bytů: napřed jeden v každém bytě, pak teprve třetí. */
+function druhePokoje(G: Hra): string[] {
+  const B = [...obyvane(G)].map(k =>
+    pokojeSpani(G, k)
+      .slice(1)
+      .map(ch => `${k}/${ch}`)
+  );
+  return Array.from({ length: Math.max(0, ...B.map(x => x.length)) }, (_, i) => B.flatMap(x => x[i] || [])).flat();
+}
 /**
- * Pokoje, kam se vejdou palandy: byt/místnost a jestli se v nich svítí. Napřed druhé pokoje jednoho bytu po druhém, pak teprve třetí.
+ * Pokoje, kam se vejdou palandy: byt/místnost a jestli se v nich svítí.
  * Dokud v nich nikdo nespí, je tam tma; každá další trojice lidí jeden rozsvítí.
  */
 export function pokojePaland(G: Hra): Map<string, number> {
   const c = G.c,
     M = new Map<string, number>();
   if (!c.lidi || !G.view?.pokoje) return M;
-  const B = [...obyvane(G)].map(k =>
-      G.view
-        .pokoje(k)
-        .slice(1)
-        .map(ch => `${k}/${ch}`)
-    ),
-    L = Array.from({ length: Math.max(0, ...B.map(x => x.length)) }, (_, i) => B.flatMap(x => x[i] || [])).flat(),
+  const L = druhePokoje(G),
     sviti = oknaPaland(c),
     // tolik pokojů, kolik by zaplnily palandy ze všech tří stupňů
     vse = Math.ceil((12 + (c.id === domov() ? zDaru('luzka') : 0)) / NA_BYT);
   L.slice(0, vse).forEach((k, i) => M.set(k, i < sviti ? LAMPA : 0));
   return M;
+}
+/**
+ * Kde palandy opravdu stojí: byt → místnosti a jestli v nich někdo spí. Jsou to tytéž pokoje, které svítí na fasádě.
+ * Na koho druhý pokoj nezbyl, ten má přistýlku tam, kde se žije.
+ */
+export function palandyV(G: Hra): Map<string, [string, boolean][]> {
+  const c = G.c,
+    M = new Map<string, [string, boolean][]>();
+  if (!c.lidi || !naPalandach(c)) return M;
+  const D = druhePokoje(G),
+    H = [...obyvane(G)].flatMap(k =>
+      pokojeSpani(G, k)
+        .slice(0, 1)
+        .map(ch => `${k}/${ch}`)
+    ),
+    sviti = oknaPaland(c);
+  [...D, ...H].slice(0, Math.ceil(naPalandach(c) / NA_BYT)).forEach((p, i) => {
+    const k = p.slice(0, p.lastIndexOf('/'));
+    M.set(k, [...(M.get(k) || []), [p.slice(k.length + 1), i < sviti && i < D.length]]);
+  });
+  return M;
+}
+/** Zeď a palandy u lidí na patře, na kterém hráč stojí. Když se někdo nastěhuje, má to být vidět hned. */
+export function srovnejSousedy(G: Hra): boolean {
+  const F = G.floor;
+  if (!F || !G.c.lidi || F.f < 0 || G.lock || G.mode !== 'volno') return false;
+  const kl = (n: number) => `${F.b.id}/${F.sec}/${F.f}/${n}`,
+    zdi = F.flats.filter((q: { n: number; brick: boolean }) => q.brick && bydli(G, kl(q.n))),
+    P = palandyV(G);
+  if (!zdi.length && !F.flats.some((q: { n: number }) => !G.c.own.includes(kl(q.n)) && String(P.get(kl(q.n)) || '') !== (F.palandy.get(q.n) || '')))
+    return false;
+  for (const q of zdi) (G.c.gone ||= {})['byt|' + kl(q.n)] = S.t;
+  G.rebuild();
+  if (zdi.length) G.ui.toast(`Byt ${zdi[0].no}: sousedi rozebrali zeď`, 'brick', 1);
+  return true;
 }
 /** Kolik má vchod pater. Přistavěný dům se počítá celý, i když ho scéna ještě ukazuje rozestavěný. */
 export const pater = (G: Hra, b: number, s: number) =>

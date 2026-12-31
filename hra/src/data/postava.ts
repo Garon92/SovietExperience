@@ -263,7 +263,14 @@ export const STRANKY: Stranka[] = [
   { id: 'sest', s: 1, cs: ['Šestý smysl', 'Šestý smysl'], ic: 'ear', t: 'častěji překvapíš ty je a pasti ucítíš zdálky' },
   { id: 'prsty', s: 1, cs: ['Klavírní prsty', 'Klavírní prsty'], ic: 'lock', t: 'zámky jdou líp', m: { lock: 18 } },
   { id: 'plice', s: 1, cs: ['Dobré plíce', 'Dobré plíce'], ic: 'rad', t: 'záření bereš z poloviny' },
-  { id: 'kostky', s: 1, cs: ['Dítě Štěstěny', 'Dítě Štěstěny'], ic: 'dice', t: 'co se nepovede, vyjde jednou denně napodruhé', m: { rare: 15 } },
+  {
+    id: 'kostky',
+    s: 1,
+    cs: ['Dítě Štěstěny', 'Dítě Štěstěny'],
+    ic: 'dice',
+    t: 'co nevyjde, hned zkusíš znovu; pomůže jednou denně',
+    m: { rare: 15 }
+  },
   { id: 'kurak', s: -1, cs: ['Kuřák', 'Kuřačka'], ic: 'cig', t: 'bez cigaret se ti třesou ruce' },
   { id: 'dluh', s: -1, cs: ['Má dluh', 'Má dluh'], ic: 'note', t: 'začínáš s dluhem u lichváře' },
   { id: 'strachpsi', s: -1, cs: ['Bojí se psů', 'Bojí se psů'], ic: 'dog', t: 'u psů a vlků míříš o pětinu hůř' },
@@ -518,12 +525,12 @@ export const POV: Record<string, Pov> = Object.fromEntries(POVOLANI.map(p => [p.
 
 /** Vlastnosti otevírají možnosti, ne jen procenta. */
 export const VLASTNOSTI: Record<Attr, [string, string, string]> = {
-  sil: ['těžká zbraň stojí o akci míň', 'trezor povolí i silou, parťáka odneseš z boje', 'vyrazíš zazděné dveře'],
+  sil: ['palicí udeříš za 5 akcí místo 6', 'trezor povolí i silou, parťáka odneseš z boje', 'vyrazíš zazděné dveře'],
   mrs: ['z balkonu na balkon, do bytu bez klíče', 'vojákům uhýbáš lépe', 'dvě akce navíc, když začínáš'],
   vyd: ['vánice tě nechladí', 'venku spíš jako ve spacáku', 'jednou denně přežiješ smrtelnou ránu'],
   roz: ['v boji hned poznáš, co na koho platí', 'oprava vrátí věc jako novou', 'výzkum za polovic'],
   vyr: ['promluvíš i s nepřítelem v boji', 'sjednáš příměří', 'frakce ti věří o deset bodů víc'],
-  ste: ['co se nepovede, vyjde jednou denně napodruhé', 'a ještě jednou navíc', 'jeden nezdar denně se rovnou povede']
+  ste: ['co nevyjde, hned zkusíš znovu; pomůže jednou denně', 'druhý pokus pomůže dvakrát denně', 'jeden nezdar denně se rovnou povede']
 };
 export const STUPNE = [6, 8, 10] as const;
 

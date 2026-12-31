@@ -2,7 +2,7 @@
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import type { WorldMap } from '../map/worldmap';
-import { S, clamp, dayN, sviti } from '../core/state';
+import { S, clamp, clockS, dayN, kdyS, sviti } from '../core/state';
 import { R } from '../core/rng';
 import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
@@ -36,6 +36,11 @@ export const CESCSS = `
 .mp .cvy{position:absolute;left:0;right:0;bottom:0;height:${P100}%;pointer-events:none;box-shadow:inset 0 1px 0 #2a2318,inset 0 16px 22px -12px #000,inset 0 -30px 34px -22px #000}
 .film .nz{position:absolute;left:7vw;bottom:17vh;text-shadow:0 2px 18px #000,0 0 3px #000;animation:nzin 5.6s 1.5s both}.film .nz b{display:block;font:400 min(9vw,64px)/1.05 'Russo One';letter-spacing:.02em;color:#f4ead0}.film .nz small{font:19px 'PT Mono';color:#d8c49a}@keyframes nzin{0%{opacity:0;transform:translateY(8px)}22%{opacity:1;transform:none}100%{opacity:1}}
 .mp .cma{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .26s;z-index:5}.mp .cma.on{opacity:1}
+.cnas{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:6;display:grid;justify-items:center;gap:7px;opacity:0;transition:opacity .25s;pointer-events:none;color:var(--t2);text-align:center}
+.cnas.on{opacity:1}
+.cnas svg{font-size:26px;color:var(--zar2)}
+.cnas b{font:400 46px 'Russo One';color:#ffc772;font-variant-numeric:tabular-nums;text-shadow:0 0 22px #ffb45455}
+.cnas small{font:18px 'PT Sans Narrow'}
 `;
 export interface Vyjezd {
   ui: Ui;
@@ -94,12 +99,41 @@ export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null)
   // rozloží se po celé cestě, ne na jednu hromadu
   R.shuf(F);
   const L: Zastavka[] = F.map((f, i) => {
-    const k = c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
+    const k = c.noc && f === lupici ? nocNaCeste(c.den, c.ceka) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
     return { k: zem.has(f) ? naSouS(U, k) : k, f, zem: zem.has(f) };
   });
   return L;
 }
 
+/** Čekání na vlak: potmě běží nádražní hodiny až k odjezdu. Klik ho přeskočí. */
+async function naNastupisti(e: HTMLElement, c: Cesta, cek: number, den: (d: number) => void) {
+  const x = el(
+      `<div class="cnas">${ic('clock')}<b>${clockS()}</b><small>Čekáš na ${jeExpres(c.auto) ? 'expres' : 'vlak'}, odjezd ${kdyS(S.t + cek)}</small></div>`
+    ),
+    b = x.querySelector('b')!,
+    T = 1400 + Math.min(1400, cek / 2),
+    t0 = performance.now();
+  let dal = false;
+  const pryc = () => (dal = true);
+  e.append(x);
+  e.addEventListener('pointerdown', pryc);
+  audio.sfx('gong', { vol: 0.35 });
+  requestAnimationFrame(() => x.classList.add('on'));
+  for (let q = 0; q < 1 && !dal && e.isConnected;) {
+    await cekej(50);
+    q = Math.min(1, (performance.now() - t0) / T);
+    // hodiny se rozběhnou a před odjezdem zase zpomalí
+    const t = S.t + cek * q * q * (3 - 2 * q);
+    b.textContent = clockS(t);
+    den(dayN(t));
+  }
+  b.textContent = clockS(S.t + cek);
+  den(dayN(S.t + cek));
+  e.removeEventListener('pointerdown', pryc);
+  x.classList.remove('on');
+  await cekej(dal ? 60 : 260);
+  x.remove();
+}
 /** Vyjede se: od zavření karty na mapě až po první kroky v cíli. */
 export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   const G = ui.G as unknown as Hra,
@@ -115,6 +149,9 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     jd = pruh.querySelector('.jd') as HTMLElement,
     jp = pruh.querySelector('.jp i') as HTMLElement,
     d0 = dayN(),
+    // na nástupišti se jen stojí: pohyb, příhody i podíl cesty se počítají až od odjezdu
+    cek = c.ceka || 0,
+    jede = () => Math.max(1, minutCesty(c) - cek),
     s = doba(c),
     zije = () => e.isConnected;
   let J: Jizda | null = null,
@@ -133,7 +170,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     };
   // zkratka ubere jen z toho, co ještě zbývá ujet
   naCeste(c, min => {
-    const T = c.den * 1440,
+    const T = c.den * 1440 - cek,
       m = Math.max(0, Math.min(min, (T - (c.zk || 0)) * (1 - k) - 10));
     c.zk = (c.zk || 0) + m;
     if (S.nacestu?.jede) S.nacestu.jede.c.zk = c.zk;
@@ -175,7 +212,8 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         usek: u,
         od,
         kam: c.kam,
-        den: c.den,
+        den: jede() / 1440,
+        odj: S.t + cek,
         // krajiny je tolik, kolik se jí za ten úsek mine
         s: s * dil
       });
@@ -223,7 +261,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
       ui.hud();
     },
     L = prekvapeni(G, c, sit, () => boje.length > 0),
-    noc = nocNaCeste(c.den);
+    noc = nocNaCeste(c.den, cek);
   // dlouhá cesta poprvé: na chvíli je hráč doopravdy za volantem. Osobní vlak, loď ani letadlo neřídí
   if (
     !jeSpoj(c.auto) &&
@@ -276,6 +314,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     })
   );
   L.sort((a, b) => a.k - b.k);
+  if (cek > 20 && zije()) await naNastupisti(e, c, cek, d => (jd.textContent = `den ${(den = d)}`));
   hrajVuz('jed', cim, jeSnih());
   audio.scene('cesta', { danger: clamp(c.neb / 100, 0.05, 1), motor: maMotor(cim) });
   void zatmi(false);
@@ -293,7 +332,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         if (stoji) return;
         jp.style.transform = `scaleX(${q.toFixed(3)})`;
         // den podle hodin: kolik už se ujelo a kolik zabraly zastávky
-        den = Math.max(den, dayN(S.t + minutCesty(c) * q));
+        den = Math.max(den, dayN(S.t + cek + jede() * q));
         jd.textContent = `den ${den}`;
         hlas(q);
       }

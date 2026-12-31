@@ -429,7 +429,7 @@ export const VELKE: Velky[] = [
           { dov: ['mec', 24], ma: ['lano'] }
         )
       ],
-      dar: ['cisterna', 'Cisterna z Voroněže. Klepneš a poznáš, kolik zbývá.', { i: ['ropa', 4, 4] }]
+      dar: ['cisterna', 'Cisterna z Voroněže. Benzín je pryč, řidiči do ní dnes stáčejí naftu.', { i: ['ropa', 4, 4] }]
     }
   ),
   H(
@@ -3284,6 +3284,8 @@ export const MOSKVA = {
 };
 export type StupenMoskvy = keyof typeof MOSKVA.v;
 /** Co zbude na památku, když to hráč vyřešil jinak: hlas → která volba → co stojí doma. */
-export const DAR_PODLE: Record<string, Record<number, [string, string]>> = {
+export const DAR_PODLE: Record<string, Record<number, Velky['dar']>> = {
+  // cisterna zůstala v poli, domů se vrátily jen nádoby
+  stred3: { 0: ['samovar_stolek', 'Samovar z Voroněže. Čaj z něj ještě trochu voní benzínem.', { i: ['caj', 2, 3] }] },
   ukraj3: { 0: ['tryska', 'Tryska z Hvězdné. Víc z té rakety nezbylo.'] }
 };

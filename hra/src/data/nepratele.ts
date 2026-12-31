@@ -815,6 +815,8 @@ export const KRAJANE: Record<string, [string, number, number][]> = {
     ['jezdec', 2, 2]
   ]
 };
+/** Je to voják? Každý v uniformě, který slouží nebo sloužil armádě. Stroj ne. */
+export const jeVojak = (f: { id: string; fr?: string; stroj?: unknown }) => !f.stroj && (f.fr === 'armada' || (DRUH[f.id] || f.id) === 'vojak');
 /** Ke komu se místní soupeř řadí, když se losuje obsazení bytu nebo ulice. */
 export const DRUH: Record<string, 'lupic' | 'maroder' | 'pes' | 'vlk' | 'vojak'> = {
   gopnik: 'lupic',

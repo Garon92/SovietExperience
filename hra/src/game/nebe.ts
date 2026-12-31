@@ -28,9 +28,10 @@ export const nocPo = (den: number, k: number) => {
     S.t = t;
   }
 };
-/** Kdy je na cestě poprvé hluboká noc (0–1), nebo −1. */
-export function nocNaCeste(den: number): number {
-  for (let k = 0.12; k < 0.8; k += 0.02) if (nocPo(den, k)) return k;
+/** Kdy je na cestě poprvé hluboká noc (0–1), nebo −1. Podíl se počítá od chvíle, kdy se vyjede: `ceka` minut se napřed stojí. */
+export function nocNaCeste(den: number, ceka = 0): number {
+  const c = Math.min(1, ceka / Math.max(1, den * 1440));
+  for (let k = 0.12; k < 0.8; k += 0.02) if (nocPo(den, c + (1 - c) * k)) return k;
   return -1;
 }
 /** Sudy a ohniště na ulici hoří, když je zima nebo tma. Za horkého dne by u nich nikdo nestál. */

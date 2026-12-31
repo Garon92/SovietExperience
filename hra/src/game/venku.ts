@@ -691,7 +691,16 @@ export const VENKU_D: Record<string, VecV> = {
   budka: telefon,
   trubka: trubky,
   trubka_brana: trubky,
-  horak: { cs: 'Ohřát se', ic: 'fire', t: 'Plyn tu hoří dnem i nocí. Nikdo ho neplatí.', min: 20, dny: 0.04, kdy: jeZima, f: () => ({ warm: 45 }) },
+  horak: {
+    cs: 'Ohřát se',
+    ic: 'fire',
+    t: 'Plyn tu hoří dnem i nocí. Nikdo ho neplatí.',
+    min: 20,
+    dny: 0.04,
+    kdy: jeZima,
+    ne: (_, p) => (p.on === false ? 'Plamen zhasl, hořák je studený' : ''),
+    f: () => ({ warm: 45 })
+  },
   lavicka: lavice('Posadit se'),
   sedadla: lavice('Posadit se'),
   lavice_skolni: lavice('Sednout si do lavice'),
@@ -1314,7 +1323,7 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
     const d = (p.sez || K.includes(p.k)) && delat(p);
     if (!d || !(d.da?.includes(i) || d.mozna?.includes(i)) || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p))
       return;
-    dej(d.cs, d.ic, dlazdice(p), () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
+    dej(d.cs, d.ic, dlazdice(p), () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true, trvaV(d)), !!d.mozna?.includes(i));
   });
   return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
 }

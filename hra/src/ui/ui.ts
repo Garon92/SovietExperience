@@ -124,7 +124,7 @@ import type { Crew, Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
 import { rozsvit } from '../game/ucinky';
-import { okolo, dlazdice, pouzijUvnitr, pouzijVenku, sklidRadu, VENKU_D, vPokoji } from '../game/venku';
+import { okolo, dlazdice, pouzijUvnitr, pouzijVenku, sklidRadu, trvaV, VENKU_D, vPokoji } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
 import { hlidejCestu, znackyZast } from './zastavka';
@@ -1535,7 +1535,7 @@ export class Ui extends Panels implements UI {
           ic: v.d.ic,
           c: 'e',
           l: v.rada ? `Celou řadu (${v.rada.length})` : v.d.cs,
-          f: r => G.act(dlazdice(v.p), true, () => void (v.rada ? sklidRadu(G, v.rada) : pouzijVenku(G, v.i)), r)
+          f: r => G.act(dlazdice(v.p), true, () => void (v.rada ? sklidRadu(G, v.rada) : pouzijVenku(G, v.i)), r, trvaV(v.d))
         });
       }
       o.push(...znackyNadrazi(G as any, D));

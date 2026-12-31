@@ -45,6 +45,7 @@ export interface JizdaO {
   od: string;
   kam: string;
   /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
+  /** kdy se vyjíždí, když se napřed čekalo na nástupišti */ odj?: number;
   s: number;
 }
 export interface Jizda {
@@ -319,7 +320,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     kraj = MESTO[kMestu(o.usek ? o.kam : o.od)]?.kraj ?? A.kraj,
     bylo = { ...SEZ },
     kde = { k: 0, stoji: false },
-    Tz = S.t,
+    Tz = o.odj ?? S.t,
     // u dlouhé cesty by se dny střídaly jako stroboskop: ukážou se nanejvýš dva, hodina na konci sedí
     dny = (o.den % 1) + Math.min(Math.floor(o.den), o.den > 6 ? 2 : 1);
   nastavSezonu(sezona(kraj, obdobi()));

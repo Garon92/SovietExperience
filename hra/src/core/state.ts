@@ -294,7 +294,7 @@ export interface City {
   news: string[];
   raid: number;
   met: Record<string, number>;
-  /** co zmizelo: 1 = nic nezbylo, 2 = po stromu zůstal pařez */ gone?: Record<string, 1 | 2>;
+  /** co zmizelo: 1 = nic nezbylo, 2 = po stromu zůstal pařez, víc = kdy si sousedé rozebrali zeď */ gone?: Record<string, number>;
   /** adresáti dopisů: byt → kdo tam bydlí */ adr?: Record<string, string>;
   board?: Job[];
   /** od kterého dne sem může přijít parta odjinud */ presp?: number;
@@ -2072,6 +2072,11 @@ export function mistoZbrani(s?: St): 'zbran' | 'zbran2' {
   }
   return S.hold;
 }
+/** Kdy to bude: dnes jen hodiny, pak „zítra 8:46“, a co je dál než pozítří, to s datem. */
+export const kdyS = (t: number) => {
+  const z = dayN(t) - dayN();
+  return (z > 2 ? `${dayN(t)}. den ` : ['', 'zítra ', 'pozítří '][Math.max(0, z)]) + clockS(t);
+};
 export const clockS = (t = S.t) => {
     const m = Math.floor(t % 1440);
     return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;

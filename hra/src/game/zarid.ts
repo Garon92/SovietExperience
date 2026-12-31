@@ -10,9 +10,11 @@ import type { Box } from '../world/level';
 import { STATIONS } from '../data/rules';
 import { PEVNE, STUPNE_UTULNA, UTULNE, cenaKusu } from '../data/nabytek';
 import { PROPS, type PropKind } from '../world/props';
-import { obrys, type Put } from '../world/interior';
+import { obrys, type Floor, type Put } from '../world/interior';
 import { jeStanice, kdeStoji } from './stanice';
 import { maDomov } from './svet';
+import { jeLuzko } from './cinnost';
+import { SPACI } from './obyvatele';
 import { odpracuj, stranou } from './prace';
 type G = Hra;
 /** Kus uložený v komoře. */
@@ -258,6 +260,22 @@ export function odnes(G: G, b: Box) {
     G.ui.hud();
     G.save();
   });
+}
+// ——— nový domov ———
+/** V novém domově nesmí chybět kde spát ani přijímač, bez něj by byl hráč v novém městě hluchý. Teprve potom přijde lampa. */
+export function zaridDomov(F: Floor, n: number, c: City) {
+  const R = F.rooms.filter(q => q.flat === n && !['koupelna', 'spiz', 'lodzie', 'schody'].includes(q.type)),
+    // v čem se dá spát, to má přednost; v kuchyni nebo v předsíni až z nouze
+    rada = (T: string[]) =>
+      R.slice().sort((a, b) => (T.indexOf(a.type) + 1 || 99) - (T.indexOf(b.type) + 1 || 99) || b.cells.length - a.cells.length),
+    ma = (co: (k: string) => boolean) => F.puts.some(p => F.rooms[p.room].flat === n && co(p.k)),
+    pred = F.puts;
+  if (!ma(jeLuzko))
+    F.vmestnej(rada(['loznice', 'pokoj', 'detsky', 'garsonka', 'obyvak', 'svetnice']), 'postel') || F.vmestnej(rada(SPACI), 'lehatko_jurta');
+  if (!ma(k => k === 'prijimac')) F.vmestnej(rada(SPACI), 'prijimac', { on: true });
+  // co kvůli tomu muselo stranou, počká v komoře
+  for (const p of pred) if (!F.puts.includes(p) && !['postel', 'prijimac'].includes(p.k)) (c.komora ||= []).unshift({ k: p.k, seed: p.seed });
+  for (const r of rada(SPACI)) if (F.place(r, 'lampa', { on: true })) break;
 }
 // ——— palandy ———
 /** Každý stupeň je jedna opravdová palanda, `navic` se přidají k nim. Co se nevejde, počká v komoře. Vrátí, jestli se v bytě něco změnilo. */

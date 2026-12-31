@@ -2,7 +2,7 @@
 // Odtud se nikdy neodjede jinak než tlačítkem, na kterém je napsané kam, za jak dlouho a za kolik.
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
-import { S } from '../core/state';
+import { S, clockS, kdyS } from '../core/state';
 import { mn } from '../core/rod';
 import { misto, kMestu, jeMale, odVlaku } from '../data/mista';
 import { AUT, NEJEDE, poKoleji } from '../data/auta';
@@ -18,14 +18,14 @@ import { dilaTu, zalozDilo } from '../game/krajove';
 import { nastup } from '../game/jizda-vlaku';
 import { jeTu, vydrzi } from '../game/naklad';
 import { uExpresu, uNastupiste } from '../game/nadrazi';
-import { EXPRES, expresV } from '../game/expres';
+import { EXPRES, expresV, vystupy } from '../game/expres';
 import { stojiExpres } from '../game/zastavky';
 import { nejdeNastoupit, nejdeLok, vagTah } from '../game/souprava';
 import { domov } from '../game/svet';
 import { hotovoSt } from '../game/tuning';
 import { trva } from './cas';
 import { audio } from '../audio/audio';
-import { ic, U, vh, vw } from './kit';
+import { dni, ic, U, vh, vw } from './kit';
 import { castka, sDluhem, zapl } from './platba';
 import { T } from './rozhovor';
 import { celaHtml, posliCety } from './trat';
@@ -48,6 +48,7 @@ export const NADCSS = `
 .nadr .st1 .obz{height:52px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:5px}.nadr .st1 .obz img{max-width:100%;max-height:52px;display:block}.nadr .st1.ne .obz img{filter:brightness(.3) grayscale(1)}.nadr .st1 b{display:flex;align-items:center;min-height:27px;font:400 13px/1.04 'Russo One';overflow:hidden;overflow-wrap:anywhere;color:var(--t1)}.nadr .st1 small{font:15px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .st1 small.d{color:var(--dobre)}.nadr .st1 small.c{color:var(--zar)}
 .nadr .pra{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:fit-content(58%) minmax(0,1fr);gap:10px;min-height:0;min-width:0}.nadr .odz,.nadr .trk{border-radius:4px;padding:11px 13px 13px;min-width:0}.nadr .odz{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 22px #000}.nadr .odz h4,.nadr .trk h4{margin:0 0 7px;font:400 14.5px 'Russo One';color:var(--zar2);display:flex;align-items:center;gap:8px}.nadr .odz p,.nadr .trk>p{margin:0;font:16.5px/1.25 'PT Sans Narrow';color:var(--t2)}
 .nadr .rdj{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;border:0;border-radius:3px;background:none;text-align:left;font:16.5px 'PT Mono';color:#d9a54a;border-bottom:1px solid #7a653633}.nadr button.rdj:hover{background:#ffb45414}.nadr .rdj.on{background:#ffb4541f}.nadr .rdj b{font:400 16px 'Russo One';color:#ffc772;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .rdj small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .rdj.nk,.nadr .rdj.nk b{color:#7d7257}.nadr .rdj.ted i{color:var(--dobre);font-style:normal}
+.nadr .jzd .vyst{display:grid;gap:1px;margin:5px 0 4px;max-height:216px;overflow:auto;scrollbar-width:thin;scrollbar-color:#5e4720 transparent}.nadr .jzd .vyst i{font:italic 15px 'PT Sans Narrow';color:#4d3a1b}.nadr .jzd .vyst button{display:grid;grid-template-columns:minmax(0,1fr) auto 58px;gap:10px;align-items:baseline;padding:4px 8px;border:0;border-radius:3px;background:#0000;color:#2a1d0c;text-align:left}.nadr .jzd .vyst button:hover{background:#2a1d0c1c}.nadr .jzd .vyst button.on{background:#2a1d0c;color:#ffd9a0}.nadr .jzd .vyst b{font:400 15.5px 'Russo One';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .jzd .vyst span{font:15px 'PT Mono'}.nadr .jzd .vyst em{font:15px 'PT Mono';text-align:right}
 .nadr .jzd{position:relative;margin:7px 0 4px;display:grid;gap:3px;padding:11px 15px 12px;border-radius:3px;color:#2a1d0c;background:radial-gradient(120% 90% at 30% 10%,#fff1,#0000 60%),repeating-linear-gradient(93deg,#0000000a 0 1px,#0000 1px 4px),linear-gradient(#b7975f,#9c7c48)}.nadr .jzd b{font:400 18px 'Russo One'}.nadr .jzd span{font:16px/1.25 'PT Sans Narrow'}.nadr .jzd span.z{color:#7a1509}.nadr .jzd .bt{margin-top:7px}
 .nadr .trk{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);display:flex;flex-direction:column;gap:9px}.nadr .trk h4{margin:0}.nadr .smr{display:flex;flex-wrap:wrap;gap:6px}.nadr .smr .tb{min-height:36px;padding:4px 12px;font-size:14.5px}.nadr .smr .tb u{width:8px;height:8px;border-radius:50%;background:var(--zle)}.nadr .smr .tb u.d{background:var(--dobre)}.nadr .smr .tb u.p{background:var(--zar)}.nadr .trk .pzn{margin-top:auto;font-size:15.5px;color:var(--t3)}
 @media(max-width:560px){.nadr .plate b{font-size:17px}.nadr .plate .tb{padding:5px 9px}}
@@ -260,14 +261,25 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     }).join('')}</div></div>`;
   };
   // ——— odjezdy ———
+  /** Konečná expresu, který jede ve směru, kde ta stanice leží. */
+  const smerEx = (z: string) => expresV(m).find(x => x.kam === z || vystupy(m, x.kam).some(v => v.z === z))?.kam || z,
+    /** Je tohle řádek, ke kterému patří rozkliknutá jízdenka? */ naRadku = (z: string) => !!jizd?.startsWith('ex:') && smerEx(jizd.slice(3)) === z;
   const jizdenka = (z0: string): string => {
     const ex = z0.startsWith('ex:'),
       z = ex ? z0.slice(3) : z0,
       c = D.planCesty(G, z, ex ? EXPRES() : K.SPOJ()),
-      stoji = ex ? (uExpresu()?.kam === z ? uExpresu() : null) : uNastupiste()?.z === z ? uNastupiste()! : null,
+      stoji = ex ? (uExpresu()?.kam === smerEx(z) ? uExpresu() : null) : uNastupiste()?.z === z ? uNastupiste()! : null,
       d = D.dopad(c),
       ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
-    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : ex ? 'Počkáš na expres a pojedeš.' : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z0}" ${ne ? 'disabled' : ''}>${ic('train')}${ex ? 'Jet expresem' : 'Jet osobním vlakem'}</button></div>`; // prettier-ignore
+    const jizda = (c.den * 1440 - (c.ceka || 0)) / 60,
+      odjezd = stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : `Odjezd ${kdyS(S.t + (c.ceka || 0))}.`,
+      // z expresu se dá vystoupit všude, kde staví
+      V = ex ? vystupy(m, smerEx(z)) : [];
+    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${odjezd} Tam budeš ${kdyS(S.t + c.den * 1440)}, pojedeš ${jizda < 48 ? trva(jizda) : dni(Math.round(jizda / 24))}.</span>${
+      V.length > 1
+        ? `<div class="vyst"><i>Kde vystoupíš?</i>${V.map(v => `<button class="${v.z === z ? 'on' : ''}" data-vyst="ex:${v.z}"><b>${misto(v.z)!.cs}</b><span>${kdyS(S.t + v.bude)}</span><em>${K.jizdne(v.km, true) ? castka(K.jizdne(v.km, true)) : ''}</em></button>`).join('')}</div>`
+        : ''
+    }<span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z0}" ${ne ? 'disabled' : ''}>${ic('train')}${ex ? 'Jet expresem' : 'Jet osobním vlakem'}</button></div>`; // prettier-ignore
   };
   /** Tabule: každý směr jednou, s prvním odjezdem. Osobní jede přesně tehdy, kdy to slibuje i jízdenka. */
   const naTabuli = () => {
@@ -300,12 +312,11 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (!L.length) return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4><p>Nic nejede. Trať je ze všech stran rozbitá.</p></div>`;
     return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4>${L.map(q => {
       const kdy = S.t + q.za,
-        z = Math.floor(kdy / 1440) - Math.floor(S.t / 1440),
-        den = ['', 'zítra', 'pozítří'][Math.min(z, 2)];
+        den = kdyS(kdy).slice(0, -clockS(kdy).length).trim();
       if (q.ex)
         return q.ex === 'jen'
           ? `<div class="rdj ex" ${T('Expres', 'Tady jen projede. Staví ve velkých městech.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>expres, projíždí${den ? ', ' + den : ''}</small></div>`
-          : `<button class="rdj ex ${q.ted ? 'ted' : ''} ${jizd === 'ex:' + q.z ? 'on' : ''}" data-odj="ex:${q.z}" ${T('Expres', 'Rychlejší a dražší než osobní vlak. Jezdí každý druhý den.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>expres${q.ted ? ' stojí' : ''}${den ? ', ' + den : ''}</small></button>${jizd === 'ex:' + q.z ? jizdenka(jizd) : ''}`;
+          : `<button class="rdj ex ${q.ted ? 'ted' : ''} ${naRadku(q.z) ? 'on' : ''}" data-odj="ex:${q.z}" ${T('Expres', 'Rychlejší a dražší než osobní vlak. Jezdí každý druhý den. Klikni a vyber, kde vystoupíš.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>expres${q.ted ? ' stojí' : ''}${den ? ', ' + den : ''}</small></button>${naRadku(q.z) ? jizdenka(jizd!) : ''}`;
       return q.nakl
         ? `<div class="rdj nk"><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>nákladní${den ? ', ' + den : ''}</small></div>`
         : `<button class="rdj ${q.ted ? 'ted' : ''} ${jizd === q.z ? 'on' : ''}" data-odj="${q.z}" ${T('Osobní vlak', 'Klikni a uvidíš jízdenku. Ještě se nikam nejede.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>${q.ted ? '<i>stojí tu</i>' : den || 'osobní'}</small></button>${jizd === q.z ? jizdenka(q.z) : ''}`;
@@ -364,7 +375,14 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.moje) return ((vyb = { a: q.moje }), klik(), kresli());
     if (q.stroj) return ((vyb = { t: q.stroj }), klik(), kresli());
     if (q.odj)
-      return ((jizd = jizd === q.odj ? null : q.odj), klik(), kresli(), e.querySelector('.jzd')?.scrollIntoView({ block: 'nearest' }), undefined);
+      return (
+        (jizd = jizd === q.odj || (q.odj.startsWith('ex:') && naRadku(q.odj.slice(3))) ? null : q.odj),
+        klik(),
+        kresli(),
+        e.querySelector('.jzd')?.scrollIntoView({ block: 'nearest' }),
+        undefined
+      );
+    if (q.vyst) return ((jizd = q.vyst), klik(), kresli());
     if (q.smer) return ((smer = +q.smer), klik(), kresli());
     if (q.zavaz != null) return (prepniZavazadla(), kresli());
     if (q.steh != null) return void ui.stehovani();

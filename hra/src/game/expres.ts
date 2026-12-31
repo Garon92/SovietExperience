@@ -176,6 +176,20 @@ export function expresV(id: string, t = S.t): Prujezd[] {
   }
   return o.sort((a, b) => a.odj - b.odj);
 }
+/** Kde se dá z expresu vystoupit: stanice za sebou až na konečnou, kdy tam bude a jak dlouho se do ní jede. */
+export function vystupy(od: string, konec: string): { z: string; bude: number; jede: number; km: number }[] {
+  const q = jezdi(),
+    a = q ? q.L.indexOf(od) : -1,
+    b = q ? q.L.indexOf(konec) : -1;
+  if (!q || a < 0 || b < 0 || a === b) return [];
+  const o: { z: string; bude: number; jede: number; km: number }[] = [];
+  for (let i = a; i !== b;) {
+    i += b > a ? 1 : -1;
+    const e = expresem(od, q.L[i]);
+    if (e) o.push({ z: q.L[i], bude: e.za + e.jede, jede: e.jede, km: e.km });
+  }
+  return o;
+}
 /** Dá se expresem jet odsud tam? Za kolik minut odjíždí a kolik minut pojede. */
 export function expresem(od: string, kam: string): { za: number; jede: number; km: number } | null {
   const q = jezdi();

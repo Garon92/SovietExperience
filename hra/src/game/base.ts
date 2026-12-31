@@ -5,7 +5,7 @@ import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
 import { darPodz, podMestem, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
-import { dorovnejPalandy, zUtulna } from './zarid';
+import { dorovnejPalandy, zaridDomov, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi } from './dilna';
 import { uvodTicho } from './uvod';
@@ -1650,21 +1650,9 @@ export class Hra extends Dvur {
     this.c.own.push(k);
     this.vyridUkoly();
     stat('rozsviceno');
-    this.c.puts[k] = F.puts.filter(p => F.rooms[p.room].flat === n).map(p => ({ ...p, on: p.k !== 'televize' }));
-    const r = F.rooms.filter(q => q.flat === n && q.type !== 'koupelna').sort((a, b) => b.cells.length - a.cells.length)[0],
-      l = r && F.place(r, 'lampa', { on: true });
-    if (l) this.c.puts[k].push({ ...l });
     this.c.dead[k] = 1;
-    // v novém domově nesmí chybět kde spát
-    if (r && !this.c.puts[k].some(p => jeLuzko(p.k))) {
-      const q = F.place(r, 'postel');
-      if (q) this.c.puts[k].push({ ...q });
-    }
-    // a přijímač, bez něj by byl hráč v novém městě hluchý
-    if (r && !this.c.puts[k].some(p => p.k === 'prijimac')) {
-      const q = F.place(r, 'prijimac', { on: true });
-      if (q) this.c.puts[k].push({ ...q });
-    }
+    zaridDomov(F, n, this.c);
+    this.c.puts[k] = F.puts.filter(p => F.rooms[p.room].flat === n).map(p => ({ ...p, on: p.k !== 'televize' }));
     this.rebuild();
     this.yard.setZone();
     this.yv.relight = true;
