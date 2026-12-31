@@ -9,7 +9,22 @@ import { AUT, veVete } from '../data/auta';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { SYROVE } from '../data/items';
 import { mrazPal } from '../game/doprava';
-import { davkaZ, dopln, jenVBatohu, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
+import {
+  davkaZ,
+  dopln,
+  jenVBatohu,
+  jeTu,
+  jidloNa,
+  kVylozeniN,
+  nakK,
+  skladTu,
+  syroveV,
+  variVlak,
+  vedleN,
+  vydrzi,
+  vyloz,
+  type Zasoba
+} from '../game/naklad';
 import * as O from '../game/obchod';
 import type { Auto, Kam } from '../game/obchod';
 import { jdePouzit, pouzijZ } from '../game/pouziti';
@@ -64,6 +79,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
   const zasoba = (z: Zasoba): string => {
     const D = davkaZ(a, z, vlevo === 'batoh'),
       m = vydrzi(a, z),
+      J = z === 'jidlo' ? jidloNa(a, vlevo === 'batoh') : null,
       nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
       syr =
         z === 'jidlo' && kolej && !variVlak(a) && (syroveV(a) || mista().some(k => O.nakladK(k).some(s => SYROVE.has(s.i))))
@@ -85,7 +101,11 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
                 m < 0.05 ? 'nic' : dni(Math.floor(m)).replace(/^0 dní$/, 'necelý den'),
                 S.parta.length ? `jídlo pro tebe a ${mn(S.parta.length, 'parťáka', 'parťáky', 'parťáků')}` : 'jídlo pro tebe',
                 '3 dny',
-                'Naloží jídlo na další tři dny, nejdřív to levné.' + syr
+                (J!.dni < m + 2.99
+                  ? 'Na celé tři dny to nestačí, naloží, co je.'
+                  : kolej
+                    ? 'Naloží jídlo na další tři dny. Napřed to, co za málo peněz nejvíc zasytí.'
+                    : 'Naloží jídlo na další tři dny, nejdřív to levné.') + syr
               ]
             : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží, co na dalších sto kilometrů trati ještě chybí.'];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
@@ -95,7 +115,16 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             ? 'Máš to jen u sebe. Otevři vlevo batoh a vezme se to z něj.'
             : 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.') + (z === 'jidlo' ? syr : '')
         : tip,
-      D.filter(q => q[0]).map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
+      J
+        ? [
+            ...[...J.L.reduce((M, [, s, n]) => M.set(s.i, (M.get(s.i) || 0) + n), new Map<string, number>())]
+              .slice(0, 5)
+              .map(([i, n]) => [it(i).cs.toLowerCase(), n + '×', 0] as [string, string, number]),
+            ...(J.L.length
+              ? [['pak to vystačí', J.dni < 1 ? 'necelý den' : dni(Math.floor(J.dni + 0.01)), J.dni < m + 2.99 ? -1 : 1] as [string, string, number]]
+              : [])
+          ]
+        : D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
     )}>+ ${kol}</button></div>`;
   };
   const kus = (p: 'L' | 'V', k: Kam, hl: string, dole: () => string): string => {

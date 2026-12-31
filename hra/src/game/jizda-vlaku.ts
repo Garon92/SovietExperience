@@ -52,7 +52,7 @@ import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
 import { vyloz } from './naklad';
 import { zmer } from './moc';
-import { postavDo, zapisJidlo } from './paluba';
+import { postavDo, prevezmiUrodu, zapisJidlo } from './paluba';
 
 /** Nastoupí do vlaku, který stojí ve městě. Město zůstane, jak bylo. */
 export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
@@ -74,6 +74,8 @@ export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
     S.kde = undefined;
     G.load();
     dovnitr(G);
+    const zral = prevezmiUrodu(a);
+    if (zral) G.ui.toast('Ve skleníku mezitím dozrálo: ' + zral, 'plant', 1);
     stat('vevlaku');
     G.save();
     pak?.();

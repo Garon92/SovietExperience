@@ -10,7 +10,6 @@ import { odVlaku } from '../data/mista';
 import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
 import { PRN } from '../data/lide';
-import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
 import { bonusyT } from './bonusy';
 import { QN } from '../data/items';
@@ -19,7 +18,7 @@ import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, sni
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
 import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajD, tajRec, veta, vylec } from './lide';
-import { neumiJidla, naucJidlo } from './hrnec';
+import { neumiJidla, naucJidlo, procNeCaj } from './hrnec';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
 import { vejde } from './obchod';
@@ -266,8 +265,8 @@ const naDalku = (k: Clovek, id: string) =>
 /** Jaký kus výbavy to je: jakost, opotřebení a co má navíc. */
 const jakyKus = (s: St) =>
   it(s).slot ? [QN[s.q || 0], (s.o || 0) > 4 ? `opotřebení ${Math.round(s.o!)} %` : '', ...bonusyT(s.m || [])].filter(Boolean).join(', ') : undefined;
-/** Oheň, plotna nebo samovar na dosah. */
-const uOhne = (G: Hra) => (!!G.floor && obytny(G.floor.b)) || naVlaku() || G.fireNear();
+/** Šachovnice postavená v bytě, kde hráč zrovna je: přenosné šachy k ní nejsou potřeba. */
+const maStolek = (G: Hra) => G.isHome() && !!G.floor?.puts.some(p => (p.k as string) === 'sachy_stolek' && !p.broken);
 /** Kolik si toho za den vezme. */
 const DARU = 3;
 export function moznostiDruh(G: Hra, q: Crew, sub = ''): Moz[] {
@@ -336,7 +335,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
         t: 'Naučí tě jedno jídlo, které ještě neumíš.',
         off: k.rec ? 'víc jich nezná' : (q.dov?.var || 0) < 25 && (q.vek || 30) < 50 && (q.ver ?? 50) < 45 ? 'až ti bude víc věřit' : undefined
       });
-    const nov = cerstva();
+    const nov = cerstva(q.name);
     o.push({
       id: 'novina',
       cs: 'Říct novinu',
@@ -361,7 +360,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       ic: 'cup',
       im: 'caj',
       t: 'Zahřeje oba. Jeden čaj a dvacet minut.',
-      off: d.caj ? 'dnes stačilo' : mam('caj') || (uOhne(G) ? undefined : 'chce to oheň')
+      off: d.caj ? 'dnes stačilo' : mam('caj') || procNeCaj(G) || undefined
     });
     o.push({
       id: 'vodka',
@@ -371,14 +370,15 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       t: 'Rozváže jazyk oběma. Jedna vodka.',
       off: d.vodka ? 'dnes stačilo' : mam('vodka')
     });
-    if (Z.concat([S.store]).some(L => has(L, 'sachy')))
+    const stolek = maStolek(G);
+    if (stolek || Z.concat([S.store]).some(L => has(L, 'sachy')))
       o.push({
         id: 'sachy',
         cs: 'Šachy',
         ic: 'sachy',
         im: 'sachy',
         t: 'Hodina ticha ve dvou.',
-        off: d.sachy ? 'dnes už ne' : Z.some(L => has(L, 'sachy')) ? undefined : 'máš je doma'
+        off: d.sachy ? 'dnes už ne' : stolek || Z.some(L => has(L, 'sachy')) ? undefined : 'máš je doma'
       });
     const h = ['harmonika', 'kytara'].find(i => Z.some(L => has(L, i)));
     if (h) o.push({ id: 'hudba', cs: 'Zahrát', ic: 'music', im: h, t: 'Zlepší náladu všem tvým kolem.', off: d.hudba ? 'dnes už ne' : undefined });

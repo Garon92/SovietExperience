@@ -259,6 +259,14 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         return [v, n] as const;
       }).filter(q => q[1] > 0);
     },
+    kusu = (L: (readonly [unknown, number])[]) => L.reduce((a, [, n]) => a + n, 0),
+    /** Co přesně jedním klikem odejde: konkrétní věci, nejdražší napřed. */
+    soupis = (L: (readonly [{ s: St }, number])[]): [string, string][] => {
+      const m = new Map<string, number>();
+      for (const [v, n] of L) m.set(v.s.i, (m.get(v.s.i) || 0) + n);
+      const r = [...m].map(([i, n]) => [ITEMS[i].cs, `${n}×`] as [string, string]);
+      return r.length > 7 ? [...r.slice(0, 6), ['a další', `${r.slice(6).reduce((a, q) => a + parseInt(q[1]), 0)}×`]] : r;
+    },
     /** poslední prodej, který jde vzít zpátky: jeden kus, nebo všechno, co odešlo jedním tlačítkem */
     posledni = () => zpet.filter(p => p.dav === zpet[zpet.length - 1].dav),
     /** Dokud je okno otevřené, drží řada pořadí a po prodané věci zůstane prázdné místo: další klik nesmí prodat, co by pod myš přijelo. */
@@ -303,13 +311,29 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               : '';
           })
           .join(''),
-        C = hromadne ? naPult(cennosti()) : [],
+        C0 = hromadne ? naPult(cennosti()) : [],
+        C = O.prebytky(C0),
         B = hromadne ? naPult(slabsi()) : [],
         Z = zpet.length ? posledni() : [],
         p = Z[0];
       return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', (Z.length > 1 ? `Všechno z posledního prodeje, ${cz(Z.reduce((a, q) => a + q.s.n, 0))} ks,` : it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '')) + ' za stejné peníze.' + (Z.some(q => it(q.s).zb) ? ' Dokud tu nekoupíš zboží stejného druhu.' : ''))}>${ic('undo')}−${cz(Z.reduce((a, q) => a + q.c, 0))}</button>` : ''}${
-        C.length
-          ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené, pojmenované a upravené věci nechá být.')}>${ic('coin')}Cennosti +${cz(O.zaVsechno(C.map(([v, n]) => [v.s, n])))}</button>`
+        C0.length
+          ? `<button class="bt" data-cen ${C.length ? '' : 'data-nic'} ${T(
+              'Prodat přebytky',
+              `${C.length ? 'Od každé užitečné věci ti jeden kus zůstane.' : 'Cennosti máš po jednom a všechny k něčemu jsou.'} Zamčené, pojmenované a upravené nechá být.`,
+              [
+                ...soupis(C),
+                ...(kusu(C0) > kusu(C)
+                  ? [
+                      [
+                        'Shift a klik: úplně všechny',
+                        `${mn(kusu(C0), 'kus', 'kusy', 'kusů')} za ${cz(O.zaVsechno(C0.map(([v, n]) => [v.s, n])))} ₽`,
+                        -1
+                      ]
+                    ]
+                  : [])
+              ] as any
+            )}>${ic('coin')}Přebytky${C.length ? ` +${cz(O.zaVsechno(C.map(([v, n]) => [v.s, n])))}` : ''}</button>`
           : ''
       }${
         B.length
@@ -609,7 +633,9 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       return draw();
     }
     if (q('[data-cen]') || q('[data-sla]')) {
-      const C = naPult(q('[data-sla]') ? slabsi() : cennosti());
+      const C0 = naPult(q('[data-sla]') ? slabsi() : cennosti()),
+        C = q('[data-sla]') || ev.shiftKey ? C0 : O.prebytky(C0);
+      if (!C.length) return ui.toast('Přebytek žádný. Shift a klik prodá i zbytek', 'coin', -1);
       const dav = ++davka;
       let c = 0;
       for (const [v, n] of C) c += prodej(v, n, true, dav);

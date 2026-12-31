@@ -34,7 +34,7 @@ export const PRIMO: Record<string, string[]> = {
   budik: ['odláká celé patro'],
   televizor: ['uklidní celý vchod', 'nálada doma'],
   ikona: ['věřící zaplatí víc', 'nálada doma'],
-  zlato: ['všude stejná cena', 'na černém trhu platí jako peníze'],
+  zlato: ['výkup všude za stejnou cenu', 'na černém trhu platí jako peníze'],
   dolary: ['platí na černém trhu'],
   sputnik: ['pověst u vědců'],
   misa: ['nálada doma'],

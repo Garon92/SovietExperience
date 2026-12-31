@@ -1,6 +1,6 @@
 // Život na palubě: ve vlaku se jí a pije samo a vagony dělají, co mají napsané. Stejně platí, když se jede po mapě.
 import type { Hra } from './base';
-import { S, clamp, dayN, dnes, has, hour, it, pouzij, svetloZ, type St } from '../core/state';
+import { S, clamp, dayN, dnes, has, hour, it, pouzij, pribude, svetloZ, type St } from '../core/state';
 import { audio } from '../audio/audio';
 import { MUSTEK, nejV, soucetV, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
@@ -185,6 +185,9 @@ export const uroda = (a?: Auto): [string, number][] => {
 };
 /** Ráno ve vlaku před snídaní: co ve skleníku dozrálo, to se sní nebo naloží. Do plného vlaku se nevejde nic navíc. */
 export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void): number[] {
+  // kde hráč není, tam na něj jedna zralá přepravka počká; víc jich se do skleníku nevejde
+  const tady = vlakJa();
+  for (const a of (S.auta || []) as Auto[]) if (a !== tady && !a.trasa && uroda(a).length) a.zral = 1;
   let zbylo = 0;
   const c: [string, number, number][] = [];
   for (const [i, n] of uroda(vlakJa())) {
@@ -198,6 +201,22 @@ export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void
   // kolik je v nákladu po naložení: po snídani se pozná, co se z toho snědlo
   return c.map(([i]) => has(S.store, i));
 }
+/** Hráč se vrátil do vlaku: co ve skleníku mezitím dozrálo, to se naloží. Vrátí, co to bylo. */
+export function prevezmiUrodu(a: Auto): string {
+  if (!a.zral) return '';
+  delete a.zral;
+  let zbylo = 0;
+  const c: [string, number, number][] = [];
+  for (const [i, n] of uroda(a)) {
+    const v = Math.min(n, vejde('sklad', i));
+    if (v) (pribude(S.store, i, v, 10), c.push([i, 0, v]));
+    zbylo += n - v;
+  }
+  if (S.vlak) S.vlak.uroda = { d: dayN(), c, zbylo: zbylo || undefined, do: S.t + 180 };
+  return uroda(a)
+    .map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`)
+    .join(', ');
+}
 /** Po snídani: co z ranní sklizně skončilo na talíři a co jede dál. */
 export function poSnidani(bylo: number[]) {
   S.vlak?.uroda?.c.forEach((q, k) => {
@@ -208,7 +227,7 @@ export function poSnidani(bylo: number[]) {
 /** Přepravka ve skleníku: do poledne je v ní, co se ráno sklidilo. Prázdné = nic tam nestojí. */
 export const prepravka = () => {
   const u = S.vlak?.uroda;
-  return naVlaku() && u && u.d === dayN() && hour() < 12 ? u.c.map(([i, a, b]) => i + ':' + (a + b)).join() : '';
+  return naVlaku() && u && u.d === dayN() && (u.do ? S.t < u.do : hour() < 12) ? u.c.map(([i, a, b]) => i + ':' + (a + b)).join() : '';
 };
 /** Co ve skleníku dneska bylo a co v něm zrovna roste: řekne to hráči, když se k přepravce podívá. */
 export function coVeSkleniku(): string {
@@ -219,7 +238,8 @@ export function coVeSkleniku(): string {
       'Do rána dozraje ' +
       uroda(vlakJa())
         .map(q => vec(...q))
-        .join(', ')
+        .join(', ') +
+      '. Když tu ráno nebudeš, jedna přepravka na tebe počká'
     );
   const S1 = u!.c.filter(q => q[1]).map(q => vec(q[0], q[1])),
     N1 = u!.c.filter(q => q[2]).map(q => vec(q[0], q[2]));

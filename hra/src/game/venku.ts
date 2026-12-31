@@ -54,6 +54,8 @@ import { jeVidet, souper, ukaz, vystup } from './odpocinek';
 import { jeLed } from '../world/props-dvory';
 import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
+import { spoluhraci } from './karty';
+import { moznostiDruh, odpovezDruh } from './druh';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -1428,7 +1430,7 @@ export const UVNITR: Record<string, Uvnitr> = {
   stul_pingpong: { hra: 1 },
   kulecnik: { hra: 1 },
   sachy: { hra: 1 },
-  sachy_stolek: { ...VENKU_D.sachy, verejne: 1 },
+  sachy_stolek: { ...VENKU_D.sachy, verejne: 1, hra: 1 },
   telefon_boudy: {},
   automat_voda: { ne: (_, p) => (p.on === false ? 'Nejde do toho proud' : '') },
   kasna: { ne: undefined },
@@ -1453,10 +1455,35 @@ export function ciziVec(G: Hra, p: Put): boolean {
     byt = F.rooms[(p as unknown as { room: number }).room]?.flat;
   return !!byt && F.f >= 0 && obytny(F.b) && BYDLI.has(G.occ(F.b.id, F.sec, F.f, byt));
 }
+/** Doma u šachového stolku: naproti si sedne ten z party, s kým se dnes ještě nehrálo. S každým jedna partie za den. */
+function partie(G: Hra): VecV | undefined {
+  const q = [...new Set([...S.parta, ...G.c.crew])].find(
+    q => spoluhraci(G).some(x => x.id === q.id) && moznostiDruh(G, q, 'spolu').some(m => m.id === 'sachy' && !m.off)
+  );
+  if (!q) return undefined;
+  const jm = q.name.split(' ')[0];
+  return {
+    ...VENKU_D.sachy,
+    cs: 'Zahrát si šachy',
+    t: `Naproti si sedne ${jm}. Hodina ticha ve dvou.`,
+    trva: () => 60,
+    dny: 0,
+    hned: async G => {
+      const o = odpovezDruh(G, q, 'sachy');
+      if (o.t) G.ui.toast(`${jm}: ${o.t}`, 'sach', o.ok ? 1 : 0);
+      for (const t of o.pozn || []) G.ui.toast(t, 'heart', 1);
+      G.ui.hud();
+      G.save();
+    }
+  };
+}
 /** Co jde s věcí dělat tady uvnitř. Ty samé hry, telefony a zásoby jako na ulici. */
 export function delatUvnitr(G: Hra, p: Put): VecV | undefined {
   const U = UVNITR[p.k];
-  if (!U || !G.floor || (U.verejne && obytny(G.floor.b))) return undefined;
+  if (!U || !G.floor) return undefined;
+  const moje = G.isHome();
+  if (U.verejne && obytny(G.floor.b) && !moje) return undefined;
+  if (moje && p.k === 'sachy_stolek' && spoluhraci(G).some(q => !q.n && !q.cizi)) return partie(G);
   const d = { ...VENKU_D[p.k], ...U, ...(U.zasoba ? { dny: 0 } : {}) } as VecV;
   // cizí zásoba se neschovává: hráč předem ví, komu ji bere
   return U.zasoba && ciziVec(G, p)

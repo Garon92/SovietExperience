@@ -1,7 +1,7 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
 import { chceFotku, vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
-import { jeVlak, obecM, odVlaku } from '../data/mista';
+import { jeVlak, obecM, odVlaku, vodaMista, type DruhVody } from '../data/mista';
 import type { Hra } from './base';
 import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp, kapsa } from '../core/state';
 import { popisJob } from './adresa';
@@ -151,6 +151,19 @@ export function mrtvaVoda(G: Hra): MrtvaVoda | undefined {
   const d = (v: readonly (number | string)[]) => Math.hypot(Math.max(+v[0] - G.me.x, 0, G.me.x - +v[2]), Math.max(+v[1] - G.me.z, 0, G.me.z - +v[3])),
     [m] = [...(G.city.mrtva || [])].sort((a, b) => d(a) - d(b));
   return m && d(m) <= kVode(G) + 0.01 ? m[4] : undefined;
+}
+/** Jaká voda je hráči na dosah: odtud ví pití i udice, co to je. V zimě pod ledem žádná. */
+export function vodaU(G: Hra): DruhVody | undefined {
+  const E = G.city,
+    m = G.me,
+    q = (E.voda || []).find(q => m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
+  if (!q || E.led) return undefined;
+  // široká voda od kraje mapy až dolů je ve městě moře
+  return (
+    E.mrtva?.find(v => v[0] === q[0] && v[1] === q[1] && v[2] === q[2] && v[3] === q[3])?.[4] ||
+    vodaMista(S.city) ||
+    (q[0] <= 0 && q[3] >= E.h - 1 ? 'more' : 'reka')
+  );
 }
 /** Co se vytáhne z vody bez ryb. Hráč to ví dřív, než hodí: ryby tu nejsou a trvá to jen chvíli. */
 const ZE_DNA: Record<MrtvaVoda, { t: string; co: Record<string, number>; mince?: number }> = {

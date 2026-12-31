@@ -3,7 +3,7 @@ import { darPodz } from './podzemi';
 import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
-import { maDomov, domov, domovMesto } from './svet';
+import { maDomov, jeDomov, domov, domovMesto } from './svet';
 import { nadZasobu, sverene } from './dvory';
 import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
@@ -65,6 +65,8 @@ import { dovezl } from './dalsikraj';
 import { UPR } from '../data/dilna';
 import { RECEPTY, type Recept } from '../data/kraft';
 import { kupciDoma, VYS } from './vysilani';
+import { ZABAVA } from './domov';
+import { PRIMO } from '../data/uziti';
 import type { Hra } from './base';
 
 // ——— jediná ekonomika pro celou hru ———
@@ -164,6 +166,7 @@ const monopol = () => (um('obcJediny') && oken(cityS()) >= MONOPOL ? 1.25 : 1);
 export function priplatky(s: St): [string, string, 1][] {
   const o: [string, string, 1][] = [];
   if (s.i !== 'zlato' && monopol() > 1) o.push(['z toho Monopol', 'až +25 %', 1]);
+  if (s.i !== 'zlato' && kupciDoma(S.city)) o.push(['z toho pozvaní kupci', `až +${Math.round(VYS.drazsi * 100)} %`, 1]);
   if (s.i !== 'zlato' && znakKvality(s.i) > 1) o.push(['z toho Znak kvality', `+${Math.round((znakKvality(s.i) - 1) * 100)} %`, 1]);
   return o;
 }
@@ -298,6 +301,7 @@ export interface Auto {
   };
   vyb?: number;
   ves?: City;
+  /** ve skleníku visí jedna zralá přepravka: počká, až se hráč vrátí na palubu */ zral?: 1;
   /** u kterého zátarasu vlak stojí a na které straně */ zs?: { z: string; s: number };
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
 }
@@ -482,6 +486,36 @@ export const naProdej = (kam: Kam, i: string) =>
   kam === 'sklad' || kam === 'mesto'
     ? Math.max(0, Math.floor(nadZasobu(kam === 'mesto' ? odVlaku(S.city) : S.city, i)))
     : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
+/** Kdy se cennost hodí i samotnému hráči, a ne jen na dárek nebo na prodej. */
+const JEN_ZBOZI = /^(dárek|na černém trhu|platí na černém trhu|výkup všude|smění se|hudba do)/;
+/** Na dopis někdo čeká a talóny jsou výplata: ty nepřebývají nikdy. */
+const NEPREBYVA = new Set(['dopis', 'talony']);
+const potrebna = (i: string) => (PRIMO[i] || []).some(t => !JEN_ZBOZI.test(t));
+/**
+ * Z cenností na prodej jen to, co je navíc: z každé užitečné věci zůstane hráči jeden kus v batohu (když tam žádný není, tak jinde),
+ * doma ještě jeden od všeho, z čeho je tam veselo, a dopisy i talóny všechny.
+ */
+export function prebytky<X extends { s: St; k: Kam }>(L: (readonly [X, number])[]): (readonly [X, number])[] {
+  const nech = new Map<string, number>(),
+    doma = (k: Kam) => (k === 'sklad' && !S.vlak && jeDomov(cityS())) || k === 'mesto';
+  // kus, který si hráč nechá, nemusí být zrovna na prodej: stačí, že ho má
+  const ma = (k: Kam, i: string) => nakladK(k).reduce((a, s) => a + (s.i === i ? s.n : 0), 0);
+  for (const [{ s, k }] of L) {
+    const i = s.i;
+    if (nech.has(k + '|' + i)) continue;
+    const vBat = ma('batoh', i) > 0,
+      prvni = kamy().find(q => ma(q, i) > 0);
+    nech.set(k + '|' + i, NEPREBYVA.has(i) ? 1e9 : (potrebna(i) && (vBat ? k === 'batoh' : k === prvni)) || (ZABAVA.includes(i) && doma(k)) ? 1 : 0);
+  }
+  return L.map(([v, n]) => {
+    const kl = v.k + '|' + v.s.i,
+      // co tam zůstává tak jako tak (zamčené, darované, rezerva), to už se počítá
+      zbyde = ma(v.k, v.s.i) - L.reduce((a, [q, m]) => a + (q.k === v.k && q.s.i === v.s.i ? m : 0), 0),
+      chce = Math.max(0, Math.min(n, nech.get(kl)! - zbyde));
+    nech.set(kl, nech.get(kl)! - chce);
+    return [v, n - chce] as const;
+  }).filter(q => q[1] > 0);
+}
 /** Do `p` zapíše, co prodej udělal s městem a s hráčem, aby se dal vzít zpátky beze zbytku. */
 export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number {
   const L = nakladK(kam);

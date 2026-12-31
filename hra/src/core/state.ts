@@ -284,6 +284,7 @@ export interface City {
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
   /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
   benz?: number;
+  /** televize doma: 1 = hráč ji zapnul, 0 = vypnul */ tele?: 0 | 1;
   /** den, kdy tu hráč naposled uvařil: polní kuchyně krmí město, ve kterém stála */ varil?: number;
   puts: Record<string, Put[]>;
   /** uklizený nábytek, čeká na místo */ komora?: Kus[];
@@ -793,6 +794,7 @@ export interface VysS {
   n: number;
   /** do kterého dne chodí lidé za hlasem a čekají kupci */ lide?: number;
   trh?: number;
+  /** o co si hráč kupcům řekl: s tím přijedou */ chce?: string[];
   /** do které noci města hlídají */ tma?: number;
   /** který den zaklepe pomocník a kdo to je: ozval se už v rádiu */ ruce?: number;
   jde?: Clovek;
@@ -997,6 +999,7 @@ export interface Save {
       d: number;
       c: [string, number, number][];
       zbylo?: number;
+      /** do kdy přepravka stojí; jinak do poledne */ do?: number;
     };
     /** co si hráč ve vlaku vzal sám: kdy a co, nejnovější první; „samovar“ = čaj */ vzal?: [number, string][];
   };
@@ -1878,6 +1881,8 @@ export const druz = (k: string) => S?.moc?.rak?.dru[k] || 0;
 export const mrazV = () => (dar('k:sever') ? 0.67 : 1);
 /** Rampův skafandr šetří jídlo i vodu tomu, kdo ho má na sobě: ve městě i na cestě. */
 export const skafV = () => (maJm('skafandr') ? 0.5 : 1);
+/** Kolik jídla ubyde za minutu bdělému člověku. */
+export const HLAD_ZA_MIN = 0.047;
 export const hladV = () => (hacek('hlad') ? 1.33 : 1) * skafV();
 export const zizenV = () => hladV() * (dar('k:asie') ? 0.5 : 1);
 /** Žízeň na cestě: háček se do ní nepočítá, voda z hor a skafandr ano. */
@@ -2277,7 +2282,7 @@ export const lasts = (/** o kolik stupňů je mu líp, než ukazuje teploměr */
     eat = hladK(),
     L: [number, string][] = [
       [w < 0 ? S.warm / -w : 1e9, 'zima'],
-      [S.food / (0.047 * eat * hladV()), 'hlad'],
+      [S.food / (HLAD_ZA_MIN * eat * hladV()), 'hlad'],
       [S.water / (0.066 * eat * zizen * zizenV() * (1 + prehrati() * 0.06)), 'žízeň'],
       [S.nrg / (0.055 * (1 + prehrati() * 0.05)), 'únava']
     ];

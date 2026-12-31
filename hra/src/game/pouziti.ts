@@ -7,7 +7,8 @@ import { podMestem, vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
-import { nechyta, vHledacku } from './drobnosti';
+import { nechyta, vHledacku, vodaU } from './drobnosti';
+import type { DruhVody } from '../data/mista';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import {
@@ -629,6 +630,15 @@ export function pomocZdravi(G: Hra, s: St): number {
 const lecitelne = (s: St, id: string) => !!UCINKY[id]?.lek?.includes(s.i);
 export { hour, krajS, mk, ucin };
 
+/** Z čeho se dá pít; co tu není, z toho ne. */
+const Z_CEHO: Partial<Record<DruhVody, string>> = {
+  reka: 'z řeky',
+  jezero: 'z jezera',
+  bazina: 'z bažiny',
+  nadrz: 'z nádrže',
+  kaluz: 'z kaluže',
+  bazen: 'z bazénu'
+};
 /** Pití venku, když není co: sníh zchladí, z kaluže může být zle. Vrátí, co je kolem, nebo nic. */
 export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () => void } | null {
   if (G.floor || G.mode === 'boj') return null;
@@ -646,16 +656,12 @@ export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () =>
         S.warm = clamp(S.warm - 9, 0, 100);
       }
     };
-  // řeka přes město; široká voda až k okraji mapy je moře a pít se nedá, slané jezero taky ne
-  const E = G.city,
-    m = G.me,
-    reka =
-      !E.led &&
-      !E.sul &&
-      (E.voda || []).some(q => !(q[0] <= 0 && q[3] >= E.h - 1) && m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
-  if (k === 'voda' || reka)
+  // mořská ani slaná voda se pít nedá
+  const u = G.city.sul ? undefined : vodaU(G),
+    z = u && Z_CEHO[u];
+  if (z || k === 'voda')
     return {
-      cs: reka ? 'Pít z řeky' : 'Pít z kaluže',
+      cs: 'Pít ' + (z || Z_CEHO.kaluz),
       ic: 'water',
       t: stranka('zaludek') || chranen('otrava') ? '+16 voda' : '+16 voda, občas otrava',
       f: () => {

@@ -4,7 +4,6 @@ import type { Hra } from '../game/base';
 import { hodCs, it, S, type JizdaV } from '../core/state';
 import { audio } from '../audio/audio';
 import { misto, odVlaku } from '../data/mista';
-import { stupen } from '../data/tuning';
 import { cz, type Auto } from '../game/obchod';
 import { VAG } from '../data/vagony';
 import { vlakJa } from '../game/souprava';
@@ -12,7 +11,8 @@ import { doVagonu, vagonTu } from '../game/paluba';
 import { palivoVe, vydrzi } from '../game/naklad';
 import { dojed, kdeJede, pristi, TEMPO, zabrzdi } from '../game/jizda-vlaku';
 import { DZ, opravenaZ, zatarZ, zastM } from '../game/zastavky';
-import { stojiJak, zahoukej } from '../game/stojan';
+import { houkCs, stojiJak, zahoukej } from '../game/stojan';
+import { jePancir, kolikV } from '../game/sila-vlaku';
 import { SPD } from '../game/units';
 import { zvenku } from '../game/vlak-pohled';
 import { trva } from './cas';
@@ -126,7 +126,7 @@ export function lista(G: Hra, j: JizdaV | null) {
     : [
         'stoji',
         S.city,
-        st ? Math.floor(st.h * 2) + st.t : '',
+        st ? Math.floor(st.h * 2) + st.t + (S.vst?.p || '') : '',
         a.dal?.kam || '',
         tu,
         Math.round(vydrzi(a, 'jidlo')),
@@ -161,12 +161,12 @@ export function lista(G: Hra, j: JizdaV | null) {
   }
   P.innerHTML = j
     ? `<div class="vr1">${ic('train')}<b>${misto(j.kam)!.cs}</b><span class="pr"><i style="width:${(k * 100).toFixed(1)}%"></i><u style="left:${(k * 100).toFixed(1)}%"></u></span>${ic('clock')}<span class="kdy" data-tip="${tipKdy(j)}">${k >= 1 ? 'vjíždí' : zbyva(min)}</span>${zasoby(a, true)}</div>${vozy(a, tu)}
-      <div class="vr2"><span class="tp">${TEMPO.map((_, i) => `<button data-t="${i}" class="${(S.vlak!.tempo ?? 1) === i ? 'on' : ''}" ${T(['Pomalu', 'Normálně', 'Rychle'][i], 'Jak rychle ve vlaku utíká čas.')}>${'▶'.repeat(i + 1)}</button>`).join('')}</span><button data-co="zvenku" ${T('Podívat se zvenku', 'Tvůj vlak v krajině. Zpátky dovnitř kliknutím.', [], 'V')}>${ic('eye')}Zvenku</button><button data-co="dojed" ${T('Prospat cestu', 'Lehneš si a vlak jede dál až do cíle. Když se něco stane, vzbudíš se.')}>${ic('moon')}Prospat cestu</button>${tvare('data-co="posadka"')}<button data-co="houkni" ${T('Zahoukat', stupen(a.up, 'pistala') ? 'Kdo jde po kolejích, ten se zdrží.' : 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.')}>${ic('sirena')}</button>${zastBtn(j, dalsi)}</div>`
+      <div class="vr2"><span class="tp">${TEMPO.map((_, i) => `<button data-t="${i}" class="${(S.vlak!.tempo ?? 1) === i ? 'on' : ''}" ${T(['Pomalu', 'Normálně', 'Rychle'][i], 'Jak rychle ve vlaku utíká čas.')}>${'▶'.repeat(i + 1)}</button>`).join('')}</span><button data-co="zvenku" ${T('Podívat se zvenku', 'Tvůj vlak v krajině. Zpátky dovnitř kliknutím.', [], 'V')}>${ic('eye')}Zvenku</button><button data-co="dojed" ${T('Prospat cestu', 'Lehneš si a vlak jede dál až do cíle. Když se něco stane, vzbudíš se.')}>${ic('moon')}Prospat cestu</button>${tvare('data-co="posadka"')}<button data-co="houkni" ${T('Zahoukat', houkCs(a.up))}>${ic('sirena')}</button>${zastBtn(j, dalsi)}</div>`
     : `<div class="vr1">${ic('train')}<b>${misto(odVlaku(S.city))!.cs}</b>${
         st
-          ? `<span class="${st.zle ? 'z' : st.h > 3 ? 'n' : ''}" ${T('Vlak stojí na trati', 'Svítí a kouří, je vidět zdaleka. Čím déle stojí, tím spíš k němu někdo přijde. U opravené zastávky je klid.', [['stojí', trva(Math.max(0.5, Math.round(st.h * 2) / 2))]])}>${st.t}</span>`
+          ? `<span class="${st.zle ? 'z' : st.h > 3 ? 'n' : ''}" ${T('Vlak stojí na trati', 'Svítí a kouří, je vidět zdaleka. Čím déle stojí, tím spíš k němu někdo přijde. U opravené zastávky je klid.' + (jePancir(a.t) ? ' Pancíř je zadrží jen za jízdy.' : ''), [['stojí', trva(Math.max(0.5, Math.round(st.h * 2) / 2))], ...(kolikV(a) < 1 ? [['dovnitř jich pronikne', `o ${Math.round(100 - kolikV(a) * 100)} % míň`, 1] as [string, string, number]] : [])])}>${st.t}</span>`
           : ''
-      }<u></u>${zasoby(a, false)}</div>${vozy(a, tu)}<div class="vr2"><button data-co="mapa" class="g" ${T('Vyrazit', a.dal ? 'Původní cíl je na mapě vybraný, změnit ho můžeš.' : 'Vyber na mapě, kam vlak pojede.', [], 'M')}>${ic('map')}${a.dal ? 'Dál: ' + misto(a.dal.kam)!.cs : 'Vyrazit'}</button><button data-co="vagony" ${T('Vlak', 'Vagony, vylepšení a nátěr.', [], 'H')}>${ic('vlak')}Vlak</button>${tvare('data-co="posadka"')}<button data-co="houkni" ${T('Zahoukat', stupen(a.up, 'pistala') ? 'Kdo jde po kolejích, ten se zdrží.' : 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.')}>${ic('sirena')}</button><button data-co="ven" ${T('Vystoupit', 'Rovnou ven, z kteréhokoliv vagonu.')}>${ic('exit')}Vystoupit</button></div>`;
+      }<u></u>${zasoby(a, false)}</div>${vozy(a, tu)}<div class="vr2"><button data-co="mapa" class="g" ${T('Vyrazit', a.dal ? 'Původní cíl je na mapě vybraný, změnit ho můžeš.' : 'Vyber na mapě, kam vlak pojede.', [], 'M')}>${ic('map')}${a.dal ? 'Dál: ' + misto(a.dal.kam)!.cs : 'Vyrazit'}</button><button data-co="vagony" ${T('Vlak', 'Vagony, vylepšení a nátěr.', [], 'H')}>${ic('vlak')}Vlak</button>${tvare('data-co="posadka"')}<button data-co="houkni" ${T('Zahoukat', houkCs(a.up))}>${ic('sirena')}</button><button data-co="ven" ${T('Vystoupit', 'Rovnou ven, z kteréhokoliv vagonu.')}>${ic('exit')}Vystoupit</button></div>`;
   // dlouhý vlak se do úzké lišty nevejde: vagon, ve kterém hráč je, zůstane uprostřed
   const v3 = P.querySelector<HTMLElement>('.vr3'),
     vt = v3?.querySelector<HTMLElement>('.tu');

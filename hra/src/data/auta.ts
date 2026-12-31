@@ -279,7 +279,7 @@ export const AUTA: AutoD[] = [
     bahno: 1,
     kudy: 'koleje',
     teplo: 30,
-    t: 'Nikdo si na něj netroufne. Koleje si veze s sebou a rozbitou trať spraví za jízdy.',
+    t: 'Za jízdy si na něj nikdo netroufne. Koleje si veze s sebou a rozbitou trať spraví za jízdy.',
     od: 9,
     // neprodává se: staví se doma z krajových věcí (data/krajove.ts)
     rozbita: 0.6,
@@ -298,7 +298,7 @@ export const AUTA: AutoD[] = [
     bahno: 1,
     kudy: 'koleje',
     teplo: 32,
-    t: 'Dva pancéřové díly a věže. Utáhne dvanáct vagonů, na rozbité trati skoro nezpomalí a nikdo si na něj netroufne.',
+    t: 'Dva pancéřové díly a věže. Utáhne dvanáct vagonů, na rozbité trati skoro nezpomalí a za jízdy si na něj nikdo netroufne.',
     od: 9,
     // neprodává se: staví se doma jako obrněný vlak
     rozbita: 0.75,

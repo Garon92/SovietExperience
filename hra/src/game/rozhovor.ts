@@ -83,7 +83,7 @@ import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { obdarovan, okraden } from './moc';
 import { trhZavren } from './vliv';
-import { naucJidlo, neumiJidla } from './hrnec';
+import { naucJidlo, neumiJidla, procNeCaj } from './hrnec';
 import { dejUc, zrusUc } from './ucinky';
 import { kapsaPryc, smiOkrast, sanceOkrast, ukradl, zKapsy } from './umim';
 import { kamNovy } from './parta';
@@ -181,7 +181,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: 'Naučí tě jedno jídlo, které ještě neumíš.',
         off: c.rec ? 'víc jich nezná' : (c.dov.var || 0) < 25 && c.vek < 50 && c.vz < 15 ? 'až se poznáte líp' : undefined
       });
-    const nov = cerstva();
+    const nov = cerstva(c.name);
     o.push({
       id: 'novina',
       cs: 'Říct novinu',
@@ -224,13 +224,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: 'cup',
       im: 'caj',
       t: 'Zahřeje, nikoho neurazí.',
-      off: !zRuky([S.inv], 'caj')
-        ? proNedam([S.inv], 'caj') || 'chybí čaj'
-        : n.hot.caj
-          ? 'dnes stačilo'
-          : !(G.floor && obytny(G.floor.b)) && !G.fireNear()
-            ? 'chce to oheň'
-            : undefined
+      off: !zRuky([S.inv], 'caj') ? proNedam([S.inv], 'caj') || 'chybí čaj' : n.hot.caj ? 'dnes stačilo' : procNeCaj(G, uSebe(G, u)) || undefined
     });
     const sach = has(S.inv, 'sachy') || (G.isHome() && has(S.store, 'sachy'));
     if (sach || has(S.store, 'sachy'))
@@ -262,7 +256,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         off: n.hot.ukecat ? 'podruhé ne' : undefined,
         t: 'Jednu věc zadarmo.'
       });
-    if ((has(S.inv, 'odznak') || has(S.inv, 'propustka') || S.uc.some(x => x.id === 'maska')) && !stranka('pravda')) {
+    if (n.goods.length && (has(S.inv, 'odznak') || has(S.inv, 'propustka') || S.uc.some(x => x.id === 'maska')) && !stranka('pravda')) {
       const p = Math.round(
         clamp(28 + mod('talk') - (maRys(c, 'chytry') ? 18 : 0) + (maRys(c, 'prostoduchy') ? 25 : 0) - (maRys(c, 'podezrivy') ? 20 : 0), 4, 95)
       );
@@ -273,7 +267,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         p,
         kl: 'urad',
         zl: true,
-        t: 'S odznakem vypadáš úředně. Odevzdá dvě věci.',
+        t: `S odznakem vypadáš úředně. ${n.goods.length > 1 ? 'Odevzdá dvě věci.' : 'Odevzdá to poslední, co má.'}`,
         off: n.hot.urad ? 'poznal by to' : undefined
       });
     }
@@ -493,11 +487,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
 /** Proč se do party nemůže nikdo přidat. */
 /** Není s kým místo vyměnit. */
 const PLNO = 'tvoji lidé jsou na výpravě';
+/** Je hráč v bytě toho, s kým mluví? Tam se čaj uvaří na jeho sporáku; na schodech ne. */
+const uSebe = (G: Hra, u: Unit) => !!G.floor && obytny(G.floor.b) && (G.floor.room(u.x, u.z)?.flat || 0) > 0;
 /** Poslední zápis v deníku, dokud je čerstvý: dá se vyprávět dál. */
-export const cerstva = (): string => {
-  const L = (S.denik || []) as [number, string, string][],
-    x = L[L.length - 1];
-  return x && S.t - x[0] < 4320 ? x[2].replace(/\.$/, '') : '';
+export const cerstva = (/** komu se vypráví */ komu = ''): string => {
+  const L = (S.denik || []) as [number, string, string][];
+  // co se stalo jemu samotnému, to mu hráč jako novinku neřekne
+  for (let i = L.length - 1; i >= 0 && S.t - L[i][0] < 4320; i--) if (!komu || !L[i][2].includes(komu)) return L[i][2].replace(/\.$/, '');
+  return '';
 };
 const cenaUceni = (c: Clovek, v: number) => Math.round((8 + v * 0.5) * (1 - clamp(c.vz, 0, 80) / 100));
 const tajOff = (id: string, c: Clovek): string | undefined =>

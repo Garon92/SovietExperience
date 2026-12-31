@@ -348,6 +348,23 @@ DRUH.vystava = {
   neb: 0,
   jm: ['Výstaviště']
 };
+export type DruhVody = 'reka' | 'jezero' | 'bazina' | 'nadrz' | 'more' | 'kaluz' | 'bazen' | 'sul';
+/** Jaká voda je u místa, kam vedl hlas z rádia. Co tu není, to je řeka. */
+const VODY: Record<string, DruhVody> = {
+  ...Object.fromEntries(
+    'sever1 sever2 jakut3 dalny0 dalny2 dalny4 dalny5 jih1 jih4 pobalti1 kavkaz2 kavkaz4'.split(' ').map(k => [k, 'more' as const])
+  ),
+  sever4: 'jezero',
+  vsibir3: 'jezero',
+  vsibir4: 'jezero',
+  pobalti4: 'bazina',
+  asie2: 'nadrz'
+};
+/** Jaká je voda na malém místě; undefined = je to město a pozná se to z jeho mapy. */
+export const vodaMista = (id: string): DruhVody | undefined => {
+  const m = misto(id) as Male | undefined;
+  return m?.typ ? VODY[m.typ] || (m.more ? 'more' : 'reka') : undefined;
+};
 /** Co je poblízku místa, spočítané z mapy předem (tools/mista.ts). */
 const VODA = 1,
   REKA = 2,
@@ -374,6 +391,7 @@ const SEDI: Record<string, (c: City, f: number) => number> = {
 const U_VODY = /Zátoka|Majáku/;
 export interface Male extends City {
   typ: string;
+  /** voda, u které leží, je moře nebo velké slané jezero */ more?: 1;
   /** město, ke kterému patří */ u: string;
 }
 let SEM = -1;
@@ -433,6 +451,7 @@ export function okoli(id: string): Male[] {
         tags: ['male', d.id, ...c.tags.filter(t => t === 'zima' || t === 'poust' || t === 'hory')],
         kraj: c.kraj,
         typ: d.id,
+        ...(f & VODA ? { more: 1 as const } : {}),
         u: id
       };
     MESTO[m.id] = m;

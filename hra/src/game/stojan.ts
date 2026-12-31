@@ -7,6 +7,8 @@ import { odVlaku } from '../data/mista';
 import { naUseku, opravenaZ, zastM } from './zastavky';
 import { panD } from './pani';
 import { naVlaku, vlakJa } from './souprava';
+import { kolikV } from './sila-vlaku';
+import { mn } from '../core/rod';
 import type { P2 } from '../world/level';
 import { houkU, stupen, upV } from '../data/tuning';
 import { zahoukej as houkni } from './houkani';
@@ -30,6 +32,16 @@ export function stojiJak(): { h: number; t: string; zle: boolean } | null {
   const h = (S.t - S.vst!.od) / 60,
     zb = S.vst!.v - S.t;
   return { h, t: zb < PREDEM ? 'někdo jde po kolejích' : h > 3 ? 'už dlouho svítí a kouří' : 'zatím klid', zle: zb < PREDEM };
+}
+/** Kolik z nich se do stojícího vlaku opravdu dostane. */
+export const dovnitrStani = (a: Parameters<typeof kolikV>[0], n: number) => Math.max(1, Math.round(Math.min(n, 4) * kolikV(a)));
+/** Co udělá houkačka právě teď: na jednom místě pomůže jednou, za jízdy je jen pro radost. */
+export function houkCs(up: string[] = []): string {
+  if (!stupen(up, 'pistala')) return 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.';
+  if (!uNej()) return 'Teď jen tak pro radost. Když vlak stojí na trati, zdrží to každého, kdo k němu jde.';
+  return S.vst!.p
+    ? 'Tady už tě slyšeli. Podruhé se nezastaví.'
+    : `Kdo jde po kolejích, ten se zdrží o ${mn(houkU(up), 'hodinu', 'hodiny', 'hodin')}. Jednou na každém místě.`;
 }
 let houklV = 0;
 /** Zahoukat. Kdo jde po kolejích ke stojícímu vlaku, ten si to jednou rozmyslí; za jízdy je to jen pro radost. */
@@ -74,7 +86,8 @@ export function krokStani(G: Hra) {
     audio.sfx('dvere_kov', { vol: 0.8 });
     G.ui.toast('Jsou ve vlaku', 'bandita', -1);
     // vlci do vlaku nevlezou, lidi ano
-    return void G.jump(G.koho(L[0] as any, 'vst' + s.v), Math.min(n, 4));
+    // obranné vozy a výbava jich část nepustí dovnitř, stejně jako za jízdy
+    return void G.jump(G.koho(L[0] as any, 'vst' + s.v), dovnitrStani(vlakJa(), n));
   }
   const T = G.city.trat,
     E = G.city,

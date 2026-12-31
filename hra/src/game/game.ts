@@ -114,6 +114,7 @@ import {
   vitr,
   mrazV,
   hladV,
+  HLAD_ZA_MIN,
   zizenV,
   prizen,
   dnes,
@@ -1224,6 +1225,8 @@ export class Game {
       snih: snihNaOknech(this.c.kraj),
       prazdne: (id: string) => !!this.c.boxes[id] && !this.c.boxes[id].length,
       bezProudu: this.bezProudu(b, sec),
+      agregat: this.c.benz !== 0,
+      tele: this.c.tele === undefined ? undefined : !!this.c.tele,
       novy: this.c.pristav?.some(p => p.b === b && obytne(p)) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       zije: !!verejnaStavba(this.c, b),
       tv: this.c.houses[hk(b, sec)]?.tv === f + 1,
@@ -1260,6 +1263,8 @@ export class Game {
           !!this.c.houses[hk(F.b.id, F.sec)]?.tv,
           !!F.o.vytah === !!this.vytahTu(F.b.id, F.sec),
           this.bezProudu(F.b.id, F.sec),
+          this.c.benz !== 0,
+          this.c.tele,
           (F.o.sklizen || '') === prepravka()
         ].join()
       : '';
@@ -2480,7 +2485,7 @@ export class Game {
     const eat = hladK() * (o.rest ? 0.5 : 1) * (jedeVlak() && um('varCesta') ? 0.5 : 1),
       h = prehrati(!!this.floor);
     return [
-      0.047 * eat * hladV(),
+      HLAD_ZA_MIN * eat * hladV(),
       0.066 * eat * zizenK(!!this.floor) * zizenV() * (1 + h * 0.06),
       -this.warmFlow(o),
       // spací vůz odpočinek vrací: počítá se dohromady, ať o únavě nerozhodne, po jak dlouhých kouscích čas běží

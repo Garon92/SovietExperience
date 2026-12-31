@@ -6,6 +6,7 @@ import { S, coJeTo, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, 
 import { Trait, SAY } from '../data/rules';
 import { ITEMS } from '../data/items';
 import { nasobek } from './obchod';
+import { VYS, vezeKupec } from './vysilani';
 import { novyClovek, odhal, pozdrav, ranec, znami, maRys, sklon, veta, vekSk } from './lide';
 /** Zná hráč jeho jméno? Obchodníka zná každý, ostatní až od chvíle, kdy se s ním dal do řeči. */
 export const znaJmeno = (n: Npc) => !!(n.known || n.trader || S.lide[n.c?.id || '']);
@@ -39,6 +40,7 @@ export interface Npc {
   /** protivník, který se vzdal: jak se mu říkalo, než řekl jméno */ byl?: string;
   /** příjmení z cedulky na dveřích */ cedule?: string;
   gone?: boolean;
+  /** přijel na pozvání z rádia: platí líp */ zvany?: 1;
   /** směnka, kterou hráči dluží (`dluznik.klic`) */ dluzi?: string;
 }
 /** Krátká replika: `f` = mluví žena. */
@@ -80,6 +82,14 @@ export function makeNpc(
   // nový člověk má svou tvář i svou povahu, i když stojí na stejném místě
   c ||= novyClovek(cid, cid.endsWith('~') ? rng(hash(cid + tvar)) : r, kr, { obchod: trader });
   return zClovek(id, c, seed, trader);
+}
+/** Kupec, kterého hráč pozval rádiem: platí líp a ráno přijel s tím, o co si hráč řekl. */
+export function pozvany(n: Npc, j: number): Npc {
+  n.zvany = 1;
+  const v = vezeKupec(j);
+  // co mu hráč už dneska odkoupil, to se mu do vozu nevrátí
+  if (v && !n.hot.vezl) (add(n.goods, mk(v[0], v[1])), (n.hot.vezl = 1));
+  return n;
 }
 /** Obyvatel bytu, který se odstěhoval nebo už nežije. */
 export const odesel = (k: string) => {
@@ -302,6 +312,8 @@ const cenaU = (n: Npc, s: St, mine: boolean) => {
     if (c && maRys(c, 'pobozny') && s.i === 'ikona') v *= 2.4;
     if (c && maRys(c, 'zimomrivy') && d.heat && d.heat > 3) v *= 1.5;
     if (n.trait === 'lakomy') v *= 0.88;
+    // víc než dobrý obchodník ani pozvaný kupec nedá: jinak by šlo kupovat u jednoho a prodávat druhému
+    if (n.zvany) v = Math.max(v, Math.min(v * (1 + VYS.drazsi), val(s) * Math.pow(nasobek(s.i), 0.6) * 0.95));
   } else {
     v *= Math.max(1, 1.16 - mod('trade') / 100);
     if (n.trait === 'lakomy') v *= 1.15;

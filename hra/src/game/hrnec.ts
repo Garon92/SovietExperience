@@ -1,5 +1,5 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
-import { sytiV } from './souprava';
+import { naVlaku, sytiV } from './souprava';
 import { jdeTopit, kolikVareni, zatop } from './stanice';
 import { odpracuj, stranou } from './prace';
 import { jedlici } from './domov';
@@ -23,6 +23,11 @@ export function ohen(G: Hra): 'kamna' | 'sud' | 'varic' | '' {
   if (G.fireNear()) return 'sud';
   if (has(S.inv, 'varic')) return 'varic';
   return '';
+}
+/** Proč teď nejde uvařit čaj; '' = jde. Voda se ohřeje na všem, na čem jídlo, a navíc v samovaru a u toho, kdo tu bydlí. */
+export function procNeCaj(G: Hra, uNej = false): string {
+  if (uNej || naVlaku() || ohen(G) || has(S.inv, 'samovar') || (G.isHome() && has(S.store, 'samovar'))) return '';
+  return G.isHome() ? 'není čím topit' : 'chce to oheň nebo vařič';
 }
 /** Kolik dávek půjde uvařit za sebou a kolik minut to zabere. V kamnech, dokud je čím topit, pak se dovaří na vařiči. */
 export function davky(G: Hra, max: number): { n: number; min: number; kamna: number } {

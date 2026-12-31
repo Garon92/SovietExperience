@@ -188,6 +188,14 @@ export const zKomory = (G: G, i: number): VRuce | null => {
   const q = G.c.komora?.[i];
   return q ? { k: q.k as PropKind, seed: q.seed, broken: q.broken, on: q.k !== 'televize', komora: i, plny: !!q.plny, ...pametKusu(q) } : null;
 };
+/** Televize doma: zapne se, nebo vypne. Bez proudu zůstane tmavá. */
+export function prepniTelevizi(G: G, on: boolean) {
+  if (on && G.floor?.o.bezProudu) return G.ui.toast('Nejde do ní proud', 'tv', -1);
+  G.c.tele = on ? 1 : 0;
+  audio.sfx(on ? 'light_on' : 'clank', { vol: 0.5 });
+  G.rebuild();
+  G.save();
+}
 // ——— útulno ———
 /** Body útulna domova: každý druh nábytku se počítá jednou, ať je pestro, a ne plno. */
 export function bodyUtulna(c: City): number {

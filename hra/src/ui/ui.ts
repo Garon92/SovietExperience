@@ -5,7 +5,7 @@ import { UliceE } from './ulice';
 import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
 import { prepniPlizeni } from '../game/plizeni';
-import { kOdneseni } from '../game/zarid';
+import { kOdneseni, prepniTelevizi } from '../game/zarid';
 import { odnestPop } from './odnest';
 import { jeLuzko } from '../game/cinnost';
 import { uvodZnacky, uvodRadio, uvodTicho, zapalSvicku, krokU } from '../game/uvod';
@@ -1282,11 +1282,26 @@ export class Ui extends Panels implements UI {
             if (cizi(p)) continue;
             if ((kl = jednou('bed', p)))
               o.push({ k: kl, p: P, ic: 'bed', c: '', l: 'Spát', f: () => G.act(dlazdiceVeci(p), true, () => this.rest()) });
-          } else if (STOLKY.has(k) && spoluhraci(G as any).length) {
+          } else if (k === 'televize' && !p.broken && !naVlaku()) {
+            if ((kl = jednou('tv', p)))
+              o.push({
+                k: kl,
+                p: P,
+                ic: 'tv',
+                c: '',
+                l: p.on ? 'Vypnout' : 'Zapnout',
+                f: () => G.act(dlazdiceVeci(p), true, () => prepniTelevizi(G as any, !p.on))
+              });
+          } else if (
+            STOLKY.has(k) &&
+            spoluhraci(G as any).length &&
+            // na šachovém stolku se hrají šachy; karty na něm, jen když doma jiný stůl není
+            !(k === 'sachy_stolek' && F.puts.some(q => q.k !== p.k && STOLKY.has(q.k as string) && F.rooms[q.room]?.flat === rm?.flat))
+          ) {
             if ((kl = jednou('karty', p)))
               o.push({
                 k: kl,
-                p: [p.x, y + 1.25, p.z],
+                p: [p.x, y + (k === 'sachy_stolek' ? 2 : 1.25), p.z],
                 ic: 'karty',
                 c: '',
                 l: 'Karty',

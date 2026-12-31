@@ -301,7 +301,7 @@ export const VECI: Item[] = [
     hint: 'hraje, a jednou i bouchne'
   }),
   I('deska', 'Gramodeska', 'cennost', 0.2, 20, 1, { hint: 'na rentgenu žeber je slyšet jazz' }),
-  I('zlato', 'Zlaté mince', 'cennost', 0.05, 110, 4, { hint: 'všude stojí stejně' }),
+  I('zlato', 'Zlaté mince', 'cennost', 0.05, 110, 4, { hint: 'vykoupí je všude za stejnou cenu' }),
   I('dolary', 'Dolary', 'cennost', 0.01, 60, 3, { hint: 'mít je není zdravé, nemít taky ne' }),
   I('vonavka', 'Voňavka', 'cennost', 0.2, 28, 2, { hint: 'dárek, na který se nezapomíná' }),
   I('sputnik', 'Model Sputniku', 'cennost', 0.4, 26, 1, { hint: 'vědci u něj změknou' }),

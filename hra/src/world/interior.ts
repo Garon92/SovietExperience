@@ -385,6 +385,8 @@ export class Floor {
       /** kde na plánu v krytu svítí výlez a domov: '0.31,0.62;0.5,0.4' */ svetla?: string;
       /** podzemí pod městem: jde agregát, je odčerpáno, je hráčovo srdce */ pz?: { sv?: 1; vo?: 1; sr?: 1 };
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
+      /** agregát doma má z čeho běžet */ agregat?: boolean;
+      /** televize doma: zapnul nebo vypnul ji hráč; undefined = nesáhl na ni */ tele?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
@@ -1209,6 +1211,9 @@ export class Floor {
     if (p.k === 'kamna') p.on = moje ? this.o.topi !== false : this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
     // ve vlastním hoří všechna kamna a kotle, nebo žádné: přikládá se do nich ze stejných zásob
     else if (moje && OHNE.has(p.k)) p.on = !!p.on && this.o.topi !== false;
+    // s prázdnou nádrží stojí i agregát: kontrolky zhasnou, i když světla drží pojistky
+    else if (moje && p.k === 'generator') p.on = this.o.agregat !== false;
+    else if (moje && p.k === 'televize' && this.o.tele !== undefined) p.on = this.o.tele && !p.broken && !this.o.bezProudu;
     else if (moje && this.o.bezProudu === false && LAMPY.has(p.k)) p.on = !p.broken;
     else if (moje && this.o.bezProudu && ELEKTRO.has(p.k)) p.on = false;
     else if (moje || this.f < 0 || !this.o.svetlo) return;

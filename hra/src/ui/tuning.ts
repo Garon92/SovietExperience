@@ -20,7 +20,9 @@ import {
   type Ctyri,
   type Kam
 } from '../data/nater';
-import { VAG, nejV } from '../data/vagony';
+import { MAX_VAGONU, VAG, nejV } from '../data/vagony';
+import { mn } from '../core/rod';
+import { vagTah } from '../game/souprava';
 import { kapacita } from '../game/obchod';
 import { jePancir } from '../game/sila-vlaku';
 import { ic, U, vh, vw } from './kit';
@@ -97,6 +99,11 @@ export function proTebe(a: Auto, s: SlotD, n: number): string {
       ? 'Přepadení na cestě ti brání už pancíř. Tobě přidá jen první tah v noci.'
       : 'Tvůj pancíř už přepadením na cestě brání. Nic navíc nepřidá.';
   if (s.id === 'svetla' && !a.vag?.length) return 'Bez vagonů tě po opravené trati nepřepadá nikdo. Pomůže, až nějaké připojíš.';
+  if (s.id === 'tah') {
+    const [ted, bude] = [vagTah(a), vagTah(pak)];
+    if (bude > ted) return `Utáhneš ${ted} → ${mn(bude, 'vagon', 'vagony', 'vagonů')}${bude === MAX_VAGONU ? ', víc jich za sebou jet nesmí' : ''}.`;
+    return `Už teď utáhneš ${mn(ted, 'vagon', 'vagony', 'vagonů')} a víc jich za sebou jet nesmí. Pomůže, až některou lokomotivu odpojíš.`;
+  }
   if (s.id === 'kamna' && n > 2)
     return nejV(a.vag, 'odp') ? 'Parta má díky spacímu vozu navíc +0,3 nálady denně.' : 'Se spacím vozem by parta měla navíc +0,3 nálady denně.';
   return '';

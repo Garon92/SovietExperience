@@ -12,7 +12,7 @@ import { S, City, dayN, neb, navic, hour, storm } from '../core/state';
 import { rng, hash, clamp } from '../core/rng';
 import type { Stav } from '../world/pridane';
 import { FOES } from '../data/rules';
-import { makeNpc } from './people';
+import { makeNpc, pozvany } from './people';
 import { zacni } from './cinnost';
 import { kupciDoma } from './vysilani';
 import { maDomov, prvni, stavM } from './svet';
@@ -436,7 +436,8 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
         if (c.met[k] || c.dead[k] || stoji(k)) return;
         // kdo na ně čeká přede dveřmi, uvidí je přicházet
         const od = mimo?.(p[0], p[1]) && zdalky(L, p, mimo, volne);
-        const u = G.npc(makeNpc(k, hash(k + c.seed), true), od ? od[0] : p, ulice, 0);
+        const n = makeNpc(k, hash(k + c.seed), true),
+          u = G.npc(kupciDoma(c.id) ? pozvany(n, j) : n, od ? od[0] : p, ulice, 0);
         if (od) u.goto(od.slice(1));
       });
   }

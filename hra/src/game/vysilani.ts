@@ -90,7 +90,14 @@ const chybiDoma = (m: string) =>
   ZBOZI.map(z => ({ i: z.i, k: nasobek(z.i, m) }))
     .sort((a, b) => b.k - a.k)
     .slice(0, 2)
-    .map(z => ITEMS[z.i].cs.toLowerCase());
+    .map(z => z.i);
+const jmena = (L: string[]) => L.map(i => ITEMS[i].cs.toLowerCase()).join(' a ');
+/** S čím pozvaný kupec přijede: každý veze jednu z věcí, o které si hráč v éteru řekl. Kusů je tolik, co unese jeden vůz. */
+export function vezeKupec(j: number): [string, number] | null {
+  const L = S.vys?.chce || [],
+    i = L[j % (L.length || 1)];
+  return i ? [i, clamp(Math.round(70 / ITEMS[i].val), 2, 12)] : null;
+}
 /** Kazety podle toho, jak dávno je Svaz slyšel. */
 export const pasky = (): string[] => [...(S.pasky || [])].filter(k => STANICE[k]).sort((a, b) => (S.vys?.pasky?.[a] || 0) - (S.vys?.pasky?.[b] || 0));
 const ohrana = (k: string) => dayN() - (S.vys?.pasky?.[k] ?? -99) < 12;
@@ -123,9 +130,9 @@ export function volby(kde: Odkud, kz = pasky()[0] || ''): Volba[] {
       id: 'ceny',
       cs: 'Zvu kupce',
       ic: 'trade',
-      co: `${VYS.kupci} dny u dveří, platí o ${Math.round(VYS.drazsi * 100)} % víc`,
+      co: `${VYS.kupci} dny platí o ${Math.round(VYS.drazsi * 100)} % víc a přivezou, co chybí`,
       ne: c ? undefined : 'nemáš je kam pozvat',
-      ja: [tady, `${kde === 'vez' ? `V místě ${M} chybí` : 'Chybí nám'} ${chybi.join(' a ')}.`, 'Kdo má vůz, ať zapřahá.']
+      ja: [tady, `${kde === 'vez' ? `V místě ${M} chybí` : 'Chybí nám'} ${jmena(chybi)}.`, 'Kdo má vůz, ať zapřahá.']
     },
     {
       id: 'hudba',
@@ -394,7 +401,7 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
     };
   } else {
     if (id === 'lide') V.lide = d + VYS.lide;
-    else if (id === 'ceny') V.trh = d + VYS.kupci;
+    else if (id === 'ceny') ((V.trh = d + VYS.kupci), (V.chce = c ? chybiDoma(domov()) : undefined));
     // v půl jedenácté už dnešní noc rozhodla: počítají se tři, které teprve přijdou
     else if (id === 'tma') V.tma = n + VYS.tma - (poTme() ? 0 : 1);
     else if (id === 'ruce') {
@@ -467,7 +474,8 @@ export function denVysilani(G: Hra, N: string[]) {
       k = P.n ? prijdou(c, Math.min(P.n, R.int(1, 3)), N, 'Za tvým hlasem: ') : 0;
     if (!k && V.lide === d) N.push(`Za tvým hlasem přišli lidé a zase odešli: ${P.ne || CHYBI.misto}`);
   }
-  if (V.trh === d + VYS.kupci - 1) N.push('Před domem čekají kupci, které jsi zval' + (S.zena ? 'a' : '') + '. Platí líp než jinde');
+  if (V.trh === d + VYS.kupci - 1)
+    N.push('Před domem čekají kupci, které jsi zval' + (S.zena ? 'a' : '') + '. Platí líp než jinde a vezou, o co sis říkal' + (S.zena ? 'a' : ''));
   if (V.ruce && V.ruce <= d) {
     // než došel, mohlo se u stolu zaplnit; pak bydlí jako každý jiný. Když není ani byt, pár dní na něj počká
     if (!volnoJmen()) {
