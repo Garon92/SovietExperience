@@ -2,12 +2,13 @@
 import type { Kus, VRuce } from '../game/zarid';
 import { hash } from './rng';
 import { rodPodle } from './rod';
+import { blahoM, skalaQ, stropQ } from '../data/bohatstvi';
 import { ITEMS, Item, Slot, QN } from '../data/items';
 import { Attr, Mod, PERKS, MYRULES } from '../data/rules';
 import { BODY, CESTY, DOV, Dov, DOVN, POV, SCH, SPOLU, STR, zFotky } from '../data/postava';
 import { UCINKY } from '../data/ucinky';
 import { MESTO } from '../data/cities';
-import { slozeny } from '../data/dilna';
+import { sJakosti, slozeny } from '../data/dilna';
 import { receptZ } from '../data/kuchyne';
 import { JM } from '../data/pojmenovane';
 import { SMERY, SmerId } from '../data/smery';
@@ -1471,13 +1472,19 @@ const uvarene = (u: string[]): Item => {
   }
   return d;
 };
-/** Co věc umí. Když prošla dílnou nebo má jméno, počítá se z dílů a pamatuje se. */
+/** Co věc umí. Výbava slouží podle jakosti a opotřebení; když prošla dílnou nebo má jméno, počítá se i z dílů. Všechno se pamatuje. */
 export const it = (s: St | string): Item => {
   if (typeof s === 'string') return ITEMS[s];
-  if (!s.mt && !s.up && !s.jm) return s.i === 'esus' ? uvarene(s.u || POLEVKA) : ITEMS[s.i];
-  const k = s.i + '|' + (s.mt || '') + '|' + (s.up || '') + '|' + (s.jm || '');
+  const d0 = ITEMS[s.i];
+  if (!d0?.slot) return s.i === 'esus' ? uvarene(s.u || POLEVKA) : !s.mt && !s.up && !s.jm ? d0 : slozena(s, d0);
+  return slozena(s, d0);
+};
+const slozena = (s: St, d0: Item): Item => {
+  // opotřebení po dvou procentech, ať se nepočítá znovu po každé ráně
+  const o = Math.round((s.o || 0) / 2) * 2,
+    k = s.i + '|' + (s.q ?? '') + '|' + (o > 20 ? o : '') + '|' + (s.mt || '') + '|' + (s.up || '') + '|' + (s.jm || '');
   let d = SLOZ.get(k);
-  if (!d) SLOZ.set(k, (d = slozeny(ITEMS[s.i], s)));
+  if (!d) SLOZ.set(k, (d = sJakosti(s.mt || s.up || s.jm ? slozeny(d0, s) : d0, { q: s.q, o })));
   return d;
 };
 /** Má u sebe (nebo na sobě) věc tohohle jména? */
@@ -1534,18 +1541,18 @@ export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEM
 /** Kolik kusů je n jednotek z mk(): náboje jsou v krabičkách, všechno ostatní po jednom. Do hlášení patří kusy. */
 export const zKrabic = (i: string, n: number) => (ITEMS[i]?.cat === 'naboje' ? n * (ITEMS[i].stack || 1) : n);
 /** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
-/** Vzácné kusy leží tam, kde je zle: doma jich je třetina, v nejhorších místech dvojnásobek. Proto se vyplatí vyrazit dál. */
-export const vzacnost = (D: number) => clamp(0.3 + (D - 1) * 0.25, 0.3, 2);
-/** f = kolik zbude ze šance na dvě nejlepší jakosti (obyčejný byt ve slabém městě). */
-export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
+/** Kolik zbude z importu a věcí ze Západu tam, kde se začínalo: v okolí domova už leckdo hledal. */
+export const blizko = (D: number) => clamp(0.5 + (D - 1) * 0.17, 0.5, 1);
+/** `z` = jak bohaté je místo, odkud věc je (−1 až 1), `strop` = nejlepší jakost, která se tam vůbec vyskytuje. */
+export function mk(i: string, n = 1, luck = 0, minQ = 0, z = blahoM(S?.city || ''), strop = stropQ(S?.city || '')): St {
   const d = ITEMS[i];
   if (i === 'esus') return { i, n, u: [...POLEVKA] };
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
+  const P = skalaQ(z, strop, luck, blizko(S?.cities?.[S.city]?.danger ?? 1));
   let q = 0,
-    k = (R() * 100) / (1 + luck / 100);
-  const v = vzacnost(S?.cities?.[S.city]?.danger ?? 1);
-  q = k < 1.6 * v * f ? 4 : k < 6 * v * f ? 3 : k < 13 + 4 * v ? 2 : k < 42 ? 1 : 0;
-  q = Math.max(q, minQ);
+    k = R() * 100;
+  while (q < 4 && k >= P[q]) k -= P[q++];
+  q = Math.max(Math.min(q, strop), Math.min(minQ, strop));
   const pool = moznosti(d),
     m: [Mod, number][] = [];
   for (let c = 0; c < q && pool.length; c++) {
@@ -1705,7 +1712,8 @@ export const proDrzi = (Ls: St[][], i: string): string => {
 };
 export const kgOf = (L: St[]) => L.reduce((a, s) => a + it(s).kg * s.n, 0);
 /** Cena věci: kvalita ji zvedá, opotřebení sráží až o půlku. */
-export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 1) * (1 - Math.min(100, s.o || 0) / 200) * s.n;
+const CENA_Q = [0.8, 1.3, 2.2, 4, 8];
+export const val = (s: St) => it(s).val * (it(s).slot ? CENA_Q[s.q || 0] : 1) * (s.jm ? 4 : 1) * (1 - Math.min(100, s.o || 0) / 160) * s.n;
 /** Je to tentýž kus výbavy? U surovin stačí druh. */
 export const stejnyKus = (a: St, b: St) =>
   a.i === b.i &&

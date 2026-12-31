@@ -6,6 +6,7 @@ import { clamp, lerp, hash } from '../core/rng';
 import { SB, V3, ss, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, LATKY } from './actors';
 import { wT, wC, wA, wL, HC, SPI, CHE, HEA, URA, ULA, HIPX, shP, arD, AA, CUT, Sty } from './actors';
 import { SADY, JMENNE } from './sady';
+import { kovStupne } from './pokryvky';
 
 type V = THREE.Vector3;
 type RGB = [number, number, number];
@@ -20,6 +21,8 @@ export interface Stup {
   zada?: number;
   nohy?: number;
   ruce?: number;
+  oblicej?: number;
+  /** vůdce tlupy: krajová silueta, kterou nikdo jiný nemá */ vudce?: 1;
   /** kraj, jehož střihem je nejlepší kus ušitý */ kr?: string;
   /** pojmenované věci, které má na sobě */ jm?: string[];
   /** co má natřené a potažené nabílo, ať není na sněhu vidět */ bile?: string[];
@@ -561,137 +564,110 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
       KN
     );
   }
-  if (T === 1) {
-    // pořádný kus: kožené sedlo přes ramena, loketní záplaty, řemen s brašnou
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI;
-        H.pt(a, lerp(1.285 + 0.035 * cos(a * 2), 1.452, v), 0.009 + 0.004 * sin(v * PI), q);
-      },
-      { nu: D(20), nv: 3, m: LE, w: wT, c: tone('#6e4427', 0.2, 12, (p, u, v) => (v < 0.2 ? 0.6 : 1)) }
-    );
-    for (const s of [-1, 1]) {
-      const O = shP(s).addScaledVector(arD(s), 0.285),
-        b = V3(cos(AA), s * sin(AA), 0),
-        k = CUT[S.body].sl * (S.fem ? 0.93 : 1);
-      g.surf(
-        (u, v, q) => {
-          const a = lerp(-1.25, 1.25, u) - PI / 2,
-            e = min(1, u * 5, (1 - u) * 5, v * 5, (1 - v) * 5);
-          q.copy(O)
-            .addScaledVector(arD(s), lerp(-0.06, 0.06, v))
-            .addScaledVector(b, s * cos(a) * 0.062 * k * lerp(0.96, 1.1, clamp(e)));
-          q.z += sin(a) * 0.066 * k * lerp(0.96, 1.1, clamp(e));
-        },
-        { nu: 5, nv: 4, m: LE, w: wA(s, false), c: tone('#5b4230', 0.2, 16), flip: s < 0 }
-      );
-    }
+  // co k oblečení patří vždycky: kabát má beránčí límec, parka kožešinu
+  const zlaty = T > 3,
+    kov = kovStupne(max(0, T));
+  if (T >= 0 && !zbroj) {
+    // laboratorní plášť je taky kabát, ten ale beránka nemá
+    if (S.body === 'kabat' && lin(S.cb)[1] < 0.4) limec(T ? '#1b191a' : '#3d3831', 0.043);
+    if (S.body === 'parka') limec(T > 3 ? '#19171b' : T > 2 ? '#8d8983' : T ? '#5a4631' : '#4d4538', 0.05);
+    // plášť má vždycky kožený pásek s mosaznou přezkou
+    if (S.body === 'plast' && T) opasek(T > 3 ? '#15120f' : '#5c3b25', 0.027, T > 2 ? kov : '#a8752e');
+  }
+  if (T >= 2) {
+    // lepší kus: tmavá kožešina na límci a na rukávech, pořádný opasek; dovoz má stříbrnou lišku, nejlepší černou
+    const srst = T > 3 ? '#19171b' : T > 2 ? '#8d8983' : '#3f3024';
+    if (!zbroj && !['kozich', 'parka', 'oblek', 'chalat', ...(T > 2 ? [] : ['kabat'])].includes(S.body)) limec(srst, 0.046);
+    if (!['kozich', 'oblek', 'chalat'].includes(S.body)) manzety(srst, 0.015);
+    if (!zbroj && S.body !== 'plast' && S.body !== 'chalat') opasek(T > 3 ? '#15120f' : '#4a3222', 0.025, kov);
+  }
+  if (T >= 3 && !zbroj && S.body !== 'chalat') {
+    // tenký popruh přes prsa s přezkou
     popruh(
       [
-        [-0.5, 1.45],
-        [-0.2, 1.3],
-        [0.35, 1.14],
-        [0.9, 1.0]
+        [-0.52, 1.44],
+        [-0.24, 1.3],
+        [0.3, 1.14],
+        [0.95, 1.05]
       ],
-      '#3f2a1c',
-      0.027
+      T > 3 ? '#15120f' : '#33241a',
+      0.013,
+      0.024
     );
-    if (!zbroj) opasek('#3f2a1c', 0.028, '#b39c5c');
-    krabicka(1.15, 0.86, 0.05, 0.15, 0.15, 0.06, '#6a4a30', LE, 0, wB);
-    krabicka(1.15, 0.94, 0.056, 0.156, 0.075, 0.062, '#4f3724', LE, 0, wB);
-    krabicka(1.15, 0.93, 0.088, 0.02, 0.026, 0.01, '#b99a4a', ME, 0, wB);
+    krabicka(0.03, 1.215, 0.032, 0.036, 0.034, 0.008, kov, ME);
   }
-  if (T === 2 || T === 3) {
-    // drahý kus: vyšívaný lem kraje, široký opasek; kožešina, a u dovozu k tomu kování a lampa
-    pasVys(H.y0 + 0.015, T > 2 ? 0.105 : 0.095);
-    if (!zbroj) opasek(T > 2 ? '#3a2a1e' : '#553a26', 0.03, mt.kov);
-    if (S.body !== 'kozich' && !zbroj) limec(T > 2 ? '#6b5641' : '#b89f78', T > 2 ? 0.05 : 0.052);
-    if (S.body !== 'kozich') manzety(T > 2 ? '#6b5641' : '#b89f78', 0.02);
-    if (!zbroj)
+  if (T >= 3) {
+    // lem po spodním okraji a po rukávech, výložky na ramenou
+    g.rope(
+      (v, q) => void H.pt((v - 0.5) * 2 * PI, H.y0 + 0.014, 0.006, q),
+      () => [0.0042, 0.0055],
+      (v, p, q) => q.set(p.x, 0, p.z),
+      { nu: 5, nv: D(26), m: ME, w: wB, k: 0.95, c: kov }
+    );
+    if (S.body !== 'oblek')
       for (const s of [-1, 1]) {
-        krabicka(s * 0.95, 0.93, 0.03, 0.075, 0.085, 0.04, '#4b3524');
-        krabicka(s * 0.95, 0.975, 0.034, 0.08, 0.042, 0.042, '#3a281b');
+        const K = curve([
+          [s * 0.098, 1.462, -0.008],
+          [s * 0.138, 1.486, -0.007],
+          [s * 0.176, 1.487, -0.007],
+          [s * 0.204, 1.467, -0.006]
+        ]);
+        g.rope(
+          (v, q) => K(v, q),
+          v => [0.004, 0.027 * min(1, min(v, 1 - v) * 14 + 0.5)],
+          (v, p, q) => q.set(s * 0.25, 1, 0),
+          { nu: 6, nv: D(6), m: LE, w: wA(s, false), c: tone(T > 3 ? '#1a1613' : dark(S.cb, 0.6), 0.1) }
+        );
+        for (const z of [-1, 1])
+          g.rope(
+            (v, q) => {
+              K(v, q);
+              q.y += 0.0035;
+              q.z += z * 0.0255;
+            },
+            () => [0.003, 0.003],
+            (v, p, q) => q.set(0, 1, 0),
+            { nu: 4, nv: D(6), m: ME, w: wA(s, false), k: 0.95, c: kov }
+          );
       }
   }
-  if (T === 3) {
-    for (const s of [-1, 1]) {
-      naramenik(s, 2, mt.kov, { R: 0.092, rez: 0.18 });
-      if (!zbroj) {
-        popruh(
-          [
-            [s * 0.52, 1.44],
-            [s * 0.36, 1.3],
-            [s * 0.1, 1.17],
-            [-s * 0.16, 1.06]
-          ],
-          '#3a281b',
-          0.019,
-          0.022
-        );
-        popruh(
-          [
-            [PI - s * 0.52, 1.44],
-            [PI - s * 0.3, 1.28],
-            [PI + s * 0.1, 1.1]
-          ],
-          '#3a281b',
-          0.019,
-          0.022
-        );
-      }
-    }
-    if (!zbroj) krabicka(0, 1.155, 0.026, 0.066, 0.066, 0.014, mt.kov, ME);
-    predlokti(mt.kov);
-    lampa(0.196, 1.5, 0.05, 0.12, 0.1, 0.031, wA(1, false), 2.0);
-  }
-  if (T >= 4) (SADY[Q.kr || ''] || SADY.stred)(N_);
+  if (zlaty && !zbroj && !['kozich', 'chalat', 'oblek'].includes(S.body))
+    // dvě řady zlatých knoflíků
+    for (const s of [-1, 1])
+      for (const y of [1.33, 1.24, 1.12, ...(dl ? [0.93, 0.82] : [0.9])]) kulka(...na(s * 0.3, y, 0.012), 0.0095, kov, wB, 0, ME, 0.95);
+  if (Q.vudce) (SADY[Q.kr || ''] || SADY.stred)(N_);
 
   // ——— vesta a pancíř ———
   const Ve = Q.vesta ?? -1;
-  if (S.vest && Ve >= 1) {
+  if (S.vest && Ve >= 2) {
+    // lepší kus má kožený límec přes krk a po okrajích lem, od dovozu výš kovový
     const plat = S.vest === 'plat',
-      off = plat ? 0.055 : 0.034;
-    // zásobníky přes prsa
-    for (const [i, t] of (Ve > 1 ? [-0.5, -0.17, 0.17, 0.5] : [-0.34, 0.34]).entries())
-      krabicka(t, plat ? 1.0 : 1.03, off, 0.062, 0.11, 0.045, i % 2 ? '#4a3b28' : '#574631');
-    if (Ve >= 2) {
-      // kožená obruba a chránič krku
-      for (const y of [1.0, 1.4])
-        g.rope(
-          (v, q) => void H.pt((v - 0.5) * 2 * PI, y, off * 0.8, q),
-          () => [0.009, 0.013],
-          (v, p, q) => q.set(p.x, 0, p.z),
-          { nu: 4, nv: D(20), m: LE, w: wT, c: tone(Ve > 2 ? mt.a : '#6a4c30', 0.16, 20) }
-        );
-      plech(
-        (u, v, q) => {
-          const a = lerp(-2.2, 2.2, u) + PI,
-            r = lerp(0.128, 0.112, v);
-          q.set(sin(a) * r, lerp(1.43, 1.535, v) + 0.02 * cos(a - PI), -0.014 + cos(a) * r * 0.95);
-        },
-        D(11),
-        3,
-        wT,
-        plat ? mt.kov : '#59604a',
-        { m: plat ? ME : LE, rez: 0.2, flip: false }
+      off = plat ? 0.055 : 0.034,
+      k = kovStupne(Ve);
+    // dole lem dokola, nahoře jen vpředu a vzadu mezi rameny
+    for (const [y, od, po] of [
+      [1.0, -PI, PI],
+      [1.4, -0.58, 0.58],
+      [1.4, PI - 0.58, PI + 0.58]
+    ])
+      g.rope(
+        (v, q) => void H.pt(lerp(od, po, v), y, off * 0.8, q),
+        () => (Ve > 2 ? [0.0045, 0.006] : [0.008, 0.011]),
+        (v, p, q) => q.set(p.x, 0, p.z),
+        { nu: 5, nv: D(y > 1.2 ? 9 : 24), m: Ve > 2 ? ME : LE, w: wT, k: Ve > 2 ? 0.95 : 0, c: Ve > 2 ? k : tone('#4a3424', 0.16, 20) }
       );
-    }
-    if (Ve >= 3) {
-      for (const s of [-1, 1]) lampa(...na(s * 0.62, 1.33, off + 0.02), s * 0.5, 0.05, 0.026, wT, 2);
-      if (T < 3) for (const s of [-1, 1]) naramenik(s, 2, plat ? mt.kov : '#59604a', { R: plat ? 0.112 : 0.092, rez: 0.2 });
-    }
-    if (Ve >= 4) {
-      // žhavá spára mezi pláty
-      for (const y of [1.17, 1.285])
-        g.rope(
-          (v, q) => void H.pt(lerp(-0.86, 0.86, v), y + 0.018 * cos(v * PI * 4), off + 0.002, q),
-          () => [0.0065, 0.0065],
-          (v, p, q) => q.set(p.x, 0, p.z),
-          { nu: 4, nv: 12, m: PL, w: wT, e: 1.5 * SV, c: tone(mt.sv, 0.25, 30) }
-        );
-      krabicka(0, 1.2, off + 0.004, 0.07, 0.07, 0.022, mt.kov, ME);
-      kulka(...na(0, 1.236, off + 0.028), 0.023, mt.sv, wT, 2);
-    }
+    plech(
+      (u, v, q) => {
+        const a = lerp(-2.2, 2.2, u) + PI,
+          r = lerp(0.128, 0.112, v);
+        q.set(sin(a) * r, lerp(1.43, 1.525, v) + 0.02 * cos(a - PI), -0.014 + cos(a) * r * 0.95);
+      },
+      D(11),
+      3,
+      wT,
+      Ve > 3 ? '#1d1a18' : Ve > 2 ? '#3b3444' : '#4a5240',
+      { m: LE, rez: 0, flip: false, lem: Ve > 2 ? k : undefined }
+    );
   }
 
   // ——— batoh a krosna ———
@@ -699,9 +675,8 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
   if (S.pack && Z >= 1) {
     const kro = S.pack === 'krosna',
       r = H.row(1.22),
-      z0 = -(r[2] - r[3]) - (kro ? 0.3 : 0.25),
-      vr = kro ? 1.62 : 1.45;
-    // plechový hrnek a svítilna na popruhu
+      z0 = -(r[2] - r[3]) - (kro ? 0.3 : 0.25);
+    // plechový hrnek na popruhu
     g.push().t(0.17, 1.0, z0 + 0.1);
     g.part(
       ME,
@@ -720,99 +695,59 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
       0.7
     );
     g.pop();
-    if (Z >= 2) {
-      // srolovaná plachta po straně a petrolejka
-      for (const s of [-1])
-        g.rope(
-          (v, q) => q.set(s * 0.215, lerp(0.93, 1.36, v), z0 + 0.14),
-          v => {
-            const e = min(1, min(v, 1 - v) * 30);
-            return [0.042 * (0.3 + 0.7 * e), 0.042 * (0.3 + 0.7 * e)];
-          },
-          (v, p, q) => q.set(1, 0, 0),
-          { nu: D(8), nv: 6, m: WO, w: CHE, c: tone(mt.l, 0.18, 14, (p, u, v) => (abs(v - 0.25) < 0.05 || abs(v - 0.75) < 0.05 ? 0.4 : 1)) }
-        );
-      lampa(0.2, 1.12, z0 + 0.02, 2.6, 0, 0.034, CHE, 1.5, '#ffb254');
-    }
-    if (Z >= 3) {
-      // trubkový rám a prut s praporkem v barvě kraje
-      for (const s of [-1, 1])
-        trubka(
-          [
-            [s * 0.17, 0.92, z0 + 0.1],
-            [s * 0.18, 1.2, z0 + 0.06],
-            [s * 0.17, vr, z0 + 0.1],
-            [s * 0.1, vr + 0.07, z0 + 0.12]
-          ],
-          0.011,
-          mt.kov,
-          CHE
-        );
-      trubka(
-        [
-          [0.17, 1.3, z0 + 0.06],
-          [0.185, 1.7, z0 + 0.03],
-          [0.21, 2.12, z0 - 0.05]
-        ],
-        0.006,
-        '#4a4d50',
-        CHE
-      );
-      g.surf((u, v, q) => q.set(0.207 - u * 0.02 + 0.006 * sin(u * 9), 2.06 - v * 0.12 * (1 - u * 0.55) - 0.03 * u, z0 - 0.045 - u * 0.2), {
-        nu: 5,
-        nv: 2,
-        m: WO,
-        w: CHE,
-        c: (p, u, v) => mul(lin(v < 0.34 || v > 0.67 ? mt.a : mt.b), 0.9)
-      });
-      g.surf((u, v, q) => q.set(0.204 - u * 0.02 + 0.006 * sin(u * 9), 2.06 - v * 0.12 * (1 - u * 0.55) - 0.03 * u, z0 - 0.045 - u * 0.2), {
-        nu: 5,
-        nv: 2,
-        m: WO,
-        w: CHE,
-        flip: true,
-        c: (p, u, v) => mul(lin(v < 0.34 || v > 0.67 ? mt.a : mt.b), 0.7)
-      });
-    }
-    if (Z >= 4)
-      // tři lampy nad hlavou nesou vlastní světlo
-      for (const x of [-0.12, 0, 0.12]) lampa(x, vr + 0.1 - abs(x) * 0.25, z0 + 0.16, 0, 0.12, 0.034, CHE, 2.2);
   }
 
   // ——— boty a rukavice ———
-  const N = Q.nohy ?? -1;
-  if (N === 1) for (const s of [-1, 1]) for (const y of [0.2, 0.32]) obruc(s, y, 0.083, '#4a3323', 0.012);
-  if (N >= 2)
+  const N = Q.nohy ?? -1,
+    kovB = kovStupne(max(0, N));
+  if (N >= 0 && S.legs === 'boty')
+    // žluté tkaničky křížem přes nárt
+    for (const s of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const y0 = 0.15 + i * 0.036,
+          B = (x: number, y: number): [number, number, number] => {
+            const r = 0.057 + (y - 0.13) * 0.075,
+              a = x * 0.3;
+            return [s * HIPX + sin(a) * r, y, -0.002 + cos(a) * r * 1.08 + 0.004];
+          };
+        for (const k of [-1, 1])
+          g.rope(
+            curve([B(-k, y0), B(0, y0 + 0.018), B(k, y0 + 0.036)]),
+            () => [0.0022, 0.0026],
+            (v, p, q) => q.set(0, 0, 1),
+            { nu: 4, nv: 3, m: KN, w: wL(s), c: N > 3 ? '#d09a34' : N ? '#8a7040' : '#6d6048' }
+          );
+      }
+  if (N >= 2 && S.legs !== 'holinky' && S.legs !== 'papuce')
     for (const s of [-1, 1])
       trim(
         g,
         D,
-        (v, q) => q.set(s * HIPX + sin(v * 2 * PI) * 0.088, 0.425, -0.004 + cos(v * 2 * PI) * 0.09),
-        0.022,
-        N > 2 ? '#6b5641' : '#a08c6c',
+        (v, q) => q.set(s * HIPX + sin(v * 2 * PI) * 0.084, 0.408, -0.004 + cos(v * 2 * PI) * 0.087),
+        0.017,
+        N > 3 ? '#19171b' : N > 2 ? '#8d8983' : '#3f3024',
         wL(s),
         10,
         12,
         (v, p, q) => q.set(p.x - s * HIPX, 0, p.z)
       );
-  if (N >= 3) holene(N > 3 ? mt.kov : dark(mt.kov, 0.8), true, N > 3 ? 0.1 : 0.35);
-  if (N >= 4) for (const s of [-1, 1]) kulka(s * (HIPX + 0.095), 0.3, 0.02, 0.018, mt.sv, wL(s), 1.8);
+  if (N >= 3)
+    // řemínek s kovovou přezkou nad kotníkem
+    for (const s of [-1, 1]) {
+      obruc(s, 0.115, 0.064, '#1d1713', 0.01);
+      g.part(ME, wL(s), g => g.at(s * HIPX + s * 0.062, 0.115, 0.022, g => g.ry(s * 1.2).box(0.024, 0.026, 0.007, kovB, { ao: 0 })), 0.95);
+    }
   const Ru = Q.ruce ?? -1;
-  if (S.ruk && Ru >= 2) {
-    if (T !== 2 && T !== 3) manzety(Ru > 2 ? '#6b5641' : '#a08c6c', 0.015);
-    if (Ru >= 3 && T !== 3) predlokti(Ru > 3 ? mt.kov : dark(mt.kov, 0.8), 0.36, 0.5);
-  }
+  if (S.ruk && Ru >= 2 && T < 2) manzety(Ru > 3 ? '#19171b' : Ru > 2 ? '#8d8983' : '#3f3024', 0.015);
 
   // ——— čepice ———
-  const C = Q.hlava ?? -1;
-  if (C >= 1 && S.head !== 'nic' && S.head !== 'natacky' && S.head !== 'kapuce') celo(C);
-  if (Q.cel && S.head !== 'nic' && S.head !== 'natacky') celo(-1, true);
+  if (Q.cel && S.head !== 'nic' && S.head !== 'natacky') celo();
 
   // ——— pojmenované kusy, které mají vlastní znamení ———
   for (const j of Q.jm || []) JMENNE[j]?.(N_);
 
-  /** Ozdoba čepice podle stupně: odznáček, výšivka, brýle, lampa. Výška čela záleží na tvaru čepice. */
-  function celo(q: number, svitilna = false) {
+  /** Čelovka, kterou na čepici přidělala dílna. Výška čela záleží na tvaru čepice. */
+  function celo() {
     const [y, rx, rz] = (
         {
           usanka: [0.077, 0.122, 0.142],
@@ -840,50 +775,8 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
         },
         { nu: D(40), nv: 4, m, w: HEA, c: (p, u, v) => c(u, v, p) }
       );
-    if (q === 1) pas(0.018, (u, v, p) => mul(lin('#4a3323'), 0.8 + 0.4 * n3(p.x * 40, p.y * 40, p.z * 40)), LE, 0.004);
-    if (q === 2 || q >= 4)
-      pas(
-        0.04,
-        (u, v, p) => {
-          const i = vysivka(mt.vz, u * 13, v);
-          return mul(lin(i === 2 ? mt.b : i === 1 ? mt.a : dark(S.ch || S.cb, 0.6)), 0.9);
-        },
-        WO
-      );
-    if (q === 3) {
-      // letecké brýle posunuté na čelo
-      pas(0.02, () => lin('#3a281b'), LE);
-      for (const s of [-1, 1]) {
-        g.push()
-          .t(HC.x + s * 0.044, Y + 0.008, HC.z + rz * 0.93 + 0.012)
-          .ry(s * 0.42)
-          .rx(PI / 2 - 0.35);
-        g.part(
-          ME,
-          HEA,
-          g =>
-            g.lathe(
-              [
-                [0.024, -0.012],
-                [0.037, 0],
-                [0.037, 0.018],
-                [0.03, 0.022]
-              ],
-              mt.kov,
-              { seg: 10, ao: 0 }
-            ),
-          0.85
-        );
-        g.part(LATKY.GL, HEA, g => g.at(0, 0.02, 0, g => g.cyl(0.03, 0.03, 0.003, '#1d2a30', { seg: 10, ao: 0 })), 0);
-        g.pop();
-      }
-    }
-    if (svitilna) {
-      // čelovka: gumový pásek kolem čepice a svítilna, vedle ozdoby, kterou čepice už má
-      const x = (Q!.hlava ?? 0) > 2 ? 0.055 : 0;
-      pas(0.02, () => lin('#1e2022'), LE, 0.01);
-      lampa(HC.x + x, Y + 0.01, HC.z + rz * (x ? 0.94 : 1) + 0.024, x * 6, -0.05, 0.027, HEA, 2.1, '#fff1cf', '#3a3e42');
-    }
-    if (q >= 4) lampa(HC.x, Y + 0.012, HC.z + rz + 0.026, 0, -0.05, 0.034, HEA, 2.4);
+    // gumový pásek kolem čepice a svítilna
+    pas(0.02, () => lin('#1e2022'), LE, 0.01);
+    lampa(HC.x, Y + 0.01, HC.z + rz + 0.022, 0, -0.05, 0.024, HEA, 2.1, '#fff1cf', '#3a3e42');
   }
 }

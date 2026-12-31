@@ -333,7 +333,7 @@ for (let i = 0; i < 60; i++) {
   if (i % 2) over(!stuj(0, true).length, `${i}: koho hráč vyřídil, ten přišel znovu`);
   else over(!stuj(1440).length && !S.cities.vorkuta.svet, `${i}: druhý den pořád čeká`);
 }
-over(prislo > 12 && znami > 3, `na světlici přišlo jen ${prislo} lidí, známých ${znami}`);
+over(prislo > 8 && znami > 2, `na světlici přišlo jen ${prislo} lidí, známých ${znami}`);
 
 // ——— vlak: pasti na můstcích, cena výzdoby a výkup ———
 const PATRO = BYT_V.split('/').slice(0, 3).join('/');

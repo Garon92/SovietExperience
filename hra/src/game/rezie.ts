@@ -592,7 +592,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.give) {
     // výstroj, kterou už hráč má, dostane jedině lepší
-    const s = mk(f.give, 1, 30, it(f.give).slot ? Math.min(4, mamQ(f.give) + 1) : 0);
+    const s = mk(f.give, 1, 30, it(f.give).slot ? Math.min(3, mamQ(f.give) + 1) : 0, 0, 3);
     got.push({ ...s });
     add(S.inv, s);
   }

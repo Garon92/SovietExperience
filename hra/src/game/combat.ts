@@ -1,4 +1,5 @@
 // Tahový boj přímo ve světě: akce, procenta zásahu, části těla, účinky, morálka, parťáci, prostředí a domovní řády silných soupeřů.
+import { blahoM } from '../data/bohatstvi';
 import { poBojiV, vedle, vykrik, vztah, zuri } from './vztahy';
 import { zahod } from '../render/uklid';
 import { dojemStrach } from './dojem';
@@ -209,8 +210,10 @@ export function korist(G: Game, u: Unit): St[] {
           'tankukla'
         ]),
         1,
-        120,
-        2
+        60,
+        // velitel nosí to nejlepší, co se v tomhle kraji dá sehnat, nikdy ale nic běžného
+        1,
+        Math.min(1, blahoM(S.city) + 0.6)
       )
     );
   const lp = lup(G, u);
@@ -244,7 +247,7 @@ export function korist(G: Game, u: Unit): St[] {
           }
           zbrane.add(x[0]);
         }
-        const s = mk(x[0], R.int(1, x[2] || 1), mod('rare') + G.c.danger * 10);
+        const s = mk(x[0], R.int(1, x[2] || 1), mod('rare'));
         if (druhVeci(it(s))) s.o = R.int(15, 60);
         add(L, s);
         break;
@@ -810,11 +813,7 @@ export class Fight {
   }
   private sila(d: Item) {
     const w = weapon();
-    return (
-      (1 + this.bonus(d.ammo ? 'gun' : 'melee') / 100) *
-      (d.id === w?.i ? 1 - Math.max(0, (w.o || 0) - 50) / 220 : 1) *
-      (this.jmZbrane(d) === 'ledovka' && temp() < -12 ? 2 : 1)
-    );
+    return (1 + this.bonus(d.ammo ? 'gun' : 'melee') / 100) * (this.jmZbrane(d) === 'ledovka' && temp() < -12 ? 2 : 1);
   }
   /** Irakliho dýka: zezadu stačí jedna rána, ale opravdu zezadu. Šéfa ani silnější kus tak nedostane. */
   private podriznout(u: Unit, jm: string) {

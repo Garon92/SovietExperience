@@ -558,7 +558,7 @@ const N: string[] = [];
   for (const n of [0, 1, 12]) {
     // sám sáhne po pistoli, která střílí, místo aby cpal poslední náboj do samopalu
     const { G, f, postav: P } = mriz();
-    S.eq = { zbran: { ...mk('samopal', 1), z: 0 }, zbran2: { ...mk('pistole', 1), z: 8 } } as any;
+    S.eq = { zbran: { ...mk('samopal', 1), z: 0, o: 0 }, zbran2: { ...mk('pistole', 1), z: 8, o: 0 } } as any;
     S.inv = n ? [kusy(ITEMS.samopal.ammo!, n)] : [];
     G.floor = { b: { id: 0 }, sec: 0, f: 0, lamps: [{ int: 1 }] };
     P('vojak', 6);
@@ -567,7 +567,11 @@ const N: string[] = [];
     f.blow = bez;
     let hotovo = false;
     f.done = () => (hotovo = true);
-    for (let i = 0; i < 4 && f.ap >= 1 && !hotovo; i++) await sam(f);
+    for (let i = 0; i < 4 && f.ap >= 1 && !hotovo; i++) {
+      await sam(f);
+      // krok běží na pozadí: než přijde další, musí doběhnout
+      for (let k = 0; k < 400 && f.krokuje; k++) await new Promise(r => setTimeout(r, 2));
+    }
     over(
       n < 3 ? S.hold === 'zbran2' && S.eq.zbran2!.z! < 8 && !S.eq.zbran!.z : S.hold === 'zbran',
       `sám s ${n} náboji: drží ${S.hold}, pistole ${S.eq.zbran2!.z}`

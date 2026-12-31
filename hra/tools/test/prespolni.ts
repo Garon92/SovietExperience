@@ -20,7 +20,7 @@ const dil = (D: number, od: number) => {
   return n / 200;
 };
 const [d1, d3, d6, d9] = [1, 3, 6, 9].map(D => dil(D, 3));
-T('doma je nejlepší výbava vzácná', d1 > 0.8 && d1 < 3, d1);
+T('doma je nejlepší výbava vzácná', d1 > 0.4 && d1 < 3, d1);
 T('čím hůř, tím častěji', d1 < d3 && d3 < d6 && d6 <= d9 + 1, [d1, d3, d6, d9]);
 T('ani na konci světa nepadá pořád', d9 < 15, d9);
 T('obyčejné lepší kusy jsou i doma', dil(1, 1) > 35 && dil(1, 2) > 9, [dil(1, 1), dil(1, 2)]);

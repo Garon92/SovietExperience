@@ -1,6 +1,7 @@
 // Stavební kostky rozhraní: písma, ikony, obrázky věcí, portréty.
 import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
+import { druhVeci, stavV } from '../data/dilna';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Mod } from '../data/rules';
 import { bonusT } from '../game/bonusy';
@@ -79,7 +80,7 @@ export const im = (id: string) => {
     y = Math.floor(k / IW);
   return `<div class="im" data-i="${id}" style="background-size:${IW * 100}% ${IH * 100}%;background-position:${(x / (IW - 1)) * 100}% ${(y / (IH - 1)) * 100}%"></div>`;
 };
-// atlas úrovní (tools/kiln/urovne.mjs): pět kusů výbavy na řádek, každý ve čtyřech úrovních vedle sebe
+// atlas úrovní (tools/kiln/urovne.mjs): pět kusů výbavy na řádek a čtyři úrovně jako bloky vedle sebe
 const VYB = ORDER.filter(i => ITEMS[i].slot),
   UR: Record<number, number> = { 0: 0, 2: 1, 3: 2, 4: 3 },
   UW = 20,
@@ -89,7 +90,7 @@ const imQ = (id: string, q: number) => {
   const k = VYB.indexOf(id),
     l = UR[q];
   if (k < 0 || l === undefined || !A['urovne.webp']) return im(id);
-  const x = (k % 5) * 4 + l,
+  const x = l * 5 + (k % 5),
     y = Math.floor(k / 5);
   return `<div class="im imu u${q}" data-i="${id}" style="background-size:${UW * 100}% ${UH * 100}%;background-position:${(x / (UW - 1)) * 100}% ${(y / (UH - 1)) * 100}%"></div>`;
 };
@@ -240,7 +241,7 @@ export const facts = (s: St): string[] => {
     o: string[] = [];
   if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, `${d.ap} akce`, `${zaTah(s)}× za tah`);
   if (d.rng && d.rng > 2) o.push(`dostřel ${d.rng} m`);
-  if (d.arm) o.push('ochrana ' + d.arm);
+  if (d.arm) o.push('ochrana ' + String(d.arm).replace('.', ','));
   if (d.heat) o.push('teplo ' + sg(d.heat));
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
@@ -250,7 +251,17 @@ export const facts = (s: St): string[] => {
   o.push(`${String(Math.round(d.kg * s.n * 100) / 100).replace('.', ',')} kg`);
   return o;
 };
-export const qn = (s: St) => (it(s).slot && s.q ? QN[s.q] : '');
+export const qn = (s: St) => (it(s).slot ? QN[s.q || 0] : '');
+/** Štítek s barvou a jménem jakosti; u toho, co se opotřebuje, i v jakém je to stavu. */
+export const stitekQ = (s: St) =>
+  !it(s).slot
+    ? ''
+    : `<span class="jakq" style="--jq:var(--q${s.q || 0})">${QN[s.q || 0]}</span>${druhVeci(it(s)) ? `<span class="jakq st">${stavV(s, it(s))}</span>` : ''}`;
+/** Pruh s poměrem jakostí a jménem té nejlepší, na kterou se tu dá narazit. */
+export const pruhQ = (P: number[]) => {
+  const n = P.reduce((a, x, i) => (x >= 0.05 ? i : a), 0);
+  return `<span class="pruq">${P.map((x, i) => (x >= 0.05 ? `<i style="flex:${Math.max(2.5, x)};background:var(--q${i})"></i>` : '')).join('')}</span><b style="color:var(--q${n})">až ${QN[n]}</b>`;
+};
 /** Zvětšení rozhraní podle obrazovky. Uvnitř #ui se počítá v jednotkách rozhraní, myš a svět jsou v bodech obrazovky. */
 export const U = { k: 1 };
 export const vh = () => innerHeight / U.k,

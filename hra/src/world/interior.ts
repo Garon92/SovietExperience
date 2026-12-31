@@ -511,7 +511,7 @@ export class Floor {
           zed = !own && flats && f > 0 && r.ch(0.16) && !o.novy,
           ceka = zed && !!o.gone?.['byt|' + [b.id, sec, f, n].join('/')],
           brick = zed && !ceka,
-          bl = prvni || !(flats || jeDum(b)) ? 2 : stupenB(o.bl || 0, kdo, rng(hash([seed, b.id, no, 'blaho'].join('/')))());
+          bl = prvni || !(flats || jeDum(b)) ? 2 : stupenB(o.bl || 0, kdo, rng(hash([seed, b.id, no, 'blaho'].join('/')))(), b.kind);
         this.flats.push({
           n,
           no,

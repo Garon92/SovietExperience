@@ -14,7 +14,7 @@ export const MISTNI: Record<string, string[]> = Object.fromEntries(
 );
 export const jmenovana = (id: string): St => {
   const j = JMENA.find(x => x.id === id)!,
-    s = mk(j.i, 1, 60, 3);
+    s = mk(j.i, 1, 60, 3, 0.5, 4);
   return { ...s, jm: id };
 };
 /** Nabídky pod pultem a z regálu ve všech městech. */

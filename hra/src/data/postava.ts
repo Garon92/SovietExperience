@@ -534,16 +534,22 @@ export const SATY: Record<string, string> = {
   vatnik: '#5c553b',
   kabat: '#424753',
   parka: '#575c3f',
-  bunda: '#553a2c',
+  bunda: '#5a3427',
   plast: '#6c695b',
-  kozich: '#896f56',
+  kozich: '#95633c',
   svetr: '#6a5c44',
-  satek: '#455967',
+  satek: '#34435c',
   kapuce: '#5b6256',
-  cepice: '#555f6c',
+  cepice: '#2b3f63',
   usanka: '#43321f',
-  brigadyrka: '#75674f',
-  helma: '#5f664f'
+  brigadyrka: '#8a7650',
+  helma: '#5f664f',
+  // barvy podle obrázků v batohu
+  oblek: '#636f4c',
+  chalat: '#96382f',
+  papacha: '#6d675d',
+  tubetejka: '#1d1f2a',
+  tankukla: '#38322d'
 };
 /** Co je na fotce v pase, to má postava opravdu na sobě. Kapuce patří ke kabátu, na tu věc není. */
 export const Z_FOTKY = {

@@ -49,7 +49,7 @@ import { KRAJ } from '../data/kraje';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
-import { ic, im, itm, zamek, facts, qn, score, U, imK, potrva } from './kit';
+import { ic, im, itm, zamek, facts, stitekQ, score, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
 import { jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
@@ -525,7 +525,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       n = nosit(s.i),
       z = jeZam(s),
       P = presuny(s);
-    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${imK(s)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}${qn(s) ? `<small style="color:var(--q${s.q});filter:brightness(.72)">${qn(s)}</small>` : ''}<small style="color:#c1a86a">${cs(val(s))} ₽</small><button class="zam ${z ? 'on' : ''}" data-zam="1" data-tip="${z ? 'Zamčené' : 'Zamknout'}|Zamčenou věc neprodáš, nerozebereš ani nezahodíš omylem.${d.food ? ' Doma ti ji nikdo nesní.' : ''}">${ic(z ? 'zamek' : 'zamek2')}</button></h3><div class="fa">${facts(
+    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${imK(s)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}<small style="color:#c1a86a">${cs(val(s))} ₽</small><button class="zam ${z ? 'on' : ''}" data-zam="1" data-tip="${z ? 'Zamčené' : 'Zamknout'}|Zamčenou věc neprodáš, nerozebereš ani nezahodíš omylem.${d.food ? ' Doma ti ji nikdo nesní.' : ''}">${ic(z ? 'zamek' : 'zamek2')}</button></h3>${d.slot ? `<div class="jakr">${stitekQ(s)}</div>` : ''}<div class="fa">${facts(
       s
     )
       .map(f => `<span>${f}</span>`)

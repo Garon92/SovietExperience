@@ -53,7 +53,7 @@ import type { Unit } from '../game/units';
 import { hk } from '../game/game';
 import { bytCs, cile, radkyCilu } from '../game/adresa';
 import { predpoved, topiMesto } from '../game/krajove';
-import { dni, ic, im, facts, qn, U, vw, vh, obr, imK } from './kit';
+import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK } from './kit';
 import { ITEMS } from '../data/items';
 import { titul } from '../game/smery';
 
@@ -403,7 +403,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   return {
     ic: `<i class="ti">${imK(s)}</i>`,
     h: d.cs + (s.n > 1 ? ` ×${s.n}` : ''),
-    s: s.jm ? 'má jméno' : qn(s) || (d.slot ? KAM[d.slot] : ''),
+    s: (s.jm ? 'má jméno ' : '') + (d.slot ? stitekQ(s) : ''),
     p: s.jm ? cap(JM[s.jm].t) + '.' : d.hint ? cap(d.hint) + '.' : '',
     r: [
       // ve vlastním krámu leží vedle sebe zásoby domácí i ty na cestu

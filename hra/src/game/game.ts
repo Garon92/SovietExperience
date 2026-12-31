@@ -116,7 +116,8 @@ import { ITEMS, LOOT, THEME } from '../data/items';
 import { dozrajiPlany, planZVraku } from './dilna';
 import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
-import { blahoB, blahoM, pocetB, vahaZ } from '../data/bohatstvi';
+import { blahoB, blahoM, pocetB, sesleQ, vahaZ, zdrojB } from '../data/bohatstvi';
+import { druhVeci } from '../data/dilna';
 import { MISTNI, pojmenovana } from './nalezy';
 import { BEH_NRG, KROK_BEH, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
@@ -191,7 +192,6 @@ import { hrozil } from './domovnik';
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['haky', 'uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
 /** Kde se dobrá věc najít má: bývá za zámkem, u vojska, nebo k ní vede jiná práce. */
-const VYJIMKY = new Set(['kufr', 'truhla', 'vojsko', 'zbrane', 'trezor', 'oltar', 'sarkofag', 'sklep']);
 /** Kdo vejde potichu, má na své straně překvapení. Kdo dveře vyrazí, na toho uvnitř čekají. */
 const ZASKOCI = 30;
 /** Kdo slyší za dveře, ví, kde kdo stojí. */
@@ -3575,15 +3575,20 @@ export class Game {
       out: St[] = [],
       poor = fl?.theme === 'prazdny' ? 0.45 : 1,
       far = F ? 1 + F.f * 0.04 : 1,
-      // v obyčejném bytě ve slabém městě se to nejlepší najde míň často; za zámkem, v trezoru ani u vojska to neplatí
-      bezny =
-        !!th &&
-        (F!.byty || jeDum(F!.b)) &&
-        !fl!.brick &&
-        !umim.zvlast(b) &&
-        !VYJIMKY.has(b.tbl) &&
-        !this.c.own.includes(fk(F!.b.id, F!.sec, F!.f, F!.rooms[b.room!].flat)),
-      jak = bezny ? clamp(0.4 + 0.2 * (this.c.danger - 1), 0.4, 1) : 1,
+      // jakou jakost výbava má, o tom rozhoduje město, dům, byt nebo místnost a nakonec schránka
+      vByte = !!fl && !!th && (F!.byty || jeDum(F!.b)),
+      z = clamp(
+        zdrojB(this.c.id, {
+          byt: vByte ? fl!.bl : undefined,
+          dum: F?.b.kind,
+          mistnost: F && b.room != null ? F.rooms[b.room].type : '',
+          tbl: b.tbl
+        }) +
+          // co je zazděné nebo dobře schované, to si někdo šetřil
+          (fl?.brick || umim.zvlast(b) ? 0.12 : 0),
+        -1,
+        1
+      ),
       avg = (b.tbl === 'garaz' || b.tbl === 'vojsko' ? 3 : b.tbl === 'odpad' ? 1.1 : 1.75) * poor * far * pocetB(bl) * (1 + mod('loot') / 100);
     let n = Math.floor(avg + R.f(-0.9, 1.3));
     if (R.ch(0.13) && !(b.tbl === 'vojsko')) n = 0;
@@ -3598,7 +3603,9 @@ export class Game {
       for (const x of L) {
         k -= W(x);
         if (k <= 0) {
-          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8 + bl * 18, 0, jak));
+          const s = mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 2 : 0), 0, z);
+          if (druhVeci(it(s))) s.o = sesleQ(z, s.q || 0, R());
+          add(out, s);
           break;
         }
       }

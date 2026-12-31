@@ -93,7 +93,7 @@ export function prijdou(G: Hra, sila: number): Job | null {
     r = odmena(hod * 0.6, '', 0).slice(0, 1);
   add(r, drobnost('trezor'));
   // z horšího místa si přinesli i lepší výbavu; jeden kus je odměna navíc
-  add(r, mk(R.pick(VYBAVA[D >= 5 ? 1 : 0]), 1, 0, D >= 6 ? 3 : 2));
+  add(r, mk(R.pick(VYBAVA[D >= 5 ? 1 : 0]), 1, 0, D >= 6 ? 3 : 2, 0, 3));
   const j: Job = {
     id: 'p' + Math.floor(R() * 1e9),
     k: 'parta',

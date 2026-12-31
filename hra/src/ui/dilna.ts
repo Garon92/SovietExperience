@@ -11,7 +11,7 @@ import { ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
-import { dil4, dilyVeci, druhVeci, hodiSe, MISTDALSICH, puvodni, slozeny, UPR } from '../data/dilna';
+import { dil4, dilyVeci, druhVeci, hodiSe, MISTDALSICH, puvodni, UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
 import { MOD, type Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
@@ -70,8 +70,8 @@ function cisla(a: any, b: any): Cislo[] {
   }
   if (n(b.ef?.krvaci) || n(a.ef?.krvaci)) ra('krvácení', n(b.ef?.krvaci) + ' %', n(b.ef?.krvaci) - n(a.ef?.krvaci), 1, ' %');
   if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
-  if (n(b.arm) || n(a.arm)) ra('ochrana', '' + n(b.arm), n(b.arm) - n(a.arm), 1);
-  if (n(b.heat) || n(a.heat)) ra('teplo', '' + n(b.heat), n(b.heat) - n(a.heat), 1);
+  if (n(b.arm) || n(a.arm)) ra('ochrana', dvoj(n(b.arm), 1), n(b.arm) - n(a.arm), 1);
+  if (n(b.heat) || n(a.heat)) ra('teplo', dvoj(n(b.heat), 1), n(b.heat) - n(a.heat), 1);
   if (n(b.cap) || n(a.cap)) ra('nosnost', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1, ' kg');
   if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);
   if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1, ' %');
@@ -88,6 +88,21 @@ function cisla(a: any, b: any): Cislo[] {
   return R;
 }
 const zmena = (c: Cislo) => (c.dl > 0 ? '+' : '−') + dvoj(Math.abs(c.dl), 1);
+/** Co hlavního se zdokonalením zlepší, do bubliny. */
+const zlepsi = (a: any, b: any): [string, string][] =>
+  [
+    a.dmg && ['rána', `${a.dmg[0]}–${a.dmg[1]} → ${b.dmg[0]}–${b.dmg[1]}`],
+    a.arm && ['ochrana', dvoj(a.arm, 1) + ' → ' + dvoj(b.arm, 1)],
+    a.heat && ['teplo', dvoj(a.heat, 1) + ' → ' + dvoj(b.heat, 1)],
+    a.cap && ['nosnost', a.cap + ' → ' + b.cap + ' kg']
+  ].filter(Boolean) as [string, string][];
+const DRUHY_CS: Record<string, string> = {
+  blizko: 'zbraň nablízko',
+  strel: 'střelná zbraň',
+  odev: 'kus na totéž místo',
+  zada: 'batoh',
+  zelezo: 'kus pancíře'
+};
 /** Řádky „co věc umí“ a o kolik se změní. */
 const radky = (a: any, b: any) =>
   cisla(a, b)
@@ -304,7 +319,7 @@ export function oknoDilna(
             : rezim === 'uprava' && upr && !(s.up || []).includes(upr)
               ? { ...s, up: [...(s.up || []), upr] }
               : s,
-        b = nove === s ? a : slozeny(d0, nove),
+        b = nove === s ? a : it(nove),
         XY = [
           [16, 74],
           [-222, 74],
@@ -322,7 +337,7 @@ export function oknoDilna(
               .map(m => {
                 const mam = D.kolik(G, m),
                   ted = X[dil] === m;
-                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b><span class="zmn">${ted ? '<em class="nc">je na tom teď</em>' : stitky(a, slozeny(d0, { ...s!, mt: X.map((x, j) => (j === dil ? m : x)) }))}</span><i>${ted ? '' : mam}</i></button>`;
+                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b><span class="zmn">${ted ? '<em class="nc">je na tom teď</em>' : stitky(a, it({ ...s!, mt: X.map((x, j) => (j === dil ? m : x)) }))}</span><i>${ted ? '' : mam}</i></button>`;
               })
               .join('')}`
           : H.map(u => {
@@ -349,7 +364,8 @@ export function oknoDilna(
       } else {
         const z = G.upCost(s),
           q = s.q || 0,
-          uz = q >= Math.min(4, tady(G, 'ponk') * 2 - 2);
+          uz = q >= G.stropDilny(),
+          dily = q > 0 && q < 3 ? G.naDily(s) : undefined;
         akce = `<div class="r2"><button class="bt ${op ? '' : 'g'}" data-a="oprav" ${op ? 'disabled' : ''} ${T(
           'Opravit',
           (op === 'jako nová'
@@ -358,13 +374,27 @@ export function oknoDilna(
               ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
               : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
           op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]
-        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T(
+        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) && (!q || dily) ? '' : 'disabled'} ${T(
           'Zdokonalit',
-          (q >= 4
-            ? 'Lepší už to nebude.'
+          (q >= 3
+            ? q > 3
+              ? 'Lepší už to nebude.'
+              : 'Kus ze Západu se nevyrobí, ten se musí najít.'
             : `${volneBonusy(s).length ? 'Přidá jeden bonus navíc' : 'Bonusy už má všechny, jeden z nich posílí'}${s.m?.length ? ', dosavadní o čtvrtinu zesílí' : ''}${MISTDALSICH(q + 1) > mist ? ' a otevře místo na další úpravu' : ''}.`) +
-            (uz ? (q < 4 ? ' Chce to lepší ponk.' : '') : ' Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') + '.'),
-          q < 4 ? [['jakost', QN[q] + ' → ' + QN[q + 1]]] : []
+            (uz ? (q < 3 ? ' Chce to lepší ponk.' : '') : ' Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') + '.'),
+          q < 3
+            ? [
+                ['jakost', QN[q] + ' → ' + QN[q + 1]],
+                ...zlepsi(a, it({ ...s, q: q + 1 })),
+                ...(q
+                  ? ([
+                      dily
+                        ? ['na díly padne', it(dily).cs + ' (' + QN[dily.q || 0] + ')', 0]
+                        : ['na díly chybí', 'další ' + DRUHY_CS[druhVeci(d0)!] + ', aspoň ' + QN[q], -1]
+                    ] as any)
+                  : [])
+              ]
+            : []
         )}>${ic('star')}Zdokonalit</button>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),

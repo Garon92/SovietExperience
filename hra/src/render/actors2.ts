@@ -6,6 +6,7 @@ import { clamp, lerp, smooth } from '../core/rng';
 import { nabilo, stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
 import { RX, RY, RZ, RP, RR, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY } from './actors';
 import { kf, n1, set, stand, paw, HUMAN, Pose, Ctx, Sty, Dim, Anim, Look } from './actors';
+import { kovStupne } from './pokryvky';
 import { wT, wC, wN, wA, wL, HC, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, HIPX, shP, arD, AA, CUT } from './actors';
 
 type V = THREE.Vector3;
@@ -1672,12 +1673,19 @@ export function telo2(o: Telo) {
 
 /** Vesta ze svařených ocelových plátů. */
 export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) {
-  const { ME, LE } = LATKY,
-    c0 = lin(stupBarva('#6a7270', S.stup?.vesta)),
+  const { ME, RU } = LATKY,
+    Q = S.stup?.vesta ?? 1,
+    zReza = [0.95, 0.55, 0.22, 0.05, 0][Q] ?? 0.5,
     rez = lin('#7a4526'),
-    kraj = lin((S.stup?.vesta ?? 0) > 3 ? '#d9a040' : '#a3aaa6'),
-    mez = (x: number, n: number) => (x < 1 ? x * 0.05 : x > n - 1 ? 1 - 0.05 * (n - x) : lerp(0.05, 0.95, (x - 1) / (n - 2))),
-    kus = (t0: number, t1: number, y0: number, y1: number, off: number, nu: number, nv: number, k = 1) =>
+    kraj = lin(Q > 3 ? '#e0aa3c' : Q > 2 ? '#c9ccd2' : '#8f958f'),
+    // dva úzké díly u každého kraje: ohnutá hrana a odřený proužek, zbytek plechu je rovnoměrný
+    mez = (x: number, n: number) => {
+      const k = min(x, n - x),
+        o = k < 1 ? k * 0.022 : k < 2 ? 0.022 + (k - 1) * 0.022 : 0.044 + ((k - 2) / max(1, n / 2 - 2)) * 0.456;
+      return x > n / 2 ? 1 - o : o;
+    },
+    /** Plát z rozstříhané dopravní značky: barva podle místa na plechu, hrany odřené na kov. */
+    kus = (t0: number, t1: number, y0: number, y1: number, off: number, nu: number, nv: number, barva: (u: number, v: number) => string, k = 1) =>
       g.surf(
         (u, v, q) => {
           const e = min(1, u * nu, (1 - u) * nu, v * nv, (1 - v) * nv);
@@ -1687,19 +1695,25 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
           nu,
           nv,
           m: ME,
-          k: 0.55,
+          k: 0.7,
           w: wT,
           c: (p, u, v) => {
             const e = min(u * nu, (1 - u) * nu, v * nv, (1 - v) * nv),
-              r = ss(0.56, 0.74, f3(p.x * 13 + 3, p.y * 13, p.z * 13));
+              r = ss(0.54, 0.68, f3(p.x * 17 + 3, p.y * 17, p.z * 17)),
+              c0 = lin(stupBarva(barva(mez(u * nu, nu), mez(v * nv, nv)), Q > 1 ? 1 : S.stup?.vesta));
             return mul(
-              mixc(e < 0.5 ? mul(c0, 0.4) : e < 1.5 ? mixc(c0, kraj, 0.45) : c0, rez, r * 0.7),
+              mixc(
+                e < 0.5 ? mul(c0, 0.35) : e < 1.5 ? mixc(c0, kraj, Q > 2 ? 0.9 : 0.4) : Q > 1 ? mul(c0, [1, 1, 0.85, 0.62, 0.42][Q]) : c0,
+                rez,
+                r * zReza
+              ),
               k * (0.9 + 0.2 * n3(p.x * 9, p.y * 9, p.z * 9))
             );
           },
           uv: uvC
         }
       ),
+    guma = lin('#2b2b2a'),
     svar = (P: number[][]) => {
       const q = V3();
       for (const [t, y, off] of P) {
@@ -1709,10 +1723,19 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
         g.pop();
       }
     };
-  kus(-0.8, 0.8, 0.985, 1.085, 0.03, 5, 3, 0.86);
-  kus(-0.8, 0.8, 1.07, 1.17, 0.039, 5, 3, 0.94);
-  kus(-0.74, 0.74, 1.155, 1.405, 0.048, 5, 4, 1.06);
-  kus(PI - 0.8, PI + 0.8, 1.02, 1.405, 0.042, 5, 4, 0.95);
+  // dole zelený a rezavý plech, uprostřed poznávací značka, nahoře půlka modré a půlka červené cedule
+  kus(-0.8, 0.8, 0.985, 1.085, 0.03, 9, 6, () => '#4c5a3c', 0.9);
+  kus(-0.62, 0.62, 1.085, 1.16, 0.045, 46, 7, (u, v) => {
+    const x = ((u - 0.1) / 0.8) * 7,
+      z = x - floor(x);
+    return u > 0.1 && u < 0.9 && floor(x) !== 2 && v > 0.28 && v < 0.74 && z > 0.18 && z < 0.8 && !(z > 0.4 && z < 0.58 && v > 0.42 && v < 0.6)
+      ? '#1c1d1e'
+      : '#b9b5a4';
+  });
+  kus(-0.8, 0.8, 1.07, 1.17, 0.036, 7, 6, () => '#6b4a35', 0.9);
+  kus(-0.76, -0.03, 1.155, 1.405, 0.047, 8, 9, () => '#2f5f86');
+  kus(0.0, 0.76, 1.155, 1.405, 0.051, 8, 14, (u, v) => (v > 0.36 && v < 0.6 ? '#c8c2b2' : '#8f2a22'));
+  kus(PI - 0.8, PI + 0.8, 1.02, 1.405, 0.042, 8, 8, () => '#5a5f5a', 0.95);
   svar(
     [-0.5, -0.17, 0.17, 0.5].flatMap(t => [
       [t, 1.158, 0.044],
@@ -1730,21 +1753,14 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
         q.set(s * (0.176 + sin(t) * r * 1.06), 1.398 + cos(t) * r, -0.006 + lerp(-0.098, 0.098, mez(v * 4, 4)) * (1 - 0.16 * u));
       },
       {
-        nu: 6,
+        nu: 12,
         nv: 4,
-        m: ME,
-        k: 0.55,
+        m: RU,
         w: wA(s, false),
         flip: s > 0,
         c: (p, u, v) =>
-          mul(
-            mixc(
-              min(u * 6, (1 - u) * 6, v * 4, (1 - v) * 4) < 0.5 ? mul(c0, 0.45) : c0,
-              rez,
-              ss(0.56, 0.74, f3(p.x * 15, p.y * 15 + 4, p.z * 15)) * 0.7
-            ),
-            1.1
-          )
+          // ramena jsou z rozříznuté pneumatiky: gumové žebro a drážka
+          mul(guma, (Math.round(u * 12) % 2 ? 1.25 : 0.55) * (0.85 + 0.3 * n3(p.x * 30, p.y * 30, p.z * 30)))
       }
     );
     for (const y of [1.09, 1.27])
@@ -1767,8 +1783,10 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
 /** Krosna: velký batoh na trubkovém rámu, pod ním srolovaná karimatka. */
 export function krosna(g: SB, S: Sty, D: (n: number) => number, H: any) {
   const { WO, LE, ME, PL, FU } = LATKY,
-    c = nabilo(stupBarva(['#a5532f', '#5d7048', '#41648c'][S.v], S.stup?.zada), S, 'zada'),
-    km = ['#4f9090', '#c09437', '#b04a2a'][S.v],
+    vlastni = S.stup?.zada != null,
+    c = nabilo(stupBarva(vlastni ? '#a8472a' : ['#a5532f', '#5d7048', '#41648c'][S.v], S.stup?.zada), S, 'zada'),
+    /** víko a kapsy: na krosně z batohu tmavě modré jako na obrázku */ mod = vlastni ? nabilo(stupBarva('#2c3f63', S.stup?.zada), S, 'zada') : '',
+    km = vlastni ? '#4a6a52' : ['#4f9090', '#c09437', '#b04a2a'][S.v],
     al = '#c2c7c2',
     back = H.row(1.22),
     z0 = -(back[2] - back[3]) - 0.024,
@@ -1790,10 +1808,10 @@ export function krosna(g: SB, S: Sty, D: (n: number) => number, H: any) {
         { nu, nv, m: WO, w: CHE, c: tone(col, 0.2, 9, p => 0.72 + 0.36 * ss(cy - h, cy + h, p.y)), uv: p => [abs(p.x) + abs(p.z), p.y] }
       );
   bag(0, 1.29, z0 - 0.12, 0.165, 0.3, 0.1, c, 12, 8);
-  bag(0, 1.63, z0 - 0.115, 0.16, 0.062, 0.108, dark(c, 1.22), 10, 4, 0.5);
+  bag(0, 1.63, z0 - 0.115, 0.16, 0.062, 0.108, mod || dark(c, 1.22), 10, 4, 0.5);
   bag(0, 1.17, z0 - 0.225, 0.12, 0.125, 0.036, dark(c, 0.82), 8, 5);
   for (const s of [-1, 1]) {
-    bag(s * 0.19, 1.2, z0 - 0.115, 0.042, 0.14, 0.068, dark(c, 0.76), 7, 5);
+    bag(s * 0.19, 1.2, z0 - 0.115, 0.042, 0.14, 0.068, mod || dark(c, 0.76), 7, 5);
     g.part(LE, CHE, g =>
       g.tube(
         [
@@ -1806,7 +1824,7 @@ export function krosna(g: SB, S: Sty, D: (n: number) => number, H: any) {
         { seg: 4 }
       )
     );
-    g.part(ME, CHE, g => g.at(s * 0.088, 1.41, z0 - 0.246, g => g.box(0.028, 0.026, 0.01, '#d5d0b8')), 0.9);
+    g.part(ME, CHE, g => g.at(s * 0.088, 1.41, z0 - 0.246, g => g.box(0.03, 0.028, 0.011, vlastni ? kovStupne(S.stup!.zada!) : '#d5d0b8')), 0.9);
   }
   // rám
   g.part(
@@ -1950,7 +1968,7 @@ export function povlak(g: SB, S: Sty) {
 }
 
 // ───────────────────────── pokrývky hlavy
-interface Hlava {
+export interface Hlava {
   g: SB;
   S: Sty;
   D: (n: number) => number;
@@ -1965,7 +1983,7 @@ interface Hlava {
   zezadu?: () => void;
 }
 /** Plocha otočená kolem hlavy z profilu [výška, šířka, hloubka]; f ji může ještě pomačkat. */
-function dynko(
+export function dynko(
   o: Hlava,
   R: number[][],
   nu: number,
@@ -1985,11 +2003,11 @@ function dynko(
   );
 }
 /** Řemínek pod bradou. */
-function podbradek(o: Hlava, c = '#4a3826') {
+export function podbradek(o: Hlava, c = '#4a3826') {
   o.g.rope(
     (v, q) => {
       const a = lerp(-1.02, 1.02, v) * 1.5;
-      o.at(sin(a) * 0.088, -0.112 + (1 - cos(a)) * 0.15, 0.03 + 0.012 * cos(a), q);
+      o.at(sin(a) * 0.087, -0.118 + (1 - cos(a)) * 0.155, 0.004 + 0.03 * cos(a), q);
     },
     () => [0.003, 0.008],
     (v, p, q) => q.set(p.x, p.y - HC.y, 0.02),
@@ -2012,51 +2030,7 @@ export function hlava2(o: Hlava) {
       },
       { nu: D(12), nv: 4, m: HA, w: wNk, c: hair, flip: true }
     );
-  if (h === 'papacha') {
-    // vysoká kudrnatá beranice s barevným dýnkem
-    const t = S.znak === 'sef_kavkaz' ? 0.315 : 0.238,
-      R = [
-        [0.04, 0.098, 0.117],
-        [0.046, 0.119, 0.139],
-        [0.095, 0.127, 0.148],
-        [t * 0.66, 0.133, 0.153],
-        [t * 0.92, 0.13, 0.147],
-        [t, 0.104, 0.118],
-        [t - 0.007, 0.098, 0.111],
-        [t - 0.004, 0, 0]
-      ],
-      fur = tone(hc, 0.34, 52),
-      top = tone(ak ?? '#a8322a', 0.12);
-    dynko(
-      o,
-      R,
-      D(15),
-      7,
-      FU,
-      (p: V, u: number, v: number, n: V) => (v > 0.8 ? mul(top(p, u, v, n), abs(sin(u * 4 * PI)) < 0.2 ? 1.7 : 1) : fur(p, u, v, n)),
-      (a, v, q) => {
-        const k = v > 0.9 ? 1 : 1 + (n3(q.x * 46 + 3, q.y * 40, q.z * 46) - 0.5) * 0.17;
-        q.x = HC.x + (q.x - HC.x) * k;
-        q.z = HC.z + (q.z - HC.z) * k;
-        q.y += (1 - v) * 0.012 * cos(a);
-      }
-    );
-    const T = V3();
-    g.tufts(
-      D(52),
-      (i, p, d) => {
-        const a = g.r() * 2 * PI,
-          v = 0.16 + g.r() * 0.6;
-        at(sin(a) * tab(R, v, 1), tab(R, v, 0), -0.006 + cos(a) * tab(R, v, 2), p);
-        ro(0, p, T);
-        d.set(g.r() - 0.5, g.r() - 0.5, g.r() - 0.5).addScaledVector(T.normalize(), 0.9);
-      },
-      0.015,
-      0.011,
-      hc,
-      w
-    );
-  } else if (h === 'tubetejka') {
+  if (h === 'tubetejka') {
     const R = [
         [0.046, 0.0925, 0.1115],
         [0.054, 0.0975, 0.1165],
@@ -2086,17 +2060,24 @@ export function hlava2(o: Hlava) {
       tone(hc, 0.12, 20, (p, u, v) => (abs(sin(u * 2 * PI * 2 + PI / 2)) < 0.3 && v > 0.35 ? 1.5 : 1)),
       hr
     );
-    // výšivka: zoubky po obvodu a čtyři mandle
+    // výšivka: obloučky s červeným jádrem po obvodu a čtyři mandle
+    const cerna = lin(dark(hc, 0.9)),
+      bila = lin(bi),
+      jadro = lin(ak ?? '#a8322a');
     dynko(
       o,
       [
         [0.05, 0.0985, 0.1175],
         [0.089, 0.1015, 0.1205]
       ],
-      32,
-      1,
+      D(80),
+      D(5),
       WO,
-      (p: V, u: number, v: number) => mul(lin(v < 0.5 || Math.round(u * 32) % 2 ? bi : (ak ?? hc)), 1),
+      (p: V, u: number, v: number) => {
+        const x = (((u * 16) % 1) - 0.5) * 2,
+          r = hypot(x, v * 0.95);
+        return v < 0.1 || abs(r - 0.82) < 0.15 ? bila : r < 0.36 && v > 0.08 ? jadro : cerna;
+      },
       hr
     );
     g.part(WO, w, g => {
@@ -2106,42 +2087,6 @@ export function hlava2(o: Hlava) {
         g.quad(bod(a, 0.53, 1.045), bod(a + 0.15, 0.61, 1.045), bod(a + 0.05, 0.76, 1.06), bod(a - 0.15, 0.61, 1.045), ak ?? '#b23a32', { j: 0.02 });
       }
     });
-  } else if (h === 'tankukla') {
-    // vycpané válečky od čela k týlu, sluchátka, ohrnutý lem
-    const c2 = dark(hc, 0.8);
-    shell(
-      (a: number) => 0.72 + 0.36 * Math.pow(abs(sin(a / 2)), 1.4),
-      (a: number, v: number) => (Math.round((a + 2.34) / 0.26) % 2 ? 0.008 : 0.034) * (v < 0.03 ? 0.7 : 1),
-      { nu: 18, nv: D(7), a0: -2.34, a1: 2.34, c: tone(hc, 0.16, 22, (p, u) => (Math.round(u * 18) % 2 ? 0.2 : 1.45)), m: WO }
-    );
-    g.rope(
-      (v, q) => {
-        const a = lerp(-1.25, 1.25, v);
-        at(sin(a) * 0.1, 0.066 + 0.012 * cos(a), -0.004 + cos(a) * 0.117, q);
-      },
-      () => [0.016, 0.026],
-      ro,
-      { nu: 6, nv: D(9), m: LE, w, c: tone(c2, 0.14, 22) }
-    );
-    for (const s of [-1, 1]) {
-      g.surf(
-        (u, v, q) => {
-          const a = u * 2 * PI,
-            b = (v - 0.5) * PI;
-          at(s * (0.094 + cos(b) * sin(a) * 0.03), -0.012 + sin(b) * 0.058, -0.004 + cos(b) * cos(a) * 0.05, q);
-        },
-        { nu: 8, nv: 5, m: LE, w, c: tone(c2, 0.14, 18, p => (abs(p.y - HC.y + 0.012) < 0.02 ? 1.5 : 0.9)), flip: s < 0 }
-      );
-      // bočnice až pod bradu
-      g.surf(
-        (u, v, q) => {
-          const a = lerp(0.95, 2.5, u);
-          at(s * sin(a) * (0.089 + 0.006 * sin(v * PI)), lerp(0.03, -0.118, v), cos(a) * 0.098 + 0.004, q);
-        },
-        { nu: 5, nv: 3, m: LE, w: wNk, c: tone(hc, 0.14, 18), flip: s > 0 }
-      );
-    }
-    podbradek(o);
   } else if (h === 'hornicka') {
     // plastová přilba se svítící lampou a kabelem
     const R = [
@@ -2384,7 +2329,8 @@ export function tvar2(o: Hlava) {
     { WO, LE, ME, RU, KN, GL, FU } = LATKY,
     w = HEA;
   if (S.face === 'svarbryle') {
-    const cy = 0.016;
+    const cy = 0.016,
+      qo = S.stup?.oblicej;
     for (const s of [-1, 1]) {
       const a = s * 0.3,
         X = HC.x + s * 0.037,
@@ -2400,16 +2346,29 @@ export function tvar2(o: Hlava) {
         g =>
           g.lathe(
             [
-              [0.038, -0.012],
+              [0.0365, 0.008],
               [0.0375, 0.016],
               [0.033, 0.024],
               [0.0285, 0.019]
             ],
-            '#94703a',
-            { seg: 9, ao: 0 },
+            qo == null || qo === 1 ? '#94703a' : qo ? kovStupne(qo) : '#5e4530',
+            { seg: D(9), ao: 0 },
             false
           ),
-        0.8
+        0.9
+      );
+      // kožený košík, který drží na obličeji
+      g.part(LE, w, g =>
+        g.lathe(
+          [
+            [0.0405, -0.02],
+            [0.0395, -0.004],
+            [0.036, 0.011]
+          ],
+          stupBarva('#5c3222', qo),
+          { seg: D(9), ao: 0 },
+          false
+        )
       );
       g.pop();
       g.surf(
@@ -2420,7 +2379,7 @@ export function tvar2(o: Hlava) {
             x = cos(t) * r;
           q.set(X + x * cos(a) + h * sin(a), Y + sin(t) * r, Z - x * sin(a) + h * cos(a));
         },
-        { nu: 9, nv: 1, m: GL, w, c: '#17302a', uv: (p, u, v) => [cos(u * 2 * PI) * (1 - v), sin(u * 2 * PI) * (1 - v)] }
+        { nu: D(9), nv: 1, m: GL, w, c: '#17302a', uv: (p, u, v) => [cos(u * 2 * PI) * (1 - v), sin(u * 2 * PI) * (1 - v)] }
       );
     }
     g.part(LE, w, g => g.at(HC.x, HC.y + cy - 0.008, HC.z + 0.113, g => g.box(0.022, 0.016, 0.012, '#3a2a1e', { bottom: true })));

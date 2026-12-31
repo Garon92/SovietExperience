@@ -355,7 +355,7 @@ async function uvnitr() {
   plati('po doběhnutí se nejde přikrčit', G.plizi && m.pliz && !m.run, [G.plizi, m.pliz, m.run]);
   // náklad a krosna
   odnova();
-  se.S.eq.zada = { i: 'krosna', n: 1, q: 0 };
+  se.S.eq.zada = { i: 'krosna', n: 1, q: 1 };
   se.S.inv = [kus('obili', Math.floor(se.maxKg()) - 1)];
   G.walk(X + 14, Z, true);
   krok(2);

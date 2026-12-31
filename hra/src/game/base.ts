@@ -1,4 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { druhVeci } from '../data/dilna';
 import { zapisDobro } from './oziveni';
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
@@ -25,7 +26,7 @@ import { hrozil } from './domovnik';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { ceka, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
+import { ceka, horsi, val, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { denRoku } from './rok';
@@ -1477,18 +1478,43 @@ export class Hra extends Dvur {
     return [
       ['soucastky', q * 2],
       ['izolepa', Math.ceil(q / 2)],
-      ...((it(s).cat === 'odev'
-        ? [['latka', q * 2], ...(q > 2 ? [['kuze', q - 1]] : []), ...(q > 3 ? [['kozesina', 1]] : [])]
-        : [['hrebiky', q], ...(q > 2 ? [['ocel', q]] : []), ...(q > 3 ? [['titan', 1]] : [])]) as [string, number][])
+      ...((it(s).cat === 'odev' ? [['latka', q * 2], ...(q > 2 ? [['kuze', q - 1]] : [])] : [['hrebiky', q], ...(q > 2 ? [['ocel', q]] : [])]) as [
+        string,
+        number
+      ][])
     ];
   }
+  /** Nejlepší jakost, na jakou tu jde věc zdokonalit. Ze Západu se nic nevyrobí, to se musí najít. */
+  stropDilny() {
+    return Math.min(3, tady(this, 'ponk') * 2 - 2);
+  }
+  /** Na deficit a na import padne na díly ještě druhý kus stejného druhu, aspoň tak dobrý jako ten první. Vezme se nejhorší, který stačí. */
+  naDily(s: St): St | undefined {
+    const q = s.q || 0,
+      d = it(s);
+    return [...S.inv, ...S.store]
+      .filter(
+        x =>
+          x !== s &&
+          it(x).slot === d.slot &&
+          druhVeci(it(x)) === druhVeci(d) &&
+          (x.q || 0) >= q &&
+          (x.q || 0) <= q + 1 &&
+          !x.jm &&
+          !x.up?.length &&
+          !x.mt?.length &&
+          !jeZam(x)
+      )
+      .sort((a, b) => horsi(a, b) || val(a) - val(b))[0];
+  }
   upgrade(s: St) {
-    const L = tady(this, 'ponk'),
-      q = s.q || 0;
-    if (this.poSmrti() || !maHo(s) || q >= Math.min(4, L * 2 - 2)) return false;
+    const q = s.q || 0,
+      dil = q > 0 ? this.naDily(s) : undefined;
+    if (this.poSmrti() || !maHo(s) || q >= this.stropDilny() || (q > 0 && !dil)) return false;
     if (!odpracuj(this, 60, dohromady(naStole(kdeLezi(s), s), stranou([S.store, S.inv], this.upCost(s))))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
+    if (dil) for (const L of [S.inv, S.store]) if (L.includes(dil)) L.splice(L.indexOf(dil), 1);
     s.q = q + 1;
     s.m = (s.m || []).map(e => [e[0], Math.round(e[1] * 1.25)] as any);
     pridejBonus(s);

@@ -15,6 +15,7 @@ import { pouzdro, remen, sitovka, svitidlo, visiTed, zalohaNa, type Svitidlo, ty
 import { nastroje2, Nastroj, drz, rana, sedni, lehni, telo2, hlava2, tvar2, krosna, plat, povlak, zver2, Zver } from './actors2';
 import { hreje, kouri, prace, spi, cigareta, uhlik, UHLIK, znaky, looks2, naZadech } from './actors2';
 import { vystroj, Stup } from './vystroj';
+import { pokryvka, kovStupne } from './pokryvky';
 import { delkaTlumice, nastavby, ozdob, Zbr } from './zbrane';
 import { KONANI, nastrojK, rekvizityK, schova, neseTed, drziNese, vekPozy, hlavaVeku } from './konani';
 import type { Cinnost, Nese, Hudba, Rek } from './konani';
@@ -52,7 +53,7 @@ export type Head =
   | 'furazka'
   | 'turban'
   | 'klobouk';
-export type Face = 'oblicej' | 'vousy' | 'bryle' | 'sala' | 'respirator' | 'gp5' | 'static' | 'svarbryle' | 'obvaz' | 'kominek';
+export type Face = 'oblicej' | 'vousy' | 'bryle' | 'sala' | 'respirator' | 'gp5' | 'static' | 'svarbryle' | 'obvaz' | 'kominek' | 'kukla';
 export type Hand =
   | null
   | 'nuz'
@@ -220,8 +221,11 @@ const PL = 0,
   WD = 18,
   FB = 19,
   CH = 20,
-  MK = 21;
-export const LATKY = { PL, SK, WO, QU, FU, LE, ME, RU, KN, FL, ST, TV, GL, HA, FA, BA, VS, PD, WD, FB, CH, MK };
+  MK = 21,
+  /** kudrlinky beránka */ KR = 22,
+  /** pletený severský vzor */ NV = 23,
+  /** tvídová rybí kost */ TV2 = 24;
+export const LATKY = { PL, SK, WO, QU, FU, LE, ME, RU, KN, FL, ST, TV, GL, HA, FA, BA, VS, PD, WD, FB, CH, MK, KR, NV, RK: TV2 };
 
 const LIGHT = 1.8; // postavy jsou o něco světlejší než svět, aby v šeru nezanikly
 // ───────────────────────── stavebnice s kostmi
@@ -623,9 +627,18 @@ float aPx=max(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
     b=mix(b,d,k*f); b=mix(b,e,clamp(l+m*.85,0.,1.)*f); diffuseColor.rgb=b*(.76+.44*cr); aH=cr*.008; aGl=.12; aGp=10.; }
   else if(aI==21){ // zimní maskáč: ostré šedohnědé fleky na bílé
     vec2 q=aU*vec2(1.,.82); float a=an(q*12.+uSeed*9.),b=an(q*vec2(33.,27.)+4.),k=smoothstep(.585,.62,a*.70+b*.30),f=1.-smoothstep(.03,.08,aPx); diffuseColor.rgb*=.84+.30*cr; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.40,.385,.32),mix(.25,k,f)*.92); aH=cr*.010; }
+  else if(aI==22){ // beránek: drobné kudrlinky, světlé hřbety a tmavé stíny
+    vec2 q=aU*62.,i=floor(q),z=fract(q),w=vec2(9.); float d=9.,h=0.,f=1.-smoothstep(.006,.022,aPx); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(float(x),float(y)),r=o+vec2(ah(i+o),ah(i+o+17.3))-z; float l=dot(r,r); if(l<d){ d=l; w=r; h=ah(i+o+5.1); } }
+    d=sqrt(d); float s=.5+.5*sin(atan(w.y,w.x)+d*11.+h*6.28); diffuseColor.rgb*=mix(1.,(.34+1.15*s*s)*(1.12-.55*d)*(.72+.6*h),f); aH=((.8-d)*.010+s*.0035)*f; aGl=.10+.22*aK; aGp=10.; }
+  else if(aI==23){ // pletený vzor po očkách: klikaté linky a kosočtverce s červeným jádrem
+    float y=vLp.y-1.632,ok=.0058,f=1.-smoothstep(.003,.010,aPx); vec2 o=vec2(floor(aU.x/ok)+.5,floor(y/ok)+.5),z=vec2(fract(aU.x/ok),fract(y/ok)); float k=abs(fract(o.x/12.)-.5)*2.,t=(o.y*ok-.088)/.042,m=abs(t-.5)*2.; vec3 bi=mix(vec3(.62,.57,.47),vec3(.72,.42,.08),aK),cv=mix(vec3(.40,.050,.036),vec3(.30,.20,.05),aK);
+    if(t>0.&&t<1.){ if(abs(k+m-1.)<.21) diffuseColor.rgb=bi; else if(k+m<.42) diffuseColor.rgb=cv; } else if((t<-.12&&t>-.26)||(t>1.12&&t<1.26)) diffuseColor.rgb=bi; else if(t>1.36&&t<1.52&&mod(o.x,3.)<1.) diffuseColor.rgb=bi;
+    float v=abs(z.x-.5)*2.,r=fract(z.y+v*.5); diffuseColor.rgb*=mix(1.,.62+.42*r+.16*(1.-v),f)*(.86+.28*an(aU*30.)); aH=(1.-v*v)*.0022*f; }
+  else if(aI==24){ // rybí kost
+    float s=aU.x/.018,q=fract(s),z=abs(q-.5)*2.,f=1.-smoothstep(.002,.007,aPx),l=abs(fract((aU.y+z*.009)/.0062)-.5)*2.; diffuseColor.rgb*=mix(1.,.62+.72*smoothstep(.25,.75,l),f)*(.86+.28*cr); aH=l*.0007*f; }
   if(uTv>0.&&aI!=11){ vec3 d=vec3(0.,1.585,.20)-vLp; float q=dot(d,d); aEm+=diffuseColor.rgb*vec3(.55,.95,1.75)*uTv*(.72+.28*an(vec2(uATime*13.,uSeed*7.)))*max(dot(normalize(d),normalize(vLn))+.12,0.)/(1.+q*22.); }
   if(aI==14||aI==15||aI==1){ aGl=.09; aGp=8.; }
-  if(aI==14||aI==15){ float fr=smoothstep(.0,.03,vLp.z); vec2 q=vec2(abs(aU.x),aU.y); float md=mod(aK+.01,10.),fe=step(9.5,mod(aK+.01,20.)),le=floor(mod(aK+.01,100.)/20.),st=floor((aK+.01)/100.); vec3 sk=diffuseColor.rgb;
+  if(aI==14||aI==15){ float fr=smoothstep(.0,.03,vLp.z); vec2 q=vec2(abs(aU.x),aU.y); float md=mod(aK+.01,10.),fe=step(9.5,mod(aK+.01,20.)),le=floor(mod(aK+.01,100.)/20.),st=floor(mod(aK+.01,1000.)/100.); vec3 sk=diffuseColor.rgb;
     sk*=1.-.30*smoothstep(1.35,.30,ael(q,vec2(.37,.16),vec2(.25,.14)))*fr; sk*=1.+.16*smoothstep(1.,.2,ael(q,vec2(.46,-.10),vec2(.20,.13)))*fr+.14*smoothstep(1.,.2,ael(aU,vec2(0.,.0),vec2(.07,.22)))*fr;
     sk=mix(sk,sk*vec3(1.24,.76,.64),fr*(smoothstep(1.2,.2,ael(q,vec2(.52,-.14),vec2(.26,.18)))*.5+smoothstep(1.2,.2,ael(aU,vec2(0.,-.12),vec2(.15,.14)))*.55));
     float ey=smoothstep(1.,.72,ael(q,vec2(.36,.140),vec2(.150,.052))); sk=mix(sk,vec3(.30,.26,.215),ey*fr*.6); sk=mix(sk,vec3(.030,.024,.019),smoothstep(1.,.55,ael(q,vec2(.352,.145),vec2(.072,.060)))*fr*.95); sk*=1.-.70*smoothstep(1.,.35,ael(q,vec2(.36,.192+(.36-q.x)*.10),vec2(.18,.026)))*fr; sk*=1.-.22*smoothstep(1.,.3,abs(length((q-vec2(.36,.15))/vec2(.21,.15))-1.)*4.)*step(aU.y,.12)*fr;
@@ -650,7 +663,7 @@ float aPx=max(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
       sk=mix(sk,vec3(.27,.075,.060),m*.72); sk=mix(sk,vec3(.10,.035,.036),smoothstep(.62,.95,m)*smoothstep(.45,.65,n)*.6); }
     else if(st>2.5){ // saze, co už nepustí
       float n=an(aU*vec2(6.,4.)+9.)*.65+an(aU*vec2(19.,13.))*.35; sk=mix(sk,vec3(.026,.023,.020),fr*.58*smoothstep(.42,.86,n+.14*smoothstep(1.2,.2,ael(q,vec2(.55,-.22),vec2(.3,.3))))); }
-    if(aI==15){ float sl=smoothstep(1.,.86,pow(pow(abs(aU.x)/.70,3.)+pow(abs(aU.y-.155)/.20,3.),.333))*fr; float s=aU.x/.13,k=abs(fract(s)-.5)*2.,f=1.-smoothstep(.003,.010,aPx); vec3 kn=vec3(.026,.027,.030)*(.7+.9*(1.-k)*f+.5*an(aU*7.)); diffuseColor.rgb=mix(kn,sk*.92,sl); aH=(1.-k)*.003*f*(1.-sl); } else diffuseColor.rgb=sk; }
+    if(aI==15){ float rn=pow(pow(abs(aU.x)/.70,3.)+pow(abs(aU.y-.155)/.20,3.),.333),sl=smoothstep(1.,.86,rn)*fr; float s=aU.x/.13,k=abs(fract(s)-.5)*2.,f=1.-smoothstep(.003,.010,aPx); float kq=floor((aK+.01)/1000.); /* kukla z batohu: vlna a obšití průzoru podle jakosti */ vec3 kb=kq==1.?vec3(.075,.064,.050):kq==3.?vec3(.016,.034,.052):kq==4.?vec3(.040,.024,.056):kq==5.?vec3(.012,.011,.012):vec3(.026,.027,.030),kl=kq==4.?vec3(.52,.54,.58):kq==5.?vec3(.62,.36,.06):vec3(.16,.022,.018); vec3 kn=kb*(.7+.9*(1.-k)*f+.5*an(aU*7.)); if(kq>1.5) kn=mix(kn,kl,smoothstep(1.24,1.16,rn)*fr); diffuseColor.rgb=mix(kn,sk*.92,sl); aH=(1.-k)*.003*f*(1.-sl); } else diffuseColor.rgb=sk; }
 }`;
 const F_BUMP = `
 if(aH!=0.){ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 g=sign(dt)*(dFdx(aH)*r1+dFdy(aH)*r2); normal=normalize(abs(dt)*normal-g*1.15); }`;
@@ -903,7 +916,9 @@ function style(l: Required<Look>) {
             l,
             head === 'kapuce' ? 'telo' : 'hlava'
           ),
-    cl: l.col.legs ?? (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? nabilo(l.col.body ?? cb, l, 'telo') : lg),
+    cl:
+      l.col.legs ??
+      (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? nabilo(stupBarva(l.col.body ?? cb, l.stup?.telo), l, 'telo') : lg),
     sk: l.col.skin ?? ['#bd8f70', '#b28466', '#c39b7e', '#a57a5e'][floor(a * 4)],
     hair: l.col.vlasy ?? hair,
     hs: st ? st[0] : floor(b * 4) /* 0 vyholený 1 krátký 2 rozcuchaný 3 kouty / drdol */,
@@ -1200,11 +1215,11 @@ function hull(S: Sty) {
 const dark = (h: string, k: number) => '#' + tc.set(h).multiplyScalar(k).getHexString();
 /** K čemu barva kusu s úrovní táhne: přimíchaná barva, kolik jí a násobek sytosti. Stejná řada jako obrázky věcí (tools/kiln/items/jakost.ts). */
 const STUPNICE: ([string, number, number] | undefined)[] = [
-    ['#827862', 0.34, 0.6],
+    ['#7d7462', 0.42, 0.55],
     undefined,
-    ['#2b566f', 0.46, 1.3],
-    ['#3d2852', 0.68, 1.2],
-    ['#1c191a', 0.82, 1]
+    ['#24465c', 0.36, 1.2],
+    ['#33263f', 0.66, 1.05],
+    ['#1a1817', 0.84, 1]
   ],
   hsl = { h: 0, s: 0, l: 0 },
   tcs = new THREE.Color();
@@ -1614,7 +1629,8 @@ function buildHuman(S: Sty, det: number) {
     glove =
       bare || S.body === 'zupan' || S.body === 'svetr' || !S.ruk
         ? ''
-        : stupBarva(S.body === 'oblek' ? '#2e3230' : ['#5a4433', '#5d6457', '#46464a'][S.v], S.stup?.ruce);
+        : stupBarva(S.body === 'oblek' ? '#2e3230' : S.stup?.ruce != null ? '#a02a24' : ['#5a4433', '#5d6457', '#46464a'][S.v], S.stup?.ruce),
+    /** palčáky z batohu jsou pletené s bílým vzorem */ palcaky = !!glove && S.stup?.ruce != null && S.body !== 'oblek';
   for (const s of [-1, 1]) {
     const O = shP(s),
       d = arD(s),
@@ -1668,8 +1684,21 @@ function buildHuman(S: Sty, det: number) {
           .addScaledVector(sd, b)
           .add(Q1.set(0, 0, c)),
       HB = (s < 0 ? URA : ULA) + 2,
-      hc = glove ? tone(glove, 0.2, 20) : tone(sk, 0.12, 20),
-      hm = glove ? (S.v == 1 ? KN : LE) : SK,
+      hz = glove ? tone(glove, 0.2, 20) : tone(sk, 0.12, 20),
+      bily = lin((S.stup?.ruce ?? 0) > 3 ? '#e0aa3c' : '#d9cfba'),
+      hc: Cf = palcaky
+        ? (p, u, v, n) => {
+            // hvězdička na hřbetu a dva pruhy u zápěstí
+            const t = V3().subVectors(p, wrs),
+              a = t.dot(d),
+              x = abs(t.z),
+              y = abs(a - 0.058);
+            return a < 0.012 || (a > 0.02 && a < 0.028) || (min(x, y) < 0.0035 && max(x, y) < 0.02) || (abs(x - y) < 0.004 && x < 0.014)
+              ? bily
+              : hz(p, u, v, n);
+          }
+        : hz,
+      hm = glove ? (palcaky || S.v == 1 ? KN : LE) : SK,
       cuffOut: Out = (v, p, o) => o.copy(p).sub(wrs).addScaledVector(d, 0.026);
     if (S.body === 'kozich')
       trim(
@@ -1708,7 +1737,7 @@ function buildHuman(S: Sty, det: number) {
         },
         { nu: D(nu), nv: D(nv), m: hm, w: wf, c, flip }
       );
-    el((x, y, z, q) => P(0.052 + y * 0.062, x * 0.025 - s * 0.004, z * (0.043 + 0.004 * y), q), 7, 5, wA(s), hc, true);
+    el((x, y, z, q) => P(0.052 + y * 0.062, x * 0.025 - s * 0.004, z * (0.043 + 0.004 * y), q), palcaky ? 16 : 7, palcaky ? 14 : 5, wA(s), hc, true);
     el(
       (x, y, z, q) => P(0.096 + x * 0.026, -s * 0.02 + z * 0.026, y * 0.044 + 0.001, q),
       6,
@@ -1820,17 +1849,22 @@ function buildHuman(S: Sty, det: number) {
     );
     const bc = stupBarva(
         val
-          ? ['#857c6d', '#5c5650', '#6d6458'][S.v]
+          ? S.stup?.nohy != null
+            ? '#847b6b'
+            : ['#857c6d', '#5c5650', '#6d6458'][S.v]
           : pyj
             ? ['#7a3634', '#46566c', '#6b563c'][S.v]
             : hol
-              ? ['#3b4a42', '#31353b', '#5b4a30'][S.v]
+              ? S.stup?.nohy != null
+                ? '#25272a'
+                : ['#3b4a42', '#31353b', '#5b4a30'][S.v]
               : bo === 'boty'
                 ? '#38302a'
                 : ['#4a382b', '#3a342e', '#54412f'][S.v],
         S.stup?.nohy
       ),
-      bm = val ? WO : pyj ? PD : hol ? RU : LE;
+      bm = val ? WO : pyj ? PD : hol ? RU : LE,
+      /** valenky z batohu mají gumové galoše s červeným lemem jako na obrázku */ galose = val && S.stup?.nohy != null;
     const F = val
         ? [
             [-0.091, 0.001, 0.03],
@@ -1868,7 +1902,7 @@ function buildHuman(S: Sty, det: number) {
         q.set(X + sign(sn) * pow(abs(sn), 0.72) * wd * (y < 0.02 ? 1.07 : 1) + s * 0.007 * ss(0.04, 0.15, z), y, z);
       },
       {
-        nu: D(9),
+        nu: D(galose ? 18 : 9),
         nv: D(m),
         m: bm,
         k: 0.72,
@@ -1877,7 +1911,13 @@ function buildHuman(S: Sty, det: number) {
           return [b + 2, 1 - k, b + 1, k];
         },
         c: (p, u, v, q) =>
-          p.y < 0.02 ? mul(lin(hol ? '#a08a5c' : '#2a241e'), 0.8) : mixc(tone(bc, 0.2, 16)(p, u, v, q), mud, ss(0.07, 0.02, p.y) * 0.5),
+          val && galose && p.y < 0.066
+            ? p.y > 0.054
+              ? lin('#a5281f')
+              : lin('#17181a')
+            : p.y < 0.02
+              ? mul(lin(hol ? '#a08a5c' : S.stup?.nohy != null ? '#5d4a30' : '#2a241e'), 0.8)
+              : mixc(tone(bc, 0.2, 16)(p, u, v, q), mud, ss(0.07, 0.02, p.y) * 0.5),
         flip: true
       }
     );
@@ -1967,36 +2007,76 @@ function buildHuman(S: Sty, det: number) {
   else if (S.pack) buildPack(g, S, D, H);
   if (S.vest === 'plat') plat(g, S, D, H, uvC);
   else if (S.vest) {
-    const vc = stupBarva('#6a7054', S.stup?.vesta);
+    const vc = stupBarva('#4a5236', S.stup?.vesta),
+      kovV = kovStupne(S.stup?.vesta ?? 0),
+      mez = (x: number, n: number) => (x < 1 ? x * 0.07 : x > n - 1 ? 1 - 0.07 * (n - x) : lerp(0.07, 0.93, (x - 1) / (n - 2))),
+      latka = tone(vc, 0.14, 9);
+    // tělo vesty s vodorovnými popruhy, nahoře i dole olemované; nad pasem má výřezy na ruce
+    const vyrez = (t: number, y: number) => ss(0.5, 0.78, abs(sin(t))) * ss(1.2, 1.29, y);
     g.surf(
       (u, v, q) => {
-        H.pt((u - 0.5) * 2 * PI, lerp(1.0, 1.4, v), 0.014 + 0.012 * sin(clamp(v) * PI), q);
+        const t = (u - 0.5) * 2 * PI,
+          y = lerp(1.0, 1.4, v);
+        H.pt(t, y, lerp(0.016 + 0.012 * sin(clamp(v) * PI), -0.03, vyrez(t, y)), q);
       },
-      { nu: D(18), nv: 5, m: WO, w: wT, c: tone(vc, 0.16, 9), uv: uvC }
+      {
+        nu: D(30),
+        nv: D(16),
+        m: WO,
+        w: wT,
+        c: (p, u, v, n) => {
+          const e = vyrez((u - 0.5) * 2 * PI, lerp(1.0, 1.4, v));
+          return mul(
+            latka(p, u, v, n),
+            v < 0.05 || v > 0.95 || (e > 0.12 && e < 0.9) ? 0.5 : p.y > 1.2 && ((p.y - 1.2) / 0.034) % 1 < 0.42 ? 0.7 : 1
+          );
+        },
+        uv: uvC
+      }
     );
-    const pt = (t0: number, t1: number, y0: number, y1: number, o: number, k: number) =>
+    /** Našitá kapsa s ostrou hranou a klopou. */
+    const kapsa = (t0: number, t1: number, y0: number, y1: number, o: number, kl = 0.64) => {
+      const nu = 5,
+        nv = 6;
       g.surf(
         (u, v, q) => {
-          const e = clamp(min(u, 1 - u, v, 1 - v) * 9);
-          H.pt(lerp(t0, t1, u), lerp(y0, y1, v), lerp(0.02, o, e), q);
+          const e = clamp(min(u * nu, (1 - u) * nu, v * nv, (1 - v) * nv));
+          H.pt(lerp(t0, t1, mez(u * nu, nu)), lerp(y0, y1, mez(v * nv, nv)), lerp(0.02, o + (v > kl ? 0.005 : 0), e), q);
         },
-        { nu: 3, nv: 3, m: WO, w: wT, c: tone(dark(vc, k), 0.12), uv: uvC }
+        {
+          nu,
+          nv,
+          m: WO,
+          w: wT,
+          c: (p, u, v, n) => mul(latka(p, u, v, n), min(u * nu, (1 - u) * nu, v * nv, (1 - v) * nv) < 0.5 ? 0.42 : v > kl ? 1.12 : 0.86),
+          uv: uvC
+        }
       );
-    for (const x of [-0.52, -0.17, 0.17]) pt(x, x + 0.31, 1.03, 1.17, 0.06, 0.76);
-    pt(-0.4, 0.4, 1.21, 1.35, 0.042, 0.88);
-    pt(PI - 0.5, PI + 0.5, 1.1, 1.36, 0.044, 0.86);
+      const q = V3();
+      H.pt((t0 + t1) / 2, lerp(y0, y1, kl + 0.06), o + 0.007, q);
+      g.part(ME, wT, g => g.at(q.x, q.y, q.z, g => g.sph(0.0068, kovV, { seg: 5, ao: 0 })), 0.9);
+    };
+    for (const x of [-0.72, -0.35, 0.02, 0.39]) kapsa(x, x + 0.32, 1.012, 1.178, 0.076);
+    kapsa(-0.62, -0.16, 1.225, 1.335, 0.046);
+    kapsa(PI - 0.5, PI + 0.5, 1.1, 1.36, 0.044, 0.8);
     for (const s of [-1, 1])
       g.rope(
         (v, o) => {
           const a = lerp(-0.95, 0.95, v);
-          H.pt(a > 0 ? s * 0.42 : PI - s * 0.42, 1.36 + 0.108 * cos(a * 1.55), 0.018, o);
+          H.pt(a > 0 ? s * 0.42 : PI - s * 0.42, 1.352 + 0.146 * cos(a * 1.6), 0.018, o);
           o.z = lerp(-0.13, 0.13, (a + 0.95) / 1.9);
           o.x = s * 0.105;
         },
-        () => [0.007, 0.026],
+        () => [0.0095, 0.03],
         (v, p, o) => o.set(0, 1, p.z * 3),
-        { nu: 4, nv: 5, m: WO, w: wT, c: tone(dark(vc, 0.74)) }
+        { nu: 5, nv: D(6), m: WO, w: wT, c: tone(dark(vc, 0.82)) }
       );
+    // přezky na ramenních popruzích
+    for (const s of [-1, 1]) {
+      const q = V3();
+      H.pt(s * 0.42, 1.365, 0.034, q);
+      g.part(ME, wT, g => g.at(q.x, q.y, q.z, g => g.ry(s * 0.42).box(0.034, 0.024, 0.007, kovV, { ao: 0 })), 0.9);
+    }
   }
   if (S.znak) znaky(g, S, D, H);
   if (S.stup) vystroj(g, S, D, H);
@@ -2030,7 +2110,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
     sk = S.sk,
     hr = lin(S.hair),
     full = S.face === 'gp5',
-    bal = S.head === 'kukla' && !ten && !full,
+    bal = (S.head === 'kukla' || S.face === 'kukla') && !ten && !full,
     w = HEA,
     at = (x: number, y: number, z: number, q: V) => q.set(HC.x + x, HC.y + y, HC.z + z),
     ro: Out = (v, p, o) => o.set(p.x - HC.x, 0, p.z - HC.z),
@@ -2079,7 +2159,8 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
     };
   if (full) {
     // GP-5: gumová maska přes celou hlavu, kulaté zorníky, filtr
-    const rc = S.v == 1 ? '#4d5046' : '#a9ab9b';
+    const qo = S.stup?.oblicej,
+      rc = qo != null ? stupBarva('#8d8e80', qo) : S.v == 1 ? '#4d5046' : '#a9ab9b';
     g.surf(
       (u, v, q) => {
         skull(u, v, q, 0.0075);
@@ -2117,11 +2198,11 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
               [0.0335, 0.006],
               [0.028, 0.01]
             ],
-            '#8a8776',
+            (qo ?? 0) > 2 ? kovStupne(qo!) : '#8a8776',
             { seg: D(10), ao: 0 },
             false
           ),
-        0.4
+        (qo ?? 0) > 2 ? 0.95 : 0.4
       );
       g.pop();
       g.surf(
@@ -2153,7 +2234,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
             [0.043, 0.068],
             [0.018, 0.07]
           ],
-          '#6d7760',
+          qo != null ? stupBarva('#4b5a3c', qo) : '#6d7760',
           { seg: D(11), ao: 0.1 }
         ),
       0.5
@@ -2173,8 +2254,23 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         (fem ? 10 : 0) +
         (S.vo >= 0 ? 1 : fem ? 0 : min(1, S.must)) +
         20 * (S.leta || 0) +
-        100 * (S.stopa ? ['jizva', 'mraz', 'saze'].indexOf(S.stopa) + 1 : 0)
+        100 * (S.stopa ? ['jizva', 'mraz', 'saze'].indexOf(S.stopa) + 1 : 0) +
+        (bal && S.stup?.oblicej != null ? 1000 * (S.stup.oblicej + 1) : 0)
     });
+    if (bal) {
+      // kukla jde až přes krk, dole má lem s barevným proužkem
+      const qo = S.stup?.oblicej ?? 1,
+        vlna = tone(stupBarva('#26272a', qo), 0.2, 18),
+        prouz = lin(qo > 3 ? '#e0aa3c' : qo > 2 ? '#c9ccd2' : '#8e2820');
+      g.surf(
+        (u, v, q) => {
+          const a = u * 2 * PI,
+            r = lerp(0.066, 0.078, v * v);
+          at(sin(a) * r, lerp(-0.085, -0.185, v), -0.014 + cos(a) * r * 1.08, q);
+        },
+        { nu: D(12), nv: 9, m: KN, w: wNk, c: (p, u, v, n) => (v > 0.5 && v < 0.68 ? prouz : vlna(p, u, v, n)), flip: true }
+      );
+    }
   }
   if (!full && !bal && !['satek', 'kapuce', 'usanka'].includes(S.head))
     for (const s of [-1, 1])
@@ -2256,7 +2352,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
   };
   // dlouhé vlasy koukají i zpod čepice
   if (S.strih && S.dl && !full && ['usanka', 'cepice', 'brigadyrka', 'helma'].includes(S.head)) zezadu();
-  if (S.head === 'nic' && !full) {
+  if (S.head === 'nic' && !full && !bal) {
     if (S.dl) {
       shell(
         a => 0.86 + 0.3 * abs(sin(a)) * (abs(a) > 1.2 ? 1.2 : 1),
@@ -2315,110 +2411,6 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
           HA
         );
     }
-  } else if (S.head === 'usanka') {
-    // dýnko, kožešinový ohrn dokola, klapky přes uši
-    const R = [
-        [0.07, 0.088, 0.11],
-        [0.125, 0.092, 0.112],
-        [0.158, 0.086, 0.104],
-        [0.178, 0.066, 0.078],
-        [0.186, 0.034, 0.04],
-        [0.187, 0, 0]
-      ],
-      cap = dark(hc, 0.72),
-      band: Path = (v, o) => {
-        const a = (v - 0.5) * 2 * PI,
-          c = cos(a);
-        at(sin(a) * 0.101, 0.092 + c * 0.01, -0.006 + c * 0.121, o);
-      },
-      flap = (s: number): Path =>
-        curve([
-          [HC.x + s * 0.1, HC.y + 0.08, HC.z - 0.014],
-          [HC.x + s * 0.107, HC.y + 0.02, HC.z - 0.012],
-          [HC.x + s * 0.106, HC.y - 0.045, HC.z - 0.006],
-          [HC.x + s * 0.096, HC.y - 0.112, HC.z + 0.004]
-        ]);
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI;
-        at(sin(a) * tab(R, v, 1), tab(R, v, 0), -0.006 + cos(a) * tab(R, v, 2), q);
-      },
-      {
-        nu: D(12),
-        nv: 5,
-        m: S.v == 1 ? LE : WO,
-        w,
-        c: tone(cap, 0.16, 14, (p, u) => (abs(sin(u * 2 * PI)) < 0.16 || abs(cos(u * 2 * PI)) < 0.12 ? 0.7 : 1))
-      }
-    );
-    g.rope(
-      band,
-      v => {
-        const f = cos((v - 0.5) * 2 * PI);
-        return [0.0265 + max(0, f) * 0.004, 0.046 + max(0, f) * 0.012 + max(0, -f) * 0.01];
-      },
-      ro,
-      { nu: D(8), nv: D(18), m: FU, w, c: tone(hc, 0.28, 44), sw: true, n: 0.42 }
-    );
-    for (const s of [-1, 1]) {
-      const F = flap(s);
-      g.rope(
-        F,
-        v => {
-          const e = v > 0.78 ? sqrt(max(0, 1 - pow((v - 0.78) / 0.225, 2))) : 1;
-          return [0.0225 * e, lerp(0.056, 0.049, v) * e];
-        },
-        (v, p, o) => o.set(s, 0, 0),
-        { nu: D(8), nv: D(7), m: FU, w, c: tone(hc, 0.28, 44), n: 0.42 }
-      );
-      g.tufts(
-        D(18),
-        (i, p, d) => {
-          F(g.r() * 0.9, p);
-          d.set(s * (0.5 + g.r() * 0.5), -g.r() * 0.9, (g.r() - 0.5) * 2.4);
-          p.x += s * 0.014;
-          p.z += d.z * 0.03;
-        },
-        0.013,
-        0.008,
-        hc,
-        w
-      );
-    }
-    const T = V3();
-    g.tufts(
-      D(40),
-      (i, p, d) => {
-        band(g.r(), p);
-        ro(0, p, T);
-        T.normalize();
-        d.set(g.r() - 0.5, g.r() - 0.45, g.r() - 0.5).addScaledVector(T, 0.8);
-        p.addScaledVector(T, 0.018);
-        p.y += (g.r() - 0.5) * 0.075;
-      },
-      0.014,
-      0.008,
-      hc,
-      w
-    );
-    if (S.v != 2) {
-      g.push().t(HC.x, HC.y + 0.11, HC.z + 0.147);
-      g.part(
-        ME,
-        w,
-        g =>
-          g.rx(PI / 2 - 0.12).lathe(
-            [
-              [0.013, 0],
-              [0.01, 0.005]
-            ],
-            '#a8322a',
-            { seg: 5, ao: 0 }
-          ),
-        0.9
-      );
-      g.pop();
-    }
   } else if (S.head === 'satek') {
     const c = tone(hc, 0.22, 14, (p, u, v) => 1 - 0.3 * ss(0.12, 0, v));
     shell(
@@ -2444,47 +2436,6 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         (v, p, o) => o.set(0, 0.3, 1),
         { nu: 5, nv: 3, m: FL, w: wNk, c: tone(dark(hc, 0.85)) }
       );
-  } else if (S.head === 'cepice') {
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI,
-          t = clamp(v) * 1.5708,
-          r = pow(cos(t), 0.66);
-        at(sin(a) * 0.0895 * r, 0.046 + sin(t) * 0.112, -0.008 + cos(a) * 0.1095 * r - 0.016 * v, q);
-      },
-      { nu: D(13), nv: D(6), m: KN, w, c: tone(hc, 0.18, 14) }
-    );
-    g.rope(
-      (v, o) => {
-        const a = (v - 0.5) * 2 * PI;
-        at(sin(a) * 0.0885, 0.062 + cos(a) * 0.008, -0.006 + cos(a) * 0.1085, o);
-      },
-      () => [0.0105, 0.026],
-      ro,
-      { nu: 6, nv: D(15), m: KN, w, c: tone(dark(hc, 0.84), 0.15), sw: true }
-    );
-    if (S.pom) {
-      const P = V3(HC.x, HC.y + 0.176, HC.z - 0.026);
-      g.surf(
-        (u, v, q) => {
-          const a = u * 2 * PI,
-            b = (v - 0.5) * PI;
-          q.set(P.x + cos(b) * sin(a) * 0.032, P.y + sin(b) * 0.03, P.z + cos(b) * cos(a) * 0.032);
-        },
-        { nu: D(7), nv: 5, m: FU, w, c: tone('#c9bca2', 0.25, 50) }
-      );
-      g.tufts(
-        D(26),
-        (i, p, d) => {
-          d.set(g.r() - 0.5, g.r() - 0.35, g.r() - 0.5).normalize();
-          p.copy(P).addScaledVector(d, 0.028);
-        },
-        0.011,
-        0.007,
-        '#c9bca2',
-        w
-      );
-    }
   } else if (S.head === 'kapuce') {
     const m = S.body === 'plast' || S.body === 'oblek' ? RU : S.body === 'maskac' ? MK : WO,
       rim = (a: number) => 0.58 + 0.52 * pow(abs(sin(a / 2)), 1.6),
@@ -2522,56 +2473,6 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         40,
         (v, p, o) => o.set(p.x - HC.x, p.y - HC.y, (p.z - HC.z) * 0.8)
       );
-  } else if (S.head === 'helma') {
-    const R = [
-      [0.026, 0.128, 0.147],
-      [0.034, 0.13, 0.149],
-      [0.062, 0.118, 0.137],
-      [0.1, 0.107, 0.125],
-      [0.138, 0.084, 0.1],
-      [0.163, 0.048, 0.057],
-      [0.171, 0, 0]
-    ];
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI,
-          y = tab(R, v, 0);
-        at(sin(a) * tab(R, v, 1), y + (y < 0.05 ? 0.014 * cos(a) : 0), -0.008 + cos(a) * tab(R, v, 2), q);
-      },
-      { nu: D(16), nv: D(6), m: ME, w, c: tone(hc, 0.22, 12, (p, u, v) => (v < 0.1 ? 1.35 : 1)), k: 0.72 }
-    );
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI;
-        at(sin(a) * lerp(0.08, 0.128, v), 0.032 + 0.014 * cos(a), -0.008 + cos(a) * lerp(0.1, 0.147, v), q);
-      },
-      { nu: D(12), nv: 1, m: PL, w, c: () => [0.012, 0.012, 0.01], flip: true }
-    );
-    g.rope(
-      (v, o) => {
-        const a = lerp(-1.02, 1.02, v) * 1.5;
-        at(sin(a) * 0.086, -0.112 + (1 - cos(a)) * 0.15, 0.03 + 0.012 * cos(a), o);
-      },
-      () => [0.003, 0.008],
-      (v, p, o) => o.set(p.x, p.y - HC.y, 0.02),
-      { nu: 4, nv: 8, m: LE, w, c: '#4a3826' }
-    );
-    g.push().t(HC.x, HC.y + 0.092, HC.z + 0.118);
-    g.part(
-      ME,
-      w,
-      g =>
-        g.rx(PI / 2 - 0.45).lathe(
-          [
-            [0.017, 0],
-            [0.012, 0.004]
-          ],
-          '#a8322a',
-          { seg: 5, ao: 0 }
-        ),
-      0.9
-    );
-    g.pop();
   } else if (S.head === 'natacky') {
     // natáčky v řadách, šátek jen naznačený vlasy
     shell(
@@ -2608,34 +2509,10 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         );
         g.pop();
       }
-  } else if (S.head === 'brigadyrka') {
-    const R = [
-      [0.058, 0.096, 0.115],
-      [0.076, 0.106, 0.127],
-      [0.102, 0.116, 0.134],
-      [0.126, 0.098, 0.11],
-      [0.137, 0.054, 0.06],
-      [0.139, 0, 0]
-    ];
-    g.surf(
-      (u, v, q) => {
-        const a = (u - 0.5) * 2 * PI,
-          y = tab(R, v, 0),
-          z = cos(a);
-        at(sin(a) * tab(R, v, 1), y - (z * 0.014 * ss(0.09, 0.13, y) * tab(R, v, 1)) / 0.1, -0.006 + z * tab(R, v, 2), q);
-      },
-      { nu: D(14), nv: D(5), m: WO, w, c: tone(hc, 0.2, 14) }
-    );
-    for (const f of [false, true])
-      g.surf(
-        (u, v, q) => {
-          const a = lerp(-1.05, 1.05, u),
-            r = lerp(0, 0.054, v) * pow(cos(a * 1.1), 0.5);
-          at(sin(a) * (0.094 + r * 0.5), 0.062 - v * 0.018 - (f ? 0.004 : 0) - abs(sin(a)) * 0.006, -0.008 + cos(a) * 0.113 + r, q);
-        },
-        { nu: D(8), nv: 2, m: WO, w, c: tone(dark(hc, f ? 0.4 : 0.75), 0.1), flip: !f }
-      );
-  } else if (!(S.head === 'nic')) hlava2({ g, S, D, at, ro, wNk, skull, shell, skirt, hc, hair, zezadu });
+  } else if (S.head !== 'nic') {
+    const o = { g, S, D, at, ro, wNk, skull, shell, skirt, hc, hair, zezadu };
+    if (!pokryvka(o)) hlava2(o);
+  }
 
   // obličej: vousy, knír, brýle, šála, respirátor
   const mous = (c: Cf, r0: number, dr: number, L: number) => {
@@ -2754,7 +2631,10 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       });
     }
   if (S.face === 'sala') {
-    const c = ['#8f3833', '#67755f', '#7d7360'][S.v];
+    const qo = S.stup?.oblicej,
+      c = qo != null ? stupBarva('#2b3f63', qo) : ['#8f3833', '#67755f', '#7d7360'][S.v],
+      pruh = [lin(qo != null && qo > 3 ? '#e0aa3c' : '#d9cfb8'), lin('#a5322a')],
+      zaklad = tone(c, 0.22, 16);
     for (const [y, a, b, r, z] of [
       [-0.07, 0.087, 0.1, 0.025, 0.006],
       [-0.114, 0.096, 0.098, 0.029, -0.002],
@@ -2775,7 +2655,17 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       },
       () => [0.009, 0.034],
       (v, p, o) => o.set(0.1, 0, 1),
-      { nu: 5, nv: 4, m: KN, w: CHE, c: tone(c, 0.22, 16) }
+      {
+        nu: 5,
+        nv: qo != null ? 22 : 4,
+        m: KN,
+        w: CHE,
+        // konec šály má bílé a červené pruhy jako na obrázku
+        c:
+          qo != null
+            ? (p, u, v) => (v < 0.3 ? zaklad(p, u, v, p) : mul(pruh[floor((v - 0.3) * 8.5) % 2], 0.8 + 0.4 * n3(p.x * 60, p.y * 60, p.z * 60)))
+            : zaklad
+      }
     );
   }
   if (S.face === 'respirator') {
@@ -2829,7 +2719,8 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
   }
 }
 function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof hull>) {
-  const c = nabilo(stupBarva(['#75714f', '#626c4d', '#80704f'][S.v], S.stup?.zada), S, 'zada'),
+  const vlastni = S.stup?.zada != null,
+    c = nabilo(stupBarva(vlastni ? '#7d6a42' : ['#75714f', '#626c4d', '#80704f'][S.v], S.stup?.zada), S, 'zada'),
     back = H.row(1.22),
     z0 = -(back[2] - back[3]) - 0.012,
     bag = (cx: number, cy: number, cz: number, a: number, h: number, b: number, col: string, nu: number, nv: number, e = 0.42) =>
@@ -2880,7 +2771,7 @@ function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof
         { seg: 4 }
       )
     );
-    g.part(ME, CHE, g => g.at(s * 0.072, 1.155, z0 - 0.226, g => g.box(0.024, 0.02, 0.008, '#a39c86')));
+    g.part(ME, CHE, g => g.at(s * 0.072, 1.155, z0 - 0.226, g => g.box(0.026, 0.022, 0.009, vlastni ? kovStupne(S.stup!.zada!) : '#a39c86')), 0.9);
   }
   // deka srolovaná nahoře
   const by = 1.418,
@@ -2893,7 +2784,16 @@ function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof
       return [R * (0.25 + 0.75 * e) * (1 + 0.03 * sin(v * 40)), R * (0.25 + 0.75 * e)];
     },
     (v, p, o) => o.set(0, 1, 0),
-    { nu: D(9), nv: D(9), m: S.v == 1 ? WO : PD, w: CHE, c: tone(['#8f4a42', '#8a8670', '#627689'][S.v], 0.16, 12), sw: true }
+    {
+      nu: D(9),
+      nv: D(9),
+      m: S.v == 1 ? WO : PD,
+      w: CHE,
+      c: vlastni
+        ? (p, u, v) => mul(lin(abs(abs(v - 0.5) - 0.36) < 0.025 ? '#94372e' : '#85817a'), 0.85 + 0.3 * n3(p.x * 40, p.y * 40, p.z * 40))
+        : tone(['#8f4a42', '#8a8670', '#627689'][S.v], 0.16, 12),
+      sw: true
+    }
   );
   for (const x of [-0.095, 0.095])
     g.rope(

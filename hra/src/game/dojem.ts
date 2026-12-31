@@ -19,7 +19,7 @@ export function stupne(e: Eq): Stup | undefined {
   const o: Stup = {};
   let nej: St | null = null,
     /** pořádný kabát je na postavě vidět nejvíc, ten rozhodne vždycky */ kabat = false;
-  for (const k of ['telo', 'hlava', 'vesta', 'zada', 'nohy', 'ruce'] as const) {
+  for (const k of ['telo', 'hlava', 'vesta', 'zada', 'nohy', 'ruce', 'oblicej'] as const) {
     const s = e[k];
     if (!s) continue;
     o[k] = stupen(s);
@@ -48,7 +48,19 @@ export function vystrojSoupere(l: Look, h: number, D: number, vudce: boolean, kr
   const g = Math.floor((D - 1) * 0.42 + (h % 100) / 100 - 0.25) + (vudce ? 1 : 0);
   if (g < 0) return l;
   const q = clamp(g, 0, vudce ? 4 : 3);
-  return { ...l, stup: { telo: q, hlava: q > 1 ? q : undefined, vesta: q, nohy: q > 2 ? q - 1 : undefined, zada: q, kr }, zb: { q, kr } };
+  return {
+    ...l,
+    stup: {
+      telo: q,
+      hlava: q > 1 ? q : undefined,
+      vesta: q,
+      nohy: q > 2 ? q - 1 : undefined,
+      zada: q,
+      kr,
+      ...(vudce && q > 3 ? { vudce: 1 as const } : {})
+    },
+    zb: { q, kr }
+  };
 }
 
 export interface Dojem {

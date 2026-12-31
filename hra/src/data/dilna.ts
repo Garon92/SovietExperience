@@ -617,6 +617,47 @@ export const hodiSe = (d: Item): Uprava[] => {
 };
 export const MISTDALSICH = (q = 0) => Math.min(3, 1 + q);
 const r1 = (v: number) => Math.round(v * 10) / 10;
+/** Kolikrát líp slouží věc podle jakosti: běžná, dobrá, deficit, import, ze Západu. */
+export const SILA_Q = [0.85, 1, 1.17, 1.36, 1.6];
+/** A podle toho, jak je sešlá: do pětiny opotřebení se nic neděje, na odpis zbude něco přes půlku. */
+export const silaO = (o = 0) => 1 - (Math.max(0, Math.min(100, o) - 20) / 80) * 0.45;
+/** Kdo jakost nemá napsanou, ukazuje se jako dobrý kus. */
+export const silaV = (s: { q?: number; o?: number }) => SILA_Q[s.q ?? 1] * silaO(s.o);
+const r05 = (v: number) => Math.round(v * 2) / 2;
+/** Hlavní čísla podle jakosti a opotřebení: rána, ochrana, teplo a nosnost. */
+export function sJakosti(d: Item, s: { q?: number; o?: number }): Item {
+  const k = silaV(s);
+  if (!d.slot || Math.abs(k - 1) < 0.004) return d;
+  const o: Item = { ...d },
+    mene = (x: number, c: number) => x * (1 + (k - 1) * c);
+  if (d.dmg) {
+    const a = Math.max(1, Math.round(d.dmg[0] * k));
+    o.dmg = [a, Math.max(a + 1, Math.round(d.dmg[1] * k))];
+  }
+  if (d.arm) o.arm = Math.max(0.5, r05(d.arm * k));
+  if (d.heat && d.heat > 0) o.heat = Math.max(0.5, r05(mene(d.heat, 0.7)));
+  if (d.cap) o.cap = Math.max(2, Math.round(mene(d.cap, 0.6)));
+  if (d.ochr) o.ochr = Math.round(mene(d.ochr, 0.4));
+  return o;
+}
+/** Jak se opotřebení řekne slovem. */
+export const stavV = (s: { i: string; o?: number }, d: Item): string => {
+  const o = s.o || 0,
+    kov = !!d.dmg || ZELEZO.includes(d.id);
+  return o <= 4
+    ? 'jako nové'
+    : o <= 20
+      ? 'zachovalé'
+      : o <= 45
+        ? kov
+          ? 'ohmatané'
+          : 'obnošené'
+        : o <= 70
+          ? kov
+            ? 'rezavé'
+            : 'odrbané'
+          : 'na odpis';
+};
 /** Výsledná věc: základ, materiály, úpravy a jméno dohromady. */
 export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string }): Item {
   const o: Item = { ...d, dmg: d.dmg && [d.dmg[0], d.dmg[1]] },

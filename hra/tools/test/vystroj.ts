@@ -1,9 +1,11 @@
 // Výstroj: každý kraj má svůj střih i sadu, každá pojmenovaná věc svoje znamení, lepší kus je na postavě znát a dojem s ním nikdy neklesne.
 import { KRAJE_SVAZU as KRAJE } from '../../src/data/kraje';
 import { JMENA } from '../../src/data/pojmenovane';
-import { ITEMS } from '../../src/data/items';
+import { ITEMS, ORDER } from '../../src/data/items';
+import { SATY } from '../../src/data/postava';
 import type { Slot } from '../../src/data/items';
-import { St } from '../../src/core/state';
+import { St, newSave, setS, S } from '../../src/core/state';
+import { Game } from '../../src/game/game';
 import { dojem, stupne, stupZbrane } from '../../src/game/dojem';
 import { MOTIV } from '../../src/render/vystroj';
 import { SADY, JMENNE } from '../../src/render/sady';
@@ -60,10 +62,17 @@ KRAJE.forEach((k, i) => {
     seed: i + 5
   };
   const T = [0, 1, 2, 3, 4].map(q =>
-    tris({ ...z, stup: { telo: q, hlava: q, vesta: q, zada: q, nohy: q, ruce: q, kr: k.id }, zb: { q, kr: k.id } }, `${k.id} stupeň ${q}`)
+    tris(
+      {
+        ...z,
+        stup: { telo: q, hlava: q, vesta: q, zada: q, nohy: q, ruce: q, kr: k.id, ...(q > 3 ? { vudce: 1 as const } : {}) },
+        zb: { q, kr: k.id }
+      },
+      `${k.id} stupeň ${q}`
+    )
   );
   if (!(T[4] > T[2] && T[2] > T[1] * 0.98 && T[4] > T[0] * 1.08))
-    zle(`${k.id}: nejlepší výstroj se od obyčejné neliší (${T.map(Math.round).join(', ')})`);
+    zle(`${k.id}: vůdce v nejlepší výstroji se od obyčejného člověka neliší (${T.map(Math.round).join(', ')})`);
   if (T[4] > 60000) zle(`${k.id}: postava má ${Math.round(T[4])} trojúhelníků`);
 });
 for (const j of JMENA) {
@@ -101,6 +110,58 @@ for (let q = 0; q <= 4; q++) {
 }
 if (dojem({ ...Object.fromEntries(KUSY.map(([k, i]) => [k, { i, n: 1, q: 4 }])) } as any, { i: 'sekera', n: 1, q: 4 } as St).n < 2)
   zle('nejlepší výstroj nikoho neohromí');
+// ——— co si hráč oblékne, to na něm musí být vidět: každý kus jinak a každá jakost jinak ———
+{
+  const pas = {
+    name: 'x',
+    cls: 'hornik',
+    zena: false,
+    tvar: {},
+    rod: 'sever',
+    str: [],
+    a: { sil: 4, mrs: 4, vyd: 4, roz: 4, vyr: 4, ste: 4 }
+  } as any;
+  setS(newSave(pas, 777, 'vorkuta', { id: 'vorkuta', seed: 777 } as any));
+  S.boots = true as any;
+  /** Počet bodů a průměrná barva postavy v tom, co má hráč na sobě. */
+  const otisk = (eq: any): number[] => {
+    S.eq = eq;
+    const l = (Game.prototype as any).look.call(
+        { floor: null },
+        { kind: 'clovek', head: 'nic', body: 'svetr', legs: 'boty', seed: 7, col: {} }
+      ) as Look,
+      A = makeActor(l),
+      C = [0, 0, 0];
+    let n = 0;
+    A.root.traverse((o: any) => {
+      const c = o.geometry?.attributes.color;
+      if (!c) return;
+      n += c.count;
+      for (let i = 0; i < c.count; i++) ((C[0] += c.getX(i)), (C[1] += c.getY(i)), (C[2] += c.getZ(i)));
+    });
+    A.dispose();
+    postav++;
+    return [n, ...C];
+  };
+  const jine = (a: number[], b: number[]) => a[0] !== b[0] || a.some((x, i) => i > 0 && Math.abs(x - b[i]) > 1),
+    zaklad = () => ({ telo: { i: 'vatnik', n: 1, q: 1 }, nohy: { i: 'bagancata', n: 1, q: 1 } });
+  for (const slot of ['hlava', 'oblicej', 'telo', 'vesta', 'zada', 'nohy', 'ruce'] as Slot[]) {
+    const V = new Map<string, number[]>(),
+      nic: any = zaklad();
+    delete nic[slot];
+    V.set('nic', otisk(nic));
+    for (const i of ORDER.filter(i => ITEMS[i].slot === slot)) {
+      // síťovka se houpe u pasu zvlášť, mimo síť postavy
+      const Q = [0, 1, 2, 3, 4].map(q => otisk({ ...zaklad(), [slot]: { i, n: 1, q } }));
+      for (const [j, o] of V) if (!jine(o, Q[1])) zle(`${i}: na postavě vypadá stejně jako ${j}`);
+      if (i !== 'avoska') for (let q = 1; q < 5; q++) if (!jine(Q[q - 1], Q[q])) zle(`${i}: jakost ${q} vypadá jako ${q - 1}`);
+      V.set(i, Q[1]);
+      const lo = ITEMS[i].look;
+      if ((slot === 'telo' || (slot === 'hlava' && lo !== 'hornicka')) && lo && !SATY[lo])
+        zle(`${i}: ${lo} nemá barvu podle obrázku, vybírá se náhodně`);
+    }
+  }
+}
 if (chyby.length) {
   console.log(chyby.join('\n'));
   console.error(`výstroj: ${chyby.length} chyb`);

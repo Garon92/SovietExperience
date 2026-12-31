@@ -77,7 +77,8 @@ const PRACE: [string, (s: St) => void, (G: any, s: St) => unknown, (s: St) => bo
   ['úprava', bez, (G, s) => D.uprav(G, s, hodiSe(ITEMS.vatnik).find(u => !D.braniUprave(G, s, u.id))!.id), s => !!s.up?.length],
   ['sundání', s => (s.up = [hodiSe(ITEMS.vatnik)[0].id]), (G, s) => D.sundej(G, s, s.up![0]), s => !s.up?.length],
   ['oprava', bez, (G, s) => D.oprav(G, s), s => (s.o || 0) < 60],
-  ['zdokonalení', bez, (G, s) => Hra.prototype.upgrade.call(G, s), s => s.q === 2]
+  // na lepší kus padne na díly druhý stejný, ten si dílna vezme odkudkoliv
+  ['zdokonalení', () => void S.store.push(kus({ o: 30 })), (G, s) => Hra.prototype.upgrade.call(G, s), s => s.q === 2]
 ];
 for (const [co, pred, delej, je] of PRACE)
   for (const kde of ['sklad', 'batoh', 'na sobě', 'bedna'])
@@ -285,16 +286,22 @@ const CENY = new Map<string, number>();
 for (const hak of [false, true])
   for (const infl of [0, 0.5]) {
     // na kole se za den nedojede: náklad je večer ještě na nosiči
-    const { G, a, zaloz } = trasa('obili');
-    a.t = 'kolo';
-    S.moc.infl = infl;
-    if (hak) S.moc.hacky = ['neuroda'];
-    for (const c of Object.values(S.cities)) Object.assign(c, { zak: [], zakD: dayN() });
-    zaloz();
-    const rub = S.rub;
-    T.denTras(G, []);
-    const t = T.trasy()[0],
+    let t: any,
+      n: any,
+      rub = 0;
+    // když se kolo hned první den porouchá, nic neveze: zkusí se další den
+    for (let i = 0; i < 8 && !n; i++) {
+      const { G, a, zaloz } = trasa('obili');
+      a.t = 'kolo';
+      S.moc.infl = infl;
+      if (hak) S.moc.hacky = ['neuroda'];
+      for (const c of Object.values(S.cities)) Object.assign(c, { zak: [], zakD: dayN() });
+      zaloz();
+      rub = S.rub;
+      T.denTras(G, []);
+      t = T.trasy()[0];
       n = t.nak?.[0];
+    }
     if (!n) {
       over(false, `obilí, neúroda ${hak}, tisk ${infl}: řidič nic nekoupil (${t.proc}, ${t.ne})`);
       continue;

@@ -341,11 +341,14 @@ for (const f of Object.values(FOES)) {
     a4 = podil(4, 'satnik'),
     z4 = podil(4, 'satnik', { brick: true }),
     skola = podil(1, 'satnik', { kind: 'skola' });
-  over(a1.q3 / zed.q3 > 0.3 && a1.q3 / zed.q3 < 0.5, `obyčejný byt má mít asi 40 % špiček, má ${(a1.q3 / zed.q3).toFixed(2)}`);
-  over(Math.abs(a1.q2 / zed.q2 - 1) < 0.12, `dobrých věcí ubylo: ${(a1.q2 / zed.q2).toFixed(2)}`);
-  over(Math.abs(skola.q3 / zed.q3 - 1) < 0.2, `mimo byty se špičky změnily: ${(skola.q3 / zed.q3).toFixed(2)}`);
-  over(Math.abs(kufr.q3 / kufr0.q3 - 1) < 0.2, `skříň se zbraněmi se změnila: ${(kufr.q3 / kufr0.q3).toFixed(2)}`);
-  over(Math.abs(a4.q3 / z4.q3 - 1) < 0.15, `silné město se změnilo: ${(a4.q3 / z4.q3).toFixed(2)}`);
+  // zazděný byt nikdo neprohledal: je v něm víc než ve stejném, který zůstal otevřený, ať je město jakékoliv
+  const mezi = (x: number, od: number, po: number, co: string) => over(x > od && x < po, `${co}: ${x.toFixed(2)}, má být ${od} až ${po}`);
+  mezi(a1.q3 / zed.q3, 0.5, 0.85, 'dovoz v obyčejném bytě proti zazděnému');
+  mezi(a1.q2 / zed.q2, 0.7, 0.97, 'nedostatkové věci v obyčejném bytě proti zazděnému');
+  mezi(a4.q3 / z4.q3, 0.5, 0.88, 'silné město: dovoz v obyčejném bytě proti zazděnému');
+  // škola je chudší než zazděný byt, na skříni se zbraněmi záleží víc než na domě
+  mezi(skola.q3 / zed.q3, 0.25, 0.8, 'dovoz ve škole proti zazděnému bytu');
+  mezi(kufr.q3 / kufr0.q3, 0.8, 1.7, 'skříň se zbraněmi v bytě proti škole');
 }
 
 // ——— pod pultem ———
