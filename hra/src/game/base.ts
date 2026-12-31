@@ -2261,7 +2261,9 @@ export class Hra extends Dvur {
     return this.dejTip(R.w({ zasoby: 46, leky: 20, zbrane: 16, cennosti: 18 }), n.c ? n.c.rysy.includes('lhar') : n.trait === 'lhar');
   }
   /** Zbývá ve městě byt, o kterém by se dalo poradit? */
-  maTip = () => this.city.blds.some(obytny) && !!this.volnyByt();
+  maTip(): boolean {
+    return this.city.blds.some(obytny) && !!this.volnyByt();
+  }
   /** Označí byt, kde má něco být, a vrátí větu s adresou. Prázdná je, když ve městě žádný vhodný není. */
   dejTip(co = 'zasoby', bad = false, /** napřed v tomhle domě */ dum = -1): string {
     const c = this.c;

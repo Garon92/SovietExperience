@@ -175,6 +175,7 @@ export type Sfx =
   | 'dal_metro'
   | 'koleje'
   | 'houkani'
+  | 'expres'
   | 'pistala1'
   | 'pistala2'
   | 'pistala3'
@@ -597,6 +598,7 @@ const LATE: Record<string, number> = {
     topeni: 1.5,
     objev: 1.5,
     houkani: 2,
+    expres: 2,
     prejezd: 2,
     dunivy_krok: 2,
     ukolebavka: 3,

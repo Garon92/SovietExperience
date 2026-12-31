@@ -454,9 +454,10 @@ export function ptejSeNaDepo() {
 /** Vlak, který nepatří nikomu. V nabídce dopravy vypadá jako auto, ale nic se v něm nedá nechat. */
 const SPOJ1: Auto = { id: 'spoj', t: 'spoj', kde: '', st: 100, nak: [], up: [] };
 export const SPOJ = (): Auto => ((SPOJ1.kde = S.city), (SPOJ1.nak = []), (SPOJ1.zs = S.zs), SPOJ1);
-export const jeSpoj = (a?: Auto | null) => a?.t === 'spoj';
+/** Vlak, který hráči nepatří: osobní nebo expres. */
+export const jeSpoj = (a?: Auto | null) => a?.t === 'spoj' || a?.t === 'expres';
 /** Jízdenka pro hráče a partu. Kde se platí věcmi, vozí zadarmo. */
-export const jizdne = (km: number) => (smena() ? 0 : Math.max(1, Math.round(km * 0.045 * (1 + S.parta.length))));
+export const jizdne = (km: number, expres = false) => (smena() ? 0 : Math.max(1, Math.round(km * (expres ? 0.07 : 0.045) * (1 + S.parta.length))));
 /** Co se do osobního vlaku vejde s sebou: kolo, sáně a ruční drezína. */
 export const doVagonu = () => autaTu().filter(a => ['kolo', 'sane', 'sobi', 'drezina'].includes(a.t));
 /** Co s hráčem osobním vlakem opravdu pojede: všechno, dokud neřekl, že to má zůstat tady. */
@@ -470,7 +471,7 @@ export interface VlakTed {
   /** odkud a kam právě jede */ a: string;
   b: string;
   /** kde na úseku je, 0 až 1 */ t: number;
-  kind: 'osobni' | 'nakladni' | 'muj';
+  kind: 'osobni' | 'nakladni' | 'muj' | 'expres';
   /** stojí v nádraží v b */ stoji?: boolean;
 }
 interface Spoj {

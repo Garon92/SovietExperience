@@ -2,6 +2,7 @@
 import type { Game } from './game';
 import type { City, St } from '../core/state';
 import { obrys, type Put } from '../world/interior';
+import { obytny } from '../world/domy';
 import { S, has, spend, temp, um, volne } from '../core/state';
 import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
@@ -108,12 +109,14 @@ function priloz(G: Game, /** jen odhad: ubírá se z tohohle seznamu, ne z domov
   if (!i) return 0;
   if (nanecisto) k[1]--;
   else spend([S.store, S.inv], i, 1);
-  return HORI[i] * hlidaKamna(G.c);
+  return HORI[i] * hlidaKamna(G.c) * tahKamen(G.c);
 }
+/** Lepší kamna drží žár: z téhož uhlí topí od druhého stupně o třetinu déle. */
+export const tahKamen = (c: City) => ((c.stations.kamna || 0) > 1 ? 4 / 3 : 1);
 /** Hlídat je může jen ten, kdo je doma: z výpravy ani ze zajetí na kamna nikdo nedohlédne. */
 export const hlidaKamna = (c: City) => ([...c.crew, ...(c.id === S.city ? S.parta : [])].some(q => !q.vyp && maRys(q, 'otuzily')) ? 2 : 1);
 /** Kolik minut vydrží jeden kus právě teď: s tím, kdo kamna hlídá, a s vánicí, která to z nich vytahuje komínem. */
-export const vydrzi = (G: Game, i: string) => (HORI[i] * hlidaKamna(G.c)) / topiVanice(G.c);
+export const vydrzi = (G: Game, i: string) => (HORI[i] * hlidaKamna(G.c) * tahKamen(G.c)) / topiVanice(G.c);
 /** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
 export function topeni(G: Game, min: number, nanecisto?: [string, number][]) {
   const c = G.c;
@@ -138,6 +141,16 @@ export function zatop(G: Game, nanecisto?: [string, number][]): boolean {
 }
 /** Co doma hřeje právě teď: kamna podle stupně, nebo radiátor z teplárny. Nula = nic. */
 export const hreje = (G: Game) => Math.max(hori(G) ? tady(G, 'kamna') : 0, G.floor && G.isHome() && topiMesto(G.c) ? 3 : 0);
+/** Kolik stupňů je díky radiátorům tam, kde hráč zrovna je: v bytě teplo, na schodech se aspoň nemrzne. Nula = netopí se tu. */
+export function radiatory(G: Game): number {
+  const F = G.floor;
+  if (!F || F.f < 0 || naVlaku() || !obytny(F.b)) return 0;
+  // teplárna topí v celém městě, vlastní kamna na třetím stupni jen ve svém vchodě
+  const [b, s] = (kdeStoji(G.c, 'kamna') || '').split('/').map(Number),
+    moje = (G.c.stations.kamna || 0) > 2 && b === F.b.id && s === F.sec && hori(G);
+  if (!moje && !topiMesto(G.c)) return 0;
+  return G.room()?.flat ? 21 : 16;
+}
 /** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
 export const jdeTopit = (G: Game, nanecisto?: [string, number][]) => !!tady(G, 'kamna') && (hori(G) || (nanecisto || paliva()).some(x => x[1] > 0));
 /** Na kolik vaření po sobě vystačí kamna i s tím, co se do nich ještě dá přiložit. Počítá to stejně, jako se pak přikládá. */

@@ -286,6 +286,8 @@ const KRIT = 1.8,
   /** rána z přikrčení, než se soupeři vzpamatují */ ZE_TMY = 1.5;
 /** Holá pěst: rána odrůstá se silou, v boji i v popisku. */
 export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5 + Math.floor(S.a.sil / 2)];
+/** Kolik minut se léčí parťák, který padl v boji. */
+const poRane = () => (um('lecHoji') ? 720 : 2880);
 /** Střílí se s tím? Kosa dosáhne o pole dál, ale pořád se s ní seká. */
 export const strili = (d: Pick<Item, 'rng'>) => (d.rng || 0) > 2;
 /** Kam až zbraň dosáhne. Stejně pro hráče i pro partu. */
@@ -1945,7 +1947,7 @@ export class Fight {
         pec.s ? `${ran.name.split(' ')[0]} dostane ${pec.hp} životů. Ubude: ${it(pec.s).cs.toLowerCase()}.` : 'Nemáš u sebe obvaz ani nic podobného.',
         !!pec.s
       );
-    if (S.a.sil >= 8 && !!this.lezici(1) && G.floor) T('odnes', 'Na záda', 'hand', 2, 'Odneseš parťáka z boje do bezpečí.');
+    if (S.a.sil >= 8 && !!this.lezici(1)) T('odnes', 'Na záda', 'hand', 2, 'Odneseš parťáka z boje do bezpečí. Vyleží se za polovinu času.');
     const d = this.blizkeDvere();
     if (d && G.floor) T('dvere', d.open ? 'Zavřít' : 'Otevřít', 'door', 1, d.open ? 'Soupeře to stojí dvě akce.' : 'Otevře cestu.');
     if (G.me.fx.hori) T('has', 'Uhasit se', 'hori', 2, 'Přestaneš hořet.');
@@ -2101,9 +2103,9 @@ export class Fight {
       const u = this.lezici(1)!;
       this.down = this.down.filter(q => q !== u);
       G.pustDruha(u);
-      // dva dny platí pro toho, kdo zůstal ležet; koho hráč odnese, ten se vyleží dřív
+      // koho hráč odnese, ten se vyleží dvakrát rychleji než ten, kdo zůstal do konce ležet
       u.crew!.zran = 0;
-      G.ui.toast(ulehl(G, u.crew!, 1440), 'people', 1);
+      G.ui.toast(ulehl(G, u.crew!, poRane() / 2), 'people', 1);
     } else if (id === 'uplatek') {
       kapsa(-this.cenaUplatku(cil));
       cvic('obc', 45, 'uplatek');
@@ -2436,6 +2438,20 @@ export class Fight {
       audio.sfx('heal');
       return;
     }
+    // kdo kryje, stoupne si napřed mezi hráče a soupeře; teprve pak střílí nebo se ohání
+    if (rz === 'kryj' && !(u as any).kulomet) {
+      const f = this.foes.filter(x => x.st !== 'mrtvy').sort((a, b) => a.dist(G.me) - b.dist(G.me))[0];
+      let s: P2 | null = null;
+      while (f && ap >= 1 && (s = this.kMne(u, f))) {
+        ap -= s[0] !== u.x && s[1] !== u.z ? 1.4 : 1;
+        await this.krok(u, s);
+        G.look2();
+      }
+      if (f && !s && !this.predeMnou(u, f) && !this.used.has('odtud' + q.id)) {
+        this.used.add('odtud' + q.id);
+        G.ui.float(u.head, 'Kryju tě odtud!', '#ffd9a0');
+      }
+    }
     let g = 0;
     while (ap > 0 && g++ < 9 && !this.over && this.foes.length) {
       const f = this.komu(u, dosah);
@@ -2554,6 +2570,11 @@ export class Fight {
       default:
         return kde(u)[0];
     }
+  }
+  /** Stojí parťák hned u hráče a na straně soupeře? Jen tak bere rány na sebe. */
+  private predeMnou(u: Unit, f: Unit) {
+    const me = this.G.me;
+    return u.dist(me) < 1.6 && u.dist(f) <= f.dist(me);
   }
   /** Další krok k hráči. Se soupeřem si stoupne před hráče na jeho stranu; null = už tam stojí nebo to nejde. */
   private kMne(u: Unit, f: Unit | null): P2 | null {
@@ -3444,7 +3465,7 @@ export class Fight {
       if (umre) G.ztrata(q, 'boj');
       else {
         q.zran = 0;
-        G.ui.toast(ulehl(G, q, um('lecHoji') ? 720 : 2880), 'plus', -1);
+        G.ui.toast(ulehl(G, q, poRane()), 'plus', -1);
         cvic('lec', 50, 'zachrana');
       }
     }

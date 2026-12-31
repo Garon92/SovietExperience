@@ -16,7 +16,7 @@ import { DRUHY_V, druhyV, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { filtrHtml } from './vyber';
 import * as P from '../game/pult';
 import { cz } from '../game/obchod';
-import { naCo, platny } from '../game/domov';
+import { platny } from '../game/domov';
 import { nadZasobu } from '../game/dvory';
 import { maDomov } from '../game/svet';
 import { drz } from './drz';
@@ -83,7 +83,14 @@ export function kramOkno(ui: Ui, t0?: Tab) {
             )
       }>${ic('people')}${nikdo ? 'nikdo' : Math.round(v.n) + ' denně'}</span>
       <span ${T('Dnešní tržba', '', [['prodáno lidem', k.dn[1]], ['odešlo s prázdnou', k.dn[2]], ...(k.dn[3] ? [['ukradeno', k.dn[3]] as [string, number]] : [])])}>${ic('coin')}${rub(k.dn[0])}</span>
-      <span class="${p ? '' : 'z'}" ${T(p ? 'U pultu' : 'U pultu nikdo není', p ? 'Prodává, i když jsi pryč.' : 'Na pultu stojí kasička. Přijde méně lidí a někdo občas nezaplatí. Prodavače vybereš v záložce Štít a lidé.')}>${ic(p ? 'people' : 'eye')}${p ? p.name : 'kasička'}</span>
+      <span class="${p ? '' : 'z'}" ${T(
+        p ? 'U pultu' : 'U pultu nikdo není',
+        p
+          ? K.prodavaci(k)
+              .map(q => q.name)
+              .join(', ') + '. Prodávají, i když jsi pryč.'.replace('Prodávají', K.prodavaci(k).length > 1 ? 'Prodávají' : 'Prodává')
+          : 'Na pultu stojí kasička. Přijde méně lidí a někdo občas nezaplatí. Prodavače vybereš v záložce Štít a lidé.'
+      )}>${ic(p ? 'people' : 'eye')}${p ? p.name + (K.prodavaci(k).length > 1 ? ` +${K.prodavaci(k).length - 1}` : '') : 'kasička'}</span>
       <span class="gap"></span><button class="bt ${P.jdeObsluhovat() ? '' : 'g'}" data-x="pult" ${P.jdeObsluhovat() || G.floor || S.city !== k.m ? 'disabled' : ''} ${T('Stoupnout si za pult', P.jdeObsluhovat() || (G.floor || S.city !== k.m ? 'Musíš být venku, tam, kde krám stojí.' : 'Obsluhuješ {sám|sama}: smlouváš, vyměňuješ a lidí přijde víc.'.replace(/\{(.*?)\|(.*?)\}/, S.zena ? '$2' : '$1') + (k.zav ? ' Krám se otevře, dokud tam budeš stát.' : '')))}>${ic('hand')}Za pult</button></header>`;
   };
   const zalozky = () =>
@@ -180,12 +187,21 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     return `<div class="kxk"><section class="pp"><img class="kxo1" src="${foto(ui, k.l, `${k.jm}|${k.b}|${K.regaly(k).join()}`)}" alt="">
       <div class="kxj">${JMENA_K.map(([j, cs]) => `<button class="${k.jm === j ? 'on' : ''}" data-j="${j}" ${T(cs, '')}>${j}</button>`).join('')}</div>
       <div class="kxj">${BARVY_K.map((b, i) => `<button class="kxba ${k.b === i ? 'on' : ''}" data-b="${i}" style="--p:${b[1]};--n:${b[3]}" ${T(b[0] + ' štít', '')}></button>`).join('')}<span class="gap"></span><button class="bt sm" data-x="zav" ${T(k.zav ? 'Otevřít' : 'Zavřít', k.zav ? '' : 'Světla zhasnou a nikdo nepřijde. Zboží zůstane. Když si stoupneš za pult, otevře se jen na tu chvíli.')}>${ic(k.zav ? 'door' : 'zamek')}${k.zav ? 'Otevřít krám' : 'Zavřít krám'}</button></div></section>
-      <section class="pp"><h4>${ic('people')}Kdo stojí u pultu</h4><div class="kxq">${
+      <section class="pp"><h4>${ic('people')}Kdo stojí u pultu<small ${T('Místa u pultu', 'Ve stánku jedno, v krámu dvě, v univermagu tři. Každý další obslouží o pětinu lidí víc.')}>${lidi.filter(q => q.job === 'prodava').length} z ${K.mistUPultu(k)}</small></h4><div class="kxq">${
         lidi
           .map(q => {
             const on = q.job === 'prodava',
-              u = platny(q, 'prodava');
-            return `<button class="${on ? 'on' : ''}" data-lid="${q.id}" ${T(q.name, on ? `Klik ${q.f ? 'ji' : 'ho'} pošle dělat něco jiného.` : 'Postavit k pultu. Nechá kvůli tomu dosavadní práce.', [['prodavačský um', '×' + u.toFixed(1).replace('.', ',')]])}>${por(q.por, true)}<b>${q.name}</b>${on ? ic('check') : ''}</button>`;
+              u = platny(q, 'prodava'),
+              ven = on ? undefined : K.vystrida(k);
+            return `<button class="${on ? 'on' : ''}" data-lid="${q.id}" ${T(
+              q.name,
+              on
+                ? `Klik ${q.f ? 'ji' : 'ho'} pošle zpátky k ${q.f ? 'její' : 'jeho'} práci.`
+                : ven
+                  ? `U pultu vystřídá: ${ven.name}. ${ven.f ? 'Ta' : 'Ten'} se vrátí ke své práci.`
+                  : 'Postavit k pultu. Nechá kvůli tomu dosavadní práce.',
+              [['prodavačský um', '×' + u.toFixed(1).replace('.', ',')]]
+            )}>${por(q.por, true)}<b>${q.name}</b>${on ? ic('check') : ''}</button>`;
           })
           .join('') || '<p class="kxp">Zatím tu s tebou nikdo nežije. U pultu stojí kasička.</p>'
       }</div>${
@@ -321,7 +337,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     }
     if ((x = q('[data-lid]'))) {
       const c = S.cities[k.m]!.crew.find(q => q.id === x.dataset.lid)!;
-      c.job = c.job === 'prodava' ? naCo(c.dov, 'obc') : 'prodava';
+      K.kPultu(k, c);
       audio.sfx('click');
       return draw();
     }

@@ -11,7 +11,7 @@ import { misto, odVlaku } from '../data/mista';
 import { domov, jeDomov, maDomov } from './svet';
 import { domuLide, jidloLidi, snedi, topivoLidi, uhliDen } from './obyvatele';
 import { skladV } from './dvory';
-import { HORI, hlidaKamna } from './stanice';
+import { HORI, hlidaKamna, tahKamen } from './stanice';
 import { topiMesto } from './krajove';
 import { proLidi, snidaniDen } from './domov';
 import { zapis } from './denik';
@@ -121,7 +121,7 @@ export function priprava(): Rada[] {
     parta = Math.ceil(snidaniDen(c) - 1e-6),
     topi = Math.ceil(uhliDen(c) * topiNavic(c) - 1e-6),
     // přikládá se, jen když je hráč doma, a kdo kamna hlídá, tomu vydrží dvakrát tak dlouho
-    kamna = c.stations.kamna && tuJe(c) ? ((1440 / HORI.uhli) * topiNavic(c)) / hlidaKamna(c) : 0,
+    kamna = c.stations.kamna && tuJe(c) ? ((1440 / HORI.uhli) * topiNavic(c)) / hlidaKamna(c) / tahKamen(c) : 0,
     /** Musí to stačit všem dohromady a sousedům navíc ve skladu, na ten jediný dosáhnou. V batohu to má hráč jen pro sebe a pro kamna. */
     rada = (
       k: Rada['k'],

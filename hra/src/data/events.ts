@@ -14,6 +14,7 @@ export interface Fx {
   rad?: number;
   xp?: number;
   /** přidá se někdo nový; číslo = kolik jich je */ crew?: boolean | number;
+  /** kdo to je, když o něm příhoda něco řekla: co umí, jak se tomu říká, věk (0–3) a jestli je to žena */ rem?: [Dov, string, number, boolean?];
   h?: number;
   /** čas uteče až do téhle hodiny; spočítá se z ní h, viz doKdy() */ do?: number;
   nrg?: number;
@@ -264,7 +265,7 @@ export const ROAD: Ev[] = [
         p: 60,
         m: 'talk',
         rub: 6,
-        ok: { t: 'Krotitelka jede s tebou.', crew: true, xp: 25 },
+        ok: { t: 'Krotitelka jede s tebou.', crew: true, rem: ['tez', 'krotitelka', 1, true], xp: 25 },
         no: { t: 'Medvěd měl hlad dřív.', hp: -26 }
       },
       { cs: 'Dívat se z dálky', ic: 'eye', p: 100, ok: { t: 'Bylo to krásné.', warm: 4, xp: 10 } }
@@ -310,7 +311,7 @@ export const ROAD: Ev[] = [
         ic: 'truck',
         p: 66,
         m: 'talk',
-        ok: { t: 'Hrál celou noc. Zůstane.', crew: true, warm: 10 },
+        ok: { t: 'Hrál celou noc. Zůstane.', crew: true, rem: ['rec', 'houslista', 1], warm: 10 },
         no: { t: 'Ráno byl pryč. I konzervy.', lose: 3 }
       },
       { cs: 'Dát mu najíst', ic: 'food', p: 100, jid: 1, ok: { t: 'Zahrál ti na cestu.', nrg: 10, xp: 10 } }

@@ -292,7 +292,7 @@ export interface Auto {
   /** co patří stroji v čele samotnému: jméno a úpravy z doby, kdy nebyl hlavní. Vrátí se mu, až zase pojede druhý */ vl?: StrojSvuj;
   /** kam vlak mířil, než zabrzdil u zastávky, co mu tam zaplatí cestující a kolik kilometrů už má za sebou */ dal?: {
     kam: string;
-    cest?: [number, number];
+    cest?: [number, number, number?];
     km?: number;
     /** Řízení při výjezdu, kolik lekcí toho dne už bylo a kolik cesta zatím přidala */ uc?: [number, number, number];
   };

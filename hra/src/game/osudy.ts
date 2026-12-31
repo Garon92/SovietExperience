@@ -27,7 +27,7 @@ const rekl = (L: string[], c: Clovek) => veta(R.pick(L), c.f);
 /** Známí, kteří žijí po svém: ne ti, co jsou u hráče, a ne ti, komu hráč zrovna něco slíbil. */
 export function volni(): Clovek[] {
   const u = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id));
-  return Object.values(S.lide).filter(c => !c.mrtvy && c.pam.length && !u.has(c.id) && svuj(c) && !ukolOd(c.id));
+  return Object.values(S.lide).filter(c => !c.mrtvy && c.mesto && c.pam.length && !u.has(c.id) && svuj(c) && !ukolOd(c.id));
 }
 /** S kým je: po tom, kdo zemřel, zbyla vzpomínka, ne vztah. */
 const partner = (c: Clovek) => (c.rod || []).find(q => q.startsWith('par:') && S.lide[q.slice(4)] && !S.lide[q.slice(4)].mrtvy);
@@ -65,7 +65,7 @@ export function vratPozvane() {
     if (c.prist && !c.mrtvy && c.mesto && !uHrace(c.id) && ['hlad', 'svetlo'].includes(c.os?.[0] || '') && !S.cities[obecM(c.mesto)]?.lidi)
       c.mesto = d;
 }
-const jinam = (c: Clovek) => {
+export const jinam = (c: Clovek) => {
   const tu = obecM(c.mesto),
     kr = MESTO[tu]?.kraj || c.kraj,
     L = CITIES.filter(m => m.kraj === kr && m.id !== tu);

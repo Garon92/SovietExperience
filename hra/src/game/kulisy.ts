@@ -7,7 +7,7 @@ import { PROPS, PropKind, LIGHTS, propBox } from '../world/props';
 import { PARU } from '../world/props-pamatky';
 import { najdiMisto, pridej, vyhasni, rozdelej } from '../world/pridane';
 import { hlasMista } from '../data/mista';
-import { darHlasu, vel, kulisa, klicHlasu, zleS } from './hlasy';
+import { darHlasu, vel, kulisa, klicHlasu, poPulnoci, zleS } from './hlasy';
 import { domov } from './svet';
 import { darSmeru, jmenoSmeru } from './smery';
 import { SMER, SmerId } from '../data/smery';
@@ -45,6 +45,8 @@ export function oblec(c: City, E: Estate) {
   if (!v) return;
   const K = v.maly ? v.maly.kul : HOST[v.id],
     r = rng(hash(v.id + '/' + c.seed)),
+    // komu po půlnoci došel benzín, tomu lampa nesvítí, dokud ji hráč nerozsvítí
+    on = !(v.maly?.po && poPulnoci(v.id)),
     he = predDomem(c, E)?.out,
     T = E.spots.find(s => s.t === 'trh'),
     [sx, sz] = T ? [T.x, T.z] : [E.w / 2, E.h / 2],
@@ -57,7 +59,7 @@ export function oblec(c: City, E: Estate) {
       p = najdiMisto(E, K[0], sx + Math.cos(a) * q, sz + Math.sin(a) * q, { max: 44, vyhni: doma });
     if (!p) continue;
     const n = E.props.length;
-    pridej(E, K[0], p[0], p[1], 0, { on: true });
+    pridej(E, K[0], p[0], p[1], 0, { on });
     const m = pred(E, n);
     // kam se nedá dojít, tam nikdo volat nebude
     if (m && E.lvl.path(od, m, { near: true, max: 60000 })) hl = m;
@@ -71,7 +73,7 @@ export function oblec(c: City, E: Estate) {
         max: 12,
         vyhni: (x, z) => doma(x, z) || Math.hypot(x - hx, z - hz) < 1.6 + Math.max(PROPS[k as PropKind].w, PROPS[k as PropKind].d) / 2
       });
-    if (p) pridej(E, k, p[0], p[1], 0, { on: true });
+    if (p) pridej(E, k, p[0], p[1], 0, { on });
   }
   for (const p of E.props) if (!p.dar && p.hl === undefined && Math.hypot(p.x - hx, p.z - hz) < 14 && K.includes(p.k)) p.hl = true;
   // kde nic nesvítí, tam svítí aspoň to, u čeho sedí

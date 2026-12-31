@@ -527,7 +527,8 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   kontrola: {
     v: 3,
-    kdy: c => naRegalu(c).length > 2 && dayN() > 4 && kontrolaSmi(c.k),
+    // razítko od dítěte neplatí: to má svoje, z brambory
+    kdy: c => c.p.d !== 'dite' && naRegalu(c).length > 2 && dayN() > 4 && kontrolaSmi(c.k),
     f: c => {
       const s = c.k.Z.reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
         pokuta = naCenu(10 + S.lvl * 4 + c.k.l * 12),
@@ -540,7 +541,8 @@ const PRIBEHY: Record<string, Pribeh> = {
           {
             cs: 'Dát vzorek',
             ic: 'gift',
-            v: jm(s),
+            v: '1× ' + jm(s),
+            t: s.n > 1 ? `Na regálu jich zbude ${s.n - 1}.` : 'Byl na regálu poslední.',
             da: [[s, 1]],
             f: () => (K.uber(c.k, s, 1), klid(c.k, 10), { t: 'Zboží je v naprostém pořádku. Deset dní máš klid.', q: 0, dal: { ...s, n: 1 } })
           },
@@ -571,8 +573,31 @@ const PRIBEHY: Record<string, Pribeh> = {
             }
           }
         ],
-        { s, reg: [s, 1] }
+        { s, ks: 1, reg: [s, 1] }
       );
+    }
+  },
+  // děti si na inspekci jenom hrají
+  razitko: {
+    v: 9,
+    kdy: c => c.p.d === 'dite',
+    f: c => {
+      const s = obed(c);
+      return host(c, 'razitko', rekni('razitko', c.n), [
+        ...(s
+          ? [
+              {
+                cs: 'Dát svačinu',
+                ic: 'food',
+                v: '1× ' + jm(s),
+                da: [[s, 1]] as [St, number][],
+                g: 1 as const,
+                f: () => (K.prodano(c.k, s, 1, 0), K.povest(c.k, 1.8), { t: 'Orazítkováno. I pult, i ty.', q: 1, dal: { ...s, n: 1 } })
+              }
+            ]
+          : []),
+        { cs: 'Zasalutovat', ic: 'badge', f: () => (K.povest(c.k, 0.6), { t: 'V pořádku. Zítra přijdu zas.', q: 1 }) }
+      ]);
     }
   },
   hudba: {
@@ -653,6 +678,7 @@ const PRIBEHY: Record<string, Pribeh> = {
     f: c => {
       const s = R.pick(naRegalu(c)),
         p = clamp(0.3 + S.a.mrs * 0.06 + S.dov.tic / 260, 0.2, 0.92),
+        ob = obed(c),
         slovo = K.sanceK(c.k, 0.46);
       const volby: Volba[] = [
         {
@@ -667,14 +693,22 @@ const PRIBEHY: Record<string, Pribeh> = {
               : (K.uber(c.k, s, 1), c.k.dn[3]++, { t: 'Pryč. Zbyly jen stopy ve sněhu.', q: -1, dal: { ...s, n: 1 } })
         },
         {
-          cs: 'Nabídnout práci',
-          ic: 'people',
+          // za práci se dává najíst: když není co, dá se jen poprosit
+          cs: ob ? 'Nabídnout práci' : 'Vrať to a jdi',
+          ic: ob ? 'people' : 'talk',
           v: sance(slovo),
-          t: 'Zamést, přerovnat bedny a dostat za to najíst.',
+          t: ob
+            ? `Zamete a dostane 1× ${jm(ob)}. Čistý chodník přivede do večera o ${Math.round((K.UKLIZENO - 1) * 100)} % lidí víc.`
+            : 'Možná to vrátí. Možná uteče.',
           f: () =>
             R.ch(slovo)
-              ? (K.povest(c.k, 2.6), { t: 'Vážně? …Dobře. Kde je koště?', q: 1 })
-              : (K.uber(c.k, s, 1), c.k.dn[3]++, { t: 'Práci? …Tak to radši běžím.', q: -1, dal: { ...s, n: 1 } })
+              ? ob
+                ? (K.prodano(c.k, ob, 1, 0),
+                  K.povest(c.k, 2.6),
+                  (c.k.uk = Math.max(c.k.uk || 0, S.t + 420)),
+                  { t: 'Vážně? …Dobře. Kde je koště?', q: 1, dal: { ...ob, n: 1 } })
+                : (K.povest(c.k, 1.4), { t: '…Tady. Nikomu to neříkej.', q: 1 })
+              : (K.uber(c.k, s, 1), c.k.dn[3]++, { t: ob ? 'Práci? …Tak to radši běžím.' : 'To zrovna. A je pryč.', q: -1, dal: { ...s, n: 1 } })
         },
         {
           cs: 'Dělat, že nic',
@@ -1011,4 +1045,9 @@ export const jdeObsluhovat = (): string => {
   return '';
 };
 /** Kolik minut uteče, než přijde další: podle toho, jak je krám navštěvovaný. */
-export const doDalsiho = (k: Kram) => clamp(((K.DO - K.OD) * 60) / Math.max(3, K.navstevnost(k).n * 1.7), 6, 40) * R.f(0.7, 1.3);
+export function doDalsiho(k: Kram) {
+  // v prázdném krámě se nečeká déle než čtyřicet minut; co přitáhne lidi navíc, za co hráč zaplatil, to platí i tam
+  const navic = ((k.hud || 0) > S.t ? 1.25 : 1) * ((k.uk || 0) > S.t ? K.UKLIZENO : 1),
+    n = K.navstevnost(k, S.t, true).n / navic;
+  return Math.max(5, clamp(((K.DO - K.OD) * 60) / Math.max(3, n * 1.7), 6, 40) / navic) * R.f(0.7, 1.3);
+}

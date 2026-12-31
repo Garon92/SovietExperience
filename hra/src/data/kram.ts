@@ -193,6 +193,7 @@ export const RECI: Record<string, string[]> = {
     'Máte povolení? Bez povolení se tady… ale domluvíme se.',
     'Obchodní inspekce. Úřad sice shořel, ale razítko mám.'
   ],
+  razitko: ['Inspekce! Razítko mám z brambory.', 'Kontrola. Ukaž ruce. A co máš v regálu?', 'Hraju si na úřad. Budeš ten, kdo platí?'],
   hudba: ['Zahrál{|a} bych ti tu. Za něco k jídlu.', 'Bez muziky se nenakupuje. Dáš mi najíst?', 'Umím tři písničky. Ale pořádně.'],
   drb: ['A víš, co se povídá? {drb}', 'Jen se ohřeju. Mimochodem: {drb}', 'Přijel{|a} jsem zdaleka. {drb}'],
   zlodej: ['Jen se dívám…', 'Co je támhle vzadu? Tam, v rohu.', 'Hezky to tu máte.', 'Nespadlo vám tamhle něco?'],

@@ -35,7 +35,7 @@ import { najdiMisto, pridej } from '../world/pridane';
 import type { P2 } from '../world/level';
 import { PROPS, type PropKind } from '../world/props';
 import { nasobek, naCenu, obrat } from './obchod';
-import { platny } from './domov';
+import { naCo, platny } from './domov';
 import { oken } from './obyvatele';
 import { kPrevozu, nadZasobu } from './dvory';
 import { trate } from './koleje';
@@ -393,7 +393,7 @@ export const procNikdo = (k: Kram, t = S.t): string =>
           ? 'Venku je vánice.'
           : '';
 /** Lidí za den a proč zrovna tolik. */
-export function navstevnost(k: Kram, t = S.t): { n: number; z: [string, number][] } {
+export function navstevnost(k: Kram, t = S.t, /** za pultem stojí hráč sám */ osobne = false): { n: number; z: [string, number][] } {
   const d = DK(k),
     okoli = clamp((3 + byva(k)) / [8, 24, 70][k.l - 1], 0.2, 1),
     pov = 0.45 + k.pov / 90,
@@ -402,7 +402,8 @@ export function navstevnost(k: Kram, t = S.t): { n: number; z: [string, number][
     hud = (k.hud || 0) > t ? 1.25 : 1,
     uk = (k.uk || 0) > t ? UKLIZENO : 1,
     ul = lakaU(S.cities[k.m]),
-    obsluha = prodavaci(k).length ? 1 : 0.55;
+    P = prodavaci(k).length + +osobne,
+    obsluha = P ? 1 + (Math.min(P, mistUPultu(k)) - 1) * FRONTA : 0.55;
   return {
     n: d.lidi * okoli * pov * vyber * vlak * hud * uk * ul * obsluha,
     z: [
@@ -413,11 +414,37 @@ export function navstevnost(k: Kram, t = S.t): { n: number; z: [string, number][
       ...(hud > 1 ? [['muzika', hud] as [string, number]] : []),
       ...(uk > 1 ? [['čistý chodník', uk] as [string, number]] : []),
       ...(ul > 1 ? [['hezká ulice', ul] as [string, number]] : []),
-      ...(obsluha < 1 ? [['jen kasička', obsluha] as [string, number]] : [])
+      ...(obsluha < 1 ? [['jen kasička', obsluha] as [string, number]] : []),
+      ...(obsluha > 1 ? [[P > 2 ? 'tři u pultu' : 'dva u pultu', obsluha] as [string, number]] : [])
     ]
   };
 }
-export const prodavaci = (k: Kram): Crew[] => (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava' && platny(q, 'prodava') > 0);
+/** Kolik lidí se u pultu uživí: ve stánku jeden, v univermagu tři. */
+export const mistUPultu = (k: Kram) => k.l;
+/** Kdo prodává: nejšikovnější první, ten je v záhlaví, na ulici i ve výpočtu. */
+export const prodavaci = (k: Kram): Crew[] =>
+  (S.cities[k.m]?.crew || [])
+    .filter(q => q.job === 'prodava' && platny(q, 'prodava') > 0)
+    .sort((a, b) => platny(b, 'prodava') - platny(a, 'prodava'))
+    .slice(0, mistUPultu(k));
+/** Kdo by musel od pultu, kdyby si tam stoupl další. Nejdřív ten, kdo stůně, pak ten, komu to jde nejhůř. */
+export function vystrida(k: Kram): Crew | undefined {
+  const L = (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava');
+  return L.length < mistUPultu(k) ? undefined : L.sort((a, b) => platny(a, 'prodava') - platny(b, 'prodava'))[0];
+}
+/** Pošle od pultu ty, na které tam nezbylo místo. */
+function uvolni(k: Kram, mist = mistUPultu(k) - 1) {
+  const L = (S.cities[k.m]?.crew || []).filter(q => q.job === 'prodava').sort((a, b) => platny(b, 'prodava') - platny(a, 'prodava'));
+  for (const q of L.slice(mist)) q.job = naCo(q.dov, 'obc');
+}
+/** Postaví člověka k pultu, nebo ho odvolá. Kdo tam už nemá místo, vrátí se ke své práci. */
+export function kPultu(k: Kram, q: Crew) {
+  if (q.job === 'prodava') return void (q.job = naCo(q.dov, 'obc'));
+  uvolni(k);
+  q.job = 'prodava';
+}
+/** Víc lidí u pultu obslouží víc zákazníků, než stihnou odejít: za každého dalšího o pětinu. */
+const FRONTA = 0.2;
 
 // ——— jeden zákazník ———
 const druhR = (k: Kram, r: Rng): DruhK =>
@@ -582,6 +609,7 @@ function uzaverka(k: Kram, den: number) {
   if (k.D.length > 14) k.D.shift();
   k.dn = [0, 0, 0, 0];
   k.spv = k.sp;
+  uvolni(k, mistUPultu(k));
   delete k.sp;
   k.den = den;
   k.ch = {};

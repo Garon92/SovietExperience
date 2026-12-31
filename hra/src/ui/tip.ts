@@ -14,7 +14,7 @@ import { popisUVeci } from '../game/uveci';
 import { stavZdravi, lezi, mujClovek } from '../game/parta';
 import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
-import { hori, jeTreba, paliva, hreje, vydrzi } from '../game/stanice';
+import { hori, jeTreba, paliva, hreje, radiatory, vydrzi } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
 import { JIST, PIT, SAMOVAR } from '../game/paluba';
 import { naVlaku } from '../game/souprava';
@@ -467,7 +467,17 @@ const CO: Record<string, [string, string, string]> = {
 };
 /** Proč teploty přibývá nebo ubývá: oheň, kamna, nebo jen teplé oblečení. */
 const hrejeCo = (G: Tip['G'], f: number) =>
-  f < -0.02 ? 'mrzneš' : G.fireNear() ? 'hřeje tě oheň' : hreje(G) ? 'hřejí tě kamna' : f > 0.02 ? 'v oblečení je ti teplo' : 'teplo drží';
+  f < -0.02
+    ? 'mrzneš'
+    : G.fireNear()
+      ? 'hřeje tě oheň'
+      : hreje(G)
+        ? 'hřejí tě kamna'
+        : radiatory(G)
+          ? 'hřeje tě radiátor'
+          : f > 0.02
+            ? 'v oblečení je ti teplo'
+            : 'teplo drží';
 const potreba: Say = (e, t) => {
   const k = e.dataset.n as 'food' | 'water' | 'warm' | 'nrg' | 'rad',
     v = S[k],

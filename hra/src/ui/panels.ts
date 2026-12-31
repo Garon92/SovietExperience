@@ -7,7 +7,7 @@ import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
 import { STUPNE_UTULNA } from '../data/nabytek';
 import { STUPNE_U } from '../data/ulice';
 import { krasa, stupenU } from '../game/mojeulice';
-import { mista } from '../game/obyvatele';
+import { mista, oknaPaland } from '../game/obyvatele';
 import { poctyHlidky } from '../game/hlidky';
 import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
@@ -88,6 +88,7 @@ import { oknoDilna } from './dilna';
 import { trh, TrhTab } from './trh';
 import { mapaSvazu } from './mapa';
 import { nadraziOkno } from './nadrazi';
+import { jizdenkyOkno } from './zastavka';
 import { stehovaniOkno } from './stehovani';
 import type { MapaS } from './mapa';
 import type { Cesta } from '../game/doprava';
@@ -545,7 +546,14 @@ export class Panels {
       const m = mista(G.c),
         v = Math.max(0, m - (G.c.lidi || 0));
       // kde se to projeví: sám hráč vidí jen palandu u sebe
-      return x(ic('people') + (m ? `spí na nich lidé v opravených domech, volných míst ${v}` : 'začnou platit, až opravíš první dům'), !m);
+      const o = oknaPaland(G.c);
+      return x(
+        ic('people') +
+          (m
+            ? `spí na nich lidé u sousedů, volných míst ${v}${o ? `, svítí díky nim ${mn(o, 'okno', 'okna', 'oken')}` : ''}`
+            : 'začnou platit, až opravíš první dům'),
+        !m
+      );
     }
     if (id === 'generator')
       return (
@@ -1002,6 +1010,10 @@ export class Panels {
   /** Nádraží: vlastní stroje, jak přijít k dalším, odjezdy a celá trať. `co` = který stroj má být vybraný. */
   nadrazi(nastoupit = false, co?: string) {
     nadraziOkno(this as any, nastoupit, co);
+  }
+  /** Malá stanice na trati: kam odsud jedou vlaky. */
+  jizdenky() {
+    jizdenkyOkno(this as any);
   }
   /** Stěhování domova; kam = místo, o kterém se zrovna mluví. */
   stehovani(kam?: string) {

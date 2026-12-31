@@ -13,7 +13,7 @@ import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
 import { ic, im, itm, por, zamek, prazdno } from './kit';
-import { lepsiNaDruha, proDruha } from './porovnej';
+import { lepsiNaDruha, proDruha, VLASTNI } from './porovnej';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
@@ -286,14 +286,14 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         .join('')}</div></div>${
         ven
           ? ''
-          : `<div class="dela" ${T('Doma', q.job === 'prodava' ? 'Prodává, dokud krám nepřevezme někdo jiný.' : 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span>${q.job === 'hlida' ? stanoviste(G as any, q) : ''}</div>`
+          : `<div class="dela" ${T('Doma', q.job === 'prodava' ? 'Stojí u pultu. Vystřídat se dá v Krámu, v záložce Štít a lidé.' : 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span>${q.job === 'hlida' ? stanoviste(G as any, q) : ''}</div>`
       }<div class="vyb" data-komu="${q.id}">${SLOTY.map(([sl, n, k]) => {
         const s = q.eq?.[sl];
-        return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? ui.proKoho(q, () => itm(s, 'e' + sl)) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
+        return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(sl === 'zbran' ? 'Vlastní páčidlo' : n, (sl === 'zbran' ? `Rána ${it(VLASTNI).dmg!.join('–')}. ` : '') + 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? ui.proKoho(q, () => itm(s, 'e' + sl)) : `<span class="g">${ic(k === 'sword' ? 'crow' : k)}</span>`}</div>`;
       }).join('')}${
         slot || q.vyp || !(ven ? usklad() : doma)
           ? ''
-          : `<button class="bt" data-vyzb="jeden" ${T('Vybavit', `Dá ${q.f ? 'jí' : 'mu'} ze skladu to nejlepší. Zamčené věci nechá být.`)}>${ic('armor')}Vybavit</button>${A.length > 1 ? `<button class="bt" data-vyzb="vse" ${T('Vybavit všechny', 'Nejdřív ty, co jdou s tebou.')}>${ic('people')}Všechny</button>` : ''}`
+          : `<button class="bt" data-vyzb="jeden" ${T('Vybavit', `Dá ${q.f ? 'jí' : 'mu'} ze skladu, co je lepší než to, co má. Zamčené věci nechá být.`)}>${ic('armor')}Vybavit</button>${A.length > 1 ? `<button class="bt" data-vyzb="vse" ${T('Vybavit všechny', 'Nejdřív ty, co jdou s tebou.')}>${ic('people')}Všechny</button>` : ''}`
       }${
         slot
           ? `<div class="gr">${

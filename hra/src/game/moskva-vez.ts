@@ -6,6 +6,7 @@ import type { Floor } from '../world/interior';
 import type { P2 } from '../world/level';
 import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
+import { zapis } from './denik';
 import { Unit, SPD } from './units';
 import type { Mood } from '../render/engine';
 import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni, kapsa, ztiseni } from '../core/state';
@@ -867,7 +868,8 @@ const MOD: Partial<Record<Patro, Modul>> = {
                 if (j === 'nic' || V !== q) return;
                 if (j === 'vzit') {
                   nauc(q.c, 'vahy');
-                  q.G.ui.toast('Váha, která lže, jde s tebou', 'vaha', 2);
+                  zapis('note', 'Vážní lístek z Dorogomilova: osm kilo a půl kila navíc. Platí na Rozu');
+                  q.G.ui.toast('Vážní lístek máš v kapse. Na Rozu bude stačit', 'note', 2);
                 } else {
                   kapsa(400);
                   audio.sfx('mince');

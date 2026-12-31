@@ -84,6 +84,39 @@ export function dalsiKit(H: Dilna): Efekty {
       },
       1
     ],
+    // expres: hluboký trojzvuk dvakrát za sebou, podruhé dlouhý a pomalu klesá. Slyšet je přes půl kraje
+    expres: [
+      1,
+      -17,
+      r => {
+        const o = N(5.4);
+        for (const [f, g] of [
+          [155.6, 1],
+          [196, 0.9],
+          [233.1, 0.75],
+          [311.1, 0.4]
+        ]) {
+          let p = r() * TAU;
+          for (const [t0, d, kles] of [
+            [0, 0.75, 0],
+            [1.15, 3.4, 0.05]
+          ])
+            for (let i = 0; i < (d + 0.4) * S; i++) {
+              const t = i / S,
+                k = Math.floor(t0 * S) + i,
+                a = (1 - E(-t / 0.09)) * (t < d ? 1 : E(-(t - d) / 0.11));
+              if (k >= o.length) break;
+              p += (TAU * f * (1 - 0.05 * E(-t / 0.09) - kles * (t / d) ** 2 + 0.0025 * sin(TAU * 4.6 * t))) / S;
+              o[k] += g * a * (sin(p) + 0.55 * sin(2 * p) + 0.36 * sin(3 * p) + 0.16 * sin(4 * p) + 0.08 * sin(5 * p)) * 0.27;
+            }
+        }
+        sum(o, 0, 0.95, r, [BP(1100, 0.6, S)], t => (1 - E(-t / 0.05)) * (t < 0.75 ? 1 : E(-(t - 0.75) / 0.06)), 0.1);
+        sum(o, 1.15, 3.7, r, [BP(1100, 0.6, S)], t => (1 - E(-t / 0.05)) * (t < 3.4 ? 1 : E(-(t - 3.4) / 0.08)), 0.1);
+        drive(o, 1.3);
+        return dalka(o, 1900, 0.5, 4.6, 3.4);
+      },
+      1
+    ],
     // výfuk parního stroje: rána páry do komína, každý čtvrtý výfuk je silnější
     v_buch: [
       4,

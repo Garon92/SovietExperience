@@ -467,11 +467,18 @@ function voz(kam: string): Auto | undefined {
   return V.find(a => !pocastiNe(a, S.city, kam || S.city)) || V[0] || A[0];
 }
 const vejdeSe = (a: Auto) => AUT[a.t].mist > S.parta.length;
+/** Kde se tu vychází z metra: před stanicí, na Výstavišti před vestibulem. Odtud se jezdí i zpátky. */
+export function uMetra(G: Hra): [number, number] | undefined {
+  const en = G.city.entries.find(e => G.city.blds[e.b]?.kind === 'metro');
+  if (en) return [en.out[0], en.out[1] + 1];
+  const p = G.city.props.find(p => (p.k as string) === 'metro');
+  return p && [p.x, p.z + 5];
+}
 /** Čím se dá dostat do jiné čtvrti a co to stojí. */
 export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
   const o: CestaCast[] = [],
     a = voz(kam),
-    metro = G.city.blds.some(b => b.kind === 'metro'),
+    metro = !!uMetra(G),
     moje = metro && Object.entries(G.c.houses).some(([k, h]) => h.mine && G.city.blds[+k.split('/')[0]]?.kind === 'metro'),
     cena = moje ? 0 : 15;
   if (metro && G.c.kraj === 'moskva') o.push(metrem(kam));
@@ -534,9 +541,8 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra naho
   }
   if (ran > 0 || n.bez) doma(G, ran, N);
   if (jak === 'metro') {
-    const b = G.city.blds.find(b => b.kind === 'metro'),
-      en = b && G.city.entries.find(e => e.b === b.id);
-    if (en) G.naUlici([en.out[0], en.out[1] + 1], 0);
+    const p = uMetra(G);
+    if (p) G.naUlici(p, 0);
   }
   // kdo cestou padl, toho tam donesli: poprvé tu bude, až sem dojde po svých
   const padl = G.poSmrti();

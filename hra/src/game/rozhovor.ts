@@ -7,10 +7,11 @@ import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
 import { QN } from '../data/items';
 import { dluznik } from './dluznik';
-import { bydliDoma, svedci } from './osudy';
+import { bydliDoma, jinam, svedci } from './osudy';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
+import { ukazCestu } from './podzemi';
 import type { Npc } from './people';
 import { zClovek, znaJmeno } from './people';
 import {
@@ -48,7 +49,7 @@ import { R, hash } from '../core/rng';
 import { hod, STROP } from '../core/stesti';
 import { audio } from '../audio/audio';
 import { DOVCS, Dov } from '../data/postava';
-import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
+import { RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
 import { VSTUP } from '../data/situace';
 import { zrada } from './pravidla';
 import type { Ev } from '../data/events';
@@ -72,7 +73,10 @@ import {
   nalada,
   tajRec,
   kamDomu,
-  vylec
+  vylec,
+  tajD,
+  tajnaCesta,
+  uHrace
 } from './lide';
 import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd, hledany, nalezen, pohrbeno } from './ukoly';
 import { povest, zTabulky } from './rezie';
@@ -402,14 +406,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   // co ukradl, to už prodal nebo prohrál: není co vracet ani brát
   if (c.taj === 'zlodej' && !n.goods.some(s => s.i === 'hodinky')) c.taj = c.tajz = undefined;
   if (c.taj && c.tajz)
-    for (const [id, cs, ic] of TJ[c.taj].o) {
+    for (const [id, cs, ic] of tajD(c).o) {
       // o tentýž lék už prosí: dvakrát se nedává
       if (id === 'lecit' && c.prani === 'lek' && c.pn === 'penicilin') continue;
       o.push({
         id: 'taj:' + id,
         cs: veta(cs, c.f, id === 'slibit' ? MESTO[kamDomu(c)].cs : ''),
         ic,
-        off: G && (id === 'mapa' && !G.maTip() ? 'tady už každý vchod znáš' : tajOff(id, c)),
+        off: G && (id === 'mapa' && tajnaCesta() < 0 && !G.maTip() ? 'tady už každý vchod znáš' : tajOff(id, c)),
         pod: id === 'slibit' ? slibChce({ ...c, prani: 'domu', pn: kamDomu(c) }) : undefined,
         t: id === 'slibit' ? `Pojede s tebou a v partě místo nezabere. ${BEZ_TERMINU}` : 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
         zl: ['udat', 'vyhnat', 'vzit'].includes(id)
@@ -729,7 +733,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       c.tajz = 1;
       c.vz = clamp(c.vz + 5, -100, 100);
       audio.sfx('paper', { vol: 0.8 });
-      return { t: tajRec(c) + ' ' + rekni('tajne', f), pozn: [veta(TJ[c.taj].cs, f)], ok: true };
+      return { t: tajRec(c) + ' ' + rekni('tajne', f), pozn: [veta(tajD(c).cs, f)], ok: true };
     }
     // Zpovědníkovi se svěří i ten, kdo nic netají: ukáže byt v domě, o kterém něco ví, a nelže
     if (!c.taj && !c.svr && um('recTajemstvi')) {
@@ -819,7 +823,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (id === 'vodka' && c.taj && !c.tajz && R.ch(0.6)) {
       c.tajz = 1;
       t = tajRec(c);
-      pozn = [veta(TJ[c.taj].cs, f)];
+      pozn = [veta(tajD(c).cs, f)];
       audio.sfx('paper', { vol: 0.8 });
     }
     return { t, rys: x, pozn, ok: true };
@@ -1075,6 +1079,8 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
       pamatuj(c, 'zradil');
       if (stranka('svedomi')) dejUc('svedomi', 3 * 1440);
       pryc();
+      // odvedli ho: ve městě už nebydlí a jeho místo zabere někdo jiný
+      if (!uHrace(c.id)) c.mesto = '';
       return { t: `Přišli pro ${f ? 'ni' : 'něj'} do deseti minut.`, ev: 'pryc', pozn: ['+40 ₽'] };
     }
     case 'mlcet':
@@ -1124,6 +1130,8 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     case 'vyhnat':
       hotovo();
       pryc();
+      // vyhnaný se usadí jinde v kraji
+      if (!uHrace(c.id) && c.mesto) c.mesto = jinam(c);
       povest('m', 2);
       return { t: 'Najdou si jiné oči.', ev: 'pryc' };
     case 'ucit': {
@@ -1158,11 +1166,18 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     case 'mapa': {
       hotovo();
       vz(6);
+      const kudy = ukazCestu(G);
+      if (kudy)
+        return {
+          t: `Tudy, až nahoře neprojdeš. Ten druhý poklop drží jen na háku.`,
+          pozn: [`Dolů: ${kudy[0].toLowerCase()}`, `Ven: ${kudy[1].toLowerCase()}`, 'Oba poklopy máš na plánu města'],
+          ok: true
+        };
       // kolik adres zbývá, tolik jich nakreslí
       const L = [G.tip(n), G.tip(n)].filter(Boolean);
       return L.length
-        ? { t: L[0] + (L[1] ? ' A tady je druhý vchod.' : ''), pozn: L.slice(1), ok: true }
-        : { t: 'Pod tímhle městem už chodby znáš líp než já.', ok: true };
+        ? { t: L[0] + (L[1] ? ' A ještě jedna.' : ''), pozn: L.slice(1), ok: true }
+        : { t: 'Tady už každý vchod znáš líp než já.', ok: true };
     }
     case 'odpustit':
       hotovo();

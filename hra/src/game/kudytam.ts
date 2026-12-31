@@ -79,14 +79,14 @@ export function kudyTam(m: string): Zapis {
   if (m === S.city) return { den: 0, t: '' };
   const G = { c: S.cities[S.city] } as any;
   let j: Zapis['j'];
-  for (const a of cim(m)) {
+  // expres jezdí jednou za dva dny: s tím se dopředu počítat nedá
+  for (const a of cim(m).filter(a => a?.t !== 'expres')) {
     const c = planCesty(G, m, a);
     if (jeSpoj(a)) j = [jizdne(c.km), S.rub >= jizdne(c.km)];
     if (c.ne) continue;
     const malo = !!c.pal && c.pal[2] < c.pal[1];
     // kdo nemá čím topit, zatím nejede, ale palivo se sežene spíš než jiné auto
-    if (!o || c.den + (malo ? 0.5 : 0) < o.den + (o.malo ? 0.5 : 0))
-      o = { den: c.den, t: a ? (jeSpoj(a) ? 'spoj' : a.t) : '', ...(malo ? { malo } : {}) };
+    if (!o || c.den + (malo ? 0.5 : 0) < o.den + (o.malo ? 0.5 : 0)) o = { den: c.den, t: a?.t || '', ...(malo ? { malo } : {}) };
   }
   o ||= { den: planCesty(G, m, null).den, t: '' };
   if (j) o.j = j;

@@ -31,10 +31,14 @@ export interface Maly {
   /** kdo je tam s ním: kolik jich je, co dělají a u které věci mají svá místa. `par` = ten druhý z dvojice */
   spolu?: { n: number; dite?: 1; par?: 1; a?: Anim; u?: string };
   /** vede k něčemu, co hra už má (data/hlasy-moc.ts) */ moc?: Moc;
+  /** jak to zní a vypadá po první půlnoci: světlo zhaslo, ale pořád se čeká */ po?: { v: string; t: string; s: string };
+  /** věta při příchodu, když záleží na tom, kolik je hodin */ sT?: (/** hodina, 0–23 */ h: number) => string;
   /** čtvrtina hlasů dopadne jinak; kdo dobře poslouchá, ten to z věty pozná */ jinak?: Partial<Omit<Maly, 'id' | 'jinak'>>;
 }
 const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic, p, ok, no, ...x });
 const dal = (t: string, cs = 'Nechat to být') => V(cs, 'end', 100, { t });
+const HODIN =
+  'půlnoc,jednu,dvě,tři,čtyři,pět,šest,sedm,osm,devět,deset,jedenáct,dvanáct,jednu,dvě,tři,čtyři,pět,šest,sedm,osm,devět,deset,jedenáct'.split(',');
 export const MALE: Maly[] = [
   {
     id: 'vymena',
@@ -226,12 +230,14 @@ export const MALE: Maly[] = [
     v: ['Dnes v noci přijdou zase. Jsme tři.', 'Zabouchali. Prý se vrátí po setmění.', 'Jedna puška, dva náboje. Kdo pomůže?'],
     t: 'Zhasli, aby to vypadalo prázdně.',
     s: '„Řekli jedenáct. Bývají přesní.“',
+    // čeká se na ně dvě hodiny: co řekli, to musí vyjít
+    sT: h => (h >= 18 || h < 4 ? `„Řekli ${HODIN[(h + 2) % 24]}. Bývají přesní.“` : '„V noci si nás obhlédli. Za dvě hodiny jsou zpátky.“'),
     chce: [['naboje9', 8]],
     vez: ['@shield:dům, kde tě schovají', 'tusonka'],
     kdo: 2,
     o: [
       V('Počkat na ně', 'fist', 100, {
-        t: 'Zhasli jste. Kroky na sněhu. Teď.',
+        t: 'Ztichli jste. Kroky pod oknem. Teď.',
         hl: 1,
         h: 2,
         boj: ['rvac', 3],
@@ -502,6 +508,11 @@ export const MALE: Maly[] = [
     v: ['Svítíme do půlnoci. Pak dojde benzín.', 'Bliká to. Až zhasne, neozveme se.', 'Slyšíte ten motor? Taky už sotva.'],
     t: 'Jediné okno, které široko daleko svítí.',
     s: '„Ve tmě se tu děti počítají nahlas. Aby seděl počet.“',
+    po: {
+      v: 'Zhaslo to. Děti počítáme po hlase.',
+      t: 'Lampa zhasla. Pořád tam ale někdo je.',
+      s: '„Zhaslo to o půlnoci. Od té doby se tu děti počítají nahlas.“'
+    },
     chce: [['kanystr', 1]],
     vez: ['@bulb:lampa', '@people:pověst'],
     kdo: 1,
@@ -704,10 +715,10 @@ export const MALE: Maly[] = [
     ic: 'klepat',
     cs: 'Klepání do trubky',
     ru: 'Zasypaný sklep',
-    v: ['Tři krátká, tři dlouhá. Pořád dokola.', 'Neumí mluvit, tak klepe. Slyšíte ho?', 'Někdo klepe do trubky. Pomalu.'],
-    t: 'Klepe to zespodu. Čím blíž, tím pomaleji.',
+    v: ['Tři krátká, tři dlouhá. A pak pomaleji.', 'Neumí mluvit, tak klepe. Slyšíte ho?', 'Někdo klepe do trubky. Čím dál pomaleji.'],
+    t: 'Ze sklepa se ozývá klepání.',
     s: 'Sutina. A pod ní, úplně zřetelně, klepání.',
-    vez: ['@people:nový člověk', '@crate:co bylo dole'],
+    vez: ['@people:možná někdo živý', '@crate:co bylo dole'],
     lek: 'odpoved',
     o: [
       V('Odvalit panel', 'str', 100, { t: 'Podal ti ruku. Druhou držel klepátko.', hl: 1, crew: true, nrg: -25, h: 2, xp: 90 }, undefined, {

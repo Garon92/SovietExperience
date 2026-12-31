@@ -77,7 +77,8 @@ export function makeNpc(
   // kdo tu stával, odešel nebo už nežije: na jeho místě je dneska někdo jiný
   while (c && (c.mrtvy || obecM(c.mesto) !== obecM(S.city))) c = S.lide[(cid += '~')];
   if (!c && !trader && id[0] === 's') c = znami(r, id) as Clovek;
-  c ||= novyClovek(cid, r, kr, { obchod: trader });
+  // nový člověk má svou tvář i svou povahu, i když stojí na stejném místě
+  c ||= novyClovek(cid, cid.endsWith('~') ? rng(hash(cid + tvar)) : r, kr, { obchod: trader });
   return zClovek(id, c, seed, trader);
 }
 /** Obyvatel bytu, který se odstěhoval nebo už nežije. */

@@ -591,7 +591,13 @@ export const NOVE: Sit[] = [
     'lod',
     'Vrak lodi. V podpalubí někdo bubnuje.',
     [
-      V('Jít dovnitř', 'dolu', 58, { t: 'Lodník. Bubnoval si pro radost.', crew: true }, { t: 'Bubnoval, aby tě přilákal.', boj: ['paserak', 2] }),
+      V(
+        'Jít dovnitř',
+        'dolu',
+        58,
+        { t: 'Lodník. Bubnoval si pro radost.', crew: true, rem: ['riz', 'lodník', 1] },
+        { t: 'Bubnoval, aby tě přilákal.', boj: ['paserak', 2] }
+      ),
       V('Bubnovat taky', 'music', 100, { t: 'Skladba na čtyři ruce. Hodil lano a bednu.', loot: 'bedna', n: 2, uc: ['hudba', 1] }, undefined, {
         cls: 'hudebnik'
       }),
@@ -2414,7 +2420,7 @@ export const NOVE: Sit[] = [
         'Nabídnout místo',
         'people',
         40,
-        { t: '„Už jsem myslel, že se nezeptáš.“', crew: true },
+        { t: '„Už jsem myslel, že se nezeptáš.“', crew: true, rem: ['mec', 'starý mistr', 3] },
         { t: '„Jsem v důchodu. Od roku 1961.“' },
         { m: 'veleni' }
       )

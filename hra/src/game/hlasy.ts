@@ -84,7 +84,21 @@ export function vel(id: string): (Velky & { maly?: Maly }) | undefined {
     if (!v) return;
     MEM.set(id, v);
   }
-  return MEM.get(id);
+  const v = MEM.get(id)!,
+    po = v.maly?.po;
+  // komu měla lampa vydržet do půlnoci, ten po půlnoci mluví potmě
+  if (po) {
+    const z = poPulnoci(id);
+    v.v = z ? po.v : rng(+id.split(':')[2]).pick(v.maly!.v);
+    v.t = z ? po.t : v.maly!.t;
+    v.s = z ? po.s : v.maly!.s;
+  }
+  return v;
+}
+/** Uběhla od prvního zavolání půlnoc? Platí jen pro toho, kdo ještě čeká. */
+export function poPulnoci(id: string): boolean {
+  const h = S?.hl?.L.find(q => q.id === id);
+  return !!h && dayN() > h.od && !S.hl!.h[id];
 }
 /** Co po hlasu stojí doma: podle toho, jak to s ním hráč vyřešil. */
 export function darHlasu(id: string): [string, string] | null {
@@ -646,7 +660,8 @@ export function uHlasuZiji(id: string): boolean {
   const h = S.hl?.h[v.id];
   return h ? h === 1 && v.d !== 'ticho' : v.d === 'prosba' || v.d === 'nabidka' || v.d === 'pisnicka';
 }
-export const klicHlasu = (id: string) => kulisa(id)?.id || (S?.hl?.h[hlasMista(id) || ''] ? 'po' : '');
+export const klicHlasu = (id: string) =>
+  (kulisa(id)?.id || '') + (kulisa(id)?.maly?.po && poPulnoci(kulisa(id)!.id) ? '/tma' : '') || (S?.hl?.h[hlasMista(id) || ''] ? 'po' : '');
 /** Příjezd do města: kdo tu zrovna stojí, ten na hráče počká, dokud sám neodjede. */
 export function prijelH() {
   for (const h of S.hl?.L || []) {

@@ -14,6 +14,7 @@ import { hrajVuz, maMotor } from '../audio/vozy';
 import { jeSnih } from '../world/sezona';
 import { minutCesty, odlozNaCestu, povrchV, rozjeto, stavCest, usekyCesty, vezeCo, type Cesta, type Povrch } from '../game/doprava';
 import { jeSpoj, odkudVlak } from '../game/koleje';
+import { jeExpres } from '../game/expres';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste, ujeto } from '../game/rezie';
 import { cestuj, nocNaCeste } from '../game/cestuj';
@@ -334,7 +335,7 @@ async function prijezd(G: Hra, c: Cesta, od: string, nov: boolean, dal: () => vo
     kraj = KRAJ[kd.kraj]?.cs || '',
     podtitul = (kraj && kraj !== kd.cs ? `${kraj} · ` : '') + `den ${dayN()}`;
   if (koleje) {
-    const st = jeSpoj(c.auto) ? vystupTady(G as any, odkudVlak(c.pres) || kMestu(od)) : uOdstavne(G.city);
+    const st = jeSpoj(c.auto) ? vystupTady(G as any, odkudVlak(c.pres) || kMestu(od), jeExpres(c.auto)) : uOdstavne(G.city);
     if (st) {
       G.naUlici(st.p, st.ry);
       vyklid(G as any, [st.p], 17);

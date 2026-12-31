@@ -3,12 +3,46 @@ import type { Ui } from './ui';
 import { S, it, uber } from '../core/state';
 import { audio } from '../audio/audio';
 import { im, ic } from './kit';
+import { castka } from './platba';
+import { kdyBude } from './mapa';
 import { T } from './rozhovor';
 import { misto } from '../data/mista';
-import { cenaZast } from '../data/zastavky';
+import { cenaZast, type Zast } from '../data/zastavky';
 import { opraveno, rozpis } from '../game/koleje';
 import * as Z from '../game/zastavky';
 import type { Hra } from '../game/base';
+import { planCesty } from '../game/doprava';
+import { SPOJ } from '../game/koleje';
+import { pustExpres, uNastupiste } from '../game/nadrazi';
+import { expresV } from '../game/expres';
+
+/** Kam odsud jedou osobní vlaky: dva směry, první je ten, co zrovna stojí u nástupiště. */
+const smery = (G: Hra, z: Zast): string => {
+  const st = uNastupiste()?.z,
+    ex = expresV(z.id)[0];
+  return `<div class="zsj">${[z.a, z.b]
+    .sort((a, b) => +(b === st) - +(a === st))
+    .map(m => {
+      const c = planCesty(G, m, SPOJ()),
+        odj = c.rych.find(q => q[0].startsWith('odjezd'))?.[0].replace('odjezd ', '');
+      return `<button class="bt ${m === st ? 'g' : ''}" data-jet="${m}" ${c.ne ? 'disabled' : ''} ${T('Osobní vlak: ' + misto(m)!.cs, c.ne || '', [['kolik je to', Math.round(c.km) + ' km'], ...(c.jizdne ? [['jízdenka', castka(c.jizdne)] as [string, string]] : [])])}>${ic('train')}<b>${misto(m)!.cs}</b><span>${m === st ? 'stojí tady' : odj ? 'v ' + odj : ''}</span></button>`;
+    })
+    .join('')}${ex ? `<p>Expres ${misto(ex.kam)!.cs}: projede ${kdyBude(ex.za / 1440)}.</p>` : ''}</div>`;
+};
+const naSmery = (ui: Ui, e: HTMLElement) =>
+  e.querySelectorAll<HTMLElement>('[data-jet]').forEach(b =>
+    b.addEventListener('click', ev => {
+      ev.stopPropagation();
+      ui.vyjed(planCesty(ui.G as unknown as Hra, b.dataset.jet!, SPOJ()));
+    })
+  );
+/** Dveře vlaku na malé stanici: jízdenka oběma směry. */
+export function jizdenkyOkno(ui: Ui) {
+  const G = ui.G as unknown as Hra,
+    z = Z.tady();
+  if (!z) return;
+  naSmery(ui, ui.popAt([G.me.px, 2.6, G.me.pz], `<h3>${ic('train')}${z.cs}</h3>${smery(G, z)}`, 'zastavka'));
+}
 
 /** Kdo u rozbité věci stojí a nechce, aby ji někdo spravil. */
 const drzi = (ui: Ui, x: number, z: number) => ui.G.street.some(u => u.side === 'zly' && u.st !== 'mrtvy' && Math.hypot(u.x - x, u.z - z) < 24);
@@ -38,7 +72,9 @@ export function zastavkaOkno(ui: Ui) {
               .join('')}</div><p>${Z.darZ(z)}</p>${ceka ? `<p class="c">${ceka}</p>` : ''}`
       }</div>${
         hot
-          ? ''
+          ? Z.stavi(z.id) && opraveno(z.a, z.b)
+            ? smery(G, z)
+            : ''
           : `<button class="bt ${!ch.length && !zl ? 'g' : ''}" ${ch.length || zl ? 'disabled' : ''} ${T(
               'Opravit',
               zl
@@ -51,6 +87,7 @@ export function zastavkaOkno(ui: Ui) {
       }`,
       'zastavka'
     );
+  if (hot) return naSmery(ui, e);
   e.querySelector('button.bt')?.addEventListener('click', async ev => {
     ev.stopPropagation();
     if ((ev.currentTarget as HTMLButtonElement).disabled) return;
@@ -93,7 +130,9 @@ export async function uvolnit(ui: Ui) {
   if (drzi(ui, p[0], p[1])) return void ui.toast('Nejdřív vyžeň ty, co to tu drží', 'bandita', -1);
   if (!(await prace(ui, 2600, q.t === 'zavej' ? 'Odhazuju sníh' : 'Rozebírám', q.t === 'zavej' ? 'step_floor' : 'clank', q.t === 'zavej' ? 180 : 60)))
     return;
+  const cekal = Z.stojiExpres() === misto(q.z)?.cs;
   if (G.mode !== 'volno' || !Z.uklidZatar(S.city)) return;
+  if (cekal && !Z.stojiExpres()) pustExpres();
   if (q.t === 'zavej') uber('nrg', 12, 5);
   G.xp(Math.round(80 * (1 + S.lvl * 0.12)));
   G.fade(() => {
@@ -156,5 +195,6 @@ export function znackyZast(ui: Ui, D: (x: number, z: number) => number, cely: (x
   return o;
 }
 export const ZASTCSS = `
+.zsj{display:grid;gap:5px;min-width:280px}.zsj .bt{display:flex;align-items:center;gap:8px}.zsj .bt span{margin-left:auto;opacity:.75}.zsj p{margin:2px 4px;font:16px/1.25 'PT Sans Narrow';color:var(--t2)}
 .zsp{padding:11px 13px;margin-bottom:8px;min-width:280px;max-width:360px}.zsp p{margin:0;font:17px/1.25 'PT Sans Narrow';color:var(--t1)}.zsp p.c{color:var(--zar);margin-top:5px}.zsp .m{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:9px}.zsp .m span{display:flex;align-items:center;gap:6px;font:18px 'Russo One'}.zsp .m .z{color:var(--zle)}.zsp .m .im{width:38px;height:38px;display:block}
 `;

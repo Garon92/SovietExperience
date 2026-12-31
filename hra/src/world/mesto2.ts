@@ -359,6 +359,8 @@ function mesto(seed: number, o: MestoO): Estate {
     n
   );
   if (zavrene) zed(m, V.start, V.svisle, V.trat);
+  // ve velkoměstě jezdí metro do každé čtvrti: kde nemá náměstí ani třídu, tam stojí stanice u ulice
+  if (m.metro && !kde.some(q => q[0] === 'trida' || q[0] === 'obchodni')) stanice(m, V.S);
   // nejdřív všechny domy a velké věci, porost a cestičky až nakonec
   m.fronta = [];
   let zbyva = 0;
@@ -373,6 +375,8 @@ function mesto(seed: number, o: MestoO): Estate {
   if (trida > 2 && !zavrene) vezNaRoh(m, kde);
   dostav(m, K, kde, n - m.E.blds.length, trida);
   m.kvota = Infinity;
+  // na třídu ani do své vlastní čtvrti se nemusela vejít
+  if (t.includes('velkomesto') && !m.E.blds.some(b => b.kind === 'metro')) stanice(m, V.S);
   if (!m.E.spots.some(q => q.t === 'trh')) {
     const p = m.volnyKout(15, 9, m.w / 2, m.h / 2);
     if (p) trzik(m, p[0] + 8, p[1] + 3);
@@ -407,6 +411,24 @@ function zaMostem(m: Stavitel, S: Ulice[]) {
         x1 = k && Math.max(b[2], k[2]);
       if (k && !m.E.roads.some(q => q[1] === z + 1 && q[0] <= x0 && q[2] >= x1)) m.nabrezi(x0, z + 1, x1, z + 5);
     }
+  }
+}
+/** Stanice metra u ulice, co nejblíž ke středu čtvrti: vchodem k chodníku, před ním hodiny. */
+function stanice(m: Stavitel, S: Ulice[]) {
+  const K: [number, number, 0 | 1][] = [];
+  for (const [x0, z0, x1, z1] of S) {
+    if (x1 - x0 < z1 - z0) for (let z = z0 + 4; z < z1 - 12; z += 2) K.push([x0 - 12, z, 1], [x0 - 14, z, 1]);
+    else for (let x = x0 + 4; x < x1 - 12; x += 2) K.push([x, z0 - 12, 0], [x, z0 - 14, 0]);
+  }
+  // když je u ulic plno, vejde se aspoň do dvora
+  if (m.E.blds.length) for (let x = 6; x < m.w - 16; x += 4) for (let z = 6; z < m.h - 16; z += 4) K.push([x, z, 0]);
+  const d = ([x, z]: [number, number, 0 | 1]) => Math.hypot(x + 5 - m.w / 2, z + 5 - m.h / 2);
+  for (const [x, z, dir] of K.sort((a, b) => d(a) - d(b))) {
+    const b = m.dum('metro', x, z, dir, { ruin: m.ruin * 0.5 });
+    if (!b) continue;
+    m.misto(dir ? b.x + 10 : b.x + 5, dir ? b.z + 5 : b.z + 10, 'metro');
+    m.vec('hodiny_ulice', dir ? b.x + 9 : b.x - 1, dir ? b.z - 1 : b.z + 9, dir ? PI / 2 : 0, { on: true });
+    return;
   }
 }
 /** Zavřené město: zeď s jedinou branou u příjezdu. */

@@ -4,7 +4,7 @@ import type { Hra } from '../game/base';
 import { S, obdobi } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { bytyPatra, jeDum, obytny } from '../world/domy';
-import { bydli, opraveny, svetloOkna } from '../game/obyvatele';
+import { bydli, LAMPA, opraveny, pokojePaland, svetloOkna } from '../game/obyvatele';
 import { krokU } from '../game/uvod';
 import { patraTed, rozestavene } from '../game/pristav';
 import { obloha } from '../game/nebe';
@@ -42,6 +42,8 @@ function dilky(G: Hra): Dilek[] {
     doma = c.base.b + '/' + c.base.sec,
     // než chytne první svíčka, je tmavé i tvoje okno
     svoje = krokU() !== 'tma',
+    // druhý pokoj, kam patří palandy: tma, nebo lampa, stejně jako na domě venku
+    druhy = new Map([...pokojePaland(G)].map(([p, v]) => [p.slice(0, p.lastIndexOf('/')), v])),
     L: Dilek[] = [];
   for (const k of new Set([doma, ...Object.keys(c.houses).filter(k => c.houses[k].mine || opraveny(c.houses[k]))])) {
     const [b, s] = k.split('/').map(Number),
@@ -63,8 +65,7 @@ function dilky(G: Hra): Dilek[] {
           v = on ? barva(key, c) : '';
         bytu++;
         if (on) sviti++;
-        // byt má dvě okna; v jednom z nich se občas nesvítí
-        r.push(v, on && hash(key) % 3 === 0 ? '' : v);
+        r.push(v, !on || !druhy.has(key) ? v : druhy.get(key) === LAMPA ? BARVY[1] : '');
       }
       w = Math.max(w, r.length);
       okna.push(r);

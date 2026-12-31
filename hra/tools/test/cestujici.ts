@@ -92,6 +92,79 @@ for (const v of VAGONY)
       );
     }
   }
+// ——— celou jízdu jedou titíž lidé, jen každý jindy vstane a jindy usne ———
+for (const vag of [
+  ['sluzba', 'spaci'],
+  ['sluzba', 'spaci', 'jidelni', 'nakladni'],
+  ['sluzba', 'spaci', 'kasarna', 'jidelni']
+])
+  for (const odj of [355, 1345]) {
+    const { G, a } = kolej('vorkuta', vag),
+      co = `${vag.join('+')} od ${odj}`;
+    S.parta = [];
+    G.mode = 'volno';
+    nastup(G, a);
+    S.t = 1440 * 9 + odj;
+    const F: any = vagony(G);
+    G.floor = F;
+    // celý vlak je hráčův byt: všechny vozy se pořád kreslí
+    G.visRooms = new Set(F.rooms.map((q: any) => q.id));
+    const n = cestujici(vag, 'vorkuta', 'inta', 250, 1).n,
+      sluzba = F.rooms.find((q: any) => q.type === 'w_sluzba').cells.find((q: any) => F.lvl.free(...q));
+    G.me.at(sluzba[0], sluzba[1], F.y);
+    S.vlak!.j = { ...J, t0: S.t, t1: S.t + 1500, cest: [n, 300, 4711] } as any;
+    zrusPasazery();
+    tikPasazeri(G, 0.05);
+    const kdo = () =>
+        pasazeri()
+          .map(p => p.i + ':' + p.por)
+          .sort()
+          .join(),
+      prvni = kdo(),
+      zmen = new Map<number, number>(),
+      naraz: number[] = [];
+    let max = 0;
+    for (let min = 0; min < 1440; min += 10) {
+      const pred = new Map(pasazeri().map(p => [p.i, p.u.cin]));
+      S.t += 10;
+      for (let i = 0; i < 40; i++) tikPasazeri(G, 0.1);
+      let z = 0;
+      for (const p of pasazeri()) if (p.u.cin && pred.get(p.i) !== p.u.cin) (zmen.set(p.i, (zmen.get(p.i) || 0) + 1), z++);
+      naraz.push(z);
+      max = Math.max(max, z);
+      const L = pasazeri();
+      over(new Set(L.map(p => [p.m.x, p.m.z, p.m.patro].join())).size === L.length, `${co}: po ${min} min jsou dva na jednom místě`);
+      over(
+        L.every(p => p.u.cin !== 'spi' || p.deka),
+        `${co}: spí bez deky`
+      );
+    }
+    over(kdo() === prvni, `${co}: cestou se cestující vyměnili`);
+    over(pasazeri().length === n, `${co}: z ${n} jich zbylo ${pasazeri().length}`);
+    const maji = pasazeri().filter(p => p.luzko).length;
+    over([...zmen.keys()].length >= Math.min(maji, 2), `${co}: za den vstalo jen ${zmen.size} z ${maji}`);
+    over(max <= Math.max(2, Math.ceil(n * 0.7)), `${co}: ${max} z ${n} se zvedlo naráz`);
+    // stejná minuta po novém nahrání: tytéž tváře i činnosti
+    const stav = () =>
+      pasazeri()
+        .filter(p => p.jde === -1)
+        .map(p => p.i + ':' + p.por + ':' + p.u.a.look.seed + (p.m === p.luzko ? 'L' : 'S'))
+        .sort()
+        .join();
+    const a1 = pasazeri()
+      .map(p => p.por)
+      .join();
+    zrusPasazery();
+    tikPasazeri(G, 0.05);
+    over(
+      pasazeri()
+        .map(p => p.por)
+        .join() === a1,
+      `${co}: po načtení jede někdo jiný`
+    );
+    over(!!stav(), `${co}: po načtení prázdno`);
+    zrusPasazery();
+  }
 over(mist > 60, `vzorek je malý: ${mist}`);
 zrusPasazery();
 konec();

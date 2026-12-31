@@ -23,6 +23,7 @@ import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
 import { naVlaku, jedeVlak, nejdeNastoupit } from '../game/souprava';
 import { nastup, rozjed } from '../game/jizda-vlaku';
 import * as Z from '../game/zastavky';
+import { expresV } from '../game/expres';
 import { cenaZast } from '../data/zastavky';
 import type { Zast } from '../data/zastavky';
 import { misto, okoli, jeMale, DRUH, Male, kMestu, obecM, odVlaku } from '../data/mista';
@@ -48,7 +49,7 @@ import { hodiny, slunce } from '../game/nebe';
 import { rizika, vyjed } from './cesta';
 import { trasaOkno } from './trasa';
 import { cz } from '../game/obchod';
-import { HORI } from '../game/stanice';
+import { vydrzi } from '../game/stanice';
 import { chtejiHtml, vzitHtml } from './chteji';
 import { blahoM, kategorie } from '../data/bohatstvi';
 import { naslouch, poprve, SLOUPEC } from './naslouch';
@@ -609,9 +610,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           S.expres
             ? st
               ? `Expres stojí: ${st}. Uvolni trať.`
-              : `Expres jezdí. Každý den přinese ${Z.VYDELEK_EXPRESU} ₽, občas i nové lidi.`
+              : `Expres jezdí: rudé vozy na mapě. Každý den přinese ${Z.VYDELEK_EXPRESU} ₽, občas i nové lidi.`
             : 'Souvislá opravená trať od západu až k Tichému oceánu. Kudy je nejblíž, ukáže klik.',
           [
+            ...expresV(domov())
+              .slice(0, 2)
+              .map(x => ['kolem domova', `${kdyBude(x.za / 1440)}, ${misto(x.kam)!.cs}`] as [string, string]),
             ['odkud', misto(vk.od)!.cs],
             ['kam', misto(Z.VYCHOD)!.cs],
             ['hotovo', `${cz(vk.hot)} z ${cz(vk.km)} km`],
@@ -1043,7 +1047,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             ['oblečení', '+' + Math.round(mod('heat'))],
             // když lokomotiva nestačí, přikládá se uvnitř i do kamen
             ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
-              ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / HORI.uhli) + ' uhlí'] as [string, string]]
+              ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]
               : []),
             ...(c.zima
               ? ([

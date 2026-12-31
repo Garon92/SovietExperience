@@ -469,6 +469,22 @@ export class CityView {
   okna(): Set<string> {
     return (this.maOkno ||= new Set(this.shells.flatMap(q => q.wins.map(w => [w.b, w.sec, w.floor, w.flat].join('/')))));
   }
+  private maPokoje?: Map<string, string[]>;
+  /** Které místnosti bytu mají okno na fasádě, v pořadí, jak jdou za sebou. */
+  pokoje(k: string): string[] {
+    if (!this.maPokoje) {
+      const M = (this.maPokoje = new Map<string, string[]>());
+      for (const q of this.shells)
+        for (const w of q.wins) {
+          const b = [w.b, w.sec, w.floor, w.flat].join('/'),
+            L = M.get(b) || [];
+          if (!L.includes(w.ch)) M.set(b, [...L, w.ch]);
+        }
+    }
+    return this.maPokoje.get(k) || [];
+  }
+  /** Druhé pokoje v obydlených bytech: 0 = nikdo tam nespí a je tma, jinak barva lampy. Drží se, i když se okna rozsvěcují postupně. */
+  druhe = new Map<string, number>();
   /** Rozsvítí okna; klíč = b/sec/floor/flat/ch, hodnota = barva. */
   /** `lide` = okna, ve kterých někdo stojí: záře před nimi je slabší, ať je proti světlu vidět. */
   setLit(l: Map<string, number>, lide?: Set<string> | null) {
@@ -516,8 +532,9 @@ export class CityView {
         R: Pokoj[] = [];
       let any = 0;
       for (const w of sh.wins) {
-        const c = l.get(key(w)) ?? l.get([w.b, w.sec, w.floor, w.flat].join('/'));
-        if (c == null) continue;
+        const byt = l.get([w.b, w.sec, w.floor, w.flat].join('/')),
+          c = l.get(key(w)) ?? (byt == null ? byt : (this.druhe.get(key(w)) ?? byt));
+        if (!c) continue;
         any++;
         const col = '#' + c.toString(16).padStart(6, '0'),
           warm = c >> 16 > (c & 255);

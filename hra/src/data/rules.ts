@@ -477,7 +477,7 @@ export const STATIONS: Station[] = [
     cs: 'Kamna',
     ic: 'fire',
     prop: 'kamna',
-    fx: ['teplo a vaření na patře', 'hřejí víc', 'ústřední topení pro celý vchod'],
+    fx: ['teplo a vaření na patře', 'zahřeješ se rychleji a palivo vydrží o třetinu déle', 'radiátory v celém vchodě, lidé spálí o třetinu míň uhlí'],
     cost: [
       [
         ['cihly', 3],
@@ -500,7 +500,11 @@ export const STATIONS: Station[] = [
     cs: 'Palandy',
     ic: 'bed',
     prop: 'palanda',
-    fx: ['místo pro 3 lidi navíc', 'druhá palanda, místo pro 7 lidí', 'třetí palanda, místo pro 12 lidí'],
+    fx: [
+      'místo pro 3 lidi navíc, u sousedů se rozsvítí další pokoj',
+      'druhá palanda, místo pro 7 lidí a tři další okna',
+      'třetí palanda, místo pro 12 lidí a čtyři další okna'
+    ],
     cost: [
       [
         ['prkna', 4],

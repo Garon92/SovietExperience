@@ -19,6 +19,7 @@ import { SLAPE } from '../render/konani';
 import { celyVlak, delkaNavic, kominy, rozmeryVlaku } from './vlak-celek';
 import { Kour } from './kour';
 import { addProp } from './props';
+import { VOZ_EXPRESU } from './vlaky';
 import type { PropKind } from './props';
 import { PALUBA, parom } from './parom';
 import type { Zaber } from './oci';
@@ -277,7 +278,8 @@ export const lidiVidet = (t: string) => (VZHLED[t]?.lide ? VZHLED[t].lide.length
 export const maVyhled = (auto?: string) => !auto || !!VZHLED[auto];
 
 export function jizda(G: Game, o: JizdaO): Jizda | null {
-  const t0 = o.auto || 'pesky',
+  const expres = o.auto === 'expres',
+    t0 = expres ? 'spoj' : o.auto || 'pesky',
     par = !!o.parom && (!o.auto || AUT[t0]?.kudy === 'silnice'),
     V: Vzhled =
       par && VZHLED[t0]
@@ -422,7 +424,9 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     if (t0 === 'spoj') {
       let x = 22;
       for (const [q, d, s] of SPOJ) {
-        sit(q, x - d / 2, s, g => addProp(g, q, s, { on: true, bezKoleji: true } as object));
+        sit(q, x - d / 2, s, g =>
+          addProp(g, q, s, { on: true, bezKoleji: true, ...(expres && q === 'vagon_osobni' ? { vuz: VOZ_EXPRESU } : {}) } as object)
+        );
         x -= d;
       }
     } else if (AUTA3D[t0])

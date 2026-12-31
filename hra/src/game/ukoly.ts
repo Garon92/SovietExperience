@@ -160,7 +160,7 @@ export function slib(G: Hra, c: Clovek): string {
     if (kMestu(S.city) !== c.pn) (S.vezu ||= []).push({ id: c.id, kam: c.pn!, kde: tady() });
   }
   L().push(u);
-  if (k === 'domu' && kMestu(S.city) === c.pn) return (splnen(G, u), 'Tak jsme tady. Děkuju.');
+  if (k === 'domu' && kMestu(S.city) === c.pn) return (splnen(G, u), dojel(c.id, c.pn!), 'Tak jsme tady. Děkuju.');
   audio.sfx('paper');
   G.ui.toast(ukolCs(u) + (u.kde ? ' · ' + u.kde : ''), u.ic);
   return veta(
@@ -237,6 +237,13 @@ const splnen = (G: Hra, u: Ukol) => {
     2
   );
 };
+/** Koho hráč dovezl domů, ten tam od té chvíle bydlí a potkává se tam. Kdo žije s hráčem, ten u něj má postel dál. */
+function dojel(id: string, m: string) {
+  const c = S.lide[id];
+  if (!c || c.mrtvy || uHrace(id)) return;
+  c.mesto = m;
+  pamatuj(c, 'odvez');
+}
 /** Hrob je vykopaný: zůstane po něm na hřbitově jméno, ke kterému se dá přijít se svíčkou. */
 export function pohrbeno(G: Hra, c: { id: string; kraj?: string }) {
   const r = rng(hash('hrob' + c.id + dayN())),
@@ -317,6 +324,7 @@ export const vUkolech = {
     for (const v of V) {
       const u = L().find(x => x.k === 'domu' && x.kdo === v.id);
       if (u) splnen(G, u);
+      dojel(v.id, m);
     }
   }
 };

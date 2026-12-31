@@ -42,6 +42,8 @@ const ZNAK: Record<string, (f: Fx) => unknown> = {
 const daZnak = (w: Volajici, i: string): ((f: Fx) => boolean) => {
   const [k, t] = i.slice(1).split(':'),
     P = k === 'people' ? (t === 'pověst' ? (f: Fx) => f.pov : (f: Fx) => f.crew) : ZNAK[k];
+  // člověk přijde jen tam, kde se k němu dá dostat: jinak se nic neslibuje
+  if (k === 'people' && t !== 'pověst' && !w.o.some(v => P(v.ok))) return () => false;
   return P && w.o.some(v => P(v.ok)) ? f => !!P(f) : f => f.hl === 1;
 };
 /** Kudy všude se k té věci dá přijít. Umí i odměny, které nejsou věc. */

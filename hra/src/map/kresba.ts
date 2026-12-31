@@ -21,6 +21,7 @@ import { SLOVA } from '../game/sila';
 import { zijeProblem } from '../game/moc';
 import { ohrozene } from '../game/tma';
 import { podilU, vlakyTed } from '../game/koleje';
+import { expresyTed } from '../game/expres';
 import type { VlakTed } from '../game/koleje';
 import { svaz } from '../game/obchod';
 import { mestaPoh } from '../game/pohlednice';
@@ -369,8 +370,8 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
       vlOd ||= now;
       if (now - vlT > KUS) {
         const t = S.t + (now - vlOd) * HODIN,
-          A = vlakyTed(t),
-          B = vlakyTed(t + KUS * HODIN);
+          A = [...vlakyTed(t), ...expresyTed(t)],
+          B = [...vlakyTed(t + KUS * HODIN), ...expresyTed(t + KUS * HODIN)];
         VL = [A, new Map(A.flatMap((q, i) => (B[i]?.a === q.a && B[i].b === q.b ? [[q, B[i]] as const] : [])))];
         vlT = now;
       }
@@ -787,14 +788,14 @@ function vlak(x: Ctx, v: Pohled, c: Cara, t: number, kind: VlakTed['kind']) {
   if (X < -60 || Y < -60 || X > v.W + 60 || Y > v.H + 60) return;
   const s = c.smer(t),
     G = x.createRadialGradient(X, Y, 0, X + s[0] * 9, Y + s[1] * 9, 26);
-  G.addColorStop(0, `rgba(255,226,170,${kind === 'nakladni' ? 0.34 : kind === 'muj' ? 0.8 : 0.55})`);
+  G.addColorStop(0, `rgba(255,226,170,${kind === 'nakladni' ? 0.34 : kind === 'muj' || kind === 'expres' ? 0.8 : 0.55})`);
   G.addColorStop(1, 'rgba(255,180,90,0)');
   x.fillStyle = G;
   x.beginPath();
   x.arc(X + s[0] * 9, Y + s[1] * 9, 26, 0, 7);
   x.fill();
   const krok = clamp(v.s * 26, 4, 8) / v.s / c.L,
-    n = kind === 'nakladni' ? 11 : 6;
+    n = kind === 'nakladni' ? 11 : kind === 'expres' ? 9 : 6;
   for (let i = 0; i < n; i++) {
     const q = c.at(t - i * krok);
     if (t - i * krok < 0) break;
@@ -803,11 +804,13 @@ function vlak(x: Ctx, v: Pohled, c: Cara, t: number, kind: VlakTed['kind']) {
       ? '#fff3d0'
       : kind === 'nakladni'
         ? 'rgba(150,138,118,.8)'
-        : kind === 'muj'
-          ? `rgba(255,190,80,${1 - i * 0.08})`
-          : `rgba(255,200,120,${0.85 - i * 0.1})`;
+        : kind === 'expres'
+          ? `rgba(255,112,84,${1 - i * 0.06})`
+          : kind === 'muj'
+            ? `rgba(255,190,80,${1 - i * 0.08})`
+            : `rgba(255,200,120,${0.85 - i * 0.1})`;
     x.beginPath();
-    x.arc(v.X(q[0]), v.Y(q[1]), i ? (kind === 'nakladni' ? 1.3 : 1.5) : 2.3, 0, 7);
+    x.arc(v.X(q[0]), v.Y(q[1]), i ? (kind === 'nakladni' ? 1.3 : kind === 'expres' ? 1.9 : 1.5) : kind === 'expres' ? 2.8 : 2.3, 0, 7);
     x.fill();
   }
 }

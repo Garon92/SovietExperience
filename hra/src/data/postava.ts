@@ -77,7 +77,7 @@ export const SCHOP: Schop[] = [
     ['Sluch', 'Sluch u dveří', 'ear', 'Víš, kdo je za dveřmi, a snáz ho překvapíš.'],
     ['Kouzlo', 'Kouzelník', 'star', 'Jednou za den otevřeš cokoliv.'],
     ['Druhy', 'Druhý vchod', 'stairs', 'V každém domě najdeš cestu sklepem.'],
-    ['Proud', 'Pojistky', 'bolt', 'Vypneš proud v celém vchodě. Do dalšího dne tě tam nikdo neuvidí.'],
+    ['Proud', 'Pojistky', 'bolt', 'Vypneš proud ve vchodě. Do zítřka si tě sousedi nevšimnou.'],
     ['Trezor', 'Čich na trezory', 'safe', 'V každém trezoru najdeš navíc zboží na výměnu, třeba dolary, kávu nebo džíny.'],
     ['Zavora', 'Závora', 'shield', 'Tvoje dveře nikdo nevyrazí, sklad je v bezpečí.', { def: 15 }]
   ]),

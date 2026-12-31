@@ -9,7 +9,7 @@ import { MESTO } from '../data/cities';
 import { odVlaku } from '../data/mista';
 import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
-import { PRN, TJ } from '../data/lide';
+import { PRN } from '../data/lide';
 import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
 import { bonusyT } from './bonusy';
@@ -18,7 +18,7 @@ import type { Hra } from './base';
 import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, variRano, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
-import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajRec, veta, vylec } from './lide';
+import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajD, tajRec, veta, vylec } from './lide';
 import { neumiJidla, naucJidlo } from './hrnec';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
@@ -596,7 +596,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     if (S.lide[q.id] && k.taj && !k.tajz && (q.ver ?? 50) >= 60 && d.osobe > 1) {
       k.tajz = q.tajz = 1;
       audio.sfx('paper', { vol: 0.8 });
-      return { t: tajRec(k), pozn: [veta(TJ[k.taj].cs, f), ...zajem], ok: true };
+      return { t: tajRec(k), pozn: [veta(tajD(k).cs, f), ...zajem], ok: true };
     }
     const x = zjisti(q, 3);
     return { t: d.osobe === 1 ? veta(praceRec(k), f) : d.osobe === 2 ? veta(nocRec(k), f) : rec(DALSI.vic), rys: x, pozn: zajem, ok: true };

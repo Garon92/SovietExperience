@@ -6,7 +6,7 @@ import { domuLide, volnoDoma, volnoJmen, oken } from './obyvatele';
 import { kMestu, obecM, misto, jeMale, hlasMista, odVlaku, type Male } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
-import type { Npc } from './people';
+import { objednany, type Npc } from './people';
 import {
   S,
   St,
@@ -55,7 +55,7 @@ import type { Fx, Vol } from '../data/events';
 import { DOVCS, POV, STR, SCH } from '../data/postava';
 import { RYS } from '../data/lide';
 import { MESTO } from '../data/cities';
-import { novyClovek, uHrace, uloz, veta, znami } from './lide';
+import { novyClovek, uHrace, uloz, veta, vyucen, znami } from './lide';
 import { dejUc, zrusUc } from './ucinky';
 import { cvic } from './vyvoj';
 import { mn } from '../core/rod';
@@ -183,7 +183,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     T: temp(),
     snih: sezona(c.kraj || 'sever', obdobi()).snih > 0.2,
     cim: cesta ? cim() : 'pesky',
-    vuz: (cesta && CESTA?.auto?.t) || '',
+    vuz: (cesta && (jeSpoj(CESTA?.auto) ? 'spoj' : CESTA?.auto?.t)) || '',
     povrch: cesta ? povrchTed() : 'zem',
     studna: !cesta && !!S.studny?.includes(S.city),
     proud: proud(c) > 1,
@@ -843,8 +843,13 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   if (f.crew || f.jde) {
     // koho hráč zná jménem, jde s partou. Ostatní, a pro koho v ní není místo, dojdou k němu domů po svých
     const venku = (kde === 'cesta' || uHlasu) && S.parta.length < kolikParty() && volnoJmen() > 0,
-      kdo = (k.jde ? k.jde() : k.c) || null,
-      uz = kdo && uHrace(kdo.id),
+      znamy = (k.jde ? k.jde() : k.c) || null,
+      // o kom příhoda řekla, co je zač, ten má tvář a jméno a svoje řemeslo umí
+      kdo =
+        f.rem && !znamy
+          ? objednany('prih:' + f.rem[1] + dayN(), hash(f.rem[1] + S.t + S.seed), '', { vek: f.rem[2], zena: !!f.rem[3] }).c || null
+          : znamy,
+      uz = kdo && uHrace(f.rem ? vyucen(kdo, f.rem[0], f.rem[1]).id : kdo.id),
       n = !kdo ? null : uz || (venku ? G.novyCrew(kdo) : kamNovy() ? G.recruit({ c: kdo } as any) : null);
     if (n && venku && !uz) {
       S.parta.push(n);

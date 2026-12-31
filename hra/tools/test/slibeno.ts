@@ -459,6 +459,8 @@ for (const kde of ['bydlí', 'v partě', 'umřel'])
     const n = zClovek(c.id, c, 9);
     return { u: { id: 'u9', npc: n, x: 1, z: 1, fx: {}, st: 'klid' } as any, c, n };
   };
+  // cestu podzemím už hráč zná: zbývají adresy po bytech
+  if (S.cities.vorkuta.pz) S.cities.vorkuta.pz.o = [0, 1, 2];
   for (const zbyva of [0, 1, 2]) {
     let dano = 0;
     G.maTip = () => dano < zbyva;
@@ -468,7 +470,7 @@ for (const kde of ['bydlí', 'v partě', 'umřel'])
     over(!!o && !!o.off === !zbyva, `zbývá ${zbyva} vchodů: volba je ${text(o)}`);
     const r = odpovez(G, u, 'taj:mapa');
     over(dano === zbyva && (r.pozn || []).every(Boolean), `zbývá ${zbyva}: nakreslil ${dano}, poznámky ${text(r.pozn)}`);
-    over(/druhý vchod/.test(r.t) === zbyva > 1, `zbývá ${zbyva}: „${r.t}“`);
+    over(/A ještě jedna/.test(r.t) === zbyva > 1, `zbývá ${zbyva}: „${r.t}“`);
   }
   const { u, c } = zc({ prani: 'prace', prist: 1, mesto: 'vorkuta' });
   c.vz = 90;

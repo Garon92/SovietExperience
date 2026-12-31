@@ -17,7 +17,9 @@ import { cenaDepa, cenaLok, kdeMaji, kupLok, maDepo, ST_DEPA, sVozem } from '../
 import { dilaTu, zalozDilo } from '../game/krajove';
 import { nastup } from '../game/jizda-vlaku';
 import { jeTu, vydrzi } from '../game/naklad';
-import { uNastupiste } from '../game/nadrazi';
+import { uExpresu, uNastupiste } from '../game/nadrazi';
+import { EXPRES, expresV } from '../game/expres';
+import { stojiExpres } from '../game/zastavky';
 import { nejdeNastoupit, nejdeLok, vagTah } from '../game/souprava';
 import { domov } from '../game/svet';
 import { hotovoSt } from '../game/tuning';
@@ -90,7 +92,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
           : tady().length
             ? { a: tady().sort((a, b) => (TAH[b.t] || 0) - (TAH[a.t] || 0))[0].id }
             : { t: STROJE.find(t => D.vrakyKoleje(t).some(a => a.kde === S.city) || maDepo(t)) || 'drezina' },
-    /** kam se zrovna ukazuje jízdenka */ jizd: string | null = (nastoupit && uNastupiste()?.z) || null,
+    /** kam se zrovna ukazuje jízdenka */ jizd: string | null = (nastoupit && (uExpresu() ? 'ex:' + uExpresu()!.kam : uNastupiste()?.z)) || null,
     /** která trať je rozbalená: napřed ta, na které je co spravit */ smer = Math.max(
       0,
       SM.findIndex(L => K.celaTrat(L).U.length)
@@ -258,18 +260,20 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     }).join('')}</div></div>`;
   };
   // ——— odjezdy ———
-  const jizdenka = (z: string): string => {
-    const c = D.planCesty(G, z, K.SPOJ()),
-      stoji = uNastupiste()?.z === z ? uNastupiste()! : null,
+  const jizdenka = (z0: string): string => {
+    const ex = z0.startsWith('ex:'),
+      z = ex ? z0.slice(3) : z0,
+      c = D.planCesty(G, z, ex ? EXPRES() : K.SPOJ()),
+      stoji = ex ? (uExpresu()?.kam === z ? uExpresu() : null) : uNastupiste()?.z === z ? uNastupiste()! : null,
       d = D.dopad(c),
       ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
-    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
+    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : ex ? 'Počkáš na expres a pojedeš.' : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z0}" ${ne ? 'disabled' : ''}>${ic('train')}${ex ? 'Jet expresem' : 'Jet osobním vlakem'}</button></div>`; // prettier-ignore
   };
   /** Tabule: každý směr jednou, s prvním odjezdem. Osobní jede přesně tehdy, kdy to slibuje i jízdenka. */
   const naTabuli = () => {
     const st = uNastupiste(),
       nav = K.navicVlak(),
-      M = new Map<string, { z: string; nakl: boolean; za: number; ted: boolean }>(),
+      M = new Map<string, { z: string; nakl: boolean; za: number; ted: boolean; ex?: 'stavi' | 'jen' }>(),
       dej = (z: string, nakl: boolean, za: number, ted = false) => {
         const k = z + nakl,
           q = M.get(k);
@@ -279,6 +283,16 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (nav) dej(nav.z, nav.nakl, nav.za + 34);
     // co stojí před hráčem, to v tabuli nesmí chybět a je první
     if (st) M.set(st.z + false, { z: st.z, nakl: false, za: Math.max(0, st.odj - S.t), ted: true });
+    // expres je na tabuli vždycky, i když přijede až pozítří
+    const eu = uExpresu();
+    for (const x of expresV(m))
+      M.set('ex' + x.kam, {
+        z: x.kam,
+        nakl: false,
+        za: eu?.kam === x.kam ? Math.max(0, eu.odj - S.t) : x.odj,
+        ted: eu?.kam === x.kam,
+        ex: x.jen ? 'jen' : 'stavi'
+      });
     return [...M.values()].sort((a, b) => +b.ted - +a.ted || a.za - b.za);
   };
   const odjezdy = (): string => {
@@ -288,17 +302,21 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       const kdy = S.t + q.za,
         z = Math.floor(kdy / 1440) - Math.floor(S.t / 1440),
         den = ['', 'zítra', 'pozítří'][Math.min(z, 2)];
+      if (q.ex)
+        return q.ex === 'jen'
+          ? `<div class="rdj ex" ${T('Expres', 'Tady jen projede. Staví ve velkých městech.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>expres, projíždí${den ? ', ' + den : ''}</small></div>`
+          : `<button class="rdj ex ${q.ted ? 'ted' : ''} ${jizd === 'ex:' + q.z ? 'on' : ''}" data-odj="ex:${q.z}" ${T('Expres', 'Rychlejší a dražší než osobní vlak. Jezdí každý druhý den.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>expres${q.ted ? ' stojí' : ''}${den ? ', ' + den : ''}</small></button>${jizd === 'ex:' + q.z ? jizdenka(jizd) : ''}`;
       return q.nakl
         ? `<div class="rdj nk"><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>nákladní${den ? ', ' + den : ''}</small></div>`
         : `<button class="rdj ${q.ted ? 'ted' : ''} ${jizd === q.z ? 'on' : ''}" data-odj="${q.z}" ${T('Osobní vlak', 'Klikni a uvidíš jízdenku. Ještě se nikam nejede.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>${q.ted ? '<i>stojí tu</i>' : den || 'osobní'}</small></button>${jizd === q.z ? jizdenka(q.z) : ''}`;
-    }).join('')}</div>`;
+    }).join('')}${S.expres && stojiExpres() && L.length ? `<p>Expres stojí: ${stojiExpres()}. Uvolni trať.</p>` : ''}</div>`;
   };
   // ——— trať ———
   /** Kam se dá po celé opravené trati dojet: jízdenka až na její konec, ne jen k sousedům z tabule. */
   const jizdenkaTrati = (L: string[]): string => {
     const z = L[L.length - 1];
     if (!K.jezdiVlaky(m) || L.some((x, i) => i && !K.opraveno(L[i - 1], x))) return '';
-    const v = jizd === z && !naTabuli().some(q => !q.nakl && q.z === z);
+    const v = jizd === z && !naTabuli().some(q => !q.nakl && !q.ex && q.z === z);
     return v ? jizdenka(z) : `<button class="tb" data-odj="${z}">${ic('train')}Jízdenka do cíle: ${misto(z)!.cs}</button>`;
   };
   const trat = (): string => {
@@ -314,10 +332,10 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   };
   const kresli = () => {
     if ('a' in vyb && !moje().some(a => a.id === (vyb as { a: string }).a)) vyb = { t: 'drezina' };
-    const st = uNastupiste(),
+    const st = uNastupiste() || uExpresu(),
       a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a)! : null,
       sc = [...e.querySelectorAll('.trk,.rad1,.odz')].map(x => [x.scrollTop, x.scrollLeft]);
-    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>osobní vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
+    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>${uExpresu() ? 'expres' : 'osobní vlak'} stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
       domov() && !jeMale(S.city)
         ? `<button class="tb" data-steh ${T('Přestěhovat domov', domov() === S.city ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada.' : 'Tohle město by mohlo být tvůj nový domov.')}>${ic('home')}Stěhování</button>`
         : ''
@@ -351,7 +369,8 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.zavaz != null) return (prepniZavazadla(), kresli());
     if (q.steh != null) return void ui.stehovani();
     if (q.mapa) return void ui.map('zeme', q.mapa);
-    if (q.jetSpoj) return void ui.vyjed(D.planCesty(G, q.jetSpoj, K.SPOJ()));
+    if (q.jetSpoj)
+      return void ui.vyjed(q.jetSpoj.startsWith('ex:') ? D.planCesty(G, q.jetSpoj.slice(3), EXPRES()) : D.planCesty(G, q.jetSpoj, K.SPOJ()));
     if (q.cety) {
       if (posliCety(ui, SM[smer], +q.cety)) (G.save(), kresli());
       return;

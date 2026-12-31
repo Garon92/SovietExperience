@@ -88,6 +88,7 @@ export interface Clovek {
   lvl: number;
   /** kus další úrovně, který si odnesl od hráče */ xp?: number;
   dov: Partial<Record<Dov, number>>;
+  /** řemeslo, které o něm řekl příběh: pod ním se představí, místo vylosovaného */ rem?: string;
   /** odešel zraněný: do kdy se léčí, ať je kdekoliv */ zran?: number;
   /** odešel po svých, ale potlučený: kolik mu zbývalo z plného zdraví a kdy to bylo */ rana?: [number, number];
   /** recept už prozradil */ rec?: 1;
@@ -180,6 +181,7 @@ export interface House {
   top?: number;
   /** kolik bytů je tu k bydlení; spočítá se u domu, čte se i z dálky */ byt?: number;
   /** kolik má chalupa nebo jurta doopravdy cizích bytů, a tedy oken; jinde není */ okn?: number;
+  /** kolik druhých a třetích pokojů obydlených bytů má okno do ulice: do nich přijdou palandy */ pok?: number;
 }
 /** Úvod: který krok je na řadě a co už hoří. */
 export interface UvodS {
@@ -947,6 +949,7 @@ export interface Save {
   /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
   /** den, kdy vyjel expres přes celou zemi */ expres?: number;
+  /** kdy vyjel z první stanice a odkdy se jezdí */ exOd?: [number, number];
   /** u kterého zátarasu hráč vystoupil z osobního vlaku a na které straně */ zs?: { z: string; s: number };
   /** kolik z Velké cesty už bylo oslaveno */ vcM?: number;
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
@@ -1097,7 +1100,7 @@ export interface JizdaV {
   /** města, kolem kterých jede */ pres: string[];
   /** průběh: po kolika minutách je vlak na kterém podílu kilometrů */ prub?: [number, number][];
   /** co se cestou stane: podíl času jízdy a druh */ ud: [number, string][];
-  /** cestující: kolik jich je a kolik v cíli zaplatí */ cest?: [number, number];
+  /** cestující: kolik jich je, kolik v cíli zaplatí a z čeho se losuje, kdo to je */ cest?: [number, number, number?];
   /** kolik paliva cesta spálí: [čím, kolik] */ pal?: [string, number];
   /** z čeho se palivo při odjezdu vzalo, i náhražky, a co v nádrži bylo předtím a potom */ vz?: { co: [string, number][]; nad: [number, number] };
   /** čím se zaplatily koleje spravované cestou, a kolik volné oceli po tom ve vlaku zbylo */ mat?: { co: [string, number][]; ocel: number };
@@ -2252,7 +2255,9 @@ export const prehrati = (uvnitr = false) => {
 /** Kolik tepla za minutu přibude nebo ubude tam, kde je `room` stupňů. Komu mráz skoro nic nedělá, ten se ohřívá. */
 export function tokTepla(room: number, pytel = false, uOhne = false): number {
   const zima = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (pytel ? 0.25 : 1);
-  return clamp((mod('heat') - zima) * 0.011 + (zima < 2 ? 0.5 : 0), -0.34, uOhne ? 1.6 : 0.6);
+  // co je v pokoji nad jednadvacet, to je znát: k lepším kamnům se člověk ohřeje dřív
+  const navic = clamp(room - 21, 0, 12) * 0.045;
+  return clamp((mod('heat') - zima) * 0.011 + (zima < 2 ? 0.5 + navic : 0), -0.34, uOhne ? 1.6 : 0.6 + navic);
 }
 /** Vyjasní se aspoň na tolik minut. Co mělo trvat déle, to se nezkrátí. */
 export const vyjasni = (min: number) => void (S.jasno = Math.max(S.jasno || 0, S.t + min));

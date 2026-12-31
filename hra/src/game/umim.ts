@@ -189,7 +189,7 @@ export function dvere(G: Game, d: Door): Volba[] {
   if (um('zamKouzlo') && !dnes('kouzlo')) o.push({ id: 'kouzlo', cs: 'Kouzlo', ic: 'star', t: 'Jednou za den otevřeš cokoliv.', p: 100 });
   if (ma('kyselina'))
     o.push({ id: 'kyselina', cs: 'Kyselina', ic: 'acid', t: 'Zámek se rozpustí. Nikdo nic neuslyší.', p: 100, pozn: has(S.inv, 'kyselina') + '×' });
-  if (ma('svarecka') && d.lock >= 2) o.push({ id: 'svarecka', cs: 'Svářečka', ic: 'hori', t: 'Panty odříznuté jako nic.', p: 100, pozn: 'smrad' });
+  if (ma('svarecka')) o.push({ id: 'svarecka', cs: 'Svářečka', ic: 'hori', t: 'Panty odříznuté jako nic.', p: 100, pozn: 'smrad' });
   return o;
 }
 /** Co se neotvírá jen tak: trezor, hrob a kamenná rakev. */
@@ -366,7 +366,7 @@ export function vchod(G: Game): Volba[] {
         ? 'Proud se vrátí.' + (G.city.sviti ? '' : ' Odkud sem teče, to nikdo neví.')
         : (G.city.sviti || h.mine ? '' : 'Proud sem pořád teče. ') +
           (um('zamProud') ? 'Do zítřka' : 'Na tři hodiny') +
-          ' bude tma a nájemníci si tě nevšimnou.',
+          ' bude tma. Sousedi si tě nevšimnou, ostatní uvidí hůř.',
       no: umim ? '' : 'chce to elektrikáře nebo mechaniku 25'
     });
   if (h.mine) {
@@ -519,7 +519,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     else {
       const dlouho = um('zamProud');
       h.tma = S.t + (dlouho ? 1440 : 180);
-      G.ui.banner('Tma v celém vchodě', dlouho ? 'Do zítřka tě nikdo neuvidí' : 'Tři hodiny tě nikdo neuvidí');
+      G.ui.banner('Tma v celém vchodě', (dlouho ? 'Do zítřka' : 'Na tři hodiny') + ' si tě sousedi nevšimnou, ostatní uvidí hůř');
       cvic('mec', 34, 'proud');
       for (const u of G.units)
         if (u.st === 'sedi') {

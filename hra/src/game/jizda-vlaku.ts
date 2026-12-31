@@ -376,7 +376,7 @@ function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
   if (k >= 1) for (const z of naCesteZ(j.pres, true)) if (z.t === 'zavej') uklidZatar(z.z);
 }
 /** Cestující vystoupili v cíli a zaplatili, ať hráč jel uvnitř, nebo přes mapu. */
-export function zaplatili([n, rub]: [number, number]): string {
+export function zaplatili([n, rub]: [number, number, number?]): string {
   kapsa(rub);
   stat('cestujicich', n);
   audio.sfx('trade', { vol: 0.5 });

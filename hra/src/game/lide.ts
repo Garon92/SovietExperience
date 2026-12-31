@@ -91,8 +91,21 @@ export function novyClovek(id: string, r: Rng, kraj: string, o: { obchod?: boole
   };
   (c as any).pr = PRACE.indexOf(p);
   if (r.ch(o.obchod ? 0.12 : 0.62)) dejPrani(c, r);
-  if (r.ch(0.26)) c.taj = r.pick(TAJ.filter(t => tajSedi(t.id, c.vek))).id;
+  if (r.ch(0.26)) c.taj = r.pick(TAJ.filter(t => t.id !== 'skryse' && tajSedi(t.id, c.vek))).id;
   if (r.ch(0.34)) c.fr = r.w({ odbory: 24, armada: 14, koop: 20, verici: 16, vedci: 12, vor: 14 });
+  return c;
+}
+/**
+ * O kom příběh řekl, že něco umí, ten to doopravdy umí nejlíp ze všeho a tak se i představí. Jméno, povaha a ostatní zůstanou, jak se vylosovaly.
+ * Kdo už řemeslo má, tomu se nic nemění.
+ */
+export function vyucen(c: Clovek, d: Dov, cs: string): Clovek {
+  if (c.rem) return c;
+  c.rem = cs;
+  (c as any).pr = PRACE.findIndex(p => p[2] === d);
+  const jine = Object.entries(c.dov).filter(([k]) => k !== d),
+    nej = Math.max(0, ...jine.map(x => x[1]!));
+  c.dov[d] = Math.max(c.dov[d] || 0, nej + 6, 30 + (hash(c.id + 'rem') % 17));
   return c;
 }
 /** Má město, kde hráč je, vůbec byty? Nastaví to hra, když město postaví. */
@@ -157,7 +170,7 @@ export function praniRec(c: Clovek): string {
         : c.prani === 'domu'
           ? MESTO[c.pn!]?.cs || ''
           : c.prani === 'prace'
-            ? 'dělat jako ' + PRACE[(c as any).pr || 0][c.f ? 1 : 0]
+            ? 'dělat jako ' + (c.rem || PRACE[(c as any).pr || 0][c.f ? 1 : 0])
             : c.pn || '';
   return veta(t, c.f, co);
 }
@@ -172,6 +185,7 @@ export const rysJm = (id: string, f: boolean) => RYS[id].cs[f ? 1 : 0];
 export const prace = (c: Clovek) => {
   const p = (c as any).pr || 0,
     j = c.f ? 1 : 0;
+  if (c.rem) return c.rem;
   return c.vek < 21 ? MLADI[p][j] : c.vek > 61 ? 'dřív ' + PRACE[p][j] : PRACE[p][j];
 };
 /** Vybere z vět vždycky stejnou: člověk si svoji minulost nevymýšlí pokaždé znovu. */
@@ -180,7 +194,7 @@ const stala = (L: string[], c: Clovek, k: string) => L[hash(c.id + c.name + k) %
 export function praceRec(c: Clovek): string {
   const p = (c as any).pr || 0,
     j = c.f ? 1 : 0,
-    co = c.vek < 21 ? MLADI[p][j] : PRACE[p][j],
+    co = c.rem || (c.vek < 21 ? MLADI[p][j] : PRACE[p][j]),
     d = DRIVE[p],
     rys = c.rysy.find(x => DRIVE_RYS[x]),
     t =
@@ -230,8 +244,15 @@ const NAL: Record<string, Partial<Record<string, number>>> = {
 /** Tajemství musí sedět k věku: dvacetiletý dílnu nevedl. */
 const TAJ_OD: Record<string, [number, number]> = { mistr: [34, 99], kod: [23, 99], dezerter: [18, 48], rodina: [19, 74], vina: [19, 99] };
 export const tajSedi = (id: string, vek: number) => vek >= (TAJ_OD[id]?.[0] ?? 0) && vek <= (TAJ_OD[id]?.[1] ?? 99);
+/** Dá se tu ještě někudy projít pod městem tak, aby o tom hráč nevěděl? Číslo poklopu, který nejde zvednout shora. */
+export const tajnaCesta = (): number => {
+  const pz = cityS()?.pz;
+  return pz && pz.p.length > 1 ? pz.p.findIndex((p, i) => !!p && !pz.o.includes(i)) : -1;
+};
+/** Co ten člověk tají. O skryté cestě mluví, jen když nějaká je; jinak ví, kam se co schovalo. */
+export const tajD = (c: { taj?: string }) => TJ[c.taj === 'pruchod' && tajnaCesta() < 0 ? 'skryse' : c.taj!];
 /** Tajemství jeho slovy. */
-export const tajRec = (c: Clovek) => veta(TJ[c.taj!].rec.replace('{syn}', c.vek < 24 ? 'Bráškovi' : c.vek < 56 ? 'Synovi' : 'Vnukovi'), c.f);
+export const tajRec = (c: Clovek) => veta(tajD(c).rec.replace('{syn}', c.vek < 24 ? 'Bráškovi' : c.vek < 56 ? 'Synovi' : 'Vnukovi'), c.f);
 /** Součet sklonů ze všech povah. */
 export const sklon = (rysy: string[] | undefined, k: Sklon) => (rysy || []).reduce((a, x) => a + (RYS[x]?.p[k] || 0), 0);
 /** Hráč poznal kus jeho povahy. Zapíše se na kartu parťáka i k člověku samému: ví to dál, i když se rozejdou nebo se hra zavře. */

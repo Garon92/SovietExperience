@@ -218,7 +218,7 @@ export function povrch(G: Game, x: number, z: number): Povrch {
   }
   const c = G.city,
     s = c.splat,
-    i = (Math.floor((z + 0.5) * s.s) * s.w * s.s + Math.floor((x + 0.5) * s.s)) * 4,
+    i = s.pole(x, z),
     tvrde = s.d[i] > 90 || s.d[i + 2] > 90,
     pesina = s.d[i + 1] > 150,
     m = mokro(),

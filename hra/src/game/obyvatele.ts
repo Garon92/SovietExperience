@@ -109,6 +109,11 @@ export function prepocti(G: Hra) {
       // v chalupě se vejde víc lidí, než kolik má oken
       const B = G.city.blds[b];
       h.okn = B && jeDum(B) && h.byt ? bytyDomu(G, b, s).length : undefined;
+      if (G.view?.pokoje && B)
+        h.pok = (jeDum(B) ? bytyDomu(G, b, s) : obytny(B) ? volneByty(G, b, s) : []).reduce(
+          (a, x) => a + Math.max(0, G.view.pokoje(x).length - 1),
+          0
+        );
     }
   KDE.k = '';
 }
@@ -117,20 +122,37 @@ export const mista = (c: City) => {
   const b = Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? (h.byt || 0) * NA_BYT : 0), 0);
   // vagon nebo autobus přivezený od hlasů je taky střecha nad hlavou
   // a kdo přijel se stěhováním, bydlí v maringotce, než se pro něj opraví dům
-  return (b && b + [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0)) + (c.vag || 0) * V_MARINGOTCE + veVagonu(c);
+  return (b && b + naPalandach(c)) + (c.vag || 0) * V_MARINGOTCE + veVagonu(c);
 };
-/** Kolik bytů svítí: hráčovy a obydlené. */
+/** Kolik lidí se vejde na palandy: přistýlky v druhém pokoji u těch, kdo už v domě bydlí. */
+export const naPalandach = (c: City) => [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0);
+/** Kolik druhých pokojů je na fasádě vidět. Ví se to z domu, ve kterém hráč stál; do té doby se počítá jeden na byt. */
+const druhych = (c: City) => Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? (h.pok ?? h.byt ?? 0) : 0), 0);
+/** Kolik lidí bydlí v opravených domech; kdo spí ve vagonu, ten v domě nesvítí. */
+const vDomech = (c: City) => Math.max(0, Math.min(c.lidi || 0, mista(c)) - veVagonu(c));
+/** Kolik oken svítí: hráčovy byty, obydlené byty a pokoje s palandami. */
 export const oken = (c: City) => {
   // kdo spí ve vagonu, ten v domě nesvítí
-  let zb = Math.max(0, Math.min(c.lidi || 0, mista(c)) - veVagonu(c)),
+  let zb = vDomech(c),
     n = c.own.length;
   for (const [, h] of zabydlene(c)) {
     const v = Math.min(zb, (h.byt || 0) * NA_BYT);
     n += Math.min(h.okn ?? 1e9, Math.ceil(v / NA_BYT));
     zb -= v;
   }
-  return n + Math.ceil(zb / NA_BYT);
+  // kdo spí na palandě, svítí si v druhém pokoji; na fasádě se rozsvítí přesně tolik oken, o kolik tu poskočí číslo
+  const p = Math.min(zb, naPalandach(c));
+  return n + Math.min(druhych(c), Math.ceil(p / NA_BYT)) + Math.ceil((zb - p) / NA_BYT);
 };
+/** Kolik pokojů svítí díky palandám. */
+export const oknaPaland = (c: City) =>
+  Math.min(
+    druhych(c),
+    Math.ceil(
+      Math.min(naPalandach(c), Math.max(0, vDomech(c) - Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? (h.byt || 0) * NA_BYT : 0), 0))) /
+        NA_BYT
+    )
+  );
 /** Všechna okna, která tu svítí díky hráči: i u těch, komu pomohl přes nástěnku a bydlí jinde než u něj. */
 export const rozsviceno = (c: City) => oken(c) + (c.dobB || []).filter(k => !c.own.includes(k)).length;
 /** Opravené domy v pořadí, v jakém se zabydlují: počítadlo oken i světla ve scéně podle stejného. */
@@ -145,11 +167,11 @@ const KDE = { k: '', s: new Set<string>() };
 /** Obydlené byty ve scéně. Kdo přijde dřív, bydlí níž a blíž k tobě; pořadí domů je dané, ať se nikdo nestěhuje. */
 export function obyvane(G: Hra): Set<string> {
   const c = G.c,
-    k = [c.id, c.lidi || 0, c.own.length, Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? 1 + (h.byt || 0) : 0), 0)].join();
+    k = [c.id, vDomech(c), c.own.length, Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? 1 + (h.byt || 0) : 0), 0)].join();
   if (k === KDE.k) return KDE.s;
   KDE.k = k;
   const V = new Set<string>();
-  let n = Math.ceil((c.lidi || 0) / NA_BYT);
+  let n = Math.ceil(vDomech(c) / NA_BYT);
   if (n)
     for (const [d] of zabydlene(c)) {
       const [b, s] = d.split('/').map(Number),
@@ -164,6 +186,29 @@ export function obyvane(G: Hra): Set<string> {
   return (KDE.s = V);
 }
 export const bydli = (G: Hra, k: string) => !!G.c.lidi && obyvane(G).has(k);
+/** Lampa u palandy: petrolejka, slabší než světlo v pokoji. */
+export const LAMPA = 0xe08a3c;
+/**
+ * Pokoje, kam se vejdou palandy: byt/místnost a jestli se v nich svítí. Napřed druhé pokoje jednoho bytu po druhém, pak teprve třetí.
+ * Dokud v nich nikdo nespí, je tam tma; každá další trojice lidí jeden rozsvítí.
+ */
+export function pokojePaland(G: Hra): Map<string, number> {
+  const c = G.c,
+    M = new Map<string, number>();
+  if (!c.lidi || !G.view?.pokoje) return M;
+  const B = [...obyvane(G)].map(k =>
+      G.view
+        .pokoje(k)
+        .slice(1)
+        .map(ch => `${k}/${ch}`)
+    ),
+    L = Array.from({ length: Math.max(0, ...B.map(x => x.length)) }, (_, i) => B.flatMap(x => x[i] || [])).flat(),
+    sviti = oknaPaland(c),
+    // tolik pokojů, kolik by zaplnily palandy ze všech tří stupňů
+    vse = Math.ceil((12 + (c.id === domov() ? zDaru('luzka') : 0)) / NA_BYT);
+  L.slice(0, vse).forEach((k, i) => M.set(k, i < sviti ? LAMPA : 0));
+  return M;
+}
 /** Kolik má vchod pater. Přistavěný dům se počítá celý, i když ho scéna ještě ukazuje rozestavěný. */
 export const pater = (G: Hra, b: number, s: number) =>
   G.city.blds[b]?.top?.[s] ?? G.c.pristav?.find(p => p.b === b)?.p ?? G.city.blds[b]?.floors ?? 0;
@@ -281,7 +326,12 @@ export const topiSe = (c: City) => tempV(c) < 5;
 /** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
 const kamna = (c: City) => topiSe(c) && !topiMesto(c);
 /** S kotelnou ohřeje jedno uhlí třikrát víc lidí, a kdo má teplý kabát, přikládá míň. */
-const naUhli = (c: City) => (darPodz('kolektor', c.id) ? 1.5 : 1) * NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
+const naUhli = (c: City) =>
+  (darPodz('kolektor', c.id) ? 1.5 : 1) *
+  NA_UHLI *
+  (c.druhy?.includes('kotelna') ? 3 : 1) *
+  ((c.stations.kamna || 0) > 2 ? 1.5 : 1) *
+  (1 + 0.5 * kabatu(c));
 /** Kolik uhlí za den spálí lidé, kteří tu bydlí. */
 export const uhliDen = (c: City) => (c.lidi && kamna(c) ? Math.max(0, c.lidi - sami(c)) / naUhli(c) : 0);
 /** Jak daleko je o domově slyšet: velikost města, vysílačka, opravené vysílače v krajích a to, co se o tobě povídá. */
@@ -403,7 +453,8 @@ const varovani = (k: 'jidlo' | 'teplo', dni: number) =>
   (k === 'jidlo' ? 'Lidé doma mají hlad.' : 'Lidem doma je zima, došlo uhlí i dřevo.') + ` Vydrží ještě ${mn(dni, 'den', 'dny', 'dní')}`;
 /** Přistěhovalci: odkudkoliv, i z příhody. Vrátí, kolik jich opravdu zůstalo. */
 export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
-  const m = c.lidi || 0;
+  const m = c.lidi || 0,
+    tma = oknaPaland(c);
   n = Math.floor(Math.min(n, Math.max(0, mista(c) - m)) + 1e-6);
   if (n <= 0) return 0;
   c.lidi = m + n;
@@ -417,7 +468,7 @@ export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
   N?.push(
     prvni
       ? `Přišli první lidé: ${n}. V domě se svítí a topí`
-      : `${odkud || ''}${mn(n, 'člověk se přistěhoval', 'lidé se přistěhovali', 'lidí se přistěhovalo')}. Žije vás tu ${c.lidi}`
+      : `${odkud || ''}${mn(n, 'člověk se přistěhoval', 'lidé se přistěhovali', 'lidí se přistěhovalo')}. Žije vás tu ${c.lidi}${oknaPaland(c) > tma ? '. U sousedů svítí další pokoj' : ''}`
   );
   return n;
 }

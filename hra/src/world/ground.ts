@@ -12,6 +12,10 @@ export class Splat {
   ) {
     this.d = new Uint8Array(w * s * h * s * 4);
   }
+  /** Kde v mapě povrchů je střed políčka. Bere se odtud všechno, co se ptá, na čem hráč stojí: dávka, bláto i plánek. */
+  pole(x: number, z: number) {
+    return (Math.floor((z + 0.5) * this.s) * this.w * this.s + Math.floor((x + 0.5) * this.s)) * 4;
+  }
   /** Obdélník v metrech; ch 0..3, v 0..255, f = měkkost okraje v metrech. */
   rect(x0: number, z0: number, x1: number, z1: number, ch: number, v = 255, f = 0.4) {
     const s = this.s,

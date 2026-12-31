@@ -372,7 +372,9 @@ export const SPOJ: AutoD = A({
   t: 'Jezdí sám po opravené trati. Vezme tě s batohem.',
   od: 99
 });
-export const AUT: Record<string, AutoD> = Object.fromEntries([...AUTA, SPOJ].map(a => [a.id, a]));
+/** Expres přes celou zemi: jezdí, až když je Velká cesta celá. Staví jen ve velkých městech. */
+const EXPRES: AutoD = { ...SPOJ, id: 'expres', cs: 'Expres', km: 840, t: 'Od moře k moři. Staví jen ve velkých městech.' };
+export const AUT: Record<string, AutoD> = Object.fromEntries([...AUTA, SPOJ, EXPRES].map(a => [a.id, a]));
 /** Po kolejích jezdí jen tohle. */
 export const poKoleji = (t: string) => AUT[t]?.kudy === 'koleje';
 /** Jak se o vozidle mluví ve větě. Hra neříká „auto“ vlaku ani saním. */
@@ -404,7 +406,7 @@ export const veVete = (t: string | undefined, pad: keyof (typeof VETY)['auto']):
 /** Pod kolik procent už vůz sám nejede. */
 export const NEJEDE = 8;
 /** Na čem se cestou nic nerozbije: šlape se, nebo to táhnou zvířata, a spoj řídí někdo jiný. */
-export const NEKAZI_SE = new Set(['kolo', 'sane', 'sobi', 'spoj']);
+export const NEKAZI_SE = new Set(['kolo', 'sane', 'sobi', 'spoj', 'expres']);
 export interface VylD {
   id: string;
   cs: string;

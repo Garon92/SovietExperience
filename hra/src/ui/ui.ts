@@ -89,7 +89,7 @@ import {
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
-import { jasneLepsi, lepsiNaDruha, score } from './porovnej';
+import { jasneLepsi, lepsiNaDruha, score, VLASTNI } from './porovnej';
 import { el, ic, im, imK, itm, prekresli, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
@@ -291,7 +291,8 @@ export class Ui extends Panels implements UI {
   /** S čím se věc porovnává: s tím, co kvůli ní půjde do batohu. Kdo má u pasu místo, měří střelnou se střelnou a sečnou se sečnou. */
   misto(s: St, q = this.komu): St | undefined {
     const d = it(s);
-    if (q) return q.eq?.[d.slot!] || undefined;
+    // kdo od hráče zbraň nedostal, má svoje páčidlo: s ním se porovnává
+    if (q) return q.eq?.[d.slot!] || (d.slot === 'zbran' ? VLASTNI : undefined);
     if (d.slot !== 'zbran') return S?.eq[d.slot!] || undefined;
     if (S?.eq.zbran && S.eq.zbran2) return S.eq[mistoZbrani(s)];
     const R = [S?.eq.zbran, S?.eq.zbran2].filter((x): x is St => !!x);
@@ -1871,7 +1872,7 @@ export class Ui extends Panels implements UI {
       for (let i = 0; i < C.w; i++) {
         const n = j * C.w + i,
           kn = M[n * 4 + 1] / 255,
-          q = (j * sp.s * C.w * sp.s + i * sp.s) * 4;
+          q = sp.pole(i, j);
         if (doz && sp.d[q + 3] > 89 && (kn >= 0.1 || Math.hypot(i - hx, j - hz) < 34)) {
           p[n * 4] = 150;
           p[n * 4 + 1] = 160;

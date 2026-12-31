@@ -142,9 +142,9 @@ export function trasaM(od: number, kam: number): number[] {
 /** Cesta metrem z plánu města: jde jen tam, kam už hráč dole cestu zná. */
 export function metrem(kam: string): CestaCast {
   const c = cenaJizdy(),
-    a = STANICE_M.findIndex(Z => Z.c === cM()),
+    a = S.city === VYSTAVISTE ? 9 : STANICE_M.findIndex(Z => Z.c === cM()),
     b = kam === VYSTAVISTE ? 9 : STANICE_M.findIndex(Z => Z.c != null && kam === (Z.c ? `moskva#${Z.c + 1}` : 'moskva')),
-    L = S.city !== VYSTAVISTE && znamSt(a) && znamSt(b) ? trasaM(a, b) : [],
+    L = znamSt(a) && znamSt(b) ? trasaM(a, b) : [],
     m = mytoM(kam, S.city),
     vse = c + m;
   return {

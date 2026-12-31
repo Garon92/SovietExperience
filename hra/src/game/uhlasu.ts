@@ -6,6 +6,7 @@ import type { Lek } from '../data/hlasy';
 import { hlidejDiv, usadStrazce } from './divy';
 import { hlasMista } from '../data/mista';
 import type { Clovek, HlasS } from '../core/state';
+import type { Dov } from '../data/postava';
 import { S, clamp, dayN, neb } from '../core/state';
 import { hash, rng, R } from '../core/rng';
 import type { P2 } from '../world/level';
@@ -14,6 +15,7 @@ import { hlasMer } from '../ui/mer';
 import { zamekOkno } from '../ui/zamek';
 import { bezi, hlasTady, klicHlasu, kodHlasu, uzHotovo, vecerHlasu, vel, zavod, zleS, Velky, Maly } from './hlasy';
 import { prijimac } from './radio';
+import { vyucen } from './lide';
 import { objednany, Npc } from './people';
 import { podoba } from './podoba';
 import { SPD, Unit } from './units';
@@ -124,6 +126,7 @@ export function usad(G: Hra) {
       const [jm, vek] = v.kdo!,
         u = G.npc(objednany(uid(v.id), hash(v.id + S.seed), jm, { vek, zena: zenaHlasu(v) }), p, G.street, 0);
       u.hlas = v.id;
+      umi(u.npc?.c || null, REMESLO[v.id]);
       const spolu = v.maly?.spolu;
       if (spolu?.par) u.a?.setLook(svatebni(!!zenaHlasu(v)));
       // kdo tu není sám, zůstane stát u svých a nejde si sednout jinam
@@ -646,28 +649,56 @@ async function zadej(G: Hra, v: V, h?: HlasS) {
 }
 
 // ——— samotné setkání ———
-/** Kdo se k hráči přidá, když to není ten, kdo volal. */
-const JDE: Record<string, { vek: number; zena: boolean }> = {
-  sever2: { vek: 2, zena: false },
+/** Čím je ten, kdo volá: co má ve jménu nebo co o něm příběh řekne, to doopravdy umí. */
+export const REMESLO: Record<string, [Dov, string]> = {
+  sever5: ['riz', 'strojvedoucí'],
+  stred4: ['rec', 'zvoník'],
+  povolzi0: ['riz', 'převozník'],
+  povolzi4: ['vel', 'kapitánka'],
+  ural0: ['mec', 'kovář'],
+  ural4: ['vel', 'mistrová'],
+  zsibir0: ['mec', 'vrtmistr'],
+  zsibir2: ['var', 'botanička'],
+  zsibir5: ['vel', 'velitelka'],
+  vsibir0: ['mec', 'hrázná'],
+  vsibir3: ['var', 'rybář'],
+  vsibir5: ['rec', 'principál'],
+  dalny0: ['var', 'kuchař'],
+  jih0: ['var', 'mlynářka'],
+  jih3: ['vel', 'ataman'],
+  ukraj2: ['rec', 'houslistka'],
+  pobalti0: ['mec', 'radista'],
+  pobalti2: ['rec', 'varhanice'],
+  kavkaz0: ['rec', 'tamada'],
+  kavkaz3: ['var', 'pastýř'],
+  kavkaz5: ['vel', 'dispečerka'],
+  kazach4: ['var', 'sadař'],
+  asie0: ['obc', 'karavanbaši'],
+  asie5: ['obc', 'kupkyně']
+};
+/** Kdo se k hráči přidá, když to není ten, kdo volal. `um` = řemeslo, které o něm příběh řekl. */
+export const JDE: Record<string, { vek: number; zena: boolean; um?: [Dov, string] }> = {
+  sever2: { vek: 2, zena: false, um: ['var', 'kuchař'] },
   sever3: { vek: 1, zena: false },
   povolzi4: { vek: 1, zena: true },
-  ural2: { vek: 2, zena: false },
-  ural4: { vek: 1, zena: false },
+  ural2: { vek: 2, zena: false, um: ['mec', 'horník'] },
+  ural4: { vek: 1, zena: false, um: ['mec', 'soustružník'] },
   zsibir3: { vek: 1, zena: false },
-  zsibir4: { vek: 1, zena: true },
-  vsibir5: { vek: 1, zena: true },
+  zsibir4: { vek: 1, zena: true, um: ['lec', 'doktorka'] },
+  vsibir5: { vek: 1, zena: true, um: ['tez', 'akrobatka'] },
   jakut3: { vek: 2, zena: false },
-  dalny3: { vek: 1, zena: false },
-  jih1: { vek: 1, zena: false },
+  dalny3: { vek: 1, zena: false, um: ['riz', 'řidič'] },
+  jih1: { vek: 1, zena: false, um: ['obc', 'číšník'] },
   jih4: { vek: 3, zena: true },
   pobalti3: { vek: 0, zena: false },
   kavkaz5: { vek: 0, zena: false },
-  asie2: { vek: 0, zena: false }
+  asie2: { vek: 0, zena: false, um: ['rec', 'hudebník'] }
 };
-const kdoJde =
+const umi = (c: Clovek | null, r?: [Dov, string]) => (c && r ? vyucen(c, ...r) : c);
+export const kdoJde =
   (v: V, n?: Npc): (() => Clovek | null) =>
   () =>
-    JDE[v.id] || !n?.c ? objednany(uid(v.id) + '/jde', hash(v.id + 'jde' + S.seed), '', JDE[v.id] || {}).c || null : n.c;
+    JDE[v.id] || !n?.c ? umi(objednany(uid(v.id) + '/jde', hash(v.id + 'jde' + S.seed), '', JDE[v.id] || {}).c || null, JDE[v.id]?.um) : n.c;
 /** Má na sobě nějakou zbraň? Bez ní se na ni nemůže nikdo dívat. */
 export const ozbrojen = () => Object.entries(S.eq).some(([k, s]) => !!s && k.startsWith('zbran'));
 /** Kdo přišel se zbraní v ruce nebo si drží odstup, tomu se hůř věří. */
@@ -725,7 +756,11 @@ export async function otevriHlas(G: Hra) {
     u.face(G.me.x, G.me.z);
     if (u.npc) u.npc.known = true;
   }
-  const s = uzHotovo(v) ? (v.maly!.moc === 'svetlo' ? 'Okna svítí. Koukají na ně zvenku.' : 'Dveře dokořán. Nikdo už nemluví potichu.') : v.s;
+  const s = uzHotovo(v)
+    ? v.maly!.moc === 'svetlo'
+      ? 'Okna svítí. Koukají na ně zvenku.'
+      : 'Dveře dokořán. Nikdo už nemluví potichu.'
+    : (v.maly?.sT?.(Math.floor((S.t % 1440) / 60)) ?? v.s);
   await G.ui.situace(
     {
       s: {

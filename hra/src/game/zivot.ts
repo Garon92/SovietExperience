@@ -1,5 +1,5 @@
 // Drobný život venku i uvnitř: dech v mrazu, jiskry a kouř z ohňů, co se zvedá pod nohama, bouřka.
-import { hreje } from './stanice';
+import { hreje, radiatory } from './stanice';
 import type { Game } from './game';
 import type { Unit } from './units';
 import { Castice } from '../render/castice';
@@ -68,10 +68,21 @@ export function zasahni(G: Game, u: Unit, tvrde = false) {
   });
 }
 const kapT = new WeakMap<Unit, number>();
+let tikaT = 6;
+/** V zatopeném vchodě si trubky občas cvaknou, jak se roztahují: dvakrát třikrát za sebou, potichu a pokaždé jinak vysoko. */
+function trubky(G: Game, dt: number) {
+  if ((tikaT -= dt) > 0) return;
+  tikaT = 9 + Math.random() * 16;
+  if (!radiatory(G)) return;
+  const n = 1 + Math.floor(Math.random() * 3),
+    r = 2 + Math.random() * 0.6;
+  for (let i = 0; i < n; i++) setTimeout(() => G.floor && audio.sfx('clank', { vol: 0.045, rate: r - i * 0.12 }), i * (150 + Math.random() * 190));
+}
 export function zivot(G: Game, dt: number) {
   const K = castice(G),
     e = G.e,
-    T = G.floor ? (G.isHome() ? (hreje(G as any) ? 15 : temp() + 3) : temp() + 9) : temp();
+    T = G.floor ? (G.isHome() ? (hreje(G as any) ? 15 : temp() + 3) : Math.max(radiatory(G), temp() + 9)) : temp();
+  trubky(G, dt);
   // dech: co dvě tři vteřiny, v běhu častěji
   if (T < 1)
     for (const u of [G.me, ...G.units]) {

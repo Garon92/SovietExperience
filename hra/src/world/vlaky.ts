@@ -7,7 +7,9 @@ import { wmat, WMat } from '../render/materials';
 import { rng } from '../core/rng';
 import { addProp, PropKind } from './props';
 import { zareTex } from './pohled-ramy';
-export type DruhVlaku = 'osobni' | 'nakladni';
+export type DruhVlaku = 'osobni' | 'nakladni' | 'expres';
+/** Tmavě rudé vozy se smetanovým pruhem: takový vlak jezdí jen od moře k moři. */
+export const VOZ_EXPRESU = { ba: '#6a2a28', pruh: '#ead7a4' };
 /** Z čeho je souprava, jak je který vůz dlouhý i se spřáhly a z jakého semínka je. */
 const SLOZENI: Record<DruhVlaku, [PropKind, number, number][]> = {
   osobni: [
@@ -20,8 +22,17 @@ const SLOZENI: Record<DruhVlaku, [PropKind, number, number][]> = {
     ['vagon_nakladni', 12.2, 1],
     ['vagon_cisterna', 11.2, 1],
     ['vagon_nakladni', 12.2, 2]
+  ],
+  expres: [
+    ['lokomotiva', 14, 7],
+    ['vagon_osobni', 16.2, 21],
+    ['vagon_osobni', 16.2, 22],
+    ['vagon_osobni', 16.2, 23],
+    ['vagon_osobni', 16.2, 24]
   ]
 };
+/** Vozy expresu mají svá čísla semínek: podle nich se pozná i jejich nátěr. */
+const rudy = (k: PropKind, s: number) => k === 'vagon_osobni' && s > 20;
 /** Jak daleko od středu osobního vozu jsou jeho krajní dveře. */
 const DVERE = 6.675;
 /** Hotové vozy. Natočení je už v síti, protože špína drží na voze a ne na místě, kudy projíždí. */
@@ -37,7 +48,7 @@ function vuz(k: PropKind, s: number, ry: number) {
     const g = new GB(s);
     g.r = rng(s + 77);
     g.push().ry(ry);
-    addProp(g, k, s, { on: true, bezKoleji: true } as object);
+    addProp(g, k, s, { on: true, bezKoleji: true, ...(rudy(k, s) ? { vuz: VOZ_EXPRESU } : {}) } as object);
     g.pop();
     HOTOVE.set(id, (q = g.build(true)));
   }
@@ -102,7 +113,8 @@ export class Souprava {
     this.delka = d;
     const L = (color: number, dist: number, y: number): Lamp => ({ x: 0, y, z: 0, color, int: 0, dist, on: false, prio: 5 });
     this.lampy.push(L(0xffe2b0, 17, 1.7));
-    if (druh === 'osobni') this.lampy.push(L(0xffb35a, 11, 2.2), L(0xffb35a, 11, 2.2));
+    if (druh !== 'nakladni') this.lampy.push(L(0xffb35a, 11, 2.2), L(0xffb35a, 11, 2.2));
+    if (druh === 'expres') this.lampy.push(L(0xffb35a, 11, 2.2), L(0xffb35a, 11, 2.2));
     for (let i = 0; i < DYMU; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zareTex(), transparent: true, depthWrite: false, opacity: 0 }));
       s.visible = false;
@@ -145,10 +157,7 @@ export class Souprava {
       k = 0.12 + 0.88 * noc;
     dej(this.lampy[0], this.a + this.smer * 4.5, 0, (this.zpet ? 12 : 30) * k);
     // okna svítí na nástupiště
-    if (this.druh === 'osobni') {
-      dej(this.lampy[1], this.a - this.smer * 22, 2.6, 11 * noc);
-      dej(this.lampy[2], this.a - this.smer * 38, 2.6, 11 * noc);
-    }
+    for (let i = 1; i < this.lampy.length; i++) dej(this.lampy[i], this.a - this.smer * (6 + 16 * i), 2.6, 11 * noc);
     const q = this.e.mood;
     c1.setHex(q.sky, THREE.LinearSRGBColorSpace).multiplyScalar(q.hemI * 0.13);
     c1.add(c2.setHex(q.sun, THREE.LinearSRGBColorSpace).multiplyScalar(q.sunI * 0.05));

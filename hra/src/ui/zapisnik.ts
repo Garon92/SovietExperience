@@ -456,7 +456,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         .map(c => {
           const o = c.os && (c.os[2] || c.mrtvy || OSUD[c.os[0]]?.zp || c.os[0] === 'dopis') ? OSUD[c.os[0]] : null,
             p = c.pam.at(-1)!;
-          return `<div class="${c.mrtvy ? 'nez' : c.vz <= -20 ? 'zly' : ''}" ${T(c.name, c.mrtvy ? '' : `${c.vek} let · ${prace(c)}`, [['vztah', (c.vz > 0 ? '+' : c.vz < 0 ? '−' : '') + Math.abs(Math.round(c.vz))]])}>${por(c.por, true)}<div><b>${c.name}</b><small>${c.os && !c.os[2] && c.os[0] === 'hlad' ? 'neví se kde' : misto(c.mesto)?.cs || ''}</small><small class="os">${
+          return `<div class="${c.mrtvy ? 'nez' : c.vz <= -20 ? 'zly' : ''}" ${T(c.name, c.mrtvy ? '' : `${c.vek} let · ${prace(c)}`, [['vztah', (c.vz > 0 ? '+' : c.vz < 0 ? '−' : '') + Math.abs(Math.round(c.vz))]])}>${por(c.por, true)}<div><b>${c.name}</b><small>${c.os && !c.os[2] && c.os[0] === 'hlad' ? 'neví se kde' : c.mesto ? misto(c.mesto)?.cs || '' : c.mrtvy ? '' : veta('odvedli {ho|ji} vojáci', c.f)}</small><small class="os">${
             o ? ic(o.ic) + veta(o.cs, c.f).replace('{jm2}', c.os![3]) : ic(PAMIC[p[0]] || 'note') + veta(PAMCS[p[0]] || '', c.f)
           }</small></div></div>`;
         })

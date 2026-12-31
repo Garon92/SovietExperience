@@ -15,7 +15,7 @@ import { it } from '../core/state';
 export const PRICSS = `
 .pri .dalj{margin-left:-34px;box-shadow:-3px 0 6px #000a}.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:var(--zar);background:radial-gradient(circle at 40% 30%,var(--p4),var(--p1) 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3),inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3)}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
 .pri .sp{margin:0;min-height:96px;font-size:20px;display:flex;flex-direction:column;justify-content:center;gap:7px}.pri .op{padding:0 18px 18px;gap:7px}.pri .o{min-height:50px;position:relative;padding-left:34px;font-size:16px}.pri .o .num{position:absolute;left:11px;font:14px 'PT Mono';color:var(--t3)}.pri .o .it{width:40px;height:40px;margin:-4px 0;flex:none}.pri .o .tx{flex:1}.pri .o small{display:block;line-height:1.15}.pri .o .dik{margin-left:auto;font:14px 'PT Sans Narrow';color:var(--zar2);display:flex;gap:4px;align-items:center}.pri .o .dik+.p{margin-left:10px}.pri .o .rb{margin-left:auto;font:15px 'PT Mono';color:var(--zar)}
-.pri .pas3{display:flex;gap:7px;padding:0 18px 12px;flex-wrap:wrap}.pri .pas3>span{flex:1;min-width:104px;display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:5px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l1);font:16px 'Russo One';color:var(--t1)}.pri .pas3 svg{font-size:20px;color:var(--t2);flex:none}.pri .pas3 small{display:block;font:13px 'PT Mono';color:var(--t3)}.pri .pas3 .zle{color:var(--zle)}.pri .pas3 .dob{color:var(--dobre)}
+.pri .pas3{display:flex;gap:7px;padding:0 18px 12px;flex-wrap:wrap}.pri .pas3>span{flex:1;min-width:104px;display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:5px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l1);font:16px 'Russo One';color:var(--t1)}.pri .zt3>span{box-shadow:inset 0 0 0 1px #b2584a88,inset 3px 0 0 #b2584a}.pri .pas3 svg{font-size:20px;color:var(--t2);flex:none}.pri .zt3 svg{color:#d98a7a}.pri .pas3 small{display:block;font:13px 'PT Mono';color:var(--t3)}.pri .pas3 .zle{color:var(--zle)}.pri .pas3 .dob{color:var(--dobre)}
 .pri .vys{display:flex;flex-wrap:wrap;gap:4px 14px;font:15px 'Russo One'}.pri .vys span{display:inline-flex;gap:4px;align-items:center}.pri .vys svg{font-size:17px}.pri .vys .d{color:var(--dobre)}.pri .vys .z{color:var(--zle)}.pri .pz{font:15px 'PT Mono';color:var(--t2)}.pri .kos{position:absolute;right:18px;top:-26px;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font:20px 'Russo One';background:var(--kar);color:var(--t1);box-shadow:0 5px 14px #000a,inset 0 0 0 2px #211d13;animation:kos .5s cubic-bezier(.2,1.5,.4,1) both}.pri .kos.z{background:linear-gradient(145deg,#d8866a,#8c3a24);color:#fff0dc}@keyframes kos{0%{transform:translateY(-70px) rotate(-260deg) scale(.4);opacity:0}100%{transform:rotate(-7deg)}}
 `;
 const STAV: [keyof Fx, string, string][] = [
@@ -73,7 +73,11 @@ export const stoji = (o: Vol, { im: i, jid = [] }: Pick<Smi, 'im' | 'jid'>) =>
           ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
           : '';
 /** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
-export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & { obr?: string; pas?: string };
+export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & {
+  obr?: string;
+  pas?: string;
+  /** co hráč dohodou ztratí: musí to vědět dřív, než klikne */ ztrata?: { ic: string; t: string; m: string };
+};
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
 export function prihoda(
   ui: Ui,
@@ -94,7 +98,7 @@ export function prihoda(
           : por(p.por, true)
         : s.obr || `<div class="obr">${ic(s.ic)}</div>`,
       e = el(
-        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}<div class="op">${V.map(
+        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}${s.ztrata ? `<div class="pas3 zt3"><span>${ic(s.ztrata.ic)}<b>${s.ztrata.t}<small>${s.ztrata.m}</small></b></span></div>` : ''}<div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
             const cs = tx(o.cs);
             return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m) || 'Co se stane, uvidíš až potom.', 'prihoda') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${

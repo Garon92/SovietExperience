@@ -1574,7 +1574,7 @@ export const VELKE: Velky[] = [
     'fire',
     2,
     'Bručení. Jako by hrála sama zem.',
-    ['kozesina', '@people:vypravěčka'],
+    ['kozesina', '@eye:věštba'],
     'Oheň uprostřed a kolem něj kly místo stromů.',
     {
       hra: 'drumla',

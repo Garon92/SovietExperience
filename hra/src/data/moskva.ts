@@ -177,7 +177,14 @@ export interface Pan {
   s5: string;
   /** dar spojenci, jednou větou a krátce do řádku */ dar: string;
   darK: string;
-  /** co chce odnést, když se dá podplatit: volba, cena, věta */ chce: { cs: string; ic: string; da?: N; rub?: number; t: string };
+  /** co chce odnést, když se dá podplatit: volba, cena, věta */ chce: {
+    cs: string;
+    ic: string;
+    da?: N;
+    rub?: number;
+    t: string;
+    /** co z toho hráči vrátí */ zpet?: string;
+  };
   /** druhá cesta: přelstít; klic = co o něm hráč musí vědět nebo co dokázat, jak = kde se to dá zjistit */ lest: {
     cs: string;
     ic: string;
@@ -265,7 +272,8 @@ export const PANI: Pan[] = [
         ['kniha', 5],
         ['kazeta', 2]
       ],
-      t: 'Každou knihu přivoněl, než ji zařadil. Jednu ti podal zpátky. „Tuhle dočti.“'
+      t: 'Každou knihu přivoněl, než ji zařadil. Jednu ti podal zpátky. „Tuhle dočti.“',
+      zpet: 'kniha'
     },
     lest: { cs: 'Odpovědět na tři otázky', ic: 'quest', klic: '', t: 'Zavřel desky. „Všechno sedí. To se tu nestalo roky.“', jak: '' }
   },
@@ -387,10 +395,10 @@ export const PANI: Pan[] = [
     darK: 'lepší výkup',
     chce: { cs: 'Koupit si její slovo', ic: 'coin', rub: 1, t: 'Přepočítala to jednou rukou a druhou ti podala klíč.' },
     lest: {
-      cs: 'Postavit na stůl tu váhu',
+      cs: 'Položit na stůl vážní lístek',
       ic: 'vaha',
       klic: 'vahy',
-      t: 'Na schodech ztichlo celé tržiště. „Kolik chceš za to, že ji zase odneseš?“ zeptala se tiše.',
+      t: 'Dvakrát osm kilo, dvakrát jiné číslo. Na schodech ztichlo celé tržiště. „Kolik chceš za to, že ho spálíš?“ zeptala se tiše.',
       jak: 'Najdi ve vážnici váhu, která lže'
     }
   },
@@ -467,7 +475,7 @@ export const PANI: Pan[] = [
     s5: 'Aspoň konec se povedl.',
     dar: 'Jeho soubor hraje i u tebe: lidé mají lepší náladu.',
     darK: 'dobrá nálada',
-    chce: { cs: 'Zůstat na představení', ic: 'tv', t: 'Trvalo to do rána a nic jsi nepochopil[|a]. Tleskal[|a] jsi první.' },
+    chce: { cs: 'Zůstat na představení', ic: 'tv', t: 'Než jsi pochopil[|a] první dějství, hráli poslední. Tleskal[|a] jsi první.' },
     lest: {
       cs: '„Vždyť jsou to jen figuríny“',
       ic: 'mask',

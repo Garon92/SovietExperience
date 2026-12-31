@@ -594,6 +594,14 @@ export const TAJ: Taj[] = [
     o: [['mapa', 'Nechat si ji nakreslit', 'map']]
   },
   {
+    // totéž tajemství tam, kde pod zemí nic není nebo už tam hráč každý poklop zná
+    id: 'skryse',
+    cs: 'Ví, kam se co schovalo',
+    ic: 'crate',
+    rec: 'Když jsme odcházeli, schovali jsme to po bytech. Nakreslím ti to.',
+    o: [['mapa', 'Nechat si to nakreslit', 'map']]
+  },
+  {
     id: 'vina',
     cs: 'Má něco na svědomí',
     ic: 'heart2',
@@ -646,6 +654,7 @@ export const PAMET: Record<string, string[]> = {
   dal: ['Tys mi dal{o} najíst. Pamatuju.', 'Po tom jídle od tebe jsem spal{|a} celou noc.'],
   dar: ['Co jsi mi dal{o}, mám pořád u sebe.', 'Nikdo mi dlouho nic nedal. Až ty.'],
   splnil: ['Pro tebe mám dveře vždycky.', 'Kdybys něco potřeboval{o}, řekni.'],
+  odvez: ['Vždyť tys mě vezl{o}! Už vím, kterým oknem na tebe mávat.', 'Doma. Ještě se mi o té cestě zdá.'],
   okradl: ['Ty! Ruce od kapes.', 'Počítám si věci, když jdeš kolem.'],
   hrozil: ['Zase ty. Nic už nemám.', 'Tentokrát mám kudlu taky.'],
   obchod: ['Zase kšeft?', 'Minule jsme se dohodli dobře.'],

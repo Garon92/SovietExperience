@@ -125,6 +125,7 @@ import {
 import { zapis } from './denik';
 import type { Hra } from './base';
 import { cestujici, jeZast, naUseku, opravenaZ, stavi, zatarZ } from './zastavky';
+import { EXPRES, expresem, jeExpres } from './expres';
 import { zastM } from '../data/zastavky';
 import type { ZatarS } from '../core/state';
 import { odpracuj, stranou } from './prace';
@@ -497,13 +498,14 @@ function zaZatar(a: Auto, od: string, L: string[]): { t: PoKoleji | null; z: Zat
   return { t: t && kus ? { km: Math.round(t.km + kus[2]), roz: t.roz, L: [od, ...t.L] } : null, z: q };
 }
 /** Co v cíli zaplatí cestující: ti, co ve vlaku jedou už od dřívějška, jinak ti, co teď nastoupí. Karta i jízda se ptají tady. */
-export function zaCestujici(c: Cesta): [number, number] | undefined {
+export function zaCestujici(c: Cesta): [number, number, number?] | undefined {
   const d = c.auto?.dal,
     q = d?.kam === c.kam && d.cest;
-  if (!q) return c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined;
+  // třetí číslo rozhoduje, kdo to je: platí od nástupu až do cíle, i když vlak cestou zastaví
+  if (!q) return c.cest?.rub ? [c.cest.n, c.cest.rub, hash(c.kam + Math.round(S.t))] : undefined;
   // kdo ve vlaku zůstal, ale jeho vůz už ne, ten vystoupil
   const n = Math.min(q[0], c.cest?.mist ?? 0);
-  return n > 0 ? [n, Math.round((q[1] * n) / q[0])] : undefined;
+  return n > 0 ? [n, Math.round((q[1] * n) / q[0]), q[2]] : undefined;
 }
 export interface OpravaC {
   U: [string, string][];
@@ -593,7 +595,8 @@ const kmU = (a: string, b: string) => usek(a, b)?.[2] || kmM(a, b);
 function prvniSpoj(L: string[]): { podil: number; za: number; stoji: boolean } | null {
   if (L.length < 2) return null;
   const k = klicTrati(L[0], L[1]),
-    z = k.split('|').sort((a, b) => Math.abs(podilU(L[1], k) - podilU(a, k)) - Math.abs(podilU(L[1], k) - podilU(b, k)))[0],
+    // kam ten vlak míří: ke konci úseku, ke kterému se první kus cesty blíží. Zastávka může ležet hned za městem
+    z = k.split('|')[podilU(L[1], k) > podilU(L[0], k) ? 1 : 0],
     za = odjezdZa(k, z);
   return za === null ? null : { podil: podilyCesty(L)[1], za, stoji: stojici() === z };
 }
@@ -805,7 +808,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     if (zed && !t) ne = zed.z.t === 'zavej' ? 'Před vlakem je závěj. Vystup a odházej ji' : 'Před vlakem je zátaras. Vystup a rozeber ho';
     else if (t) {
       ((km = t.km), (pres = t.L), (roz = t.roz));
-      if (jeSpoj(auto) && (!stavi(od) || !stavi(kam))) ne = 'Osobní vlak tu nestaví';
+      if (jeExpres(auto) ? !expresem(od, kam) : jeSpoj(auto) && (!stavi(od) || !stavi(kam)))
+        ne = jeExpres(auto) ? 'Expres tu nestaví' : 'Osobní vlak tu nestaví';
       if (roz) {
         const R0 = rozbiteNa(t.L);
         // napřed úsek, se kterým se dá ještě něco dělat
@@ -857,7 +861,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   }
   if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
   if (auto) ne ||= vozNe(auto, d!.kudy === 'koleje' && !bezTebe);
-  const listek = jeSpoj(auto) && !ne ? jizdne(km) : undefined;
+  const listek = jeSpoj(auto) && !ne ? jizdne(km, jeExpres(auto)) : undefined;
   if (listek && listek > S.rub) ne = 'Nemáš na jízdenku';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   // z opraveného úseku se počítá jen to, co se z něj vážně jede: od zastávky uprostřed je to jen kus
@@ -875,7 +879,12 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     rych.push([obdobi() === 0 ? 'přívoz za ledoborcem' : 'přívoz Baku – Krasnovodsk', `${naVode} km, +${Math.round(dni * 24)} h`]);
   }
   // na první vlak se čeká podle tabule na nádraží a pak už se jede; na dalších přestupech se počítá obvyklé čekání
-  const prvni = jeSpoj(auto) && od === S.city && pres ? prvniSpoj(pres) : null;
+  const ex = jeExpres(auto) && od === S.city ? expresem(od, kam) : null;
+  if (ex) {
+    den = (ex.za + ex.jede) / 1440;
+    rych.push(['odjezd ' + clockS(S.t + ex.za), ex.za < 60 ? `za ${Math.round(ex.za)} min` : `za ${Math.round(ex.za / 60)} h`]);
+  }
+  const prvni = jeSpoj(auto) && !ex && od === S.city && pres ? prvniSpoj(pres) : null;
   if (prvni) {
     den += prvni.za / 1440 - (km / v) * prvni.podil * (1 - 1 / JIZDA);
     rych.push(
@@ -1323,6 +1332,7 @@ export const cim = (kam?: string): (Auto | null)[] =>
 const cimZMesta = (kam?: string): (Auto | null)[] => [
   null,
   ...(jezdiVlaky(S.city) && stavi(S.city) && (!kam || poKolejich(S.city, kam)) ? [SPOJ()] : []),
+  ...(kam && expresem(S.city, kam) ? [EXPRES()] : []),
   ...autaTu().filter(a => !a.trasa)
 ];
 /** Co se na cestě jí bez ptaní: nic zamčeného a nic, po čem bývá zle. Stejně v náhledu i při odjezdu. */
@@ -1465,7 +1475,13 @@ export function rozjeto(c: Cesta, boj?: [string, number]) {
 export function rozjeta(): Cesta | null {
   const c = S.nacestu?.jede?.c,
     A = (S.auta || []) as Auto[];
-  return c ? { ...c, auto: c.auto === 'spoj' ? SPOJ() : A.find(a => a.id === c.auto) || null, vlek: A.find(a => a.id === c.vlek) } : null;
+  return c
+    ? {
+        ...c,
+        auto: c.auto === 'spoj' ? SPOJ() : c.auto === 'expres' ? EXPRES() : A.find(a => a.id === c.auto) || null,
+        vlek: A.find(a => a.id === c.vlek)
+      }
+    : null;
 }
 /** Cesta se nekonala: všechno odložené zpátky tam, odkud to je. */
 export function vratZCesty() {

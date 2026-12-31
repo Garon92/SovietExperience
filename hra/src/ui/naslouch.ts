@@ -246,6 +246,9 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
             jisto = c && !c.jiste && w.d !== 'past' ? 'Jisté to není, záleží, jak to tam dopadne.' : '';
           if (i[0] === '@') {
             const [k, t] = i.slice(1).split(':');
+            // jestli tam někdo je, to rádio neví: pozná se to z toho, jak to zní, a na místě
+            if (t.startsWith('možná'))
+              return `<span ${T(t[0].toUpperCase() + t.slice(1), 'Jisté to není. Poznáš to, až tam budeš.')}>${ic(k)}</span>`;
             return `<span ${T(
               t[0].toUpperCase() + t.slice(1),
               slib ? 'Tohle ti slibují.' : R.length ? 'Tohle za to dostaneš.' : c ? 'Tvoje odměna. Nic tam nosit nemusíš.' : 'Tvoje odměna.',

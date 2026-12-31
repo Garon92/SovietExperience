@@ -466,7 +466,7 @@ export function blato(G: any, x: number, z: number): number {
   const k = tady(),
     baz = k === 'zsibir' && !rodak(),
     s = G.city.splat,
-    i = (Math.floor((z + 0.5) * s.s) * s.w * s.s + Math.floor((x + 0.5) * s.s)) * 4,
+    i = s.pole(x, z),
     pevna = s.d[i] > 90 || s.d[i + 2] > 90 || s.d[i + 1] > 150;
   if (pevna) return 1;
   const boty = S.eq.nohy?.i === 'holinky' ? 0.4 : 1;

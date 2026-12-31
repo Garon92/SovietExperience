@@ -182,7 +182,7 @@ function cestujeDal(q: Crew) {
 /** Jak dlouho zraněný ještě poleží, i s ošetřovnou a doktorem doma. */
 export const jakDlouho = (q: Crew) => {
   const d = (kdyVstane(q) - S.t) / 1440;
-  return d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
+  return d < 0.4 ? 'pár hodin' : d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
 };
 /** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */
 export function ulehl(G: Game, q: Crew, min: number): string {

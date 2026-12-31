@@ -4,7 +4,7 @@ import { cekaNaVlak, vdecni, zakaznik, znamyVe } from './oziveni';
 import { naNastupisti, zajizdi } from './nadrazi';
 import { opravenaZ, zatarZ } from './zastavky';
 import { panD } from './pani';
-import { nikdoNestoji } from './lide';
+import { nikdoNestoji, veta } from './lide';
 import { DRUH } from '../data/nepratele';
 import type { Game } from './game';
 import type { Level, P2 } from '../world/level';
@@ -336,9 +336,12 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   // na místo za hlasem nikdo nezabloudí: kdo tam je, toho tam postaví hlas sám
   if (E.vlastni) return;
   if (trh && !c.dead['trh'] && !ulice.some(u => u.id === 'trh')) {
-    // na tržišti stojí pořád stejný člověk
-    const n = makeNpc('trh', hash('trh' + c.seed), true);
-    n.line = vetaTrhu(noc);
+    // na tržišti stojí pořád stejný člověk, dokud nezmizí
+    const n = makeNpc('trh', hash('trh' + c.seed), true),
+      pred = n.c!.id.endsWith('~') && S.lide[n.c!.id.slice(0, -1)];
+    // stánek po tom, koho odvedli nebo kdo umřel, převezme někdo jiný
+    n.line =
+      pred && !n.c!.pam.length ? veta(`${pred.name.split(' ')[0]}? O ${pred.f ? 'té' : 'tom'} se tu nemluví. Co potřebuješ?`, n.c!.f) : vetaTrhu(noc);
     G.npc(n, volne(trh.x, trh.z) ? [trh.x, trh.z] : put(trh, 2, 'trh'), ulice, 0);
   }
   // rozsvícené město žije: víc lidí, míň vlků. Vystrašené se schovává a ulice patří jiným

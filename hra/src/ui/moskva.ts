@@ -189,7 +189,7 @@ export function vahyOkno(ui: Ui, lze: number, vi: number): Promise<'nic' | 'vzit
       },
       kresli = (msg = '') => {
         e.innerHTML = ma
-          ? `<h2>${ic('vaha')}Tahle lže</h2><div class="mvv">${ciferník(lze)}</div><p>Na osm kilo závaží ukazuje o půl kila víc. Prodavač zbledl.</p><div class="op"><button class="o" data-v="vzit">${ic('hand')}Vzít ji s sebou<small>důkaz váží</small></button><button class="o" data-v="nechat">${ic('coin')}Nechat ji tu<small>400 ₽, důkaz tu zůstane</small></button></div>`
+          ? `<h2>${ic('vaha')}Tahle lže</h2><div class="mvv">${ciferník(lze)}</div><p>Na osm kilo závaží ukazuje o půl kila víc. Prodavač zbledl.</p><div class="op"><button class="o" data-v="vzit">${ic('note')}Schovat vážní lístek<small>důkaz proti Roze</small></button><button class="o" data-v="nechat">${ic('coin')}Nechat ji tu<small>400 ₽, lístek spálí</small></button></div>`
           : `<h2>${ic('vaha')}Jedna z nich lže</h2><div class="mvv">${[0, 1, 2, 3].map(ciferník).join('')}</div><div class="mvz">${zav
               .map(
                 (k, i) =>

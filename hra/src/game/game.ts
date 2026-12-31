@@ -26,13 +26,27 @@ import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, u
 import { okoliTick, zivyDvur, predDomem } from './okoli';
 import { poVlaku } from './vagon';
 import { tikPockej } from './pockej';
-import { bydli, oken, patraHaly, svetloOkna } from './obyvatele';
+import { bydli, oken, patraHaly, pokojePaland, svetloOkna } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { opora, zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
-import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, stupenKusu, tady, topeni } from './stanice';
+import {
+  bezZasuvek,
+  hori,
+  hreje,
+  jeStanice,
+  jeTreba,
+  paliva,
+  prazdnaStanice,
+  proud,
+  radiatory,
+  srovnejVybavu,
+  stupenKusu,
+  tady,
+  topeni
+} from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, mujPytel, odstehovany } from './adresa';
@@ -245,6 +259,7 @@ export interface UI {
   rampa(): void;
   auta(kdo?: string): void;
   /** nádraží; nastoupit = klik na stojící vlak, co = který stroj má být vybraný */ nadrazi(nastoupit?: boolean, co?: string): void;
+  /** jízdenky na malé stanici: oba směry */ jizdenky(): void;
   /** stěhování domova, rovnou s cílem */ stehovani(kam?: string): void;
   board(): void;
   radio(prvni?: boolean): void;
@@ -1293,6 +1308,7 @@ export class Game {
             const w = this.svetloBytu(b.id, s, f, n);
             if (w !== undefined && !(tma && this.c.own.includes(fk(b.id, s, f, n)))) L.set(fk(b.id, s, f, n), w);
           }
+    this.view.druhe = pokojePaland(this as any);
     this.view.setLit(L, this.upravSvetla(L));
     this.proudDomu();
     this.kouri(true);
@@ -2433,7 +2449,7 @@ export class Game {
               : vuz > -99
                 ? vuz
                 : this.floor
-                  ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
+                  ? Math.max(radiatory(this), T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0))
                   : T;
     return tokTepla(room, o.pytel, o.fire);
   }
@@ -2731,8 +2747,7 @@ export class Game {
   rad(x = this.me.x, z = this.me.z) {
     if (this.floor) return this.house(this.floor.b.id, this.floor.sec).zar || 0;
     const s = this.city.splat,
-      i = (Math.floor((z + 0.5) * s.s) * s.w * s.s + Math.floor((x + 0.5) * s.s)) * 4 + 3,
-      v = s.d[i] / 255;
+      v = s.d[s.pole(x, z) + 3] / 255;
     return v > 0.35 ? v * 0.9 * zareniK() : 0;
   }
   /** `kdo` = čí rána to byla; bez něj za pád nemůže nikdo, ani ten, kdo hráče složil minule. */

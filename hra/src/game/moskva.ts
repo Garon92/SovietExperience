@@ -162,8 +162,15 @@ export function cenaPana(c: number): Chce {
   if (!q.da) return { h: k > 1 ? 9 : 6 };
   return { da: q.da.map(([i, n]) => [i, Math.max(1, Math.round(n * k))]) };
 }
-const okno = (G: Hra, id: string, ic: string, t: string, o: Vol[], por?: { por: string; name: string; f: boolean }) =>
-  G.ui.situace({ s: { id, kde: ['dum'], ic, t, o } as any, k: por ? ({ c: por } as any) : {} }, 'dum') as Promise<void>;
+const okno = (
+  G: Hra,
+  id: string,
+  ic: string,
+  t: string,
+  o: Vol[],
+  por?: { por: string; name: string; f: boolean },
+  ztrata?: { ic: string; t: string; m: string }
+) => G.ui.situace({ s: { id, kde: ['dum'], ic, t, o, ztrata } as any, k: por ? ({ c: por } as any) : {} }, 'dum') as Promise<void>;
 export { okno as oknoM };
 const tvar = (c: number) => ({ por: PANI[c].por, name: PANI[c].cs, f: !!PANI[c].zena });
 /** Otázky Archiváře: všechno, na co se ptá, hráč sám prožil. */
@@ -266,6 +273,16 @@ export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou 
       spojeni(G, c);
       hned?.();
     },
+    // koho si hráč dohodou znepřátelí: ví to předem, i s tím, co mu přestane chodit
+    sok = SOK[c],
+    ztrata =
+      sok == null || padlM(sok)
+        ? undefined
+        : drziM(sok)
+          ? { ic: CTVRTI_M[sok].ic, t: `Když se dohodneš, ${PANI[sok].cs} s tebou skončí`, m: 'zrušeno: ' + PANI[sok].darK }
+          : panM(sok).s
+            ? { ic: CTVRTI_M[sok].ic, t: `Když se dohodneš, ${PANI[sok].cs} se urazí`, m: 'na 4 dny' }
+            : undefined,
     o: Vol[] = [
       {
         cs: P.chce.cs + (chce.h ? ` (${chce.h} h)` : ''),
@@ -275,7 +292,7 @@ export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou 
         dar: 1,
         da: chce.da,
         rub: chce.rub,
-        ok: { t: P.chce.t, h: chce.h, fce: spoj }
+        ok: { t: P.chce.t, h: chce.h, give: P.chce.zpet, fce: spoj }
       } as Vol,
       zna && !zly && !dnes
         ? ({
@@ -308,7 +325,7 @@ export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou 
       } as Vol,
       { cs: 'Zatím jen pozdravit', ic: 'exit', p: 100, ok: { t: zly ? 'Dveře zůstaly otevřené. To je u uražených hodně.' : '„Schody znáš.“' } } as Vol
     ].filter(v => !(v as any).ma);
-  await okno(G, 'pan' + c, CTVRTI_M[c].ic, `„${zly ? P.s4 : P.s1}“`, o, tvar(c));
+  await okno(G, 'pan' + c, CTVRTI_M[c].ic, `„${zly ? P.s4 : P.s1}“`, o, tvar(c), ztrata);
   if (Z.s === 0) Z.s = 1;
   if (dal) {
     const vyslo = await (dal as () => Promise<boolean>)();
@@ -334,6 +351,15 @@ export function radaPana(c: number): string {
 }
 /** Co se dá zjistit jen v jednom patře a jen jednou. Zbytek se dá dohnat kdykoliv. */
 const ZDROJ: Partial<Record<string, (typeof CTVRTI_M)[number]['p'][number]>> = { hodiny: 'hodiny', karty: 'clovek', vahy: 'vahy' };
+/** Co hráč na koho má, dvěma slovy. */
+const VI_CS: Record<string, string> = {
+  hodiny: 'přesný čas',
+  karty: 'jak podvádí',
+  prechod: 'co viděla hlídka',
+  vahy: 'vážní lístek',
+  topeni: 'spravené topení',
+  figuriny: 'že jsou to figuríny'
+};
 /** Řádky do vysvětlivky: co pán chce a co dává. */
 export function radkyPana(c: number): [string, string, number?][] {
   const q = cenaPana(c),
@@ -346,6 +372,8 @@ export function radkyPana(c: number): [string, string, number?][] {
       : drziM(c)
         ? ([['stav', 'drží s tebou', 1]] as [string, string, number][])
         : ([
+            // co na něj hráč má, to se dá vytáhnout
+            ...(P.lest.klic && viM(c, P.lest.klic) ? [['máš na ' + (P.zena ? 'ni' : 'něj'), VI_CS[P.lest.klic] || 'co potřebuješ', 1]] : []),
             ...(zlobiSe(c) ? [['zlobí se ještě', mn(S.mos!.pan[c].zlo! - dayN(), 'den', 'dny', 'dní'), -1]] : []),
             [
               'chce',

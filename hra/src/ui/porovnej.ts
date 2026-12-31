@@ -202,8 +202,10 @@ export const proDruha =
   (sl: string, q?: Crew) =>
   (a: St, b: St): number =>
     proNej(sl, b, q) - proNej(sl, a, q) || score(b) - score(a);
+/** Vlastní páčidlo má každý: s prázdným místem na zbraň bojuje tímhle, takže slabší kus by mu jen uškodil. */
+export const VLASTNI: St = { i: 'pacidlo', n: 1 };
 /** Lepší kus na parťáka, než má teď. */
-export function lepsiNaDruha(sl: string, L: St[], o?: St, q?: Crew): St | undefined {
+export function lepsiNaDruha(sl: string, L: St[], o: St | undefined = sl === 'zbran' ? VLASTNI : undefined, q?: Crew): St | undefined {
   const s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort(proDruha(sl, q))[0];
   return !s || !o || proNej(sl, s, q) > proNej(sl, o, q) + 0.05 ? s : undefined;
 }

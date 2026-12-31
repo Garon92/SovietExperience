@@ -14,6 +14,7 @@ import { domov } from './svet';
 import { doTydne, domuPrijde } from './osady';
 import { prijdou, volnoDoma } from './obyvatele';
 import { cvic } from './vyvoj';
+import { vypravExpres } from './expres';
 
 export { DZ, jeZast, naUseku, zastM };
 export const opravenaZ = (id: string) => !!S.zast?.[id];
@@ -308,6 +309,7 @@ export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
   // napřed každá hranice, ke které trať mezitím došla: i když se dostavělo všechno naráz, žádná se nepřeskočí
   if (!S.expres && c.p >= 0.9999 && i >= STUPNE.length) {
     S.expres = dayN();
+    vypravExpres(domov());
     S.vcM = 4;
     kapsa(6000);
     stat('expres');

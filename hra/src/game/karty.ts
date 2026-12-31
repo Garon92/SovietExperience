@@ -3,11 +3,10 @@ import { audio } from '../audio/audio';
 import { hash, R } from '../core/rng';
 import { S, St, add, clamp, dayN, it, jeZam, stat, stejnyKus, take, type Clovek, type Crew, kapsa } from '../core/state';
 import { STOLY, type StulD } from '../data/karty';
-import { TJ } from '../data/lide';
 import type { Hra } from './base';
 import type { Styl } from './durak';
 import { splnDruhovi } from './druh';
-import { maRys, nalada, pamatuj, sklon, tajRec, uloz, veta } from './lide';
+import { maRys, nalada, pamatuj, sklon, tajD, tajRec, uloz, veta } from './lide';
 import { lezi } from './parta';
 import type { Npc } from './people';
 import { diky, splnSpolecnost } from './rozhovor';
@@ -177,7 +176,7 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
       if (t.taj && !t.tajz) {
         t.tajz = p.c.tajz = 1;
         rec = tajRec(t as Clovek);
-        L.push(veta(TJ[t.taj]?.cs || '', p.f));
+        L.push(veta(tajD(t)?.cs || '', p.f));
       } else if (p.n) {
         p.n.hot.tip = (p.n.hot.tip || 0) + 1;
         rec = G.tip(p.n) || undefined;
