@@ -41,7 +41,7 @@ const KR = 7, // okraj mapy
   ZED = 12,
   TR = 6, // o kolik je kraj širší, když tudy vede trať
   PR = KR + TR,
-  /** konečná u moře: kolik metrů před břehem stojí zarážka */ KONEC = 9;
+  /** konečná u moře: kolik metrů před břehem stojí zarážka */ KONEC = 7;
 const soucet = (L: number[]) => L.reduce((a, b) => a + b, 0);
 /** Rozdělí délku na n kusů, každý jinak dlouhý, žádný kratší než mn. */
 function delky(r: Rng, L: number, n: number, mn: number, roz = 0.14): number[] {

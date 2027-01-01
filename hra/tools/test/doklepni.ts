@@ -124,7 +124,7 @@ for (const [id, sem] of [
   S.t = 720;
   // města, kam se přijede: tam bývá u nádraží i krátká kolej
   for (const m of Object.values(MESTO).filter(
-    (m: any, i: number) => i % 8 === 0 || ['kandalaksa', 'elista', 'tobolsk', 'pinsk', 'termez'].includes(m.id)
+    (m: any, i: number) => i % 8 === 0 || ['kandalaksa', 'aralsk', 'elista', 'tobolsk', 'pinsk', 'termez'].includes(m.id)
   )) {
     presun(G, m.id);
     const E = postav(S.cities[m.id]);
