@@ -824,7 +824,7 @@ export class Panels {
       // seznam zůstane odrolovaný a pod myší zůstane totéž; miska vah se přitom doopravdy zhoupne
       prekresli(
         e,
-        `<div class="col pp"><h3><span>Ty</span><span>${Math.round(kg())}/${maxKg()} kg</span></h3><div class="gr scr">${list(A, my, 'a')}</div></div>
+        `<div class="col pp"><h3><span>Ty</span><span class="tpn" ${TT('Tvoje peníze', berou ? 'Tolik rublů máš u sebe, než si plácnete.' : 'Máš je u sebe, ale tady rubly nikdo nevezme.')}>${ic('coin')}${Math.floor(S.rub)} ₽</span><span>${Math.round(kg())}/${maxKg()} kg</span></h3><div class="gr scr">${list(A, my, 'a')}</div></div>
       <div class="mid col dk" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="display:flex;gap:10px;align-items:center;width:100%">${por(n.por, true, 'pr')}<div class="sp pp" style="flex:1;min-height:0;margin:0;padding:8px 10px;font-size:15px">${msg}</div></div><svg viewBox="0 0 250 150" style="width:100%;max-width:250px"><g fill="#b08d3a" stroke="#3a2a0c" stroke-width="2"><path d="M121 40h8v84h-8z"/><path d="M85 124h80l8 14H77z"/><circle cx="125" cy="38" r="9"/><g style="transform:rotate(${-d}deg);transform-origin:125px 38px;transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M35 34h180v7H35z"/><path d="M123 20h4v18h-4z"/></g>${[
         [37, Y, my.size],
         [213, -Y, his.size]
@@ -839,7 +839,7 @@ export class Panels {
           ? `<div class="kpr" style="margin:0;color:var(--zle)" data-tip="Svěřený náklad|Máš ho dovézt. Když ho dáš z ruky, zakázka nevyjde a zaplatíš pokutu.">ze zásilky dáváš<br>${zeSver().join(', ')}</div>`
           : '<div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div>'
       }</div>
-      <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`
+      <div class="col pp"><h3><span>${jmeno(n)}</span>${berou ? `<span class="tpn" ${TT(n.f ? 'Její peníze' : 'Jeho peníze', 'Víc ti zaplatit nemůže.')}>${ic('coin')}${Math.floor(n.rub || 0)} ₽</span>` : ''}${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`
       );
       (e as any)._p = p;
       // Pravá cena: kolik za kus dá zrovna tenhle člověk

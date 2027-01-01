@@ -220,8 +220,12 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     }</div></div><div class="mc5">${cis}</div>${stav}</div><div class="mcl">${P.length ? P.map(p => problem(p, tu, sv, P.length > 1)).join('') : problem(undefined, tu, sv)}${jine(m)}</div></div>`;
   };
   const ceny = (L: [string, number][], rub = 0) =>
-    (rub ? `<span class="${S.rub < rub ? 'no' : ''}">${rub} ₽</span>` : '') +
-    L.map(([i, n]) => `<span class="${poRuce(i) < n ? 'no' : ''}">${im(i)}${n}</span>`).join('');
+    (rub
+      ? `<span class="${S.rub < rub ? 'no' : ''}" ${T('Rubly', '', [
+          ['stojí', rub + ' ₽'],
+          ['máš', Math.floor(S.rub) + ' ₽']
+        ])}>${rub} ₽</span>`
+      : '') + L.map(([i, n]) => `<span class="${poRuce(i) < n ? 'no' : ''}">${im(i)}${n}</span>`).join('');
   /** Co by lidem pomohlo, od nejúčinnějšího. */
   const rady = (tu: boolean, kolik: number) =>
     M.rady(G, m)

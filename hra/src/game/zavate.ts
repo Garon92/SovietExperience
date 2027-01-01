@@ -36,7 +36,8 @@ export function zavej(c: City, E: Estate) {
     // u vlastních dveří musí zůstat, kudy projít
     vyhni = (x: number, z: number) => !!he && Math.hypot(x - bx, z - bz) < 9,
     dej = (kind: string, x: number, z: number, ry: number, max = 10): Prop | null => {
-      const m = najdiMisto(E, kind, x, z, { max, vyhni, ry });
+      // ani na stroje, ani těsně k nim: na dvoře se má dát pracovat i ve vánici
+      const m = najdiMisto(E, kind, x, z, { max, vyhni, ry, odDvora: 1 });
       if (!m) return null;
       const n = E.lvl.boxes.length,
         j = pridej(E, kind, m[0], m[1], ry);
@@ -61,11 +62,13 @@ export function zavej(c: City, E: Estate) {
     }
   }
   if (!he) return;
-  const vedle = he.side === 'W',
+  const dvur = E.dvur?.(),
+    vedle = he.side === 'W',
     P = (dal: number, bok: number): P2 => (vedle ? [bx + dal, bz + bok] : [bx + bok, bz + dal]),
+    naVolnu = (x: number, z: number) => E.lvl.in(x, z) && !E.lvl.solid[E.lvl.i(x, z)] && !dvur?.has(E.lvl.i(x, z)),
     volno = (kind: string, x: number, z: number, ry: number) => {
       const b = propBox({ k: kind, x, z, ry } as any);
-      for (let j = b.z; j < b.z + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (!E.lvl.in(i, j) || E.lvl.solid[E.lvl.i(i, j)]) return false;
+      for (let j = b.z; j < b.z + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (!naVolnu(i, j)) return false;
       return true;
     };
   // cesta prokopaná od dveří: po stranách stojí stěny ze sněhu
@@ -87,8 +90,7 @@ export function zavej(c: City, E: Estate) {
     // lano od dveří přes dvůr a u kolíků lucerny
     for (let i = 0; i < 4; i++) {
       const [x, z] = P(4.5 + i * 4, 1.5);
-      if (E.lvl.in(Math.floor(x), Math.floor(z)) && !E.lvl.solid[E.lvl.i(Math.floor(x), Math.floor(z))])
-        pridej(E, 'lano_kul', x, z, vedle ? 0 : -Math.PI / 2);
+      if (naVolnu(Math.floor(x), Math.floor(z))) pridej(E, 'lano_kul', x, z, vedle ? 0 : -Math.PI / 2);
     }
     for (const q of [6, 14]) {
       const [x, z] = P(q, 2.5);

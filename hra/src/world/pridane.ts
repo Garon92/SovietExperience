@@ -36,6 +36,8 @@ export function najdiMisto(
     ry?: number;
     /** víc místa, než zabere věc sama */ rozmer?: P2;
     /** co smí ustoupit: stromy a drobnosti */ ustoupi?: RegExp;
+    /** hledá se místo pro krám: na svém vlastním stát smí */ kram?: boolean;
+    /** kolik metrů od hráčových strojů a pásů; na nich samotných nestojí nikdy nic */ odDvora?: number;
     /** zády těsně ke stěně domu, nebo bokem těsně u hluboké vody */ opri?: 'dum' | 'voda';
   } = {}
 ): P2 | null {
@@ -45,6 +47,8 @@ export function najdiMisto(
     w = sw ? d.d : d.w,
     h = sw ? d.w : d.d,
     L = E.lvl,
+    dvur = E.dvur?.(o.kram),
+    od = o.odDvora || 0,
     // dlaždice, které drží jen strom nebo lavička
     lehke = new Set<number>(),
     kryje = (R: Q4[] | undefined, a: number, b: number, c: number, e: number) => (R || []).some(q => a < q[2] && c > q[0] && b < q[3] && e > q[1]),
@@ -72,6 +76,8 @@ export function najdiMisto(
       if (o.opri && !opreno(X, Z)) return false;
       if (kryje(E.roads, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e)) return false;
       if (o.opri === 'voda' ? kryje(E.voda, X, Z, X + w, Z + h) : kryje(E.voda, a, b, c, e)) return false;
+      if (dvur?.size)
+        for (let z = Z - od; z < Z + h + od; z++) for (let x = X - od; x < X + w + od; x++) if (L.in(x, z) && dvur.has(L.i(x, z))) return false;
       for (let z = b; z < e; z++)
         for (let x = a; x < c; x++) {
           if (!L.solid[L.i(x, z)] || lehke.has(L.i(x, z))) continue;

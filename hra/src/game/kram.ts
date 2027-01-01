@@ -33,7 +33,7 @@ import { lakaU } from './mojeulice';
 import { dropProp, type Estate, type Prop } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import type { P2 } from '../world/level';
-import { PROPS, type PropKind } from '../world/props';
+import { PROPS, propBox, type PropKind } from '../world/props';
 import { nasobek, naCenu, obrat } from './obchod';
 import { naCo, platny } from './domov';
 import { lezi, zdravy } from './parta';
@@ -79,6 +79,7 @@ export interface Kram {
   /** stálí zákazníci: kolikrát už odešli spokojení */ st?: Record<string, number>;
 }
 export const kram = (): Kram | undefined => S?.kram;
+/** Krám, který stojí tady. */
 export const uKramu = (c: City) => (S?.kram && S.kram.m === c.id ? S.kram : undefined);
 export const DK = (k: Kram) => KRAMY[k.l - 1];
 export const OD = 8,
@@ -105,6 +106,7 @@ export function mistoKramu(G: Hra, l: 1 | 2 | 3, od?: P2): P2 | null {
       !!c.yard?.m.some(m => Math.abs(m.x - x) < 8 && Math.abs(m.z - z) < 7) || !!c.yard?.b.some(b => Math.abs(b.x - x) < 7 && Math.abs(b.z - z) < 6);
   return najdiMisto(E, k, ox, oz + (od ? 0 : 9), {
     max: 60,
+    kram: true,
     vyhni: (x, z) => {
       if (en && Math.hypot(x - en.out[0], z - en.out[1]) < 4 + PROPS[k as PropKind].w / 2) return true;
       if (dvur(x, z) || !vpredu(E, k, x, z)) return true;
@@ -142,6 +144,11 @@ export function postavKram(c: City, E: Estate) {
   E.props[j].txt = txt(k);
   (E.props[j] as any).kram = 1;
 }
+/** Políčka, která krám zabírá, i když ještě nestojí. */
+export const obrysKramu = (c: City) => {
+  const k = uKramu(c);
+  return k && propBox({ k: DK(k).k, x: k.p[0], z: k.p[1], ry: k.p[2] } as Prop);
+};
 /** Hráč krám zvedl (null), nebo ho postavil jinam. */
 export function presunKram(G: Hra, p: [number, number, number] | null) {
   const k = uKramu(G.c),

@@ -102,6 +102,9 @@ export interface Estate {
   /** hráčovy domy a čtvrti, se kterými se město postavilo */ pristav?: string;
   /** pěšiny vyšlapané mezi domy, kde se bydlí */ cesty?: P2[][];
   /** kolik věcí patří k městu odjakživa; co je za nimi, přidal domov, dárky nebo počasí */ stale?: number;
+  /** políčka, na kterých má hráč stroje, pásy, potrubí a krám. Mění se, jak staví, proto se ptá pokaždé znovu */ dvur?: (
+    bezKramu?: boolean
+  ) => Set<number>;
   /** střed kolejí */ koleje?: [number, number, number, number][];
   /** trať podél kraje města: hlavní kolej, po které jezdí vlaky, odstavná kolej a nástupiště */ trat?: Trat;
   /** kde na trati leží zátaras nebo závěj */ zatar?: P2;

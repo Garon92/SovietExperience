@@ -53,6 +53,7 @@ export class UliceE {
   private gk = '';
   private mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
   private mriz: THREE.LineSegments | null = null;
+  /** ulice se otevřela jen kvůli přesunu krámu */ private jenKram = false;
   private tah: { x: number; y: number; m: boolean; p: boolean; malo: boolean } | null = null;
   /** poslední dlaždice, kterou tah přešel */ private posl = '';
   private misto: { x: number; z: number; ok: boolean } | null = null;
@@ -94,7 +95,7 @@ export class UliceE {
     if (!this.on) return;
     const G = this.G;
     this.vrat();
-    this.on = false;
+    this.on = this.jenKram = false;
     this.e.remove();
     this.ui.root.classList.remove('stavba');
     G.cam = null;
@@ -363,6 +364,16 @@ export class UliceE {
     this.duch.visible = false;
     this.draw();
   }
+  /** Rovnou z okna krámu: krám je v ruce, a jakmile se postaví, ulice se zase zavře. */
+  vemKram() {
+    const p = this.on && this.G.city.props.find(p => (p as { kram?: 1 }).kram && !p.off),
+      v = p && zvedniU(this.G, p);
+    if (!v) return;
+    audio.sfx('search', { vol: 0.4 });
+    this.G.cam = { x: v.odkud!.x, z: v.odkud!.z + 2 };
+    this.jenKram = true;
+    this.vem(v, STRANY.find(q => Math.abs(Math.sin(q) - Math.sin(v.odkud!.ry)) + Math.abs(Math.cos(q) - Math.cos(v.odkud!.ry)) < 0.1) ?? 0);
+  }
   private novy(k: string) {
     this.vem({ k: k as PropKind, seed: 1 + Math.floor(Math.random() * 1e6), novy: true });
   }
@@ -436,6 +447,7 @@ export class UliceE {
     }
     // drobnosti se staví po řadě, velký kus stačí jednou
     this.v = null;
+    if (this.jenKram && v.odkud?.kram) return this.close();
     if (v.novy && ULICE[v.k].b < 6 && G.can(cenaU(v.k))) this.novy(v.k);
     else this.vem(null);
     G.save();
@@ -505,7 +517,7 @@ export class UliceE {
   }
   /** Pravé tlačítko a Escape: napřed odložit, co drží, pak zavřít. */
   private zpet() {
-    if (!this.v) return this.close();
+    if (!this.v || this.jenKram) return this.close();
     this.vrat();
     this.vem(null);
     audio.sfx('close', { vol: 0.4 });

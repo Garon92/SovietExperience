@@ -144,9 +144,10 @@ function nechStat(s: SlidaS, k: Konec | undefined) {
 const TVAR: Record<string, ((stav: string) => string) | undefined> = { snehulak: s => s || 'koule', psi_bouda: s => s || 'prazdna' };
 /** Vejde se věc přesně sem? */
 function volnoPro(E: Estate, k: PropKind, x: number, z: number, ry: number): boolean {
-  const q = propBox({ k, x, z, ry } as Prop);
+  const q = propBox({ k, x, z, ry } as Prop),
+    dvur = E.dvur?.();
   for (let b = Math.floor(q.z); b < q.z + q.h - 0.01; b++)
-    for (let a = Math.floor(q.x); a < q.x + q.w - 0.01; a++) if (!E.lvl.free(a, b)) return false;
+    for (let a = Math.floor(q.x); a < q.x + q.w - 0.01; a++) if (!E.lvl.free(a, b) || dvur?.has(E.lvl.i(a, b))) return false;
   return true;
 }
 /** Co na konci stopy už hráč viděl, to tam zůstane, i když mezitím odešel do domu. */

@@ -2,7 +2,7 @@
 import { upV } from '../data/tuning';
 import { postavZac } from './zacatky';
 import { svatebniDvur } from './vztahy';
-import { postavKram } from './kram';
+import { obrysKramu, postavKram } from './kram';
 import { postavUlici } from './mojeulice';
 import type { City, St } from '../core/state';
 import { S, obdobi, sviti } from '../core/state';
@@ -11,6 +11,7 @@ import { makeMesto } from '../world/mesto2';
 import { zeme } from '../world/stavebnice';
 import { lezi, sezona } from '../world/sezona';
 import { propBox, STAVI } from '../world/props';
+import { STROJE, type StrojKind } from '../world/stroje';
 import { VYSTAVISTE } from '../data/moskva';
 import { vystO } from './vystava-stav';
 import { postavVlak } from '../world/souprava';
@@ -150,9 +151,26 @@ export function zaMlada(id: string, c = S.cities[id] || nevidene(id), first = pr
   dominanty(E, id, first);
   return E;
 }
+/** Políčka, která zabírají hráčovy stroje, pásy, potrubí a krám. Mapa města o nich neví, ta má jen domy a věci na ulici. */
+function naDvore(c: City, E: Estate, bezKramu = false): Set<number> {
+  const S0 = new Set<number>(),
+    L = E.lvl,
+    dej = (x: number, z: number) => L.in(x, z) && S0.add(L.i(x, z));
+  for (const m of c.yard?.m || []) {
+    const d = STROJE[m.k as StrojKind],
+      [w, h] = !d ? [2, 2] : m.r % 2 ? [d.d, d.w] : [d.w, d.d];
+    for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) dej(m.x + x, m.z + z);
+  }
+  for (const b of c.yard?.b || []) dej(b.x, b.z);
+  for (const k of c.yard?.tr || []) dej(k % 1000, Math.floor(k / 1000));
+  const q = bezKramu ? undefined : obrysKramu(c);
+  if (q) for (let z = q.z; z < q.z + q.h; z++) for (let x = q.x; x < q.x + q.w; x++) dej(Math.floor(x), Math.floor(z));
+  return S0;
+}
 /** Město, jak stojí vždycky: domy, ulice, to, čím je známé, a trafostanice. Podle pořadí v něm se pamatuje, co zmizelo. */
 function zakladSVybavou(c: City, first: boolean): Estate {
   const E = zaklad(c, first);
+  E.dvur = bezKramu => naDvore(c, E, bezKramu);
   dominanty(E, c.id, first, () => zaMlada(c.id, c, first));
   dopln(E, {
     trafa: trafVeCtvrti(c.id),

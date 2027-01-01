@@ -188,7 +188,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       lidi = (S.cities[k.m]?.crew || []).filter(q => !q.vyp);
     return `<div class="kxk"><section class="pp"><img class="kxo1" src="${foto(ui, k.l, `${k.jm}|${k.b}|${K.regaly(k).join()}`)}" alt="">
       <div class="kxj">${JMENA_K.map(([j, cs]) => `<button class="${k.jm === j ? 'on' : ''}" data-j="${j}" ${T(cs, '')}>${j}</button>`).join('')}</div>
-      <div class="kxj">${BARVY_K.map((b, i) => `<button class="kxba ${k.b === i ? 'on' : ''}" data-b="${i}" style="--p:${b[1]};--n:${b[3]}" ${T(b[0] + ' štít', '')}></button>`).join('')}<span class="gap"></span><button class="bt sm" data-x="zav" ${T(k.zav ? 'Otevřít' : 'Zavřít', k.zav ? '' : 'Světla zhasnou a nikdo nepřijde. Zboží zůstane. Když si stoupneš za pult, otevře se jen na tu chvíli.')}>${ic(k.zav ? 'door' : 'zamek')}${k.zav ? 'Otevřít krám' : 'Zavřít krám'}</button></div></section>
+      <div class="kxj">${BARVY_K.map((b, i) => `<button class="kxba ${k.b === i ? 'on' : ''}" data-b="${i}" style="--p:${b[1]};--n:${b[3]}" ${T(b[0] + ' štít', '')}></button>`).join('')}<span class="gap"></span><button class="bt sm" data-x="presun" ${S.city !== k.m ? 'disabled' : ''} ${T('Přesunout krám', S.city !== k.m ? 'Musíš být tam, kde krám stojí.' : 'Vezmeš ho do ruky a klikneš, kam ho chceš. Zboží v něm zůstane, R ho otočí, Esc ho vrátí.')}>${ic('hand')}Přesunout</button><button class="bt sm" data-x="zav" ${T(k.zav ? 'Otevřít' : 'Zavřít', k.zav ? '' : 'Světla zhasnou a nikdo nepřijde. Zboží zůstane. Když si stoupneš za pult, otevře se jen na tu chvíli.')}>${ic(k.zav ? 'door' : 'zamek')}${k.zav ? 'Otevřít krám' : 'Zavřít krám'}</button></div></section>
       <section class="pp"><h4>${ic('people')}Kdo stojí u pultu<small ${T('Místa u pultu', 'Ve stánku jedno, v krámu dvě, v univermagu tři. Každý další obslouží o pětinu lidí víc.')}>${K.prodavaci(k).length} z ${K.mistUPultu(k)}</small></h4><div class="kxq">${
         lidi
           .map(q => {
@@ -216,7 +216,14 @@ export function kramOkno(ui: Ui, t0?: Tab) {
           .join('') || '<p class="kxp">Zatím tu s tebou nikdo nežije. U pultu stojí kasička.</p>'
       }</div>${
         d
-          ? `<h4>${ic('hammer')}Zvětšit na ${d.cs.toLowerCase()}</h4><div class="kxv"><img src="${foto(ui, l!, `${l === 3 && k.jm === 'ЗАРЯ' ? 'УНИВЕРМАГ' : k.jm}|${k.b}|${PLNY}`)}" alt=""><div><p>${d.t}</p><p class="kxp">${d.mist} míst na zboží, po ${d.kus} ks · až ${d.lidi} lidí denně</p>${ui.cost(d.cena)}${d.rub ? `<span class="${S.rub < d.rub ? 'kxne' : ''}">${ic('coin')}${rub(d.rub)}</span>` : ''}<button class="bt ${ne ? '' : 'g'}" data-x="vetsi" ${ne ? 'disabled' : ''} ${T('Zvětšit', ne || 'Zboží i ceny zůstanou.')}>${ne || 'Přestavět'}</button></div></div>`
+          ? `<h4>${ic('hammer')}Zvětšit na ${d.cs.toLowerCase()}</h4><div class="kxv"><img src="${foto(ui, l!, `${l === 3 && k.jm === 'ЗАРЯ' ? 'УНИВЕРМАГ' : k.jm}|${k.b}|${PLNY}`)}" alt=""><div><p>${d.t}</p><p class="kxp">${d.mist} míst na zboží, po ${d.kus} ks · až ${d.lidi} lidí denně</p>${ui.cost(d.cena)}${
+              d.rub
+                ? `<span class="${S.rub < d.rub ? 'kxne' : ''}" ${T('Rubly', '', [
+                    ['stojí', rub(d.rub)],
+                    ['máš', rub(Math.floor(S.rub))]
+                  ])}>${ic('coin')}${rub(d.rub)}</span>`
+                : ''
+            }<button class="bt ${ne ? '' : 'g'}" data-x="vetsi" ${ne ? 'disabled' : ''} ${T('Zvětšit', ne || 'Zboží i ceny zůstanou.')}>${ne || 'Přestavět'}</button></div></div>`
           : ''
       }</section></div>`;
   };
@@ -276,6 +283,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         ui.close();
         return void pultOkno(ui);
       }
+      if (a === 'presun') return ui.ulice(true);
       if (a === 'zav') {
         if (k!.zav) delete k!.zav;
         else k!.zav = 1;

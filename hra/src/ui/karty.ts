@@ -263,7 +263,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
       .join('')}</div>
     <div class="saz">${
       sam
-        ? `<div><h4>${ic('coin')}Peníze</h4>${C.length ? C.map(x => `<button class="sa ${on(z.id === 'rub' && z.rub === x)}" data-rub="${x}">${x} ₽</button>`).join('') : `<em>${S.rub < 5 ? 'Nemáš na sázku.' : 'Nemá na sázku.'}</em>`}</div>
+        ? `<div><h4>${ic('coin')}Peníze</h4>${C.length ? C.map(x => `<button class="sa ${on(z.id === 'rub' && z.rub === x)}" data-rub="${x}">${x} ₽</button>`).join('') : `<em>${S.rub < 5 ? 'Nemáš na sázku.' : 'Nemá na sázku.'}</em>`}<em>máš ${Math.floor(S.rub)} ₽</em></div>
       <div><h4>${ic('crate')}Věc</h4>${
         V.length
           ? V.map((s, i) => `<button class="sa ob ${on(z.id === 'vec' && i === vi)}" data-vec="${i}">${itm(s, 'k' + i)}</button>`).join('') +

@@ -398,16 +398,17 @@ export class Ui extends Panels implements UI {
     } else super.pcmd(a, t);
   }
   /** Zařídit ulici: z domu tě rovnou vyvede před dveře. */
-  ulice() {
+  ulice(kram = false) {
     const G = this.G,
-      F = G.floor;
+      F = G.floor,
+      otevri = () => (this.ulc.open(), kram && this.ulc.vemKram());
     this.close();
-    if (!F || !(G.house(F.b.id, F.sec).mine || (F.b.id === G.c.base.b && F.sec === G.c.base.sec))) return this.ulc.open();
+    if (!F || !(G.house(F.b.id, F.sec).mine || (F.b.id === G.c.base.b && F.sec === G.c.base.sec))) return void otevri();
     G.exit();
     const t = setInterval(() => {
       if (G.floor || G.lock) return;
       clearInterval(t);
-      setTimeout(() => this.ulc.open(), 260);
+      setTimeout(otevri, 260);
     }, 60);
     setTimeout(() => clearInterval(t), 4000);
   }

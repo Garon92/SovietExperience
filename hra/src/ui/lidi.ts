@@ -497,7 +497,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         `<button class="bt" data-c="prani" ${ma ? '' : 'disabled'} ${T(
           jm,
           dluh ? 'Zaplatíš to hned ze svého.' : p === 'hrob' ? 'Zabere to hodinu a půl a unaví.' : 'Zapíše se to do zápisníku a na mapě uvidíš kam.',
-          [],
+          dluh ? [['máš', Math.floor(S.rub) + ' ₽']] : [],
           ma ? undefined : dluh ? `Nemáš ${k.pn} ₽.` : kopNe[0].toUpperCase() + kopNe.slice(1) + '.'
         )}>${ic(dluh ? 'coin' : p === 'hrob' ? 'hrob' : 'heart')}${jm}</button>`
       );
