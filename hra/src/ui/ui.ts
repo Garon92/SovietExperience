@@ -1146,7 +1146,7 @@ export class Ui extends Panels implements UI {
         const t = F.up.tiles[0] || F.up.at;
         o.push({
           k: 'up',
-          p: [t[0] + 0.5, y + 1.7, t[1] + 0.5],
+          p: [t[0] + 0.5, y + (F.podesta?.up ? F.podesta.up.P + 0.35 : 1.7), t[1] + 0.5],
           ic: 'up',
           c: tipy.some(t => t.q[2] > F.f) ? 'p l' : 'l',
           l:
@@ -1230,17 +1230,27 @@ export class Ui extends Panels implements UI {
           l: naVlaku() ? 'Vystoupit' : 'Ven',
           f: r => G.act(F.exit![1] || F.exit![0], false, () => G.exit(), r)
         });
+      const poj = F.pojistky;
       if (F.f === 0 && F.exit && !G.isHome())
         o.push({
           k: 'vch',
-          p: [F.exit[1][0] - 0.5, y + 1.2, F.exit[1][1] - 0.5],
+          p: poj
+            ? [poj.x + (poj.s === 'W' ? 0.14 : poj.s === 'E' ? 0.86 : 0.5), y + 1.4, poj.z + (poj.s === 'N' ? 0.14 : poj.s === 'S' ? 0.86 : 0.5)]
+            : [F.exit[1][0] - 0.5, y + 1.2, F.exit[1][1] - 0.5],
           ic: 'keys',
           c: 'p',
           l: 'Vchod',
           f: r => G.act(F.exit![1], false, () => vchodPop(this), r)
         });
       if (F.f === 0 && F.exit && G.rule('darek') && !G.house(F.b.id, F.sec).gift)
-        o.push({ k: 'gift', p: [F.exit[1][0] + 1.5, y + 1, F.exit[1][1] - 0.5], ic: 'gift', c: 'p l', l: 'Nechat dárek', f: () => G.gift() });
+        o.push({
+          k: 'gift',
+          p: [F.exit[1][0] + (F.side ? -0.5 : 1.5), y + 1, F.exit[1][1] - 0.5],
+          ic: 'gift',
+          c: 'p l',
+          l: 'Nechat dárek',
+          f: () => G.gift()
+        });
       for (const p of F.puts)
         if ((p.k as string) === 'nastenka' && !p.broken && (p.room === rm?.id || G.visRooms.has(p.room)))
           o.push({

@@ -683,16 +683,22 @@ export class Fight {
     this.tiles.instanceMatrix.needsUpdate = true;
   }
   // ——— zbraň v ruce ———
-  /** Kolik nábojů je v zásobníku. Nová zbraň přijde nabitá, pokud je z čeho. */
+  /** Kolik nábojů je v zásobníku. Nová zbraň přijde nabitá, pokud je z čeho: napřed ale patří náboje té, kterou hráč drží. */
   nabito(w: St): number {
     const d = it(w);
     if (!d.mag) return has(S.inv, d.ammo!);
     if (w.z == null) {
-      const n = Math.min(d.mag, has(S.inv, d.ammo!));
+      const v = weapon(),
+        vRuce = v && v !== w && it(v).mag && it(v).ammo === d.ammo ? Math.max(0, it(v).mag! - this.nabito(v)) : 0,
+        n = clamp(has(S.inv, d.ammo!) - vRuce, 0, d.mag);
       spend([S.inv], d.ammo!, n);
       w.z = n;
     }
     return Math.max(0, w.z);
+  }
+  /** Nabije obě nové zbraně dřív, než se z lišty čte, co je v nich a co v batohu: od té chvíle už se náboje samy nestěhují. */
+  nabij() {
+    for (const w of [weapon(), S.eq.zbran, S.eq.zbran2]) if (w && it(w).mag) this.nabito(w);
   }
   w(): St | null {
     const w = weapon();

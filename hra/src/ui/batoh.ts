@@ -82,7 +82,7 @@ export const BATCSS = `
 .vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:var(--t1)}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#c1a86a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:var(--t3);opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:var(--zle);opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#c1a86a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px var(--l3);border-radius:3px;background:var(--kar2)}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:var(--t2)}.vyd .kns button:hover{background:var(--kar2)}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:var(--t1);cursor:pointer;line-height:32px}
 .vyd .prs{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3)}.vyd .prs i{display:flex;gap:6px;align-items:center;font:400 13px 'Russo One';color:var(--t2);margin-right:4px}.vyd .prs button{min-width:36px;height:34px;padding:0 9px;border-radius:3px;font:400 14px 'Russo One';color:var(--t2);background:linear-gradient(#2d2a21,#1a1812);box-shadow:inset 0 0 0 1px var(--l2),0 1px 3px #0008}.vyd .prs button:hover{filter:brightness(1.25)}
 .vyd .ac{margin-left:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:400px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:var(--t2);flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:var(--t2);margin-right:7px}
-.dopl{left:12px;top:96px}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:var(--t1);margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
+.dopl{left:12px;top:96px}.dopl .cis{position:absolute;left:4px;top:2px;z-index:1;font:11px 'PT Mono';color:var(--t2);opacity:.75;pointer-events:none}.dopl .o{position:relative}@media (hover:none){.dopl .cis{display:none}}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:var(--t1);margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
 .vyt{position:fixed;z-index:60;pointer-events:none;width:66px;height:66px;margin:-33px 0 0 -33px;filter:drop-shadow(0 8px 10px #000a);transform:scale(1.12)}.vyt .im{position:absolute;inset:2px;background-repeat:no-repeat}
 @media(max-width:900px),(max-height:560px){.btv{height:auto;max-height:calc(100vh - 40px);overflow:auto;grid-template-columns:1fr;grid-template-rows:none}.vyhl{grid-column:1;flex-wrap:wrap;padding-right:34px}.vyhl input{display:none}.btl.dva{grid-template-columns:1fr}.vyo{grid-row:auto;grid-column:1}.vyf{flex:none;height:330px}.vym{max-height:40vh}.vyd{flex-wrap:wrap}.vyd .ac{max-width:none;margin-left:0}}
 `;
@@ -162,7 +162,7 @@ export function doplnOkno(ui: Ui, k: string) {
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.map(
             (s, i) =>
-              `<div style="text-align:center${zdravi && kolik(s) < 0.1 ? ';opacity:.45' : ''}">${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">${cislo(s)}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
+              `<div style="position:relative;text-align:center${zdravi && kolik(s) < 0.1 ? ';opacity:.45' : ''}">${i < 9 ? `<i class="cis">${i + 1}</i>` : ''}${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">${cislo(s)}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
                 zle(s)
                   ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
                   : ''
@@ -183,7 +183,7 @@ export function doplnOkno(ui: Ui, k: string) {
       zeSkladu
         ? `<div style="display:flex;gap:6px;align-items:center;margin-top:7px;font:14px 'PT Sans Narrow';color:var(--t3)">${ic('home')}leží doma ve skladu</div>`
         : ''
-    }${kol ? `<button class="o" data-kolem="1" style="margin-top:9px;width:100%">${ic(kol.ic)}${kol.cs}<small>${kol.t}</small></button>` : ''}`;
+    }${kol ? `<button class="o" data-kolem="1" style="margin-top:9px;width:100%">${L.length < 9 ? `<i class="cis">${L.length + 1}</i>` : ''}${ic(kol.ic)}${kol.cs}<small>${kol.t}</small></button>` : ''}`;
     e.onclick = ev => {
       ev.stopPropagation();
       if (kol && (ev.target as HTMLElement).closest('[data-kolem]')) {
@@ -205,6 +205,14 @@ export function doplnOkno(ui: Ui, k: string) {
     };
   };
   kresli();
+  // klávesy patří nabídce, a ne světu za ní: číslo vybere věc s tímhle číslem, Enter a mezerník to, na co ukazuje myš, a nic jiného
+  ui.klav = kl => {
+    const cislo = kl >= '1' && kl <= '9' ? [...e.querySelectorAll('.cis')].find(q => q.textContent === kl) : null,
+      co = cislo ? cislo.parentElement : kl === 'enter' || kl === ' ' ? e.querySelector('.it[data-k]:hover,button.o:hover') : null,
+      b = co?.matches('.it,button') ? co : co?.querySelector('.it[data-k]');
+    (b as HTMLElement | null)?.click();
+    return kl === 'enter' || kl === ' ' || (kl >= '0' && kl <= '9');
+  };
 }
 /** Jedna věta o tom, co srovnání udělalo. */
 /** Kolik takových chce hráč nosit u sebe: číslo na věci v batohu, červené, když jich má míň. */

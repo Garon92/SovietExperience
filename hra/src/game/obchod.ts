@@ -531,6 +531,7 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
   if (n < 1 || !L.includes(s)) return 0;
   const c = naCenu(cenaProdeje(s, n)),
     d = it(s);
+  vybij(s, kam, p);
   take(L, s, n);
   const v0 = S.dov.obc || 0,
     t0 = toceni(s.i)[2],
@@ -574,7 +575,19 @@ export type Prodano = {
   kr?: number;
   uc?: number;
   /** kam až se u toho pultu prodávalo předtím */ toc?: number;
+  /** kolik nábojů si z ní hráč před prodejem nechal */ nab?: number;
 };
+/** Nabitou zbraň nikdo za cenu prázdné nedává: náboje ze zásobníku zůstanou tam, kde ležela. Vrátí kus, který jde na pult. */
+export function vybij(s: St, kam: Kam, p?: Prodano): void {
+  const d = it(s);
+  if (!(s.z! > 0) || !d.ammo) return;
+  add(nakladK(kam), { i: d.ammo, n: s.z! });
+  if (p) {
+    p.nab = s.z!;
+    p.s = { ...p.s, z: 0 };
+  }
+  s.z = 0;
+}
 /** Kusy prodané jedním držením tlačítka jsou jeden prodej. */
 export function slejProdej(a: Prodano, b: Prodano) {
   a.s = { ...a.s, n: a.s.n + b.s.n };
@@ -620,7 +633,14 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
     if (cv && p.kr) cv[1] = Math.max(0, cv[1] - p.kr);
     zapisCeny();
   }
-  add(nakladK(p.kam), p.s);
+  const zpet = add(nakladK(p.kam), p.s);
+  // zbraň se vrací nabitá, pokud náboje z ní hráč mezitím nikam nedal
+  if (p.nab) {
+    const L = nakladK(p.kam),
+      n = Math.min(p.nab, volne(L, it(p.s).ammo!));
+    if (n > 0) spend([L], it(p.s).ammo!, n);
+    zpet.z = n;
+  }
   G.ui.hud();
   return true;
 }
@@ -1461,7 +1481,10 @@ export { ZBOZI, ZB, ZBI, FRAKCE_CS, objem, obdobi, dnes, pouzij };
 // ——— burza po rádiu: koupit tam, prodat odsud, zboží dojede s karavanou ———
 export const PRES_RADIO = 0.12;
 export const mamRadio = () => um('obcRadio') && ((cityS().stations.vysilacka || 0) > 0 || autaTu().some(a => a.up.includes('radio')));
-export const dnyRadio = (mesto: string) => 1 + Math.max(1, Math.ceil(kmI(ix(S.city), ix(mesto)) / 450));
+/** Kam dojede, co hráč po rádiu koupí: domů, ať vysílá odkudkoliv. */
+export const kamRadio = () => domovMesto() || S.city;
+/** Za kolik dní to dojede. Koupené jede od prodejce ke skladu doma, prodané odtud, kde hráč zboží nakládá. */
+export const dnyRadio = (mesto: string, koupe: boolean) => 1 + Math.max(1, Math.ceil(kmI(ix(koupe ? kamRadio() : S.city), ix(mesto)) / 450));
 /** Odkud se dá po rádiu prodávat a kolik: bez zamčeného, bez svěřeného a bez toho, co si hráč nechává doma nebo ve voze. */
 const kOdeslani = (i: string): [St[], number][] => {
   const videl = new Set<St[]>();
@@ -1486,13 +1509,13 @@ export function nabidkaRadia(mesto: string, i: string, n: number, koupe: boolean
 }
 export function radiem(G: Hra, mesto: string, i: string, kolik: number, koupe: boolean): string {
   const d = ITEMS[i],
-    za = dayN() + dnyRadio(mesto),
+    za = dayN() + dnyRadio(mesto, koupe),
     { n, c, ne } = nabidkaRadia(mesto, i, kolik, koupe);
   if (ne) return ne;
   if (koupe) {
     S.rub = desetnik(S.rub - c);
     odeber(i, n, mesto);
-    (S.dodavky ||= []).push({ i, n, do: za, kam: domovMesto() });
+    (S.dodavky ||= []).push({ i, n, do: za, kam: kamRadio() });
   } else {
     let z = n;
     for (const [L, ma] of kOdeslani(i)) {

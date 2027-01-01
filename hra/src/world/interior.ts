@@ -37,6 +37,7 @@ import { OTEVRENE } from './vozy-pancir';
 import { stupen } from '../data/tuning';
 import { sachta } from './sachta';
 import { postavOci, zadekDveri, type ProOci } from './stropy';
+import { kresliPodestu, planPodesty, type Podesta } from './podesta';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 /** Co do domu, který si lidé zrovna postavili, nepatří. */
 const ZPUSTLE = new Set<string>(['sut', 'sut_velka', 'ohorely']);
@@ -340,6 +341,7 @@ export class Floor {
   up?: { at: P2; tiles: P2[] };
   down?: { at: P2; tiles: P2[] };
   /** druhé schody, které nahoru jen vypadají */ jine?: { at: P2; tiles: P2[] };
+  /** společná podesta mezi rameny; věž a metro mají schody po svém */ podesta?: Podesta;
   /** přesná místa věcí, na kterých ve věži záleží */ body?: Record<string, [x: number, z: number, ry: number]>;
   exit?: P2[];
   root = new THREE.Group();
@@ -364,7 +366,7 @@ export class Floor {
   /** dlaždice, nad kterými něco visí na zdi */ private visi = new Set<number>();
   /** patro s byty (ne škola ani sklep) */ byty = false;
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
-  private zpet = false;
+  /** schody stoupají dozadu, od vchodu pryč */ zpet = false;
   /** co se tu naposledy dělo: jedna místnost a jedna věta */ vyjev?: { v: Vyjev; room: number };
   /** co by se sem hodilo, kdyby se první volba nevešla */ private nahradni: { v: Vyjev; room: number }[] = [];
   /** stroje v patře přestavěném na halu */ hala?: Vnitrek;
@@ -507,7 +509,9 @@ export class Floor {
     // výtah má na všech patrech totéž místo: dveře se mu vyhnou a nic se před něj nepostaví
     const sa = o.vytah !== undefined && f >= 0 ? sachta(b, sec) : null,
       vytah: P2 | null = sa && (dir ? [L.ox + sa.r, L.oz + tw - 1 - sa.c] : [L.ox + sa.c, L.oz + sa.r]);
-    const sch = new Set(this.nova ? [this.up, this.down, this.jine].flatMap(q => (q ? q.tiles.map(p => L.i(...p)) : [])) : []);
+    const sch = new Set(
+      this.nova ? [...[this.up, this.down, this.jine].flatMap(q => q?.tiles ?? []), ...this.radaPodesty()].map(p => L.i(...p)) : []
+    );
     for (const [a, c] of pairs) {
       const cand: { x: number; z: number; side: 'N' | 'W'; s: number }[] = [];
       for (let z = L.oz; z < L.oz + H; z++)
@@ -796,8 +800,44 @@ export class Floor {
   room(x: number, z: number): Room | undefined {
     return this.lvl.in(x, z) ? this.rooms[this.map[this.lvl.i(x, z)]] : undefined;
   }
+  /** Skříňka s pojistkami: visí v přízemí na zdi vedle dveří ven, ať se správa domu neplete s odchodem. */
+  get pojistky(): { x: number; z: number; s: 'N' | 'W' | 'S' | 'E' } | undefined {
+    const E = this.exit,
+      L = this.lvl;
+    if (!E || E.length < 2) return;
+    const [a, b] = this.side ? [0, 1] : [1, 0],
+      R = this.room(...E[0]),
+      // oba kraje dveří: vpravo a vlevo při pohledu ven
+      [u, v] = [...E].sort((p, q) => p[0] - q[0] + p[1] - q[1]),
+      zed = (x: number, z: number, s: 'N' | 'W' | 'S' | 'E') =>
+        L.in(x, z) &&
+        this.room(x, z) === R &&
+        // za schody nahoru by nebyla vidět
+        !this.up?.tiles.some(t => t[0] === x && t[1] === z) &&
+        L.edge(x, z, s === 'E' ? 1 : s === 'W' ? -1 : 0, s === 'S' ? 1 : s === 'N' ? -1 : 0) === E_WALL,
+      celo = this.side ? 'E' : 'S';
+    for (const [x, z] of [
+      [v[0] + a, v[1] + b],
+      [u[0] - a, u[1] - b]
+    ])
+      if (zed(x, z, celo)) return { x, z, s: celo };
+    if (zed(...v, this.side ? 'S' : 'E')) return { x: v[0], z: v[1], s: this.side ? 'S' : 'E' };
+    if (zed(...u, this.side ? 'N' : 'W')) return { x: u[0], z: u[1], s: this.side ? 'N' : 'W' };
+  }
   flat(n: number) {
     return this.flats.find(f => f.n === n);
+  }
+  /** Kde přízemím vedou schody pod zem: tam se nekreslí ani zem z ulice. */
+  get jama(): [number, number, number, number] {
+    const T = this.f ? [] : [...(this.down?.tiles ?? []), ...(this.podesta?.dira ?? [])];
+    if (!T.length) return [0, 0, -1, -1];
+    const X = T.map(p => p[0]),
+      Z = T.map(p => p[1]);
+    return [Math.min(...X), Math.min(...Z), Math.max(...X) + 1, Math.max(...Z) + 1];
+  }
+  /** Kolik pater má tenhle vchod. Pobořená část domu končí níž než zbytek. */
+  get vrch(): number {
+    return this.b.top?.[this.sec] ?? this.b.floors;
   }
   /** Kudy vedou schody. V nových budovách stoupají dozadu, když je schodiště za chodbou (zpet). */
   private planSchodu() {
@@ -805,15 +845,32 @@ export class Floor {
       R = this.rooms.find(q => q.type === 'schody');
     if (!R) return;
     if (jeVestibul(this.b, this.f, R)) return void (this.down = eskalatoryDolu(R));
-    if (!vez) return this.schodisteV(R, this.f < this.b.floors - 1, this.f > 0 || (this.nova && -this.f < hloubkaV(this.b, this.sec)));
+    if (!vez) return this.schodisteV(R, this.f < this.vrch - 1, this.f > 0 || (this.nova && -this.f < hloubkaV(this.b, this.sec)));
     // ve věži se dolů a nahoru chodí každým koncem patra
     for (const q of this.rooms) if (q.type === 'schody') this.schodisteV(q, q.ch !== '0' && this.f < this.b.floors - 1, q.ch === '0', q.ch === '2');
+  }
+  /** Dlaždice, na kterých jsou stupně, podesta nebo díra: nic se tam nepostaví ani nepověsí. */
+  private uSchodu = new Set<number>();
+  /** Řada u zdi, kde se ramena potkávají: dveře by z ní vedly do vzduchu. */
+  private radaPodesty(): P2[] {
+    const R = this.rooms.find(q => q.type === 'schody'),
+      q = this.up || this.down;
+    if (!R || !q || q.tiles.length < 2 || this.b.vez != null || this.b.kind === 'metro' || jeVestibul(this.b, this.f, R)) return [];
+    const s = this.side,
+      // bez schodů dolů stojí pod vracejícím se ramenem zeď
+      vedle = new Set(this.down || this.f > 0 ? [] : q.tiles.map(p => (s ? [p[0], R.z1 - 1] : [R.x0, p[1]]).join()));
+    return R.cells.filter(p => (s ? p[0] === q.tiles[0][0] : p[1] === q.tiles[0][1]) || vedle.has(p.join()));
+  }
+  private delkaSchodu(R: Room) {
+    const h = this.side ? R.x1 - R.x0 : R.z1 - R.z0;
+    // kde se chodí pod podestou ven, musí být rameno dost dlouhé, aby nad vchodem bylo místo na hlavu
+    return h === 4 && !this.zpet ? 3 : Math.min(3, h - 2);
   }
   private schodisteV(R: Room, nahoru: boolean, dolu: boolean, jine = false) {
     const L = this.lvl,
       s = this.side,
-      len = Math.min(3, (s ? R.x1 - R.x0 : R.z1 - R.z0) - 2),
-      zpet = this.nova && (s ? R.x1 < L.ox + L.w : R.z1 < L.oz + L.h),
+      zpet = (this.zpet = this.nova && (s ? R.x1 < L.ox + L.w : R.z1 < L.oz + L.h)),
+      len = this.delkaSchodu(R),
       mk = (hi: boolean) => {
         const tiles: P2[] = [];
         for (let i = 0; i < len; i++)
@@ -823,7 +880,6 @@ export class Floor {
           at: P2 = s ? [e[0] + k, e[1]] : [e[0], e[1] + k];
         return { at, tiles };
       };
-    this.zpet = zpet;
     if (nahoru) this[jine ? 'jine' : 'up'] = mk(true);
     if (dolu) this.down = mk(false);
   }
@@ -835,7 +891,19 @@ export class Floor {
         const nizke = q === this.down && this.rooms.some(R => jeVestibul(this.b, this.f, R)) ? 1 : 0;
         q.tiles.forEach(p => ((L.solid[L.i(...p)] = 1), nizke && (L.low[L.i(...p)] = 1)));
         this.keep.add(L.i(...q.at));
+        for (const p of q.tiles) this.uSchodu.add(L.i(...p));
       }
+    const R = this.rooms.find(q => q.type === 'schody'),
+      q = this.up || this.down;
+    if (!R || this.b.vez != null || this.b.kind === 'metro' || jeVestibul(this.b, this.f, R)) return;
+    const P = (this.podesta = planPodesty(this, R, this.zpet, q ? q.tiles.length : this.delkaSchodu(R), {
+      dal: this.f >= 0 && this.f === this.vrch - 1 && this.vrch < this.b.floors,
+      dvere: (x, z) => L.doors.some(d => (d.x === x && d.z === z) || (d.side === 'N' ? d.x === x && d.z - 1 === z : d.x - 1 === x && d.z === z))
+    }));
+    // přes díru je vidět i střílet, projít se nedá
+    for (const p of P?.dira ?? []) L.solid[L.i(...p)] = L.low[L.i(...p)] = 1;
+    for (const p of P?.plno ?? []) L.solid[L.i(...p)] = 1;
+    for (const p of [...(P?.dira ?? []), ...(P?.plno ?? [])]) this.uSchodu.add(L.i(...p));
   }
   /** Zkusí postavit věc zády ke zdi. Vrací umístění nebo null. */
   place(
@@ -878,7 +946,7 @@ export class Floor {
               break;
             }
             const q = L.i(X, Z);
-            if (map[q] !== id || (solid && (L.solid[q] || this.keep.has(q))) || this.prekazi(k, q)) ok = false;
+            if (map[q] !== id || (solid && (L.solid[q] || this.keep.has(q))) || this.uSchodu.has(q) || this.prekazi(k, q)) ok = false;
             else {
               const e =
                 s === 'N' && j === 0
@@ -1818,7 +1886,7 @@ export class Floor {
         S = this.styl(R);
       g.t(0, y, 0);
       for (const [x, z] of R.cells) {
-        const hole = this.down?.tiles.some(p => p[0] === x && p[1] === z);
+        const hole = this.down?.tiles.some(p => p[0] === x && p[1] === z) || this.podesta?.dira.some(p => p[0] === x && p[1] === z);
         if (hole) continue;
         const T = R.type,
           pv = this.nova || T === 'hala' ? povrchDomu(T, this.b) : undefined;
@@ -2349,10 +2417,12 @@ export class Floor {
         }
         g.pop();
       };
-      fl(this.up, 1);
+      const V = this.rooms.find(R => jeVestibul(this.b, this.f, R)),
+        P = this.podesta;
+      if (P) kresliPodestu(g0(P.R.id).g, this, P, 0, false, this.f + 1 < this.vrch - 1);
+      else fl(this.up, 1);
       fl(this.jine, 1);
-      const V = this.rooms.find(R => jeVestibul(this.b, this.f, R));
-      if (!V) fl(this.down, -1);
+      if (!V) P || fl(this.down, -1);
       else {
         const { g } = g0(V.id),
           on = this.metroSviti();

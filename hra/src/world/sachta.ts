@@ -38,9 +38,11 @@ function schody(b: Bld, t: Tpl, f: number): Set<string> {
       c0 = Math.min(c0, q.indexOf(ch));
       c1 = Math.max(c1, q.lastIndexOf(ch));
     });
-    const len = Math.min(3, r1 - r0 - 1),
-      zpet = !!b.styl && r1 + 1 < t.rows.length;
+    const zpet = !!b.styl && r1 + 1 < t.rows.length,
+      len = r1 - r0 === 3 && !zpet ? 3 : Math.min(3, r1 - r0 - 1);
     for (const c of [c0, c1]) for (let i = 0; i <= len; i++) o.add((zpet ? r0 + i : r1 - i) + '/' + c);
+    // mezi rameny je podesta
+    for (let c = c0; c <= c1; c++) o.add((zpet ? r0 : r1) + '/' + c);
   }
   if (!f) {
     const u = Math.floor(entU(t));

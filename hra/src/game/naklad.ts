@@ -24,7 +24,7 @@ import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
 import { ITEMS, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { odVlaku } from '../data/mista';
-import { lahvi, naKm, POLEN, REZERVA } from './doprava';
+import { kmZaDen, lahvi, naKm, POLEN, REZERVA } from './doprava';
 import { autoJm, kamy, nakladK, objem, presunVec, skladMesta, volnoNa, type Auto, type Kam } from './obchod';
 import { drzi, kPrevozu, svych } from './dvory';
 import { porceLidi } from './domov';
@@ -203,12 +203,29 @@ const nasyti = (a: Auto, s: St, vari: boolean) =>
       (1 + mod('jidlo') / 100) *
       (1 + nejV(a.vag, 'syti') / 100)
   );
+/** Co tahá psí spřežení a zároveň se to dá jíst: z téhle hromady berou napřed psi. Jinak prázdné. */
+export const krmivo = (a: Auto): string => {
+  const i = AUT[a.t].pali?.[0];
+  return i && ITEMS[i].food ? i : '';
+};
+/** Kolik krmení padne za jeden den jízdy. */
+export const krmivaZaDen = (a: Auto) => (krmivo(a) ? naKm(a) * kmZaDen(a) : 0);
+/** Na kolik dní jízdy je jídlo na saních: napřed se nažerou psi, a teprve co zbude, jí lidé. */
+function dniNaSanich(a: Auto, L: St[]): number {
+  const k = krmivo(a),
+    krm = L.reduce((n, s) => n + (s.i === k ? s.n : 0), 0),
+    jine = L.reduce((n, s) => n + s.n, 0) - krm,
+    psi = krmivaZaDen(a),
+    lidi = porciZaDen(a);
+  // dokud maso stačí psům na celou cestu, jí z něj všichni; když ne, zbude lidem jen to ostatní
+  return Math.max(jine / lidi, Math.min((jine + krm) / (lidi + psi), krm / Math.max(1e-9, psi)));
+}
 /**
  * Na kolik dní to jídlo opravdu je. Po mapě padnou na každého dvě porce denně. Kdo ale jede uvnitř vlaku, jí podle hladu:
  * šest cibulí nejsou tři dny. Platí to horší z obojího, ať se jede kterýmkoliv způsobem.
  */
 function dniJidla(a: Auto, L: St[]): number {
-  const mapa = L.reduce((n, s) => n + s.n, 0) / porciZaDen(a);
+  const mapa = krmivo(a) ? dniNaSanich(a, L) : L.reduce((n, s) => n + s.n, 0) / porciZaDen(a);
   if (AUT[a.t].kudy !== 'koleje') return mapa;
   const vari = variVlak(a),
     // snídaně party se počítá na kusy
@@ -316,7 +333,8 @@ export function jidloNa(a: Auto, batoh = false): { L: [Kam, St, number][]; dni: 
     L: [Kam, St, number][] = [];
   for (const [k, s] of zdrojeD(a, batoh)
     .flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s) ? [[k, s]] : [])))
-    .sort((x, y) => +(x[0] === 'batoh') - +(y[0] === 'batoh') || cena(x[1]) - cena(y[1]))) {
+    // krmení zůstane psům, dokud je po ruce cokoliv jiného
+    .sort((x, y) => +(x[0] === 'batoh') - +(y[0] === 'batoh') || +(x[1].i === krmivo(a)) - +(y[1].i === krmivo(a)) || cena(x[1]) - cena(y[1]))) {
     const x = { ...s };
     ma.push(x);
     if (dniJidla(a, ma) < cil) {

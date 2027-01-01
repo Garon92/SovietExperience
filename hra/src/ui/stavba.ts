@@ -606,7 +606,8 @@ export class Stavby {
       .sort((a, b) => +!umiStavet(a) - +!umiStavet(b))
       .map(k => {
         const d = STAVBY[k]!,
-          cena = cenaStroje(k),
+          // kdo drží kopii i s vylepšením, tomu karta řekne, co za ni opravdu dá
+          cena = t === k ? this.cenaV(k) : cenaStroje(k),
           ok = G.can(cena);
         if (!umiStavet(k))
           return `<button class="sk zam" data-s="vy:${d.v}" ${T(d.cs, d.h[0].toUpperCase() + d.h.slice(1) + '.', [], 'Nejdřív výzkum: ' + UZEL[d.v!].cs + '. Klik ho ukáže.')}><i style="background-image:url(${this.pic[k]})"></i>${ic('zamek')}<b>${d.cs}</b></button>`;
@@ -741,7 +742,7 @@ export class Stavby {
                       : t === 'sablona'
                         ? `<b>${this.sab?.cs}</b> · klikni, kam ji postavit. R otáčí.`
                         : t === 'podchod' && this.kotva
-                          ? 'Teď klikni, kde má vyjet ven.'
+                          ? 'Teď klikni, kde má vyjet ven.' + (this.dos ? ` <b>${this.dos}</b>` : '')
                           : d
                             ? `<b>${d.cs}</b> · ${this.dos || d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
                             : this.Y.y.m.length
@@ -1061,7 +1062,8 @@ export class Stavby {
       x = Math.round(px - w / 2),
       z = Math.round(pz - d / 2),
       y = this.why(s, x, z),
-      poor = !this.G.can(cenaStroje(s)),
+      cena = this.cenaV(s),
+      poor = !this.G.can(cena),
       dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2, undefined, this.r);
     this.G.yv.showDosah(dos ? dos.L : null);
     this.dos =
@@ -1073,7 +1075,7 @@ export class Stavby {
           ? 'teď tu není sníh, co tavit' + kdoVyrobi(this.Y, 'voda', 'vodu')
           : dos?.t || '';
     this.G.yv.showGhost(s, x, z, JE_PAS(k) && !y ? this.smerPasu(x, z) : this.r, !y && !poor);
-    this.hint(y || (poor ? this.malo(cenaStroje(s)) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))));
+    this.hint(y || (poor ? this.malo(cena) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))) || this.navicV(s));
   }
   /** Věci, které na těch políčkách stojí a jdou uklidit. */
   private vCeste(C: P2[]): number[] {
@@ -1743,7 +1745,14 @@ export class Stavby {
     const k = this.kotva!,
       q = this.konecPodchodu(k, x, z),
       I = this.vCeste([k, [q.x, q.z]]),
-      w = q.n < 2 ? '' : this.why('podchod', q.x, q.z) || this.G.uklidCena(I).ne;
+      l = q.n < 2 ? 0 : this.Y.rychlostPodchodu(...k, q.d),
+      cena = this.Y.cenaPodchodu(l),
+      w = q.n < 2 ? '' : this.why('podchod', q.x, q.z) || this.G.uklidCena(I).ne || (this.G.can(cena) ? '' : this.malo(cena));
+    // jakmile je jasné, kudy povede, je vidět i to, co bude stát
+    this.dos =
+      q.n < 2
+        ? ''
+        : `${l ? `${l === 2 ? 'expresní' : 'rychlý'} jako pás, který do něj vede · ` : ''}${cena.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}`;
     this.G.yv.showGhost('podchod', q.x, q.z, q.n ? q.d : this.r, !w && q.n > 1);
     this.G.yv.showRect([Math.min(k[0], q.x), Math.min(k[1], q.z), Math.max(k[0], q.x), Math.max(k[1], q.z)]);
     this.hint(w, q.n < 2 ? '' : this.uklidi(I));
@@ -1761,11 +1770,8 @@ export class Stavby {
       audio.sfx('miss', { vol: 0.5 });
       return;
     }
-    const pred = Y.belt(k[0] - DIR[q.d][0], k[1] - DIR[q.d][1]) || Y.belt(...k),
-      l = pred?.l || 0,
-      c = new Map<string, number>();
-    for (const u of [1, 2] as const) for (const [i, n] of Y.cenaPasu({ l: l || undefined, u })) c.set(i, (c.get(i) || 0) + n);
-    if (!this.pay('podchod', [...c])) return;
+    const l = Y.rychlostPodchodu(...k, q.d);
+    if (!this.pay('podchod', Y.cenaPodchodu(l))) return;
     this.zacniKrok();
     this.uvolni(C);
     for (const [a, b] of C) {
@@ -1781,6 +1787,34 @@ export class Stavby {
     this.bezNahledu();
     cvic('mec', 4, 'stavba:podchod');
   }
+  /** Kopie vzatá kapátkem jako šablona o jednom stroji: cenu, stupeň i moduly jí počítá totéž, co šablonám. */
+  private jakoVzor(k: K): Sablona | null {
+    const v = this.vzorM?.k === k ? this.vzorM : null;
+    return v && { cs: '', w: 1, d: 1, m: [{ ...v, x: 0, z: 0, r: this.r }], b: [] };
+  }
+  /** Co bude stavba v ruce stát: kopie i s tím, co na ní je, pokud na to materiál stačí. */
+  private cenaV(k: K): [string, number][] {
+    const s = this.jakoVzor(k);
+    return s ? tov.ucetSablony(this.G, s).c : cenaStroje(k);
+  }
+  /** Čím bude kopie jiná než holá stavba, a co k tomu chybí. */
+  private navicV(k: K): string {
+    const s = this.jakoVzor(k);
+    if (!s) return '';
+    const u = tov.ucetSablony(this.G, s),
+      // kolik by to chtělo celé: co z toho po ruce není, bez toho kopie vznikne
+      chce = new Map(tov.cenaSablony(this.G, s, true));
+    for (const [i, n] of tov.doplnkySablony(s)) chce.set(i, (chce.get(i) || 0) + n);
+    const schazi = this.G.can(u.c)
+      ? [...chce].filter(([i, n]) => this.G.count(i) < n).map(([i, n]) => `${it(i).cs.toLowerCase()} ${n - this.G.count(i)}×`)
+      : [];
+    return [
+      u.navic.length ? `I s vylepšením, to vezme navíc: <b>${u.navic.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</b>` : '',
+      schazi.length ? `Všechno vylepšení to nebude, chybí ${schazi.slice(0, 3).join(', ')}${schazi.length > 3 ? ' a další' : ''}` : ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   private put(k: K, x: number, z: number, quiet = false): Mach | null {
     const w = this.why(k, x, z);
     if (w) {
@@ -1791,7 +1825,9 @@ export class Stavby {
       }
       return null;
     }
-    if (!this.pay(k)) return null;
+    const kop = this.jakoVzor(k),
+      lep = !!kop && this.G.can(tov.cenaSablony(this.G, kop, true));
+    if (!this.pay(k, kop ? tov.cenaSablony(this.G, kop, lep) : undefined)) return null;
     const Y = this.Y,
       C = Y.cells({ k, x, z, r: this.r });
     this.uvolni(C);
@@ -1799,8 +1835,11 @@ export class Stavby {
     const m = Y.put(k as any, x, z, this.r),
       vz = this.vzorM?.k === k ? this.vzorM : null,
       po = this.posl.get(k);
-    if (vz) tov.nastavPodle(this.G, m, vz);
-    else if (po)
+    if (vz) {
+      // stupeň napřed: od něj záleží, kolik modulů se na stroj vejde
+      if (lep) tov.jakoVylepseny(this.G, m, vz);
+      tov.nastavPodle(this.G, m, vz);
+    } else if (po)
       tov.nastavPodle(this.G, m, { ...po, vf: undefined, vp: undefined, mo: undefined, bv: undefined, kdy: undefined, pt: undefined }, false);
     this.G.solids();
     this.sfx('place', k === 'plot' || k === 'zed' ? 0.5 : 1);

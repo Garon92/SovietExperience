@@ -7,6 +7,7 @@ import type { Floor, Room } from './interior';
 import { E_WALL, E_WIN } from './level';
 import { kusSkaly, povrchDomu, stena } from './povrchy';
 import { jeVestibul } from './metro-vestibul';
+import { kresliPodestu } from './podesta';
 import { skalaP } from './podzemi';
 import { klenbaStanice, klenbaTunelu, coJeDole } from './moskva-metro';
 import { mechUvnitr } from './vlak-plast';
@@ -107,7 +108,8 @@ export function postavOci(D: ProOci): THREE.Group {
     const i = L.i(x, z);
     if (!L.solid[i] || L.low[i]) D.vpredu.add([x, z, s].join());
   });
-  const diry = new Set([F.up, F.jine].flatMap(q => (q ? q.tiles.map(p => p.join()) : [])));
+  const S = F.podesta ? [F.podesta.strop, F.jine?.tiles] : [F.up?.tiles, F.jine?.tiles],
+    diry = new Set(S.flatMap(q => q?.map(p => p.join()) ?? []));
   for (const R of F.rooms) {
     if (BEZ.has(R.type) && R.type !== 'nadvori' && R.type !== 'v_strecha') continue;
     const g = new GB(hash(L.id + 'oci' + R.id) || 1),
@@ -116,7 +118,8 @@ export function postavOci(D: ProOci): THREE.Group {
       pv = F.nova || R.type === 'hala' ? povrchDomu(R.type, F.b) : undefined;
     const skala = F.b.podz && F.f === -2 ? skalaP(F.b.podz.d) : undefined,
       venku = vlak && (OTEVRENE.has(R.type) || R.type === 'p_zem');
-    if (F.down && F.room(...F.down.tiles[0]) === R && !F.rooms.some(q => jeVestibul(F.b, F.f, q))) dolu(g, D, F.down.tiles);
+    if (F.podesta?.R === R) kresliPodestu(g, F, F.podesta, F.y, true, F.f + 1 < F.vrch - 1);
+    else if (F.down && F.room(...F.down.tiles[0]) === R && !F.rooms.some(q => jeVestibul(F.b, F.f, q))) dolu(g, D, F.down.tiles);
     if (vlak && R.type === 'w_tambur') prechod(g, D, R, r);
     else if (!venku)
       for (const [x, z] of R.cells) {
@@ -152,13 +155,15 @@ export function postavOci(D: ProOci): THREE.Group {
       kresliStrop(g, F, R, d, c, r, diry, S, pv?.s === 'omitka' ? pv.c : undefined);
       if (!vlak && d !== 'plst') svetla(g, F, R, r, diry);
     }
+    const P = vlak ? undefined : F.pojistky;
+    if (P && F.room(P.x, P.z) === R) pojistky(g, F.y, P.x, P.z, P.s);
     if (!g.tris) continue;
     if (!BEZ.has(R.type) && !vlak) vikoProtiSlunci(g, F, R, diry, vyska(F, R) + (R.type === 'jurta' ? JURTA : 0));
     const m = new THREE.Mesh(g.build(), D.mat[R.id]);
     m.castShadow = m.receiveShadow = true;
     G.add(m);
   }
-  for (const q of [F.up, F.jine]) if (q) sachta(G, D, q.tiles);
+  for (const q of S) if (q?.length) sachta(G, D, q);
   return G;
 }
 /** Krytý přechod mezi vozy: měch i vpředu, čelo dalšího vozu a nízký strop z plechu. Plošina za strojem má jen stříšku. */
@@ -333,6 +338,29 @@ function spaleta(g: GB, y: number, x: number, z: number, s: 'N' | 'W' | 'S' | 'E
   g.quad([0, 2.32, b], [1, 2.32, b], [1, 2.32, a], [0, 2.32, a], c, { j: 0.03 }, [0.7, 0.7, 0.9, 0.9]);
   // venkovní parapet
   g.quad([0, 0.87, -0.14], [1, 0.87, -0.14], [1, 0.84, -0.36], [0, 0.84, -0.36], '#7d8084', { j: 0.05 });
+  g.pop();
+}
+/** Rozvaděč u vchodu: plechová skříňka s pojistkami a elektroměrem, trubka s dráty vede ke stropu. */
+function pojistky(g: GB, y: number, x: number, z: number, s: 'N' | 'W' | 'S' | 'E') {
+  const c = '#5d6a66',
+    t = '#46504d';
+  g.push();
+  kZdi(g, y, x, z, s);
+  g.at(0.5, 1.1, 0.07, g => {
+    g.box(0.46, 0.62, 0.13, c, { ao: 0.18 });
+    // dvířka: pootevřená lišta, panty a zámek
+    g.at(0, 0.02, 0.07, g => g.box(0.41, 0.57, 0.014, '#6a7873', { ao: 0.1, j: 0.05 }));
+    for (const q of [0.1, 0.44]) g.at(-0.2, q, 0.08, g => g.box(0.03, 0.07, 0.02, t));
+    g.at(0.16, 0.27, 0.082, g => g.box(0.03, 0.06, 0.02, '#a8a08a'));
+    // okénko elektroměru
+    g.at(-0.02, 0.33, 0.08, g => g.box(0.2, 0.17, 0.012, '#211f1b'));
+    g.at(-0.02, 0.4, 0.088, g => g.box(0.15, 0.045, 0.006, '#d9d2b8'));
+    // výstražný štítek
+    g.at(-0.02, 0.09, 0.08, g => g.box(0.11, 0.13, 0.006, '#c9a23a'));
+    g.at(-0.02, 0.11, 0.085, g => g.box(0.022, 0.085, 0.004, '#8c2f1e'));
+  });
+  for (const q of [-0.1, 0.06]) g.at(0.5 + q, 1.72, 0.045, g => g.box(0.035, STROP - 1.72, 0.035, '#3d423f', { ao: 0.1 }));
+  g.at(0.48, 2.1, 0.04, g => g.box(0.28, 0.03, 0.05, t));
   g.pop();
 }
 /** Otevřený vchod na ulici: překlad, zárubeň a křídlo opřené o zeď. */

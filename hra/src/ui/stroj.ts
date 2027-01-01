@@ -192,6 +192,7 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
   }
   if (m.k === 'vozovna' && r.st === 'plno')
     return r.miss ? [`Vozíky čekají u vrat: ${it(r.miss).cs.toLowerCase()} se do skladu nevejde`, 'no'] : ['Čeká na práci', 'ok'];
+  if (m.k === 'vyhybka' && r.st === 'plno' && r.miss) return [`Stojí: ${it(r.miss).cs.toLowerCase()} nesmí žádným směrem`, 'no'];
   if (r.st === 'plno' && r.miss && q?.b?.[0] === r.miss)
     return [`Stojí: ${it(r.miss).cs.toLowerCase()} nemá kam ${TEKUTE.includes(r.miss) ? 'téct' : 'jít'}`, 'no'];
   if (r.st === 'plno')
@@ -259,7 +260,7 @@ export function takt(
 function prijizdi(ui: Ui, m: Mach): string[] {
   const Y = ui.G.yard,
     o = new Set<string>();
-  for (const [b, n] of Y.nx) if (n === m) for (const i of Y.src.get(b) || []) o.add(i);
+  for (const i of Y.prijizdi(m)) o.add(i);
   for (const i of Object.values(m.vf || {})) if (i !== '-') o.add(i);
   for (const [i, n] of Object.entries(Y.y.made).sort((a, b) => b[1] - a[1])) if (i[0] !== '>' && n > 0 && o.size < 18) o.add(i);
   return [...o];
@@ -301,7 +302,19 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       if (!maVyz('trideni'))
         return `<button class="bt" style="width:100%;margin-bottom:7px" data-m="vyz:trideni">${ic('zamek')}Třídění: výzkum</button>`;
       const r = Y.rt.get(m)!;
-      if (r.od.length < 2) return '<div class="mono sm">Veď z ní dva pásy, pak půjde třídit.</div>';
+      // vyhrazený směr, kterým už nic nevede: nic nezdržuje, počká na nový pás, a jde zrušit
+      const stare = Object.keys(m.vf || {})
+        .map(Number)
+        .filter(q => !r.od.includes(q));
+      const odpoj = stare.length
+        ? `<div class="vyh odp">${stare
+            .map(
+              q =>
+                `<div class="vyr" ${T('Odpojený směr', 'Nic tudy nevede, tak to nic nezdržuje. Platit začne, až sem zase povedeš pás.')}><b>${SIPKY[q]}</b><span class="it s">${m.vf![q] === '-' ? ic('x') : im(m.vf![q])}</span><button class="ib" data-m="vfz:${q}" ${T('Zapomenout')}>${ic('x')}</button></div>`
+            )
+            .join('')}</div>`
+        : '';
+      if (r.od.length < 2 && !r.od.some(q => m.vf?.[q])) return '<div class="mono sm">Veď z ní dva pásy, pak půjde třídit.</div>' + odpoj;
       return (
         `<div class="vyh">${r.od
           .map(q => {
@@ -316,7 +329,8 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             )
               .map(i => `<button class="it s ${m.vf?.[smer!] === i ? 'sel' : ''}" data-m="vf:${i}" ${T(it(i).cs)}>${im(i)}</button>`)
               .join('')}</div>`
-          : '')
+          : '') +
+        odpoj
       );
     },
     dopUp = () => tov.dopad(Y, m, { lv: (m.lv || 0) + 1 }),
@@ -644,6 +658,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       st.podokno = st.on;
       prehledOkno(ui, 'rizeni');
       return;
+    } else if (a.startsWith('vfz:')) {
+      const V = { ...(m.vf || {}) };
+      delete V[+a.slice(4)];
+      m.vf = Object.keys(V).length ? V : undefined;
+      Y.index();
+      G.save();
     } else if (a.startsWith('vf:')) {
       const i = a.slice(3),
         V = { ...(m.vf || {}) };

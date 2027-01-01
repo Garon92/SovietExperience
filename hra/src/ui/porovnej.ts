@@ -158,14 +158,25 @@ export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
   }
   return [...o.values()];
 }
+/** Zastoupí `x` kus `s` úplně ve všem? Zachovalejší kus téhož druhu sešlejší nezastoupí, i když teď ještě umí totéž. */
+const zastoupi = (x: St, s: St, dalsi = false) =>
+  x !== s && it(x).slot === it(s).slot && strelna(x) === strelna(s) && !(x.i === s.i && (x.o || 0) > (s.o || 0)) && !vynika(s, x, dalsi);
 /**
- * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je ve všem aspoň tak dobré. Zbraň se měří se stejným druhem.
- * Nástroj, který umí něco navíc, jde pryč, jen když z `vse` zbude jiný stejný.
+ * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je ve všem aspoň tak dobré a v něčem lepší. Zbraň se měří se stejným druhem.
+ * Nástroj, který umí něco navíc, jde pryč, jen když z `vse` zbude jiný stejný. Stejně dobrý kus taky: jeden zůstane v záloze.
  */
 export const jasneHorsi = (s: St, nosi: (St | undefined)[], vse: St[] = []) => {
   const n = vse.indexOf(s),
-    dalsi = UMI.has(s.i) && vse.some((x, i) => x !== s && x.i === s.i && (score(x) > score(s) || (score(x) === score(s) && i < n)));
-  return nosi.some(x => !!x && x !== s && strelna(x) === strelna(s) && !vynika(s, x, dalsi));
+    dalsi = UMI.has(s.i) && vse.some((x, i) => x !== s && x.i === s.i && (score(x) > score(s) || (score(x) === score(s) && i < n))),
+    zaloha = () => vse.some((x, i) => zastoupi(x, s, dalsi) && (i < n || !zastoupi(s, x, true)));
+  return nosi.some(x => !!x && zastoupi(x, s, dalsi) && (!zastoupi(s, x, true) || zaloha()));
+};
+/** Které kusy to přesně jsou, než je hráč prodá nebo rozebere: jméno a jak jsou obnošené. */
+export const soupisKusu = (L: St[]): [string, string, number][] => {
+  const r = [...L]
+    .sort((a, b) => it(b).val - it(a).val)
+    .map(s => [it(s).cs, (s.o || 0) >= 1 ? `opotřebení ${Math.round(s.o!)} %` : 'bez opotřebení', 0] as [string, string, number]);
+  return r.length > 7 ? [...r.slice(0, 6), ['a další', `${r.length - 6}×`, 0]] : r;
 };
 /** Pár slov do bubliny: „+18 % kořist · −6 kg nosnost“. */
 export const vymena = (s: St, od: St, n = 4, q?: Crew) => {

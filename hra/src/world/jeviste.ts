@@ -40,6 +40,7 @@ export function jeviste(G: Game, z: Zaber): Jeviste {
       mask: WU.uMask.value,
       info: WU.uMaskInfo.value.clone(),
       rez: WU.uRez.value.clone(),
+      jama: WU.uJama.value.clone(),
       rect: e.snowRect.value.clone(),
       okno: WU.uOkno.value.clone(),
       mokro: WU.uWet.value,
@@ -101,6 +102,7 @@ export function jeviste(G: Game, z: Zaber): Jeviste {
       WU.uP.value.set(0, -999, 0);
       WU.uCutR.value = WU.uStav.value = 0;
       WU.uRez.value.set(0, 0, -1, -1);
+      WU.uJama.value.set(0, 0, -1, -1);
       for (const b of WU.uBoj.value) b.set(0, -999, 0, 0);
       if (WU.uMask.value !== BILA) {
         WU.uMask.value = BILA;
@@ -150,6 +152,7 @@ export function jeviste(G: Game, z: Zaber): Jeviste {
       WU.uMask.value = puv.mask;
       WU.uMaskInfo.value.copy(puv.info);
       WU.uRez.value.copy(puv.rez);
+      WU.uJama.value.copy(puv.jama);
       WU.uOkno.value.copy(puv.okno);
       WU.uWet.value = puv.mokro;
       WU.uSnow.value = puv.snih;

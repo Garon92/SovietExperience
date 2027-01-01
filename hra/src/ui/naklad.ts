@@ -21,6 +21,8 @@ import {
   jeTu,
   jdeMit,
   jidloNa,
+  krmivaZaDen,
+  krmivo,
   zBatohu,
   kVylozeniN,
   mit,
@@ -121,13 +123,16 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             ? [
                 ic('food'),
                 m < 0.05 ? 'nic' : dni(Math.floor(m)).replace(/^0 dní$/, 'necelý den'),
-                S.parta.length ? `jídlo pro tebe a ${mn(S.parta.length, 'parťáka', 'parťáky', 'parťáků')}` : 'jídlo pro tebe',
+                (S.parta.length ? `jídlo pro tebe a ${mn(S.parta.length, 'parťáka', 'parťáky', 'parťáků')}` : 'jídlo pro tebe') +
+                  (krmivo(a) ? ', až se nažerou psi' : ''),
                 '3 dny',
                 (J!.dni < m + 2.99
                   ? 'Na celé tři dny to nestačí, naloží, co je.'
                   : kolej
                     ? 'Naloží jídlo na další tři dny. Napřed to, co za málo peněz nejvíc zasytí.'
-                    : 'Naloží jídlo na další tři dny, nejdřív to levné.') + syr
+                    : krmivo(a)
+                      ? 'Naloží jídlo na další tři dny jízdy. Maso až nakonec, to chtějí psi, a proto ho pak vezme víc.'
+                      : 'Naloží jídlo na další tři dny, nejdřív to levné.') + syr
               ]
             : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží, co na dalších sto kilometrů trati ještě chybí.'];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
@@ -142,6 +147,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             ...[...J.L.reduce((M, [, s, n]) => M.set(s.i, (M.get(s.i) || 0) + n), new Map<string, number>())]
               .slice(0, 5)
               .map(([i, n]) => [it(i).cs.toLowerCase(), n + '×', 0] as [string, string, number]),
+            ...(krmivo(a) ? [['psi sežerou za den jízdy', String(Math.ceil(krmivaZaDen(a))), 0] as [string, string, number]] : []),
             ...(J.L.length
               ? [['pak to vystačí', J.dni < 1 ? 'necelý den' : dni(Math.floor(J.dni + 0.01)), J.dni < m + 2.99 ? -1 : 1] as [string, string, number]]
               : []),

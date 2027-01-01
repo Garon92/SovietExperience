@@ -72,6 +72,7 @@ export const WU = {
     value: new THREE.Vector4(0, 0, -1, -1)
   },
   uRezY: { value: 0 },
+  /** díra do sklepa: schody dolů z přízemí by jinak zakrývala zem z ulice */ uJama: { value: new THREE.Vector4(0, 0, -1, -1) },
   uViewDir: { value: new THREE.Vector3(1, 1, 1).normalize() },
   /** Pohled shora: kde je kamera; w = 1, když se svět kreslí z výšky s perspektivou. */ uKam: { value: new THREE.Vector4(0, 0, 0, 0) },
   uFlick: { value: 1 },

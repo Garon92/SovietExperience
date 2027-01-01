@@ -95,10 +95,11 @@ function zemVolby(
       cG2: { value: c(bi.grass2) },
       cD: { value: c(bi.dirt) },
       uSn: { value: bi.snow },
-      uTrail: WU.uTrail
+      uTrail: WU.uTrail,
+      uJama: WU.uJama
     },
-    decl: `uniform sampler2D uSp,uTrail; uniform vec2 uSpS; uniform vec3 cG,cG2,cD; uniform float uSn; float hh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y); }${voda.length ? ` uniform vec4 uV[${voda.length}];` : ''}${kanal.length ? ` uniform vec4 uK[${kanal.length}];` : ''}${kr.length ? ` uniform vec3 uKr[${kr.length}];` : ''}`,
-    pre: `vec2 W=vWp.xz; ${voda.length ? BREH(voda.length) + (led ? (kanal.length ? BREH(kanal.length, 'uK', 'vK') + ' if(vK<0.) discard;' : '') : ' if(vD<0.) discard;') : ''} ${kr.length ? KRATER(kr.length) : ''} vec4 sp=texture2D(uSp,W*uSpS); vec2 ot=max(max(-W,W-1./uSpS),0.); float out1=max(ot.x,ot.y); if(out1>0.) sp.ga=vec2(0.);
+    decl: `uniform sampler2D uSp,uTrail; uniform vec4 uJama; uniform vec2 uSpS; uniform vec3 cG,cG2,cD; uniform float uSn; float hh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y); }${voda.length ? ` uniform vec4 uV[${voda.length}];` : ''}${kanal.length ? ` uniform vec4 uK[${kanal.length}];` : ''}${kr.length ? ` uniform vec3 uKr[${kr.length}];` : ''}`,
+    pre: `vec2 W=vWp.xz; if(W.x>uJama.x&&W.y>uJama.y&&W.x<uJama.z&&W.y<uJama.w) discard; ${voda.length ? BREH(voda.length) + (led ? (kanal.length ? BREH(kanal.length, 'uK', 'vK') + ' if(vK<0.) discard;' : '') : ' if(vD<0.) discard;') : ''} ${kr.length ? KRATER(kr.length) : ''} vec4 sp=texture2D(uSp,W*uSpS); vec2 ot=max(max(-W,W-1./uSpS),0.); float out1=max(ot.x,ot.y); if(out1>0.) sp.ga=vec2(0.);
     vec4 n3=texture2D(uNoise,W*.71+.11), n1=texture2D(uNoise,mat2(.8,-.6,.6,.8)*W*.031), n2=n1; float big=vn(W*.045)*.6+vn(W*.11+9.)*.4; n1.r=clamp((vn(W*.13+3.)*.5+vn(W*.29+17.)*.3+vn(W*.61+5.)*.2-.5)*1.5+.5+(big-.5)*.5,0.,1.); n1.g=n1.r; n1.a=smoothstep(.45,.65,vn(W*.2+40.)); n2.r=clamp((vn(W*.37+31.)*.5+vn(W*.83+11.)*.3+vn(W*1.7+2.)*.2-.5)*1.6+.5,0.,1.); n2.a=vn(W*.23+70.); float nn=(n1.r*.45+n2.r*.35+n3.g*.2)-.5;
     vec3 gr=mix(cG,cG2,smoothstep(.35,.7,n2.r)); gr=mix(gr,cD,smoothstep(.52,.78,n1.g*.6+n3.r*.4)); gr*=.72+.55*n3.g; 
     float asf=smoothstep(.42,.58,sp.r+nn*.5), pth=smoothstep(.34,.92,sp.g+nn*.95+(n3.r-.5)*.5)*.86, pav=smoothstep(.44,.56,sp.b+nn*.35), brn=clamp(sp.a+nn*.6*step(.02,sp.a),0.,1.);

@@ -1158,7 +1158,7 @@ export class YardView {
           m.k === 'vydej'
             ? m.f
             : m.k === 'vyhybka'
-              ? Object.values(m.vf || {}).find(q => q !== '-')
+              ? r.od.map(q => m.vf?.[q]).find(q => q && q !== '-')
               : m.k === 'sklad'
                 ? Y.ucpano(m)
                 : m.pri?.length

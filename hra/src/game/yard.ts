@@ -288,6 +288,7 @@ interface Rt {
   /** kolik hotového u stroje vozíky viděly naposled a od kdy se to nehnulo */ vy?: [number, number];
   pv?: number;
   /** sousedé, kteří si vezmou vedlejší produkt */ bo?: Mach[];
+  /** výhybka: pásy, které do ní vedou */ vst?: Belt[];
   /** kombajn: pole, která obslouží; pole: kombajn, který k němu jezdí */ pol?: Mach[];
   kom?: Mach[];
 }
@@ -897,6 +898,7 @@ export class Yard {
     this.nx.clear();
     this.ln.clear();
     this.memo.clear();
+    this.vedou.clear();
     this.trat.clear();
     for (const b of y.b) this.nx.set(b, this.ahead(b));
     const seen = new Set<Belt>();
@@ -1078,26 +1080,36 @@ export class Yard {
           Q.push([b, i]);
         }
       };
+    /** Co přijelo k výhybce, jede dál všemi směry, které to pustí. */
+    const rozdel = (n: Mach, i: string) => {
+      const r = this.rt.get(n)!;
+      r.outs.forEach((q, j) => {
+        if (!this.pusti(n, r.od[j], i)) return;
+        if (!this.isBelt(q)) dej(q, i);
+        else if (this.leads(q, i) >= 0) add(q, i);
+      });
+    };
     for (const m of this.y.m) {
       const r = this.rt.get(m)!,
         L = NARUC.has(m.k) ? this.naruc(m, r) : [m.k === 'vydej' ? m.f : this.rec(m)?.out];
-      for (const i of L) if (i) for (const q of r.outs) if (this.isBelt(q)) add(q, i);
+      for (const i of L)
+        if (i)
+          for (const q of r.outs)
+            if (this.isBelt(q)) add(q, i);
+            else if (q.k === 'vyhybka') (dej(q, i), rozdel(q, i));
     }
     while (Q.length) {
       const [b, i] = Q.pop()!,
         n = this.nx.get(b);
       if (!n) continue;
       if (this.isBelt(n)) add(n, i);
-      else if (n.k === 'vyhybka') {
-        const r = this.rt.get(n)!;
-        r.outs.forEach((q, j) => {
-          if (!this.pusti(n, r.od[j], i)) return;
-          if (!this.isBelt(q)) dej(q, i);
-          else if (this.leads(q, i) >= 0) add(q, i);
-        });
-      }
+      else if (n.k === 'vyhybka') rozdel(n, i);
     }
-    for (const [b, n] of this.nx) if (n && !this.isBelt(n)) for (const i of this.src.get(b) || []) dej(n, i);
+    for (const [b, n] of this.nx)
+      if (n && !this.isBelt(n)) {
+        for (const i of this.src.get(b) || []) dej(n, i);
+        if (n.k === 'vyhybka') (this.rt.get(n)!.vst ||= []).push(b);
+      }
     for (const m of this.y.m) {
       const i = m.k === 'vydej' ? m.f : m.k === 'ustav' ? undefined : this.rec(m)?.out;
       if (i) for (const q of this.rt.get(m)!.outs) if (!this.isBelt(q)) dej(q, i);
@@ -1132,14 +1144,31 @@ export class Yard {
     return [...new Set(L)];
   }
   private prijede = new Map<Mach, Set<string>>();
+  /** Kterými směry výhybka opravdu něco posílá: pás nebo stroj, který tam býval, už nic nevyhrazuje. */
+  private vedou = new Map<Mach, number[]>();
+  smeryV(m: Mach): number[] {
+    let L = this.vedou.get(m);
+    if (!L) this.vedou.set(m, (L = this.vystupy(m)[1]));
+    return L;
+  }
   /** Pustí výhybka věc tímhle směrem? Co má kde vyhrazeno, jinam nesmí. */
   pusti(m: Mach, d: number, i: string): boolean {
     if (!m.vf) return true;
     const f = m.vf[d];
     if (f) return f === i;
-    for (const k in m.vf) if (m.vf[k as any] === i) return false;
+    for (const k of this.smeryV(m)) if (m.vf[k] === i) return false;
     return true;
   }
+  /** Co k výhybce přijíždí a žádný směr to nepustí: na tom se pás před ní zastaví. */
+  private zavreno(m: Mach, r: Rt): string {
+    for (const b of m.vf ? r.vst || [] : []) {
+      const i = b.its[0]?.[1] >= 1 - 1e-6 ? b.its[0][0] : '';
+      if (i && !r.od.some(d => this.pusti(m, d, i))) return i;
+    }
+    return '';
+  }
+  /** Co může k výhybce přijet, po pásu i rovnou ze stroje vedle: podle toho se nabízí třídění. */
+  prijizdi = (m: Mach): string[] => [...(this.prijede.get(m) || [])];
   /** Veze už ten pás stroji na konci dost téhle věci? Výhybka pak pustí radši něco jiného. */
   private enough(b: Belt, i: string) {
     let c = b,
@@ -1250,6 +1279,28 @@ export class Yard {
     }
     // do výjezdu zezadu nejde, tam je stěna
     return (o.d + 2) % 4 === b.d || (o.u === 2 && o.d === b.d) ? null : o;
+  }
+  /**
+   * Jak rychlý bude podchod, který z dlaždice povede směrem `d`: podle pásu, který do něj opravdu ústí, nebo podle toho, který
+   * tudy vedl stejným směrem a podchod ho nahradí. Cizí pás vedle do toho nemluví.
+   */
+  rychlostPodchodu(x: number, z: number, d: number): 0 | 1 | 2 {
+    let l = 0;
+    for (let s = 0; s < 4; s++) {
+      if ((s + 2) % 4 === d) continue;
+      const k = key(x - DIR[s][0], z - DIR[s][1]),
+        o = this.at.get(k);
+      if (!this.isBelt(o)) continue;
+      for (const b of [o, this.at2.get(k)]) if (b && b.d === s && b.u !== 1) l = Math.max(l, b.l || 0);
+    }
+    const tu = this.belt(x, z);
+    return (l || (tu?.d === d && tu.l) || 0) as 0 | 1 | 2;
+  }
+  /** Kolik podchod stojí celý, oba konce. */
+  cenaPodchodu(l: 0 | 1 | 2): [string, number][] {
+    const c = new Map<string, number>();
+    for (const u of [1, 2] as const) for (const [i, n] of this.cenaPasu({ l: l || undefined, u })) c.set(i, (c.get(i) || 0) + n);
+    return [...c];
   }
   /** Najde podchod svůj protějšek? */
   spojeny(b: Belt): boolean {
@@ -2279,7 +2330,8 @@ export class Yard {
         m.f = m.fz = undefined;
         m.out = 0;
       }
-      return this.set(r, m.f ? 'plno' : 'jede');
+      const z = m.f && !r.od.some(d => this.pusti(m, d, m.f!)) ? m.f : this.zavreno(m, r);
+      return this.set(r, m.f || z ? 'plno' : 'jede', z);
     }
     if (k === 'vydej') {
       // co má v sobě každý kus jiného, to pás neunese: starší výdej s ešusy čeká na novou volbu

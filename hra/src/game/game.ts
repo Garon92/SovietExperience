@@ -488,6 +488,7 @@ export class Game {
     this.view?.dispose();
     this.floor?.dispose();
     this.floor = null;
+    WU.uJama.value.set(0, 0, -1, -1);
     for (const u of [...this.units, ...this.street]) u.dispose();
     this.me?.dispose();
     this.units = [];
@@ -536,6 +537,7 @@ export class Game {
     console.error(x);
     this.floor?.dispose();
     this.floor = null;
+    WU.uJama.value.set(0, 0, -1, -1);
     this.lvl = this.city.lvl;
   }
   /** Po načtení stojí hráč tam, kde hru nechal. Když to nejde, začne doma. */
@@ -742,6 +744,7 @@ export class Game {
     }
     this.e.snowRect.value.set(0, 0, -1, -1);
     WU.uRez.value.set(0, 0, -1, -1);
+    WU.uJama.value.set(0, 0, -1, -1);
     const o =
       [
         p,
@@ -1652,6 +1655,7 @@ export class Game {
     this.e.snowY.value = F.y;
     WU.uRez.value.set(...(f < 0 ? ([0, 0, -1, -1] as [number, number, number, number]) : F.pudorys()));
     WU.uRezY.value = F.y;
+    WU.uJama.value.set(...F.jama);
     this.units = [];
     const h = this.house(b, sec);
     // byt se zařídí, když do něj hráč vejde poprvé, ať se v něm hra otevřela, nebo k němu přišel po schodech (jiné začátky)

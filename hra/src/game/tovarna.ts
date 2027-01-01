@@ -735,6 +735,35 @@ export function ucetSablony(
     navic: [...o].map(([i, n]) => [i, n - (z.get(i) || 0)]).filter(q => (q[1] as number) > 0) as N
   };
 }
+/** Moduly a přestavby, které stroje v šabloně mají: kdyby byly všechny po ruce, dostane je i kopie. */
+export function doplnkySablony(s: Sablona): N {
+  const o = new Map<string, number>(),
+    p = (i: string, n: number) => n > 0 && o.set(i, (o.get(i) || 0) + n);
+  for (const m of s.m) {
+    if (m.pr) for (const q of prestavby({ k: m.k } as Mach)) p(q.i, m.pr[q.id] || 0);
+    const n = maVyz('moduly') ? slotu(m.k, stupenTed(m)) : 0;
+    for (const i of (m.mo || []).slice(0, n)) p(i, 1);
+  }
+  return [...o] as N;
+}
+/** Dá novému stroji stupeň a vozíky podle vzoru. Zaplacené už to je, započítá se to stejně jako ruční vylepšení. */
+export function jakoVylepseny(G: Game, m: Mach, s: MSab) {
+  const l = stupenTed(s),
+    voz = m.k === 'vozovna' ? Math.max(0, (s.voz || VOZY.zaklad) - VOZY.zaklad) : 0;
+  for (let i = 0; i < l; i++) {
+    m.lv = i + 1;
+    if (novyStupen(G.yard, m)) {
+      stat('vylepseno');
+      cvic('mec', 30, 'stupen');
+      G.xp(14);
+    }
+  }
+  if (voz) {
+    m.voz = VOZY.zaklad + voz;
+    stat('voziku', voz);
+  }
+  m.hp = G.yard.hpMax(m);
+}
 /** Co ze šablony na tomhle místě opravdu přibude: trubka, která tu už leží, ani rypadlo bez haldy se neplatí. */
 export function naMiste(G: Game, s: Sablona, x: number, z: number, pryc?: (x: number, z: number) => boolean): Sablona {
   const Y = G.yard,

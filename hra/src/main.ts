@@ -525,6 +525,7 @@ function backdrop(old: Save | null) {
   G.podzem(false);
   // hra se načetla doma v bytě: na titulu je dům celý, ne otevřený
   WU.uRez.value.set(0, 0, -1, -1);
+  WU.uJama.value.set(0, 0, -1, -1);
   if (G.floor) G.floor.root.visible = false;
   G.me.a.root.visible = false;
   for (const u of G.units) u.a.root.visible = false;
@@ -1151,6 +1152,8 @@ addEventListener('keydown', ev => {
     }
     const j = jedine();
     if (j) return j.click();
+    // co je za otevřeným oknem, na to klávesa nesáhne
+    if (ui.cur) return;
     // při nájezdu je nejbližší věc ten, kdo na dvoře krade
     if (G.rd && !G.floor && G.mode === 'volno') doNich(G);
     else ui.nejblizsi()?.f(false);

@@ -6,6 +6,7 @@ import { Z, otoc } from '../game/zoci';
 import { jeLuzko } from '../game/cinnost';
 import { SPOTREBICE } from '../data/rules';
 import type { Box, Door } from '../world/level';
+import { telaSchodu } from '../world/podesta';
 import type { Unit } from '../game/units';
 import type { Mach } from '../core/state';
 import type { Cil } from './ukazatel';
@@ -146,8 +147,28 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
       N = q.side === 'N';
     // vnitřní dveře značku nemají: kdo na ně klikne, jde na krok za práh a otevřou se mu samy
     if (!m && (q.kind !== 'vnitrni' || q.open || q.brick || !!q.mriz !== mriz)) return;
+    // otevřenými dveřmi se kouká a chodí: zavře je klik na křídlo odsunuté ke zdi nebo na ikonu, ne do prázdné zárubně
+    const [a, b]: [number, number][] = q.open
+      ? N
+        ? [
+            [q.x - 0.14, q.z - 0.9],
+            [q.x + 0.16, q.z - 0.04]
+          ]
+        : [
+            [q.x - 0.9, q.z + 0.84],
+            [q.x - 0.04, q.z + 1.14]
+          ]
+      : N
+        ? [
+            [q.x, q.z - 0.12],
+            [q.x + 1, q.z + 0.12]
+          ]
+        : [
+            [q.x - 0.12, q.z],
+            [q.x + 0.12, q.z + 1]
+          ];
     ber(
-      N ? kvadr(o, d, [q.x, y, q.z - 0.12], [q.x + 1, y + 2.15, q.z + 0.12]) : kvadr(o, d, [q.x - 0.12, y, q.z], [q.x + 0.12, y + 2.15, q.z + 1]),
+      kvadr(o, d, [a[0], y, a[1]], [b[0], y + 2.15, b[1]]),
       m ? { zn: m } : { x: q.x - (!N && o.x > q.x ? 1 : 0), z: q.z - (N && o.z > q.z ? 1 : 0), mimo: false, dv: true }
     );
   };
@@ -158,8 +179,22 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     if (!r || r.vi === false) continue;
     for (const q of v.telo) ber(kvadr(o, d, [q[0], y + q[4], q[1]], [q[2], y + q[5], q[3]]), { zn: r.m }, true);
   }
+  // vchod je celý otvor, obě křídla: z ulice dovnitř i z přízemí ven
+  const F = G.floor,
+    vstup = (T: [number, number][], naX: boolean, hr: number, m?: Mk) => {
+      if (!m) return;
+      const X = T.map(t => t[0]),
+        Z = T.map(t => t[1]),
+        [x0, x1, z0, z1] = [Math.min(...X), Math.max(...X) + 1, Math.min(...Z), Math.max(...Z) + 1];
+      ber(naX ? kvadr(o, d, [hr - 0.12, y, z0], [hr + 0.12, y + 2.2, z1]) : kvadr(o, d, [x0, y, hr - 0.12], [x1, y + 2.2, hr + 0.12]), { zn: m });
+    };
+  if (!F) for (const e of G.city.entries) vstup(e.tiles, e.side === 'W', e.side === 'W' ? e.tiles[0][0] : e.tiles[0][1], zn('e' + e.b + '/' + e.sec));
+  else if (F.exit) {
+    const [x, z] = F.exit[0],
+      naX = !!F.side;
+    if (!L.in(naX ? x + 1 : x, naX ? z : z + 1)) vstup(F.exit, naX, (naX ? x : z) + 1, zn('ex'));
+  }
   // schody jsou celé schodiště, ne jen místo pod šipkou
-  const F = G.floor;
   for (const [s, k] of [
     [F?.up, 'up'],
     [F?.down, 'dn']
@@ -167,6 +202,12 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     const m = s && zn(k);
     if (!m || !ui.marks.get(k)!.vi) continue;
     // nahoru stoupají po stupních, dolů je od podlahy díra
+    const P = F!.podesta;
+    if (P) {
+      // stejný návrh, podle kterého je schodiště postavené: stupně, podesta i rameno, které se z ní vrací
+      for (const [q, h0, h1] of telaSchodu(P, k === 'up')) ber(kvadr(o, d, [q[0], y + h0, q[1]], [q[0] + 1, y + h1, q[1] + 1]), { zn: m }, true);
+      continue;
+    }
     for (const [a, b] of s!.tiles) {
       const h = k === 'up' ? 0.35 + 0.55 * Math.hypot(a - s!.at[0], b - s!.at[1]) : 0.05;
       ber(kvadr(o, d, [a, y - (k === 'up' ? 0 : 1.6), b], [a + 1, y + h, b + 1]), { zn: m }, true);

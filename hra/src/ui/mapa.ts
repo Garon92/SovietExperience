@@ -152,13 +152,16 @@ function zastRadek(z: Zast): string {
     .map(([i, n]) => `<span>${im(i)}${n}</span>`)
     .join('')}<b>${Z.darZ(z)}</b></div>`;
 }
+/** Čím se hráč rozhodl jet a kam: platí, i když si mezitím odskočí k lidem nebo mapu zavře. Vůz podle id, `null` = pěšky a stopem. */
+let volbaCesty: { zde: string; kam: string; id: string | null } | null = null;
+/** Druhy, které nemají vlastní vůz na seznamu: pozná se podle nich spoj. */
+const cimKlic = (a: O.Auto | null) => (!a ? null : D.jeSpoj(a) ? '~' + a.t : a.id);
 export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLElement, cil?: string, rd?: { prvni: boolean }, vuz0?: string): MapaS {
   const G = ui.G;
   let zbo: string | null = null,
     /** přišel sem rovnou od svého vlaku nebo auta */ sVozem = O.autaTu().find(a => a.id === vuz0),
     auto: O.Auto | null = sVozem || O.autaTu().find(a => AUT[a.t].kudy === 'silnice') || null,
     /** hráč si vůz vybral sám; dokud ne, mapa počítá s tím, co dojede */ vybral = !!sVozem,
-    /** u kterého města si ho vybral přímo na kartě */ rucne: string | null = null,
     sel: string | null = null,
     /** rozbité koleje se spravují cestou, dokud to hráč nevypne */ opravit = true,
     /** vraky, na které hráč díly teď vézt nechce */ vynech = new Set<string>(),
@@ -168,9 +171,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     /** cíl, jehož karta je otevřená */ naKarte = '',
     radio: Naslouch | null = null;
   /** místo, u kterého hráč je: i když sedí ve vlaku */ const zde = odVlaku(S.city),
+    /** co si vybral přímo na kartě tohohle města; undefined = nic, nebo ten vůz už tu není */ rucne = (id: string): O.Auto | null | undefined => {
+      const v = volbaCesty;
+      if (!v || v.zde !== zde || v.kam !== id) return;
+      return v.id === null ? null : D.cim(id).find(a => cimKlic(a) === v.id);
+    },
     tu = obecM(S.city),
     lit = kdeSviti().length,
     oken = Object.values(S.cities).reduce((a, c) => a + okenM(c), 0);
+  // kdo přišel rovnou od svého vozu, ten chce jet jím
+  if (sVozem) volbaCesty = null;
   ttl.innerHTML = `${hodnost().toUpperCase()}<small>${lit ? `svítí ${svitiSvaz()} z ${MEST_SVAZU} měst${sviti('moskva') ? ' a Moskva' : ''}` : oken ? `zatím svítí ${mn(oken, 'okno', 'okna', 'oken')}` : 'všude je tma'}</small>`;
   const vis: Record<string, number> = {};
   for (const c of Object.values(S.cities))
@@ -283,9 +293,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   const dojede = (c: D.Cesta) => !c.ne && !(c.pal && c.pal[2] < c.pal[1]) && D.dopad(c).hp < S.hp;
   /** Čím se tam pojede: co si hráč vybral, jinak auto, a když nedojede, to nejrychlejší, co dojede živé. */
   const tam = (id: string): D.Cesta => {
-    const c = D.planCesty(G, id, auto, zde, opravit);
     // co hráč vybral přímo u tohohle města, to platí, i když to nejde: karta řekne proč
-    if (rucne === id) return c;
+    const r = rucne(id),
+      c = D.planCesty(G, id, r === undefined ? auto : r, zde, opravit);
+    if (r !== undefined) return c;
     if (vybral ? !c.ne : auto && dojede(c)) return c;
     return (
       D.cim(id)
@@ -1146,7 +1157,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       <div class="bts"><button class="bt g ${ok ? poprve() : ''}" data-jed ${ok ? '' : 'disabled'} ${nal?.ne ? T('Vlak je plný', nal.ne + '.') : ''}>${ic(c.ic)}Vyrazit</button>${
         O.mamRadio() && !naVlaku() && !jeMale(id) && O.znama(id, 'uhli')
           ? `<button class="bt" data-rad ${T('Obchod po rádiu', 'Zboží přijde s karavanou.', [
-              ['za', dni(O.dnyRadio(id))],
+              [`koupené, ${misto(O.kamRadio())!.cs}`, 'za ' + dni(O.dnyRadio(id, true))],
+              ['peníze za prodané', 'za ' + dni(O.dnyRadio(id, false))],
               ['dopravné', '12 %']
             ])}>${ic('radio')}Rádiem</button>`
           : O.mamRadio() && !naVlaku() && !jeMale(id) && id !== obecM(S.city)
@@ -1167,7 +1179,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       if (a) {
         auto = V[+a.dataset.a!];
         vybral = true;
-        rucne = id;
+        volbaCesty = { zde, kam: id, id: cimKlic(auto) };
         return pick(id);
       }
       if (t.closest('[data-opr]')) {
@@ -1198,6 +1210,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }
       if (t.closest('[data-zed]')) return pick(c.zed!);
       if (t.closest('[data-kdo]')) {
+        // co je na kartě, to na ní zůstane i po návratu, třeba s novou partou
+        volbaCesty = { zde, kam: id, id: cimKlic(c.auto || null) };
         const zp: [string, () => void] = ['Zpátky na mapu', () => ui.map('zeme', id)];
         // u vlaku je parta posádka, jinak se otevřou lidé doma
         if (c.auto && AUT[c.auto.t].kudy === 'koleje' && !D.jeSpoj(c.auto)) return vagony(ui, c.auto, 'posadka', zp);
@@ -1422,6 +1436,7 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
             ? [
                 ['kusů', k.n],
                 ['zaplatíš', cz(k.c) + ' ₽', k.ne ? -1 : 0],
+                ['dorazí', `${misto(O.kamRadio())!.cs}, za ${dni(O.dnyRadio(id, true))}`],
                 ...(stejne
                   ? [
                       [
@@ -1438,11 +1453,12 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
           m < n && vse > m ? 'Zbytek máš zamčený, svěřený, nebo si ho necháváš doma či ve voze.' : 'Peníze přijdou, až to dojede.',
           [
             ['třeba', n],
-            [vse > m ? 'můžeš poslat' : 'máš', m, m < n ? -1 : 0]
+            [vse > m ? 'můžeš poslat' : 'máš', m, m < n ? -1 : 0],
+            ['peníze', 'za ' + dni(O.dnyRadio(id, false))]
           ]
         )}>Prodat ${cz(p)}</button></div>`;
       }).join('')}</div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="mono" style="flex:1;color:var(--t2)">${(S.dodavky || []).length ? `na cestě: ${S.dodavky!.length}` : ''}</span><button class="bt" data-ne>${ic('x')}Zpět</button></div>`;
+      <div style="display:flex;gap:8px;align-items:center"><span class="mono" style="flex:1;color:var(--t2)">koupené: ${misto(O.kamRadio())!.cs}, za ${dni(O.dnyRadio(id, true))} · peníze za ${dni(O.dnyRadio(id, false))}${(S.dodavky || []).length ? ` · na cestě: ${S.dodavky!.length}` : ''}</span><button class="bt" data-ne>${ic('x')}Zpět</button></div>`;
     };
   kresli();
   host.append(w);
@@ -1458,8 +1474,8 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
       r = O.radiem(ui.G as any, id, z.i, z.ks * 10, koupe);
     if (r !== 'ok') return ui.toast(r, 'radio', -1);
     audio.sfx('radio', { vol: 0.5 });
-    const kam = koupe && domovMesto() !== odVlaku(S.city) ? `. ${misto(domovMesto())!.cs}, tvůj sklad` : '';
-    ui.toast(`${koupe ? `${z.cs} ${co.n}×` : cz(co.c) + ' ₽'} dorazí za ${dni(O.dnyRadio(id))}${kam}`, 'karavana', 1);
+    const kam = koupe && O.kamRadio() !== odVlaku(S.city) ? `. ${misto(O.kamRadio())!.cs}, tvůj sklad` : '';
+    ui.toast(`${koupe ? `${z.cs} ${co.n}×` : cz(co.c) + ' ₽'} dorazí za ${dni(O.dnyRadio(id, koupe))}${kam}`, 'karavana', 1);
     ui.G.save();
     kresli();
   });

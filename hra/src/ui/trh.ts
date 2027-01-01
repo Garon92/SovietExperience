@@ -1,5 +1,5 @@
 // Tržiště: dvanáct druhů zboží se živou cenou, vlastní věci na prodej, zakázky, půjčky, dluhy a pult pod pultem.
-import { jasneHorsi } from './porovnej';
+import { jasneHorsi, soupisKusu } from './porovnej';
 import { pohNaTrhu, kupPoh } from '../game/pohlednice';
 import { obr } from './pohlednice';
 import { KRAJ } from '../data/kraje';
@@ -337,7 +337,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           : ''
       }${
         B.length
-          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Horší ve všem, než co máš na sobě. Kusy, které v něčem vynikají, zamčené a pojmenované nechá být.', [['kusů', B.reduce((a, [, n]) => a + n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(O.zaVsechno(B.map(([v, n]) => [v.s, n])))}</button>`
+          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Horší ve všem, než co máš na sobě. Kusy, které v něčem vynikají, zamčené a pojmenované nechá být a od stejně dobrých ti jeden zůstane v záloze. Náboje ze zásobníků si necháš.', soupisKusu(B.map(([v]) => v.s)))}>${ic('armor')}Slabší výbava +${cz(O.zaVsechno(B.map(([v, n]) => [v.s, n])))}</button>`
           : ''
       }</div>${L || '<p class="mono" style="color:var(--t2)">Nic, co by chtěli.</p>'}`;
     };
@@ -507,6 +507,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     O.predProdejem(p);
     if (cerne) {
       c = O.cenaPult(kus);
+      O.vybij(v.s, v.k, p);
       if (!take(O.nakladK(v.k), v.s, kus.n)) return 0;
       S.rub = Math.round((S.rub + c) * 10) / 10;
       ui.hud();

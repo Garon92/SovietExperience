@@ -17,7 +17,7 @@ export function uprahu(G: Game, x: number, z: number, a: number, b: number): Kam
   const L = G.lvl,
     F = G.floor;
   if (!F) {
-    const en = G.rd ? undefined : G.city.entries.find(e => e.out[0] === x && e.out[1] === z && (e.side === 'N' ? b === -1 : a === -1));
+    const en = G.rd ? undefined : G.city.entries.find(e => e.tiles.some(t => t[0] === x && t[1] === z) && (e.side === 'N' ? b === -1 : a === -1));
     return en ? { co: 'vchod', en } : null;
   }
   const d = L.doorAt(x, z, a, b);

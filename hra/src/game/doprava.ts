@@ -720,6 +720,8 @@ export const mrazPal = (a: Auto, ...mesta: string[]): number =>
     : 1;
 /** Kolik paliva spálí na kilometr odtud, kde stojí: i s vrakem na laně a s mrazem. Stejně to počítá náklad, plán cesty i to, co zbude v cíli. */
 export const naKm = (a: Auto, od = a.kde, kam = od): number => spalNaKm(a) * zaVlek(a, od) * mrazPal(a, od, kam);
+/** Kolik kilometrů ujede za den odtud, kde stojí, když ho nic zvláštního nezdrží. */
+export const kmZaDen = (a: Auto) => AUT[a.t].km * (naSkluz(a.t) && stavCest(a.kde, a.kde) === 'led' ? 1.3 : 1) * cestaV();
 /** Kolik paliva spálí na cestě po `L`, na jednotku přesně, a jakou její část krmí opravené vodárny. */
 export function palivoNa(a: Auto, od: string, kam: string, km: number, L?: string[] | null): { i: string; n: number; voda: number } | null {
   const d = AUT[a.t],
@@ -1045,7 +1047,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     // co si hráč zamkl, na to cesta nesáhne; co sežere spřežení, to už nikdo nesní
     // uvnitř vlaku se jí jen to, co si hráč vezme sám od sebe
     vari = !!auto && variPoRozjezdu(auto, pal),
-    mam = kusu(porce.filter(naVlaku() && auto ? s => sniSe(auto, s, vari) : naJidlo)) - krmeni(pal, porce),
+    mam = kusu(porce.filter(naVlaku() && auto ? s => sniSe(auto, s, vari) : naJidlo)) - krmeni(pal, porce, auto),
     zamc = kusu(porce.filter(jeZam)),
     brec = kusu(porce.filter(s => !jeZam(s) && radsiNe(s)));
   const mraz = mrazNa(den > 0.6),
@@ -1471,17 +1473,13 @@ const cimZMesta = (kam?: string): (Auto | null)[] => [
 /** Co se na cestě jí bez ptaní: nic zamčeného a nic, po čem bývá zle. Stejně v náhledu i při odjezdu. */
 const naJidlo = (s: St) => !!it(s).food && !jeZam(s) && !radsiNe(s);
 const kusu = (L: St[]) => L.reduce((a, s) => a + s.n, 0);
-/** Kolik porcí z `porce` padne na krmení tažných zvířat. Krmí se ve stejném pořadí, v jakém se pak palivo doopravdy bere. */
-function krmeni(pal: Cesta['pal'], porce: St[]): number {
+/** Kolik porcí z `porce` padne na krmení tažných zvířat. Ptá se přesně těch hromad, ze kterých se krmení při odjezdu vezme. */
+function krmeni(pal: Cesta['pal'], porce: St[], a: Auto | null): number {
   if (!pal || !it(pal[0]).food) return 0;
-  let n = Math.min(pal[1], pal[2]),
-    o = 0;
-  for (const l of new Set(zKterych())) {
-    const m = Math.min(n, zRuky([l], pal[0]));
-    n -= m;
-    if (m > 0 && l.some(s => s.i === pal[0] && !jeZam(s) && porce.includes(s))) o += m;
-  }
-  return o;
+  return naCestuZ(a, pal[0], Math.min(pal[1], pal[2])).reduce(
+    (o, z) => o + Math.min(z.n, kusu(z.l.filter(s => s.i === pal[0] && naJidlo(s) && porce.includes(s)))),
+    0
+  );
 }
 /** Kolik minut cesta trvá. Zkratka ji zkrátí, čas ale nikdy nevrátí. */
 export const minutCesty = (c: Cesta) => Math.max(10, Math.round(c.den * 1440) - Math.round(c.zk || 0));

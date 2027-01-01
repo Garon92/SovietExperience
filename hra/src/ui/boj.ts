@@ -131,6 +131,7 @@ export function boj(ui: Ui, on: boolean) {
     return;
   }
   ukazLampu(ui);
+  F.nabij();
   const sk = SKILL[S.cls] || SKILL.hornik,
     vse = rychle(),
     vejde = small() ? 3 : 6,
