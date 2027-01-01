@@ -8,6 +8,7 @@ import { ROZKAZY, dalsiRozkaz, nastavRozkaz, rozkaz, type Rozkaz } from '../game
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
 import { el, ic, im, por, small, porFoe, imK } from './kit';
 import { audio } from '../audio/audio';
+import { volby } from '../core/volby';
 export const BOJCSS = `
 .fo{gap:7px}.fc{position:relative;padding:5px 7px 5px 9px;border-radius:5px;background:linear-gradient(90deg,#0b0b0800,#0b0b08d8 40%);text-align:right}.fc:hover{background:linear-gradient(90deg,#1d1b1400,#2a261be8 40%)}.fc.cil{box-shadow:inset 0 0 0 1px #ffcf7a99}
 .fc .fi{width:186px}.fc .fn{font:14px 'Russo One';color:var(--t1);text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc.elt .fn{color:#e0a0ff}.fc.sef .fn{color:var(--zar);font-size:16px}.fc .hp{width:100%;height:15px;margin-top:3px}.fc .hp span{font-size:11px;line-height:13px}
@@ -24,8 +25,9 @@ export const BOJCSS = `
 .mt2 .roz{gap:4px;padding:4px;align-self:flex-start}.roz button{width:38px;height:34px;border-radius:3px;display:grid;place-items:center;font-size:20px;color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.roz button:hover{color:var(--t1)}.roz button.on{color:#211a0c;background:linear-gradient(#e0b45c,#b9853a);box-shadow:inset 0 0 0 1px #ffe0a0}
 .roz.pop{display:flex;gap:6px;flex-wrap:wrap}.roz.pop button{width:auto;height:36px;padding:0 12px;display:flex;gap:7px;align-items:center;font:14px 'Russo One'}.roz.pop button svg{font-size:18px}
 .fxr .tr2{color:var(--t2);background:var(--p3)}.fxr .tr2.on{color:#211a0c;background:#e0b45c}
-.trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
+.trn{display:flex;align-items:center}.trn .shr{width:32px;height:32px;font-size:18px;margin:-3px -12px -3px 12px;letter-spacing:0}.trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
 #ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:118px;transform:translateX(-50%);padding:6px 16px;border-radius:3px;font:16px 'PT Mono';background:#0b0b08e6;color:var(--zar2);box-shadow:0 0 0 1px #c9963a}
+@media(max-width:560px){.trn{z-index:1}.trn small{display:none}}
 @media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
 `;
 const CASTI: [Part, string][] = [
@@ -165,7 +167,7 @@ export function boj(ui: Ui, on: boolean) {
   };
   ui.setHtml(
     ui.cb,
-    `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small></div>
+    `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small><button class="ib shr ${volby.shora ? 'on' : ''}" data-a="shora">${ic('druzice')}</button></div>
     <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
     <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? ${F.dosahHodu(it(F.hazi)) > 10 ? 'Zasáhne celou místnost' : `Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m`}` : ''}</div>
     <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(

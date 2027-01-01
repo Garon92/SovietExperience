@@ -1675,6 +1675,8 @@ export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
+/** Co je po ruce, v jednom řádku: lišty podle něj poznají, že materiál přibyl nebo ubyl. */
+export const zasoba = () => [S.inv, S.store].map(L => L.map(s => s.i + s.n).join()).join(';');
 export const has = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !vzacna(s) ? s.n : 0), 0);
 /** Peníze se počítají na haléře: jinak by z drobných prodejů vznikl jiný součet než z jednoho velkého a koruna by chyběla jen na papíře. */
 export const halere = (v: number) => Math.round(v * 100) / 100;

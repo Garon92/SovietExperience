@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { audio } from '../audio/audio';
-import { S, clamp, it } from '../core/state';
+import { S, clamp, it, zasoba } from '../core/state';
 import { GB } from '../render/geo';
 import { PROPS, addProp, type PropKind } from '../world/props';
 import type { Prop } from '../world/estate';
@@ -35,7 +35,7 @@ import {
   type VRuceU
 } from '../game/mojeulice';
 import { T } from './rozhovor';
-import { coChybi, dni, el, ic, im } from './kit';
+import { coChybi, dni, el, ic, im, prekresli } from './kit';
 const PIC: Record<string, string> = {};
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const V = new THREE.Vector3();
@@ -268,6 +268,8 @@ export class UliceE {
     if (h._h !== s) h.innerHTML = h._h = s;
     h.classList.toggle('bad', bad);
   }
+  /** co bylo po ruce, když se lišta kreslila, a za jak dlouho se na to znovu podívá */ private zas = '';
+  private tZ = 0;
   private draw() {
     if (!this.on) return;
     const G = this.G,
@@ -280,67 +282,72 @@ export class UliceE {
       ne = this.v ? rozebratNe(this.v) : 'Nejdřív něco zvedni',
       zb = this.v && !ne ? zbudeU(this.v) : [];
     this.fotky();
-    q('.stc').innerHTML = `<span class="utl" ${T(
-      'Krása ulice',
-      'Pestrost se počítá: každý další stejný kus přidá míň.',
-      [
-        ['teď', `${n}`],
-        ...(dal ? [['další stupeň', `${dal[0]}`] as [string, string]] : []),
-        ...(u ? [['noví sousedé', `+${u * 6} %`] as [string, string], ['zákazníci v krámu', `+${u * 6} %`] as [string, string]] : [])
-      ],
-      dal ? 'V hezčí ulici přibývá sousedů i zákazníků a lidé jsou veselejší.' : ''
-    )}>${ic('lampaU')}<b>${STUPNE_U[u][1]}</b><u>${n}${dal ? '/' + dal[0] : ''}</u><i><s style="width:${
-      dal ? ((n - od) / (dal[0] - od)) * 100 : 100
-    }%"></s></i></span>${SKUPINY_U.map(
-      ([k, cs, i]) => `<button class="tb ${this.cat === k ? 'on' : ''}" data-s="c:${k}" ${T(cs)}>${ic(i)}<span>${cs}</span></button>`
-    ).join(
-      ''
-    )}<span class="gap"></span><button class="ib ${this.v ? '' : 'off'}" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${
-      ne ? 'off' : ''
-    }" data-s="k" ${T(
-      'Rozebrat',
-      ne || (zb.length ? 'Materiál půjde do skladu.' : 'Nic z toho nebude.'),
-      zb.map(([i, n]) => [it(i).cs, '+' + n] as [string, string]),
-      'X'
-    )}>${ic('bourat')}</button><button class="ib" data-s="d" ${T('Stavět stroje', 'Zpátky na dvůr.', [], 'B')}>${ic('stavba')}</button><button class="bt g" data-s="x" ${T(
-      'Hotovo',
-      '',
-      [],
-      'Z'
-    )}>${ic('check')}Hotovo</button>`;
-    const s = q('.sts'),
-      x = s.scrollLeft;
-    s.innerHTML = Object.keys(ULICE)
-      .filter(k => ULICE[k].g === this.cat && PROPS[k as PropKind])
-      .sort((a, b) => (ULICE[a].od || 0) - (ULICE[b].od || 0))
-      .map(k => {
-        const d = ULICE[k],
-          C = cenaU(k),
-          smi = smiPostavit(c, k),
-          b = pridaU(c, k),
-          ceka = cekaNaUrodu(c, k),
-          mam = (c.ulice || []).filter(v => v[0] === k).length;
-        if (!smi)
-          return `<button class="sk zam" data-s="od:${d.od}" ${T(jm(k), `S tím pomůžou sousedé, až bude ulice „${STUPNE_U[d.od!][1]}“.`)}><i style="background-image:url(${
-            PIC[k]
-          })"></i><b>${jm(k)}</b><span>${ic('lock')}${STUPNE_U[d.od!][0]}</span></button>`;
-        return `<button class="sk ${G.can(C) ? '' : 'no'} ${C.length > 3 ? 'c4' : ''} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
-          jm(k),
-          [d.t, d.sv && k !== 'lucerna' && !G.c.houses[c.base.b + '/' + c.base.sec]?.el ? 'Rozsvítí se, až bude v domě proud.' : '']
-            .filter(Boolean)
-            .join(' '),
-          [
-            ...C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
-            ['krása', b >= 1 ? '+' + Math.round(b * 10) / 10 : b > 0 ? 'trochu' : 'už nic nepřidá'] as [string, string],
-            ...(ceka > S.t && ceka < 1e8 ? [['úroda po té rozebrané', 'za ' + dni(Math.ceil((ceka - S.t) / 1440))] as [string, string]] : [])
-          ],
-          mam ? `Na ulici už stojí ${mam}.` : ''
-        )}><i style="background-image:url(${PIC[k]})"></i><b>${jm(k)}</b><span>${C.map(
-          ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
-        ).join('')}</span></button>`;
-      })
-      .join('');
-    s.scrollLeft = x;
+    this.zas = zasoba();
+    prekresli(
+      q('.stc'),
+      `<span class="utl" ${T(
+        'Krása ulice',
+        'Pestrost se počítá: každý další stejný kus přidá míň.',
+        [
+          ['teď', `${n}`],
+          ...(dal ? [['další stupeň', `${dal[0]}`] as [string, string]] : []),
+          ...(u ? [['noví sousedé', `+${u * 6} %`] as [string, string], ['zákazníci v krámu', `+${u * 6} %`] as [string, string]] : [])
+        ],
+        dal ? 'V hezčí ulici přibývá sousedů i zákazníků a lidé jsou veselejší.' : ''
+      )}>${ic('lampaU')}<b>${STUPNE_U[u][1]}</b><u>${n}${dal ? '/' + dal[0] : ''}</u><i><s style="width:${
+        dal ? ((n - od) / (dal[0] - od)) * 100 : 100
+      }%"></s></i></span>${SKUPINY_U.map(
+        ([k, cs, i]) => `<button class="tb ${this.cat === k ? 'on' : ''}" data-s="c:${k}" ${T(cs)}>${ic(i)}<span>${cs}</span></button>`
+      ).join(
+        ''
+      )}<span class="gap"></span><button class="ib ${this.v ? '' : 'off'}" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${
+        ne ? 'off' : ''
+      }" data-s="k" ${T(
+        'Rozebrat',
+        ne || (zb.length ? 'Materiál půjde do skladu.' : 'Nic z toho nebude.'),
+        zb.map(([i, n]) => [it(i).cs, '+' + n] as [string, string]),
+        'X'
+      )}>${ic('bourat')}</button><button class="ib" data-s="d" ${T('Stavět stroje', 'Zpátky na dvůr.', [], 'B')}>${ic('stavba')}</button><button class="bt g" data-s="x" ${T(
+        'Hotovo',
+        '',
+        [],
+        'Z'
+      )}>${ic('check')}Hotovo</button>`
+    );
+    const s = q('.sts');
+    prekresli(
+      s,
+      Object.keys(ULICE)
+        .filter(k => ULICE[k].g === this.cat && PROPS[k as PropKind])
+        .sort((a, b) => (ULICE[a].od || 0) - (ULICE[b].od || 0))
+        .map(k => {
+          const d = ULICE[k],
+            C = cenaU(k),
+            smi = smiPostavit(c, k),
+            b = pridaU(c, k),
+            ceka = cekaNaUrodu(c, k),
+            mam = (c.ulice || []).filter(v => v[0] === k).length;
+          if (!smi)
+            return `<button class="sk zam" data-s="od:${d.od}" ${T(jm(k), `S tím pomůžou sousedé, až bude ulice „${STUPNE_U[d.od!][1]}“.`)}><i style="background-image:url(${
+              PIC[k]
+            })"></i><b>${jm(k)}</b><span>${ic('lock')}${STUPNE_U[d.od!][0]}</span></button>`;
+          return `<button class="sk ${G.can(C) ? '' : 'no'} ${C.length > 3 ? 'c4' : ''} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
+            jm(k),
+            [d.t, d.sv && k !== 'lucerna' && !G.c.houses[c.base.b + '/' + c.base.sec]?.el ? 'Rozsvítí se, až bude v domě proud.' : '']
+              .filter(Boolean)
+              .join(' '),
+            [
+              ...C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
+              ['krása', b >= 1 ? '+' + Math.round(b * 10) / 10 : b > 0 ? 'trochu' : 'už nic nepřidá'] as [string, string],
+              ...(ceka > S.t && ceka < 1e8 ? [['úroda po té rozebrané', 'za ' + dni(Math.ceil((ceka - S.t) / 1440))] as [string, string]] : [])
+            ],
+            mam ? `Na ulici už stojí ${mam}.` : ''
+          )}><i style="background-image:url(${PIC[k]})"></i><b>${jm(k)}</b><span>${C.map(
+            ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
+          ).join('')}</span></button>`;
+        })
+        .join('')
+    );
     this.hni();
   }
   /** Co drží, vrátí tam, odkud to vzal. */
@@ -543,6 +550,11 @@ export class UliceE {
     if (G.mode === 'okno') return;
     // boj nebo cokoliv, co hráče odvolá: věc z ruky se vrátí na místo
     if (G.mode !== 'volno' || G.floor || !G.cam || G.rd) return this.close(false);
+    // dvůr mezitím jede dál: jakmile materiál přibyde, přebarví se ceny i kus v ruce
+    if ((this.tZ -= dt) <= 0) {
+      this.tZ = 0.4;
+      if (zasoba() !== this.zas) this.draw();
+    }
     const [r, u] = this.pan;
     if (r || u) {
       const v = (dt * 13) / G.zoom;

@@ -5,7 +5,7 @@ import type { Ui } from './ui';
 import type { Engine } from '../render/engine';
 import type { Hra } from '../game/base';
 import { audio } from '../audio/audio';
-import { S, clamp, it } from '../core/state';
+import { S, clamp, it, zasoba } from '../core/state';
 import { E_WALL } from '../world/level';
 import { GB } from '../render/geo';
 import { NASTENNE } from '../world/najemnici';
@@ -32,7 +32,7 @@ import {
 } from '../game/zarid';
 import { jmenoPameti, popisZbrane, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
 import { T } from './rozhovor';
-import { coChybi, el, ic, im, imK } from './kit';
+import { coChybi, el, ic, im, imK, prekresli } from './kit';
 const PIC: Record<string, string> = {};
 const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_zed: [0.78, 1.56], mapa_svaz: [1.02, 1.72], koutek: [0.52, 0.42] };
 /** Podle čeho se pozná fotka: trofej a kout vypadá pokaždé jinak. */
@@ -304,6 +304,8 @@ export class Zarid {
     if (h._h !== s) h.innerHTML = h._h = s;
     h.classList.toggle('bad', bad);
   }
+  /** co bylo po ruce, když se lišta kreslila, a za jak dlouho se na to znovu podívá */ private zas = '';
+  private tZ = 0;
   private draw() {
     if (!this.on) return;
     const G = this.G,
@@ -314,57 +316,61 @@ export class Zarid {
       dal = STUPNE_UTULNA[u + 1],
       od = STUPNE_UTULNA[u][0],
       ne = this.v ? doKomoryNe(this.v) : 'Nejdřív něco zvedni';
-    q('.stc').innerHTML = `<span class="utl" ${T(
-      'Útulno',
-      'Každý druh nábytku se počítá jednou. V útulném bytě se líp vyspíš a parta je veselejší.',
-      [['teď', `${n}`], ...(dal ? [['další stupeň', `${dal[0]}`] as [string, string]] : [])]
-    )}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b><u>${n}${dal ? '/' + dal[0] : ''}</u><i><s style="width:${dal ? ((n - od) / (dal[0] - od)) * 100 : 100}%"></s></i></span><span class="gap"></span><button class="ib ${
-      this.v ? '' : 'off'
-    }" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${ne || this.v?.novy || this.v?.komora != null ? 'off' : ''}" data-s="k" ${T(
-      'Uklidit do komory',
-      ne || 'Počká tam, než pro něj najdeš místo.',
-      [],
-      'X'
-    )}>${ic('crate')}</button><button class="bt g" data-s="x" ${T('Hotovo', '', [], 'Z')}>${ic('check')}Hotovo</button>`;
+    this.zas = zasoba();
+    prekresli(
+      q('.stc'),
+      `<span class="utl" ${T('Útulno', 'Každý druh nábytku se počítá jednou. V útulném bytě se líp vyspíš a parta je veselejší.', [
+        ['teď', `${n}`],
+        ...(dal ? [['další stupeň', `${dal[0]}`] as [string, string]] : [])
+      ])}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b><u>${n}${dal ? '/' + dal[0] : ''}</u><i><s style="width:${dal ? ((n - od) / (dal[0] - od)) * 100 : 100}%"></s></i></span><span class="gap"></span><button class="ib ${
+        this.v ? '' : 'off'
+      }" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${ne || this.v?.novy || this.v?.komora != null ? 'off' : ''}" data-s="k" ${T(
+        'Uklidit do komory',
+        ne || 'Počká tam, než pro něj najdeš místo.',
+        [],
+        'X'
+      )}>${ic('crate')}</button><button class="bt g" data-s="x" ${T('Hotovo', '', [], 'Z')}>${ic('check')}Hotovo</button>`
+    );
     const s = q('.sts'),
-      x = s.scrollLeft,
       vic = (k: string, txt?: string) => (UTULNE[k] ? this.vic(k, false, txt) : '');
     const zbrane = zbraneNaZed(),
       nahled = `<i style="background-image:url(${PIC[pk({ k: 'zbran_zed', txt: 'puska|2' })]})"></i>`;
     if (!zbrane.length) this.zb = false;
     if (this.zb) {
-      s.innerHTML =
+      prekresli(
+        s,
         `<button class="sk kom on" data-s="b" ${T('Zpátky k nábytku', '')}>${nahled}<b>Zbraň na zeď</b><span>${ic('gauc')}nábytek</span></button>` +
-        zbrane
-          .map(
-            (w, i) =>
-              `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.', popisZbrane(w))}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
-          )
-          .join('');
-      s.scrollLeft = x;
+          zbrane
+            .map(
+              (w, i) =>
+                `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.', popisZbrane(w))}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
+            )
+            .join('')
+      );
       return this.hni();
     }
-    s.innerHTML =
+    prekresli(
+      s,
       (c.komora || [])
         .map(
           (p, i) =>
             `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(jm(p), `${vetaPameti(p.k, p)} Čeká v komoře. ${p.broken ? '' : vic(p.k, p.txt)}`.trim())}><i style="background-image:url(${PIC[pk(p)]})"></i><b>${jm(p)}</b><span>${ic('crate')}v komoře</span></button>`
         )
         .join('') +
-      VYROBIT.map(k => {
-        const C = cenaKusu(k);
-        return `<button class="sk ${G.can(C) ? '' : 'no'} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
-          PROPS[k as PropKind].cs,
-          vic(k),
-          C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
-        )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
-          ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
-        ).join('')}</span></button>`;
-      }).join('') +
-      (zbrane.length
-        ? `<button class="sk" data-s="b" ${T('Zbraň na zeď', 'Vyřazená zbraň nemusí ležet ve skladu. Sundáš ji, kdy budeš chtít.')}>${nahled}<b>Zbraň na zeď</b><span>vybrat</span></button>`
-        : '');
-    s.scrollLeft = x;
+        VYROBIT.map(k => {
+          const C = cenaKusu(k);
+          return `<button class="sk ${G.can(C) ? '' : 'no'} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
+            PROPS[k as PropKind].cs,
+            vic(k),
+            C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+          )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
+            ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
+          ).join('')}</span></button>`;
+        }).join('') +
+        (zbrane.length
+          ? `<button class="sk" data-s="b" ${T('Zbraň na zeď', 'Vyřazená zbraň nemusí ležet ve skladu. Sundáš ji, kdy budeš chtít.')}>${nahled}<b>Zbraň na zeď</b><span>vybrat</span></button>`
+          : '')
+    );
     this.hni();
   }
   /** Co drží, vrátí tam, odkud to vzal. */
@@ -501,6 +507,11 @@ export class Zarid {
     if (G.mode === 'okno') return;
     // boj, odchod nebo cokoliv, co hráče odvolá: nábytek se vrátí na místo
     if (G.mode !== 'volno' || !G.floor || !G.cam || G.rd) return this.close();
+    // dvůr mezitím jede dál: jakmile materiál přibyde, přebarví se ceny i kus v ruce
+    if ((this.tZ -= dt) <= 0) {
+      this.tZ = 0.4;
+      if (zasoba() !== this.zas) this.draw();
+    }
     const [r, u] = this.pan;
     if (r || u) {
       const v = (dt * 9) / G.zoom;

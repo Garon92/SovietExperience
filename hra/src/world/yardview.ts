@@ -75,6 +75,29 @@ export const onBelt = (b: Belt, f: number, p: number): [number, number] => {
   return [b.x + 0.5 - a * 0.5 * q * q + d * 0.5 * p * p, b.z + 0.5 - c * 0.5 * q * q + e * 0.5 * p * p];
 };
 const texts = new Map<string, THREE.Texture>();
+/** Co vypadá ze všech stran stejně, u toho by šipka jen překážela. */
+const KOLEM = new Set<string>(['sloup', 'plot', 'zed']);
+/** Šipka u čela stroje: leží na zemi a míří ven, k +Z. Tmavý okraj ji drží i na sněhu. */
+function celoGeo(): THREE.BufferGeometry {
+  const P: number[] = [],
+    C: number[] = [],
+    c = new THREE.Color();
+  // tmavý podklad je o kus větší na všechny strany, světlá šipka má vzadu zářez, ať se hned pozná hrot
+  for (const [barva, o] of [
+    [0x120d05, 0.085],
+    [0xffcf6a, 0]
+  ] as const) {
+    c.setHex(barva);
+    const hrot = [0, 0.34 + o * 1.7],
+      zarez = [0, -0.06 - o],
+      kraj = [0.36 + o * 1.5, -0.2 - o];
+    for (const z of [-1, 1]) for (const [x, y] of [hrot, zarez, [kraj[0] * z, kraj[1]]]) P.push(x, 0, y - 0.08), C.push(c.r, c.g, c.b); // prettier-ignore
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  return g;
+}
 /** Políčko, kam patří pás: oranžový čtverec s tmavým rámem a šipkou. */
 function sipkaTex(): THREE.Texture {
   const c = document.createElement('canvas'),
@@ -132,6 +155,7 @@ export class YardView {
   private vy = new WeakMap<object, number>();
   /** stroje, které jdou hned vylepšit: dostanou zlatou šipku. Plní ji stavění. */ lepsi = new Set<Mach>();
   private sip!: THREE.InstancedMesh;
+  /** kam je stroj natočený: šipka u jeho čela, svítí s cedulkami */ private cela!: THREE.InstancedMesh;
   private ced!: { p: THREE.InstancedMesh; i: THREE.InstancedMesh; u: THREE.InstancedBufferAttribute };
   private tr!: THREE.LineSegments;
   private shots: { p: number[]; t: number }[] = [];
@@ -177,8 +201,14 @@ export class YardView {
     }
     // věci na pásech: malované ikony natočené ke kameře, světlo berou jako zem pod nimi
     const g = new THREE.PlaneGeometry(0.74, 0.74),
-      q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(1, 0.92, 1), new THREE.Vector3(), UP));
-    g.applyQuaternion(q);
+      // ke kameře je natočí až karta podle toho, kde kamera zrovna je: napevno by shora vypadaly zploštěle
+      keKamere = (s: { uniforms: Record<string, any>; vertexShader: string }) => {
+        s.uniforms.uKr = { value: e.right };
+        s.uniforms.uKu = { value: e.up };
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uKr,uKu;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed=uKr*transformed.x+uKu*transformed.y;');
+      };
     const nn = g.attributes.normal;
     for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0.25, 0.93, 0.25);
     this.uvo = new THREE.InstancedBufferAttribute(new Float32Array(VECI * 3), 3);
@@ -195,6 +225,7 @@ export class YardView {
     }
     const im = new THREE.MeshLambertMaterial({ map: tx, alphaTest: 0.42, side: THREE.DoubleSide });
     im.onBeforeCompile = s => {
+      keKamere(s);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 uvo;')
         .replace(
@@ -215,9 +246,9 @@ export class YardView {
     for (let i = 0; i < VECI; i++) this.items.setMatrixAt(i, I);
     this.root.add(this.items);
     // cedulky nad stroji: tmavý puntík a na něm obrázek výrobku, vždycky vepředu
-    const pl = new THREE.CircleGeometry(0.5, 28).applyQuaternion(q),
+    const pl = new THREE.CircleGeometry(0.5, 28),
       pm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.94, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
-      cg = new THREE.PlaneGeometry(0.86, 0.86).applyQuaternion(q),
+      cg = new THREE.PlaneGeometry(0.86, 0.86),
       cu = new THREE.InstancedBufferAttribute(new Float32Array(CEDULE * 3), 3),
       cm = new THREE.MeshBasicMaterial({
         map: tx,
@@ -230,6 +261,8 @@ export class YardView {
       });
     cu.setUsage(THREE.DynamicDrawUsage);
     cg.setAttribute('uvo', cu);
+    pm.onBeforeCompile = keKamere;
+    pm.customProgramCacheKey = () => 'kekamere';
     cm.onBeforeCompile = im.onBeforeCompile;
     cm.customProgramCacheKey = () => 'cedulky';
     this.ced = { p: new THREE.InstancedMesh(pl, pm, CEDULE), i: new THREE.InstancedMesh(cg, cm, CEDULE), u: cu };
@@ -260,17 +293,42 @@ export class YardView {
     kus(strecha(-0.17), 0xffd77a);
     lg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
     lg.setAttribute('color', new THREE.Float32BufferAttribute(SC, 3));
-    lg.applyQuaternion(q);
-    this.sip = new THREE.InstancedMesh(
-      lg,
-      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
-      SIPEK
-    );
+    const lm = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false
+    });
+    lm.onBeforeCompile = keKamere;
+    lm.customProgramCacheKey = () => 'kekamere';
+    this.sip = new THREE.InstancedMesh(lg, lm, SIPEK);
     this.sip.count = 0;
     this.sip.frustumCulled = false;
     this.sip.renderOrder = 63;
     this.sip.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.root.add(this.sip);
+    // u čela stroje leží na zemi šipka ven, ať je i shora vidět, kam je otočený
+    this.cela = new THREE.InstancedMesh(
+      celoGeo(),
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false
+      }),
+      CEDULE
+    );
+    this.cela.count = 0;
+    this.cela.frustumCulled = false;
+    this.cela.renderOrder = 58;
+    this.cela.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.root.add(this.cela);
     const pg = new THREE.BufferGeometry(),
       N = 300;
     pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -781,6 +839,10 @@ export class YardView {
         g.at(x, 0.12, z, q => q.box(st && b.d % 2 === 0 ? 0.8 : 0.1, 0.05, st && b.d % 2 === 0 ? 0.1 : 0.8, '#4d4433'));
     }
   }
+  /** Je vidět náhled toho, co hráč zrovna drží? */
+  get vRuce() {
+    return this.ghost.visible || (!!this.planG.parent && this.planG.visible);
+  }
   /** Náhled stavby pod prstem. */
   showGhost(k: Stavba | null, x = 0, z = 0, r = 0, ok = true) {
     const G = this.ghost;
@@ -806,6 +868,14 @@ export class YardView {
         const s = k as StrojKind,
           m = new THREE.Mesh(geo(s, true), this.gm);
         G.add(m);
+        // stejná šipka jako u hotových strojů: kam bude otočený, je vidět dřív, než se postaví
+        if (!KOLEM.has(s)) {
+          const c = new THREE.Mesh(celoGeo(), this.cela.material);
+          c.position.set(0, 0.1, STROJE[s].d / 2);
+          c.scale.setScalar(1.35);
+          c.renderOrder = 59;
+          G.add(c);
+        }
         if (CASTI[s]) {
           const c = new THREE.Mesh(cast(s), this.gm),
             o = CASTI[s]!;
@@ -1027,9 +1097,9 @@ export class YardView {
   /** Cedulky: co stroj vyrábí, a když stojí, tak co mu chybí. */
   private cedulky() {
     const { p, i: ic, u } = this.ced;
-    p.visible = ic.visible = this.sip.visible = this.popisky;
+    p.visible = ic.visible = this.sip.visible = this.cela.visible = this.popisky;
     if (!this.popisky) {
-      p.count = ic.count = this.sip.count = 0;
+      p.count = ic.count = this.sip.count = this.cela.count = 0;
       return;
     }
     const Y = this.y,
@@ -1042,7 +1112,10 @@ export class YardView {
       [cx, cz] = [this.e.target.x, this.e.target.z];
     let a = 0,
       b = 0,
-      sn = 0;
+      sn = 0,
+      cn = 0;
+    // „nahoru“ na obrazovce: šikmo je to hlavně výška, shora cesta od kamery
+    const nahoru = this.e.up;
     const mat = (M: Float32Array, n: number, x: number, y: number, z: number, s: number) => {
         M.fill(0, n * 16, n * 16 + 16);
         M[n * 16] = M[n * 16 + 5] = M[n * 16 + 10] = s;
@@ -1072,8 +1145,16 @@ export class YardView {
       if (Math.abs(x - cx) > 46 || Math.abs(z - cz) > 46 || this.mask[(m.z * W + m.x) * 4] < 60) continue;
       const r = Y.rt.get(m);
       if (!r) continue;
-      const [w] = Y.size(m.k, m.r),
-        i =
+      const [w] = Y.size(m.k, m.r);
+      if (!KOLEM.has(m.k) && cn < CEDULE) {
+        const o = STROJE[m.k as StrojKind].d / 2,
+          u = (-m.r * Math.PI) / 2;
+        W3.compose(P3.set(x + Math.sin(u) * o, 0.1, z + Math.cos(u) * o), QQ.setFromAxisAngle(UP, u), S1).toArray(
+          this.cela.instanceMatrix.array,
+          16 * cn++
+        );
+      }
+      const i =
           m.k === 'vydej'
             ? m.f
             : m.k === 'vyhybka'
@@ -1094,7 +1175,14 @@ export class YardView {
       // šipka sedí vlevo nahoře na cedulce; kde cedulka není, tam sama nad strojem
       if (this.lepsi.has(m) && sn < SIPEK) {
         const o = i || chyba || (r.us === 'ceka' && r.um) ? s * 0.46 : 0;
-        mat(this.sip.instanceMatrix.array as Float32Array, sn++, x - o, h + o * 0.9, z + o, 0.8);
+        mat(
+          this.sip.instanceMatrix.array as Float32Array,
+          sn++,
+          x - o + nahoru.x * o * 0.75,
+          h + nahoru.y * o * 0.75,
+          z + o + nahoru.z * o * 0.75,
+          0.8
+        );
       }
       if (!i && !(r.us === 'ceka' && r.um) && !chyba) continue;
       if (off) {
@@ -1115,6 +1203,8 @@ export class YardView {
     ic.count = b;
     this.sip.count = sn;
     this.sip.instanceMatrix.needsUpdate = true;
+    this.cela.count = cn;
+    this.cela.instanceMatrix.needsUpdate = true;
     p.instanceMatrix.needsUpdate = ic.instanceMatrix.needsUpdate = u.needsUpdate = true;
     if (p.instanceColor) p.instanceColor.needsUpdate = true;
   }
@@ -1343,6 +1433,8 @@ export class YardView {
     this.kr.dispose();
     this.ced.p.dispose();
     this.ced.i.dispose();
+    this.sip.dispose();
+    this.cela.dispose();
     this.items.dispose();
     this.gtex.dispose();
     pust('dvur', this.root);

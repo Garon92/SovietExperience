@@ -1965,7 +1965,7 @@ export class Ui extends Panels implements UI {
     audio.sfx('click', { vol: 0.5 });
   }
   znackaShora() {
-    this.root.querySelector('.shr')?.classList.toggle('on', !!volby.shora);
+    for (const b of this.root.querySelectorAll('.shr')) b.classList.toggle('on', !!volby.shora);
   }
   private drawMini() {
     const G = this.G,

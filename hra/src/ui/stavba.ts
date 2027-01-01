@@ -34,10 +34,10 @@ import { kdoVyrobi, strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
 import type { Mach, Sablona } from '../core/state';
 import type { Uklizeno } from '../game/dvur';
-import { S, it, save, clamp, add, mk } from '../core/state';
+import { S, it, save, clamp, add, mk, zasoba } from '../core/state';
 import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
-import { autoIm, el, ic, im, poKliku, small, U } from './kit';
+import { autoIm, el, ic, im, poKliku, prekresli, small, U } from './kit';
 import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
@@ -541,30 +541,38 @@ export class Stavby {
       c = cil(),
       hot = c ? Math.min(1, hotovoD(c) / davek(c)) : 0;
     this.nv = this.vyzva();
+    this.zas = zasoba();
     this.roz = this.rozb().L.length;
     this.lepsi();
-    q('.stc').innerHTML =
+    prekresli(
+      q('.stc'),
       KATEG.map(([k, cs, i]) => `<button class="tb ${this.cat === k ? 'on' : ''}" data-s="c:${k}" ${T(cs)}>${ic(i)}<span>${cs}</span></button>`).join(
         ''
       ) +
-      `<button class="tb ${this.cat === 'sab' ? 'on' : ''}" data-s="c:sab" ${T('Šablony', 'Kus dvora si uložíš a postavíš jinde jedním klikem.')}>${ic('sablona')}<span>Šablony</span></button><button class="tb vyz ${this.nv ? 'jde' : ''}" data-s="vy" ${T(
-        'Výzkum',
-        c ? c.cs + ': ' + c.h + '.' : 'Vyber, na čem mají ústavy pracovat.',
-        c ? [['hotovo', Math.floor(hot * 100) + ' %']] : [],
-        'V'
-      )}>${ic('vyzkum')}<span>Výzkum</span>${this.nv ? '<em>!</em>' : ''}${c ? `<i class="vp" style="width:${hot * 100}%"></i>` : ''}</button><button class="tb" data-s="pr" ${T('Přehled', 'Kolik se čeho vyrobí za minutu, co brzdí a plánovač.', [], 'P')}>${ic('graf')}<span>Přehled</span></button><i class="gap"></i>${
-        this.roz
-          ? `<button class="ib opr ${G.can(this.rozb().c) ? '' : 'malo'}" data-s="opr" ${T(
-              'Opravit všechno',
-              `Poškozených strojů: ${this.roz}. Když je materiálu málo, začne se tím, co stojí.`,
-              this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
-            )}>${ic('oprava')}<u>${this.roz}</u></button>`
-          : ''
-      }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${this.tipLep()}>${ic('stupen')}${this.lep ? `<u class="lp">${this.lep}</u>` : ''}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
-    const sc = q('.sts'),
-      x = sc.scrollLeft;
+        `<button class="tb ${this.cat === 'sab' ? 'on' : ''}" data-s="c:sab" ${T('Šablony', 'Kus dvora si uložíš a postavíš jinde jedním klikem.')}>${ic('sablona')}<span>Šablony</span></button><button class="tb vyz ${this.nv ? 'jde' : ''}" data-s="vy" ${T(
+          'Výzkum',
+          c ? c.cs + ': ' + c.h + '.' : 'Vyber, na čem mají ústavy pracovat.',
+          c ? [['hotovo', Math.floor(hot * 100) + ' %']] : [],
+          'V'
+        )}>${ic('vyzkum')}<span>Výzkum</span>${this.nv ? '<em>!</em>' : ''}${c ? `<i class="vp" style="width:${hot * 100}%"></i>` : ''}</button><button class="tb" data-s="pr" ${T('Přehled', 'Kolik se čeho vyrobí za minutu, co brzdí a plánovač.', [], 'P')}>${ic('graf')}<span>Přehled</span></button><i class="gap"></i>${
+          this.roz
+            ? `<button class="ib opr ${G.can(this.rozb().c) ? '' : 'malo'}" data-s="opr" ${T(
+                'Opravit všechno',
+                `Poškozených strojů: ${this.roz}. Když je materiálu málo, začne se tím, co stojí.`,
+                this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
+              )}>${ic('oprava')}<u>${this.roz}</u></button>`
+            : ''
+        }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${this.tipLep()}>${ic('stupen')}${this.lep ? `<u class="lp">${this.lep}</u>` : ''}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`
+    );
+    prekresli(q('.sts'), this.dlazdice());
+    this.hint();
+  }
+  /** Co jde vzít do ruky: stroje jedné záložky, nebo šablony. */
+  private dlazdice(): string {
+    const G = this.G,
+      t = this.tool;
     if (this.cat === 'sab') {
-      sc.innerHTML =
+      return (
         `<button class="sk ${t === 'vzor' ? 'on' : ''}" data-s="vzor" ${T('Nová šablona', 'Táhni myší přes stroje a pásy, které chceš uložit.')}><i class="ik">${ic('plus')}</i><b>Nová šablona</b></button>` +
         `<button class="sk ${t === 'kopie' ? 'on' : ''}" data-s="kopie" ${T('Kopírovat', 'Táhni přes kus dvora a postav ho hned vedle.', [], 'Ctrl C, Ctrl V')}><i class="ik">${ic('kopie')}</i><b>Kopírovat</b></button>` +
         `<button class="sk ${t === 'vystrih' ? 'on' : ''}" data-s="vystrih" ${T('Přestěhovat', 'Táhni přes kus dvora. Zbourá se a jinde ho postavíš jako nový, i když byl poškozený.', [], 'Ctrl X')}><i class="ik">${ic('strih')}</i><b>Přestěhovat</b></button>` +
@@ -586,12 +594,11 @@ export class Stavby {
                 ''
               )}</span><s class="jm" data-s="sj:${i}" ${T('Přejmenovat')}>${ic('note')}</s><s class="${this.sxJo === i ? 'jo' : ''}" data-s="sx:${i}" ${T('Zahodit šablonu', 'Klikni dvakrát.')}>${ic('x')}</s></button>`;
           })
-          .join('');
-      sc.scrollLeft = x;
-      return this.hint();
+          .join('')
+      );
     }
     // o strojích z cizích krajů se dozvíš, až když jejich věc jednou držíš v ruce
-    sc.innerHTML = PORADI.filter(k => STAVBY[k]!.cat === this.cat && !neznamy(k))
+    let o = PORADI.filter(k => STAVBY[k]!.cat === this.cat && !neznamy(k))
       .sort((a, b) => +!umiStavet(a) - +!umiStavet(b))
       .map(k => {
         const d = STAVBY[k]!,
@@ -615,7 +622,7 @@ export class Stavby {
       .join('');
     // co se staví od podvozku, neleží na dvoře, ale v ruce to začíná stejně
     if (this.cat === 'pasy')
-      sc.innerHTML += dilaTu(this.G.c)
+      o += dilaTu(this.G.c)
         .map(
           d =>
             `<button class="sk ${G.can(d.kos) ? '' : 'no'}" data-s="dilo:${d.t}" ${T(
@@ -625,10 +632,10 @@ export class Stavby {
             )}>${autoIm(d.t, true)}<b>${d.cs}</b><span>${d.kos.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`
         )
         .join('');
-    sc.scrollLeft = x;
-    this.hint();
+    return o;
   }
   private nv = false;
+  /** co bylo po ruce, když se lišta kreslila */ private zas = '';
   private sabI = -1;
   /** šablona, u které už hráč jednou klikl na křížek */ private sxJo = -1;
   /** Vlastní jméno šablony: píše se rovnou do dlaždice. */
@@ -990,14 +997,15 @@ export class Stavby {
       this.dira();
       // řádek pod myší nesmí zestárnout, když se stroj mezitím opravil nebo zasekl
       if (!this.tool && this.info && this.gx != null) this.popis(this.gx, this.gz!);
-      this.e
-        .querySelectorAll('.sk[data-s^="k:"]')
-        .forEach(b => b.classList.toggle('no', !this.G.can(cenaStroje((b as HTMLElement).dataset.s!.slice(2) as K))));
+      // přibylo nebo ubylo materiálu: ceny v liště se srovnají i s čísly u surovin
+      const zas = zasoba();
       const c = cil(),
         vp = this.e.querySelector('.vp') as HTMLElement;
       const bylo = this.lep;
-      if (this.lepsi() !== bylo || this.vyzva() !== this.nv || !!c !== !!vp || this.rozb().L.length !== this.roz) this.draw();
+      if (zas !== this.zas || this.lepsi() !== bylo || this.vyzva() !== this.nv || !!c !== !!vp || this.rozb().L.length !== this.roz) this.draw();
       else if (c && vp) vp.style.width = Math.min(100, (hotovoD(c) / davek(c)) * 100) + '%';
+      // stavba v ruce se přebarví, i když se myší nehne: materiál dorazí sám
+      if (this.tool && this.gx != null && !this.pts.size && this.G.yv.vRuce) this.ghost(this.gx, this.gz!);
       this.G.look2();
     }
     const c = this.G.cam;
