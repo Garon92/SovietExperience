@@ -482,7 +482,7 @@ const PRIBEHY: Record<string, Pribeh> = {
       const i = R.pick(Object.keys(K.kReklamaci(c.k))),
         hotovo = () => K.reklamovano(c.k, i),
         s = { i, n: 1 } as St,
-        cena = naCenu(ITEMS[i].val * 0.8),
+        cena = naCenu(K.vratka(c.k, i)),
         p = K.sanceK(c.k, 0.4),
         opr = clamp(0.35 + S.dov.mec / 130, 0.2, 0.95);
       return host(
@@ -493,6 +493,7 @@ const PRIBEHY: Record<string, Pribeh> = {
           {
             cs: 'Vrátit peníze',
             ic: 'coin',
+            t: 'Tolik za to tehdy zaplatil zákazník.',
             v: '−' + rub(cena),
             g: 1,
             kc: cena,

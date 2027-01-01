@@ -2,7 +2,10 @@
 import type { Ui } from './ui';
 import { S, clamp, has, hodCs, prizen, stranka, temp } from '../core/state';
 import { domuPak } from '../game/misto';
-import { hori, jeTreba, paliva, tady } from '../game/stanice';
+import { hori, jeTreba, kusStanice, paliva, tady } from '../game/stanice';
+import { kPosteli } from '../game/luzka';
+import { jeLuzko } from '../game/cinnost';
+import { dlazdiceVeci } from '../world/interior';
 import { maDomov } from '../game/svet';
 import { ic } from './kit';
 import { audio } from '../audio/audio';
@@ -62,6 +65,10 @@ export function casOkno(ui: Ui) {
     // ohřát se jde jen u ohně: buď už hoří, nebo je čím zatopit
     ohen = hori(G) || paliva().some(x => x[1] > 0),
     wood = ohen || !jeTreba(G),
+    /** Čeká v bytě, kam se jde spát, nějaké lůžko? */
+    maPostel = () =>
+      G.c.base &&
+      (G.c.puts[[G.c.base.b, G.c.base.sec, G.c.base.floor, G.c.base.flat].join('/')] || [{ k: 'postel' }]).some(p => jeLuzko(p.k as string)),
     hod = (S.t % 1440) / 60,
     den = hod >= 5 && hod < 19,
     // nahoru na celé minuty, ať „do rána“ neskončí v 5:59
@@ -159,8 +166,8 @@ export function casOkno(ui: Ui) {
     return `<div class="casb"><button class="bt" data-jdi="cekat" ${dang ? 'disabled' : ''} ${T('Počkat', dang ? kdoTu + 'Teď ne.' : 'Čas běží, dvůr pracuje. Když ti dojde jídlo, voda nebo teplo, nebo někdo přijde, čekání skončí.', [])}>${ic('wait')}Počkat</button>
     <button class="bt ${jak < 0 && maDomov(G.c) && !doma ? '' : 'g'}" data-jdi="spat" ${dang ? 'disabled' : ''} ${T('Spát', dang ? kdoTu + 'Teď ne.' : kde + '. Doma tě vzbudí siréna, když někdo přijde na dvůr.', [])}>${ic('bed')}Spát</button></div>
     <p class="${jak > 0 ? 'ok' : jak < 0 ? 'zle' : ''}">${dang ? kdoTu + 'Teď nejde čekat ani spát.' : 'Spánek: ' + kde}</p>
-    ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${jak < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.')}>${ic('home')}Spát doma</button>` : ''}
-    ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T('Ohřát se u kamen', !ohen ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${ohen && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u kamen, 20 min</button>` : ''}`;
+    ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${jak < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', maPostel() ? 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.' : 'Dojdeš domů a pak si vybereš, jak dlouho. Postel tam ještě nemáš.')}>${ic('home')}Spát doma</button>` : ''}
+    ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T(kusStanice(G, 'kamna') ? 'Ohřát se u kamen' : 'Ohřát se u radiátoru', !ohen ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${ohen && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u ${kusStanice(G, 'kamna') ? 'kamen' : 'radiátoru'}, 20 min</button>` : ''}`;
   };
   const draw = () => {
     const chip = (t: string, n: number) =>
@@ -202,8 +209,12 @@ export function casOkno(ui: Ui) {
     x = q('[data-jdi]');
     if (!x || x.disabled) return;
     ui.close();
-    if (x.dataset.jdi === 'domu') return void domuPak(G as any, () => casOkno(ui));
-    if (x.dataset.jdi === 'ohrat') return void G.warmUp();
+    if (x.dataset.jdi === 'domu') return void domuPak(G as any, () => kPosteli(G, () => casOkno(ui)));
+    if (x.dataset.jdi === 'ohrat') {
+      // ke kamnům se napřed dojde; u radiátoru se hřeje tam, kde se stojí
+      const p = kusStanice(G, 'kamna');
+      return void (p ? G.act(dlazdiceVeci(p), true, () => void G.warmUp()) : G.warmUp());
+    }
     if (x.dataset.jdi === 'spat') return void G.sleep(h);
     const [n, proc] = G.pockej(h);
     // prohra má vlastní okno

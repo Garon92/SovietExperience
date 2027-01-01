@@ -77,13 +77,17 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   audio.scene('trade');
   const kolik = (ks: number, max: number) => clamp(krok === 0 ? 1 : krok === 1 ? ks : krok === 2 ? ks * 10 : max, 0, max),
     kde = (m: string) => (m === obecM(S.city) ? 'tady' : `${MESTO[m].cs}, ${cz(Math.round(kmI(O.ix(S.city), O.ix(m)) / 10) * 10)} km`),
-    kamJm = (k: O.Kam) => (k === 'batoh' ? 'Batoh' : k === 'sklad' ? 'Sklad' : O.autoJm(S.auta!.find(a => a.id === k))),
-    kamPl = (k: O.Kam) =>
-      k === 'batoh'
-        ? `${Math.round(kg())}/${maxKg()} kg`
-        : k === 'sklad'
-          ? ''
-          : `${Math.round(O.zabira(S.auta!.find(a => a.id === k)!))}/${Math.round(O.kapacita(S.auta!.find(a => a.id === k)))} beden`;
+    kamJm = (k: O.Kam) => {
+      const j = O.kamJm(k),
+        L = O.kamy().filter(q => O.kamJm(q) === j);
+      // dva vozy stejného jména: odliší je pořadí, všude stejné
+      return L.length > 1 && L.includes(k) ? `${j} ${L.indexOf(k) + 1}` : j;
+    },
+    kamPl = (k: O.Kam) => (k === 'batoh' ? `${Math.round(kg())}/${maxKg()} kg` : k === 'sklad' ? '' : O.nalozeno(S.auta!.find(a => a.id === k)!));
+  const vejdeCs = (i: string) => {
+    const n = O.vejde(kam, i);
+    return n > 9000 ? 'kolik chceš' : n ? O.ks(n) : 'nic';
+  };
   /** Kolik se teď koupí. „Co se vejde“ bere jen tolik, kolik hráč zaplatí a unese, aniž by zpomalil. */
   const nakup = (i: string, ks: number, je: number, cena: (n: number) => number) => {
       const max = Math.min(O.vejde(kam, i), je);
@@ -183,7 +187,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         cp = np ? O.cenaProdeje({ i: z.i, n: np }, np) : 0,
         pl = zapl(ck),
         s = zakl && !odj ? O.kamS(z.id, np || kolik(z.ks, z.ks * 10), nk || kolik(z.ks, z.ks * 10)) : null;
-      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...(zakl ? srazi(z.id) : []), ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b>${
+      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...(zakl ? srazi(z.id) : []), ...vsude.filter(q => q[1]).map(q => [(q[0] === kam ? '▸ ' : '') + (q[0] === 'batoh' ? 'máš u sebe' : kamJm(q[0])), O.ks(q[1])]), ...(kam === 'sklad' ? [] : [['ještě se vejde', vejdeCs(z.i)]])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b>${
         pev
           ? `<span class="c tdpev" ${T('Pevná cena', 'Pro tebe se nemění.', [
               ['na trhu teď', cz(c) + ' ₽'],

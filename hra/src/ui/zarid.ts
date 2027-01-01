@@ -303,11 +303,12 @@ export class Zarid {
         G.floor.smi(k, x, z, this.r, [G.me.x, G.me.z]) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz({ ...this.v, st: stupenVRuce(G.c, this.v) }, x, z, this.r, vadi ? 0 : 1);
-    const zady = !vadi && NASTENNE.has(k) && !licem(this.r);
+    const zady = !vadi && NASTENNE.has(k) && !licem(this.r),
+      okno = !vadi && G.floor.predOknem(k, x, z, w, h);
     this.hint(
       vadi ||
-        `<b>${jm(this.v)}</b> · ${zady ? 'tady uvidíš jen záda, R otočí jinam' : 'R otočí'} · ${this.v.novy ? `klik vyrobí za ${VYROBA_KUSU} min` : 'klik postaví'} · pravé tlačítko vrátí`,
-      !!vadi || zady
+        `<b>${jm(this.v)}</b> · ${zady ? 'tady uvidíš jen záda, R otočí jinam' : okno ? 'zakryje okno, R otočí' : 'R otočí'} · ${this.v.novy ? `klik vyrobí za ${VYROBA_KUSU} min` : 'klik postaví'} · pravé tlačítko vrátí`,
+      !!vadi || zady || okno
     );
   }
   private hint(s = '', bad = false) {

@@ -24,7 +24,7 @@ import type { Hra } from '../game/base';
 import { PROBL } from '../data/problemy';
 import { proud } from '../game/stanice';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
-import { kdyVstane, naCo, platny, seProudem, PRACED, jobsCs, zakazniku } from '../game/domov';
+import { kdyVstane, naCo, platny, praceTed, seProudem, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, slibNe, ukolOd } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, clenove, jidloVypravy, kolikVyprav, nebezpeci, slibena, vysli } from '../game/vyprava';
@@ -61,6 +61,68 @@ export const LIDCSS = `
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 /** Dovednosti, na které se ptají rozbité věci ve městech: poradí ten, kdo to umí nejlíp. */
 const RADI = new Set<Dov>(Object.values(PROBL).map(p => p.tech[2]));
+const velke = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Co bude dělat, až se vrátí nebo až bude na čem. */
+const PAK: Record<string, string> = {
+  hleda: 'hledat',
+  hlida: 'hlídat',
+  pestuje: 'pěstovat',
+  leci: 'léčit',
+  opravuje: 'opravovat',
+  vyrabi: 'vyrábět',
+  vari: 'vařit',
+  prodava: 'prodávat'
+};
+/** Řádek na kartě: co ten člověk dělá zrovna teď, ne jen jaké má povolání. */
+export function delaCo(G: any, q: Crew): string {
+  const radek = (ikona: string, b: string, t: string, tip: string, navic = '') =>
+      `<div class="dela" ${tip}>${ic(ikona)}<b>${b}</b><span>${t}</span>${navic}</div>`,
+    um = [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]] as [string, number][],
+    pak = `Po návratu bude doma ${PAK[q.job] || 'pomáhat'}.`;
+  if (q.vyp) {
+    const v = vypravy().find(v => v.id === q.vyp),
+      za = v && Math.max(1, v.do - dayN());
+    return v
+      ? radek(
+          VYPRAVY[v.typ].ic,
+          `${VYPRAVY[v.typ].cs}: zpátky ${za! <= 1 ? 'zítra ráno' : 'za ' + dni(za!)}`,
+          pak,
+          T('Na výpravě', 'Doma teď nepracuje a dvůr nebrání.')
+        )
+      : radek(
+          q.vyp === 'pan' ? 'zamek' : 'kompas',
+          velke(
+            kdePryc(q)
+              .replace(/^je /, '')
+              .replace(/^se veze/, 'veze se')
+          ),
+          q.vyp === 'pan' ? '' : pak,
+          T('Není doma', 'Doma teď nepracuje a dvůr nebrání.')
+        );
+  }
+  if (lezi(q))
+    return radek('bandage', 'Stůně', `Až bude na nohou, bude doma ${PAK[q.job] || 'pomáhat'}.`, T('Stůně', 'Doma teď nepracuje a dvůr nebrání.'));
+  const ted = praceTed(q);
+  if (ted !== q.job)
+    return radek(
+      JOBS[ted][1],
+      'Doma zatím hledá',
+      'Pěstovat začne, až bude zahrádka.',
+      T('Čeká na zahrádku', 'Dokud nestojí, nosí domů materiál a jídlo.', um),
+      `<button class="bt" data-kzahradce="1">${ic('plant')}Zahrádka</button>`
+    );
+  return radek(
+    JOBS[q.job]?.[1] || 'hand',
+    `Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}`,
+    JOBS[q.job]?.[2] || '',
+    T(
+      'Doma',
+      q.job === 'prodava' ? 'Stojí u pultu. Vystřídat se dá v Krámu, v záložce Štít a lidé.' : 'Doma si práci najde. Dělá to, co umí nejlíp.',
+      um
+    ),
+    q.job === 'hlida' ? stanoviste(G, q) : ''
+  );
+}
 /** K čemu ta dovednost u parťáka opravdu je: co s ní udělá doma, na které výpravě rozhoduje a co dá na cestách. */
 export const kCemu = (d: Dov, f?: 1 | boolean): string => {
   // co si doma nikdo sám nevybere, to se neslibuje
@@ -245,7 +307,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       host.innerHTML = `<div class="ld"><div class="ls"><div class="lsx">${A.map((x, j) => {
         const v = x.ver ?? 50,
           st = [lezi(x) ? 'bandage' : '', v < 20 ? 'exit' : '', x.prani ? 'heart' : ''].filter(Boolean);
-        return `<button class="lr ${j === i ? 'on' : ''}" data-l="${j}">${por(x.por, true)}<span><b>${x.name}</b><small>${ic(x.vyp === 'pan' ? 'zamek' : x.vyp ? 'kompas' : S.parta.includes(x) ? 'walk' : JOBS[x.job]?.[1] || 'hand')}${
+        return `<button class="lr ${j === i ? 'on' : ''}" data-l="${j}">${por(x.por, true)}<span><b>${x.name}</b><small>${ic(x.vyp === 'pan' ? 'zamek' : x.vyp ? 'kompas' : S.parta.includes(x) ? 'walk' : JOBS[praceTed(x)]?.[1] || 'hand')}${
           x.vyp === 'pan'
             ? 'odvedli ' + (x.f ? 'ji' : 'ho')
             : x.vyp
@@ -256,7 +318,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                 ? 'stůně'
                 : S.parta.includes(x)
                   ? 'jde s tebou'
-                  : jobsCs(x.job)
+                  : jobsCs(praceTed(x))
         } · ${x.lvl}. úr.</small><div class="vr"><i style="width:${v}%;background:${v < 25 ? '#c0502e' : v < 50 ? '#c9a24a' : '#8fae4a'}"></i></div></span><span class="st">${st.map(k => ic(k)).join('')}</span></button>`;
       }).join(
         ''
@@ -283,11 +345,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
               umiR(d, q)
             )}>${ic(DOV[d].ic)}<span>${DOVCS[d]}</span><u><i style="width:${v}%"></i></u><b>${Math.round(v)}</b></div>`
         )
-        .join('')}</div></div>${
-        ven
-          ? ''
-          : `<div class="dela" ${T('Doma', q.job === 'prodava' ? 'Stojí u pultu. Vystřídat se dá v Krámu, v záložce Štít a lidé.' : 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span>${q.job === 'hlida' ? stanoviste(G as any, q) : ''}</div>`
-      }<div class="vyb" data-komu="${q.id}">${SLOTY.map(([sl, n, k]) => {
+        .join('')}</div></div>${ven ? '' : delaCo(G, q)}<div class="vyb" data-komu="${q.id}">${SLOTY.map(([sl, n, k]) => {
         const s = q.eq?.[sl];
         return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(sl === 'zbran' ? 'Vlastní páčidlo' : n, (sl === 'zbran' ? `Rána ${it(VLASTNI).dmg!.join('–')}. ` : '') + 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? ui.proKoho(q, () => itm(s, 'e' + sl)) : `<span class="g">${ic(k === 'sword' ? 'crow' : k)}</span>`}</div>`;
       }).join('')}${
@@ -523,6 +581,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       audio.sfx('click');
       return draw();
     }
+    if (f('[data-kzahradce]')) return void ui.base('stavba');
     if ((x = f('[data-vj]'))) {
       const id = x.dataset.vj!;
       if (jdou.has(id)) jdou.delete(id);

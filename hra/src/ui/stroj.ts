@@ -287,9 +287,18 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   const vyb = new Vyber('data-m="fi:');
   /** Co ve skladu je: napřed, co se už nevejde, protože kvůli tomu dvůr stojí. */
   const veSkladu = () => {
-    const L = ORDER.filter(i => skl(i) > 0),
+    // i načatá krabička jsou zásoby: počítají se kusy
+    const L = ORDER.filter(i => has(S.store, i) > 0),
       P = plne(ui);
     return [...L.filter(i => P.includes(i)), ...L.filter(i => !P.includes(i))];
+  };
+  /** Co se vydává po krabičkách, u toho je napsané, kolik jich je a kolik kusů zbude. */
+  const krabicky = (i: string): [string, string][] => {
+    const n = has(S.store, i),
+      k = vKrabici(i);
+    return k > 1 && n
+      ? [['ve skladu', `${n} ks`], ['po krabičkách', `${skl(i)} po ${k} ks`], ...((n % k ? [['zbude', `${n % k} ks`]] : []) as [string, string][])]
+      : [];
   };
   /** Co jde vydávat: napřed co ve skladu je, za tím co dvorem prochází a zrovna došlo. */
   const naVydej = () => {
@@ -567,7 +576,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         ? vyb.html(
             naVydej(),
             i =>
-              `<button class="it s ${m.f === i ? 'sel' : ''} ${skl(i) ? '' : 'dos'}" data-m="f:${i}" ${T(it(i).cs, skl(i) ? '' : 'Ve skladu došlo. Výdej počká, až přibude.')}>${im(i)}<span class="n">${skl(i)}</span></button>`
+              `<button class="it s ${m.f === i ? 'sel' : ''} ${skl(i) ? '' : 'dos'}" data-m="f:${i}" ${T(it(i).cs, skl(i) ? '' : has(S.store, i) > 0 ? 'Na celou krabičku to nestačí. Výdej počká, až přibude.' : 'Ve skladu došlo. Výdej počká, až přibude.', krabicky(i))}>${im(i)}<span class="n">${skl(i)}</span></button>`
           )
         : '') +
       (m.k === 'sklad'

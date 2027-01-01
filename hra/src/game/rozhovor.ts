@@ -47,6 +47,7 @@ import {
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { hod, STROP } from '../core/stesti';
+import { cz, mojeZak, zakJm, zeZasilky } from './obchod';
 import { audio } from '../audio/audio';
 import { DOVCS, Dov } from '../data/postava';
 import { RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
@@ -143,22 +144,43 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     c = n.c!,
     o: Moz[] = [];
   if (!c || c.mrtvy) return [];
+  if (sub.startsWith('zas:')) {
+    const id = sub.slice(4),
+      i = id === 'prani' ? c.pn! : S.inv.find(s => 'dej:' + klicKusu(s) === id)?.i,
+      z = i && mojeZak().find(z => z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny'));
+    if (!i || !z) return [];
+    return [
+      {
+        id,
+        cs: 'Dát i tak',
+        ic: 'gift',
+        im: i,
+        zl: true,
+        t: `Zakázka: ${zakJm(z)}. Jeden kus ti bude chybět, a když ho neseženeš, propadne ti ${cz(z.pok)} ₽.`
+      },
+      { id: 'zpet', cs: 'Nechat si ho', ic: 'x' }
+    ];
+  }
   if (sub === 'dat') {
     // třetí dárek zavře nabídku, i když je zrovna otevřená
     if ((n.hot.dar || 0) > 2) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
     const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DARY.includes(s.i) || CO_DAR.includes(s.i) || s.i === c.pn));
-    for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })))
+    for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 }))) {
+      const cizi = zeZasilky(s.i, 1) > 0;
       o.push({
-        id: 'dej:' + klicKusu(s),
+        // co patří zákazníkovi, to se nedá jedním klikem: napřed se řekne, o co hráč přijde
+        id: (cizi ? '>zas:' : '') + 'dej:' + klicKusu(s),
         cs: it(s).cs,
         // stejná věc může být v batohu vícekrát: ať je vidět, kterou dává
         pod: it(s).slot ? QN[s.q || 0] + ((s.o || 0) > 4 ? `, opotřebení ${Math.round(s.o!)} %` : '') : undefined,
         ic: 'gift',
         im: s.i,
         n: s.n,
-        t: n.hot.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus.',
+        zl: cizi,
+        t: cizi ? 'Patří k nákladu, který vezeš na zakázku.' : n.hot.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus.',
         off: radsiNe(s) && s.i !== c.pn ? 'tohle nikdo jíst nebude' : undefined
       });
+    }
     if (!o.length) o.push({ id: 'nic', cs: 'Nemáš co dát', ic: 'x', off: 'jídlo, tabák, čaj, drobnosti' });
     return o;
   }
@@ -367,7 +389,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     const p = c.prani;
     if (p === 'vec' || p === 'lek')
       o.push({
-        id: 'prani',
+        id: zRuky([S.inv], c.pn!) && zeZasilky(c.pn!, 1) ? '>zas:prani' : 'prani',
         cs: 'Dát: ' + it(c.pn!).cs,
         ic: 'gift',
         im: c.pn,
@@ -835,7 +857,10 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   }
   if (id === 'uc') {
     const [d, v] = nej(c);
-    kapsa(-cenaUceni(c, v));
+    const cena = cenaUceni(c, v);
+    // za hodinu dostane zaplaceno ten, kdo učí
+    kapsa(-cena);
+    n.rub += cena;
     n.hot.uc = 1;
     if (!hrej(60)) return PADL;
     S.nrg = clamp(S.nrg - 6, 0, 100);

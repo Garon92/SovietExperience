@@ -662,6 +662,8 @@ for (const kam of ['inv', 'store', 'zbran', 'zbran2', '']) {
         S.umi = ['mecDilna'];
         G.c.stations = { ponk: 3, sici: 3, lekar: 3, zbrojnice: 3, kamna: 3 };
         G.isHome = () => true;
+        // peče se a škvaří na ohni: vařič u sebe ho dá, aniž by ubral dřevo ze surovin
+        S.inv = [kusy('varic', 1)];
         const kol = Math.ceil(n / q.n);
         if (VENKU_BERE[q.out]) continue;
         // přesně to, co je potřeba přímo, a k tomu suroviny na ten jeden polotovar

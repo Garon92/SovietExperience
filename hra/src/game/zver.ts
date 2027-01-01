@@ -47,7 +47,7 @@ export function mistaZvirete(G: Game, F: Floor, k: Zvire): { p: P2; ry: number }
     // u zatopených kamen, jinak tam, kde se dá být u lidí
     for (const p of F.puts) {
       if (!M.some(q => q.id === p.room) || p.broken) continue;
-      if (p.k === 'kamna' && hori(G)) kolem(p.x, p.z, F.rooms[p.room], 1.9);
+      if (p.k === 'kamna' && p.on && hori(G)) kolem(p.x, p.z, F.rooms[p.room], 1.9);
       else if (['pohovka', 'kreslo', 'postel', 'kober_zem'].includes(p.k as string)) kolem(p.x, p.z, F.rooms[p.room], 2, 20);
     }
   } else

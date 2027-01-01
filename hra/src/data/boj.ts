@@ -102,6 +102,8 @@ export const SLABINA: Record<string, 'hlava' | 'telo' | 'ruce' | 'nohy'> = {
   maroder: 'telo',
   vojak: 'nohy'
 };
+/** Bodnutí bajonetem, když v zásobníku není ani na ránu. */
+export const BODNUTI = { id: 'nuz', ammo: undefined as string | undefined, rng: 1, dmg: [9, 16] as [number, number], noise: 3 };
 /** Co navíc umí jednotlivé zbraně: šance v % na účinek při zásahu. */
 export const UMI_ZBRAN: Record<string, { fx?: [Fx, number]; pr?: number; siroka?: number; tlak?: number; nohy?: number; t: string }> = {
   nuz: { fx: ['krvaci', 35], t: 'často krvácí' },

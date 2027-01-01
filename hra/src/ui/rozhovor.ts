@@ -260,7 +260,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     // řeč se protáhla přes půlnoc: má nové věci a nové starosti, stejně jako kdyby se s ním hráč dal do řeči ráno
     else novyDen(n);
     // dokud je na co se ptát nebo co dát, nabídka zůstává otevřená
-    if (konec || sub === 'tlak' || !moznosti(G, u, sub).some(x => !x.off)) sub = '';
+    if (konec || sub === 'tlak' || sub.startsWith('zas:') || !moznosti(G, u, sub).some(x => !x.off)) sub = '';
     draw();
     ui.hud();
     G.checkGoals();

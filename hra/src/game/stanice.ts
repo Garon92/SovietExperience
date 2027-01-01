@@ -44,6 +44,27 @@ export function stupenKusu(c: City, k: string, p: Pick<Put, 'k' | 'x' | 'z'>): n
   const q = c.puts[k]?.findLast(q => q.k === p.k);
   return q && Math.abs(q.x - p.x) < 0.1 && Math.abs(q.z - p.z) < 0.1 ? l : 0;
 }
+/** Ve kterém bytě daného patra stanice opravdu stojí. Nula = stojí jinde. Ve vlaku patří ke všem vozům. */
+export function stojiV(c: City, id: string, b: number, s: number, f: number): number | undefined {
+  if (naVlaku()) return;
+  const [B, Q, P, n] = (kdeStoji(c, id) || '').split('/').map(Number);
+  return B === b && Q === s && P === f ? n : 0;
+}
+/** Totéž pro patro, na kterém hráč je. */
+export const vByte = (G: Game, id: string): number | undefined => (G.floor ? stojiV(G.c, id, G.floor.b.id, G.floor.sec, G.floor.f) : undefined);
+/** Kus, který je tou stanicí, když stojí na patře, kde hráč je. Stejný kus po sousedech to není. */
+export function kusStanice(G: Game, id: string): Put | undefined {
+  const n = vByte(G, id),
+    F = G.floor,
+    L = F?.puts.filter(p => p.k === vec(id) && (n === undefined || F.rooms[p.room]?.flat === n)) || [],
+    q = n && G.c.puts[kdeStoji(G.c, id)!]?.findLast(q => q.k === vec(id));
+  return (q && L.find(p => Math.abs(p.x - q.x) < 0.1 && Math.abs(p.z - q.z) < 0.1)) || L[L.length - 1];
+}
+/** Stojí ta stanice přímo v bytě, kde hráč je? */
+export const vTomhle = (G: Game, id: string): boolean => {
+  const n = vByte(G, id);
+  return n === undefined || (n > 0 && G.room()?.flat === n);
+};
 export const kdeCs = (G: Game, id: string) => adresa(G, kdeStoji(G.c, id) || '', false);
 /** Je tenhle kus nábytku postavená stanice? Ta se nerozebírá, ale stěhuje. */
 export function jeStanice(c: City, k: string, b: { kind: any; x: number; z: number; w: number; d: number }): string {

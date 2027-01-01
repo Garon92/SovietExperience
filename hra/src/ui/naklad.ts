@@ -13,6 +13,7 @@ import { mrazPal } from '../game/doprava';
 import {
   chybiMit,
   davkaZ,
+  vejdeZ,
   domaNaMit,
   planMit,
   dopln,
@@ -24,6 +25,7 @@ import {
   krmivaZaDen,
   krmivo,
   zBatohu,
+  zeStalych,
   kVylozeniN,
   mit,
   MIT_MAX,
@@ -103,13 +105,25 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       /** kolik z dávky se vezme z otevřeného batohu, když jinde není dost */ zB = vlevo === 'batoh' ? zBatohu(a, z) : 0,
       m = vydrzi(a, z),
       J = z === 'jidlo' ? jidloNa(a, vlevo === 'batoh') : null,
-      nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
+      /** kolik z toho je kam dát */ V = J ? [J.L.reduce((n, q) => n + q[2], 0)] : vejdeZ(a, D),
+      /** je toho po ruce dost, ale ve voze není místo */ tesno = J ? J.plno : D.some((q, i) => V[i] < Math.min(q[1], q[2])),
+      plno = tesno && V.every(n => !n),
+      nic = !jeTu(a) || plno || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
       syr =
         z === 'jidlo' && kolej && !variVlak(a) && (syroveV(a) || mista().some(k => O.nakladK(k).some(s => SYROVE.has(s.i))))
           ? ' Syrové se samo nesní, k tomu musí být ve voze uhlí nebo dřevo do kamen.'
           : '',
       malo = m < (z === 'jidlo' ? 1 : 100),
-      zBr = (zB ? [['z toho z batohu', zB + '×', 0]] : []) as [string, string, number][],
+      zBr = [
+        ...(zB ? [['z toho z batohu', zB + '×', 0]] : []),
+        ...(nic
+          ? []
+          : zeStalych(a, z, vlevo === 'batoh').map(([k, i, n]) => [
+              `ze stálé zásoby, ${jmK(k).toLowerCase() === 'sklad' ? 'sklad' : jmK(k)}`,
+              `${it(i).cs.toLowerCase()} ${n}×`,
+              -1
+            ]))
+      ] as [string, string, number][],
       [ob, cis, pod, kol, tip] =
         z === 'pal'
           ? [
@@ -117,7 +131,9 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
               km(m),
               `${it(D[0][0]).cs.toLowerCase()}, na kolik to ujede${mrazPal(a, a.kde) > 1 ? ' v tomhle mrazu' : ''}`,
               '500 km',
-              `Naloží palivo na dalších pět set kilometrů${D[1] ? `. Co chybí, doplní ${it(D[1][0]).cs.toLowerCase()}.` : '.'}${mrazPal(a, a.kde) > 1 ? ' V jakutském mrazu spálí motor o polovinu víc.' : ''}`
+              tesno
+                ? 'Na dalších pět set kilometrů není ve voze místo, naloží, co se vejde.'
+                : `Naloží palivo na dalších pět set kilometrů${D[1] ? `. Co chybí, doplní ${it(D[1][0]).cs.toLowerCase()}.` : '.'}${mrazPal(a, a.kde) > 1 ? ' V jakutském mrazu spálí motor o polovinu víc.' : ''}`
             ]
           : z === 'jidlo'
             ? [
@@ -127,21 +143,31 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
                   (krmivo(a) ? ', až se nažerou psi' : ''),
                 '3 dny',
                 (J!.dni < m + 2.99
-                  ? 'Na celé tři dny to nestačí, naloží, co je.'
+                  ? tesno
+                    ? 'Na celé tři dny není ve voze místo, naloží, co se vejde a nejdéle vydrží.'
+                    : 'Na celé tři dny to nestačí, naloží, co je.'
                   : kolej
                     ? 'Naloží jídlo na další tři dny. Napřed to, co za málo peněz nejvíc zasytí.'
                     : krmivo(a)
                       ? 'Naloží jídlo na další tři dny jízdy. Maso až nakonec, to chtějí psi, a proto ho pak vezme víc.'
                       : 'Naloží jídlo na další tři dny, nejdřív to levné.') + syr
               ]
-            : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží, co na dalších sto kilometrů trati ještě chybí.'];
+            : [
+                ic('kolej'),
+                km(m),
+                'tolik rozbité trati spravíš',
+                '100 km',
+                tesno ? 'Na celých sto kilometrů není ve voze místo, naloží, co se vejde.' : 'Naloží, co na dalších sto kilometrů trati ještě chybí.'
+              ];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
       '+ ' + kol,
-      nic
-        ? (jeTu(a) && vlevo !== 'batoh' && jenVBatohu(a, z)
-            ? 'Máš to jen u sebe. Otevři vlevo batoh a vezme se to z něj.'
-            : 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.') + (z === 'jidlo' ? syr : '')
-        : tip,
+      plno && jeTu(a)
+        ? O.lehkeLetadlo(a) || 'Víc se nevejde.'
+        : nic
+          ? (jeTu(a) && vlevo !== 'batoh' && jenVBatohu(a, z)
+              ? 'Máš to jen u sebe. Otevři vlevo batoh a vezme se to z něj.'
+              : 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.') + (z === 'jidlo' ? syr : '')
+          : tip,
       J
         ? [
             ...[...J.L.reduce((M, [, s, n]) => M.set(s.i, (M.get(s.i) || 0) + n), new Map<string, number>())]
@@ -153,7 +179,11 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
               : []),
             ...zBr
           ]
-        : [...D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number]), ...zBr]
+        : [
+            ...D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number]),
+            ...(tesno ? [['vejde se', V.reduce((n, q) => n + q, 0) + '×', -1] as [string, string, number]] : []),
+            ...zBr
+          ]
     )}>+ ${kol}</button></div>`;
   };
   const kus = (p: 'L' | 'V', k: Kam, hl: string, dole: () => string, misto?: string): string => {

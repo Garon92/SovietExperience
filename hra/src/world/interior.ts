@@ -193,6 +193,7 @@ export interface Put extends Pamet {
   broken?: boolean;
   room: number;
   box?: string;
+  /** televize: 1 = hráč ji zapnul, 0 = vypnul; jinak na ni nesáhl */ zap?: 0 | 1;
   /** opravená stanice po někom cizím: do zásuvek se ještě nikdo nepodíval */ plny?: 1;
 }
 /** Dlaždice, na kterých věc stojí: levý horní roh a rozměry po otočení. */
@@ -243,6 +244,8 @@ const ELEKTRO = new Set<string>(['lampa', 'lampicka', 'televize', 'lednicka']);
 const LAMPY = new Set<string>(['lampa', 'lampicka', 'lednicka']);
 const ODSTUP: Record<string, number> = { svicka: 0 };
 /** Věci, u kterých hráč něco dělá: musí se k nim dát dojít stejně jako ke skříním a bednám. */
+/** Vysoké, ale tenké: okno za nimi je pořád vidět. */
+const TENKE = new Set<string>(['kvetina', 'citronik', 'palma', 'stromek', 'lampa', 'vesak', 'panna', 'stojan']);
 const KE_KTEREMU = new Set<string>(['p_zebrik', 'p_agregat', 'p_cerpadlo', 'kamna', 'prijimac', 'svicka', 'vysilacka', 'ponk', 'postel']);
 /** Co se používá zepředu: zásuvky, dvířka ani kohout nepatří čelem do zdi a nic se před ně nestaví. */
 const ZEPREDU = new Set<string>(
@@ -395,7 +398,7 @@ export class Floor {
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** agregát doma má z čeho běžet */ agregat?: boolean;
       /** venku je na topení */ zima?: boolean;
-      /** televize doma: zapnul nebo vypnul ji hráč; undefined = nesáhl na ni */ tele?: boolean;
+      /** ve kterém bytě tohohle patra stojí zatopená kamna; 0 = na jiném patře, undefined = ve všech */ ohenV?: number;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
@@ -1128,7 +1131,9 @@ export class Floor {
           Z = z + j,
           q = L.in(X, Z) ? L.i(X, Z) : -1;
         if (q < 0 || this.map[q] !== R.id) return 'Sem se to nevejde';
-        if (zed && L.edge(X, Z, Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))) !== E_WALL) return 'Patří to na zeď';
+        const [zx, zz] = [Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))];
+        if (zed && L.edge(X, Z, zx, zz) !== E_WALL) return 'Patří to na zeď';
+        if (zed && this.okno(X, Z, zx, zz)) return 'Tady je okno';
         if (d.solid && L.solid[q]) return 'Něco tu už stojí';
         if (d.solid && this.keep.has(q)) return 'Tudy se chodí';
         if (this.prekazi(k, q))
@@ -1294,14 +1299,15 @@ export class Floor {
     return k === 'kamna' && this.lvl.edge(Math.floor(x), Math.floor(z), Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))) !== E_WALL;
   }
   /** Hoří, svítí nebo hraje ten kus ve vlastním bytě? Totéž platí, když ho má hráč teprve v ruce. */
-  bezi(p: { k: PropKind; on?: boolean; broken?: boolean }): boolean | undefined {
+  bezi(p: { k: PropKind; on?: boolean; broken?: boolean; zap?: 0 | 1 }): boolean | undefined {
     const o = this.o;
     if (p.k === 'kamna') return o.topi !== false;
-    // ve vlastním hoří všechna kamna a kotle, nebo žádné: přikládá se do nich ze stejných zásob
+    // hoří všechna kamna a kotle v tom bytě, kde se přikládá, nebo žádné
     if (OHNE.has(p.k)) return !!p.on && o.topi !== false;
     // s prázdnou nádrží stojí i agregát: kontrolky zhasnou, i když světla drží pojistky
     if (p.k === 'generator') return o.agregat !== false;
-    if (p.k === 'televize' && o.tele !== undefined) return o.tele && !p.broken && !o.bezProudu;
+    // každá televize má svůj vypínač
+    if (p.k === 'televize' && p.zap !== undefined) return !!p.zap && !p.broken && !o.bezProudu;
     if (o.bezProudu === false && LAMPY.has(p.k)) return !p.broken;
     if (o.bezProudu && ELEKTRO.has(p.k)) return false;
     return p.on;
@@ -1313,7 +1319,8 @@ export class Floor {
       moje = this.o.own?.has(R.flat);
     // v dřevěném domě, který postavil hráč, topí každý, kdo tu bydlí, i když je zrovna den a v okně tma
     if (p.k === 'kamna' && !moje && this.o.novy && this.b.kind === 'drevak') p.on = this.o.zima !== false && !!this.o.bydli?.(R.flat);
-    else if (moje) p.on = this.bezi(p);
+    // staré kamna v dalším bytě zůstanou studená: topí se jen v těch, která si hráč postavil
+    else if (moje) p.on = this.bezi(p) && (!OHNE.has(p.k) || this.o.ohenV === undefined || this.o.ohenV === R.flat);
     else if (p.k === 'kamna') p.on = this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
     else if (this.f < 0 || !this.o.svetlo) return;
     else if (p.k === 'televize') p.on = w === MODRA || (!!p.on && !!this.o.proud);
@@ -2227,6 +2234,8 @@ export class Floor {
         g.quad([0, 0.88, zf + 0.08], [1, 0.88, zf + 0.08], [1, 0.88, zf - 0.14], [0, 0.88, zf - 0.14], '#b5b0a0');
         if (vagon && stupen(vlakTed.up, 'opan') > 1) {
           // okno zakryl pancíř, závěs tu nemá co dělat
+        } else if (oci && this.zastavene.has([x, z, s].join())) {
+          // za skříní závěs nevisí
         } else if (S) {
           // u dvojokna visí závěs jen po krajích
           const vedle = (k: number) =>
@@ -2637,6 +2646,8 @@ export class Floor {
     r: Rng
   ) => void;
   /** okna v průčelí, kudy se dá dívat jen z očí */ private vpredu = new Set<string>();
+  private zastavene = new Set<string>();
+  private skla?: Set<string>;
   private zdi: (THREE.Mesh | undefined)[] = [];
   private rub?: THREE.Mesh;
   /** od kterého vrcholu po který je ve zdech místnosti to, co z očí vidět být nesmí */ private prebytek = new Map<GB, number[]>();
@@ -2684,11 +2695,35 @@ export class Floor {
       styl: R => this.styl(R),
       mat: this.mw,
       vpredu: this.vpredu,
+      zastavene: this.zastavene,
       zpet: this.zpet,
       okenVpredu: f => this.oknaVpredu(f)
     };
   }
   /** Okna v průčelí, která jsou vidět zvenku: uvnitř o nich hra shora neví, stojí v řezu. */
+  /** Je v téhle zdi okno? Ví to i o průčelí, které shora stojí v řezu a jako okno se netváří. */
+  okno(x: number, z: number, dx: number, dz: number): boolean {
+    if (this.lvl.edge(x, z, dx, dz) === E_WIN) return true;
+    if (dx < 0 || dz < 0) return false;
+    if (!this.skla) {
+      this.skla = new Set();
+      this.oknaVpredu((a, b, s) => this.skla!.add([a, b, s].join()));
+    }
+    return this.skla.has([x, z, dz ? 'S' : 'E'].join());
+  }
+  /** Zakryje věc postavená na tomhle místě nějaké okno? */
+  predOknem(k: PropKind, x: number, z: number, w: number, h: number): boolean {
+    const d = PROPS[k];
+    if (!d.solid || d.h < 1.3 || TENKE.has(k)) return false;
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++)
+        for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (this.okno(x + i, z + j, dx, dz)) return true; // prettier-ignore
+    return false;
+  }
+  /** Stojí na tom poli něco vysokého, ale tenkého, přes co je vidět ven? */
+  skrz(x: number, z: number): boolean {
+    return this.puts.some(p => TENKE.has(p.k) && Math.floor(p.x) === x && Math.floor(p.z) === z);
+  }
   private oknaVpredu(put: (x: number, z: number, s: 'S' | 'E') => void) {
     const { b, sec, f, lvl: L, side: dir } = this;
     if (f < 0 || b.kind === 'jurta' || b.kind === 'bunkr' || b.kind === 'souprava' || b.stanic != null) return;

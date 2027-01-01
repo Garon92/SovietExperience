@@ -45,6 +45,7 @@ import {
   radiatory,
   srovnejVybavu,
   stupenKusu,
+  stojiV,
   tady,
   topeni
 } from './stanice';
@@ -1248,7 +1249,7 @@ export class Game {
       bezProudu: this.bezProudu(b, sec),
       agregat: this.c.benz !== 0,
       zima: temp() < 14,
-      tele: this.c.tele === undefined ? undefined : !!this.c.tele,
+      ohenV: this.c.stations.kamna ? stojiV(this.c, 'kamna', b, sec, f) : undefined,
       novy: this.c.pristav?.some(p => p.b === b && obytne(p)) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       zije: !!verejnaStavba(this.c, b),
       tv: this.c.houses[hk(b, sec)]?.tv === f + 1,
@@ -1287,7 +1288,6 @@ export class Game {
           !!F.o.hala && (!!this.city.sviti || this.yard.halaSviti(hk(F.b.id, F.sec))),
           this.bezProudu(F.b.id, F.sec),
           this.c.benz !== 0,
-          this.c.tele,
           (F.o.sklizen || '') === prepravka()
         ].join()
       : '';
@@ -2445,6 +2445,12 @@ export class Game {
   sees(u: { x: number; z: number; okno?: unknown }) {
     // kdo stojí v rozsvíceném okně, toho je vidět vždycky
     return !!u.okno || (this.lvl.in(u.x, u.z) && !!this.vis[this.lvl.i(u.x, u.z)]);
+  }
+  /** Je ze stroje nebo stavby vidět aspoň kus? Zepředu si zadní roh zakrývá sama. */
+  seesM(m: { k: string; x: number; z: number; r?: number }) {
+    const [w, h] = this.yard.size(m.k, m.r);
+    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (this.sees({ x: m.x + a, z: m.z + b })) return true;
+    return false;
   }
   packSeen() {
     const M = this.view.mask,

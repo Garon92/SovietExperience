@@ -122,10 +122,11 @@ export function kramOkno(ui: Ui, t0?: Tab) {
   };
   /** Vyprodané zboží, které se ráno doplní: místo nezabírá, ale vypnout jde pořád. */
   const vyprodane = (k: K.Kram) => {
-    const L = Object.keys(k.d).filter(i => k.d[i] && ITEMS[i] && !k.Z.some(s => s.i === i));
+    const L = Object.keys(k.d).filter(i => k.d[i] && ITEMS[i] && !k.Z.some(s => s.i === i)),
+      R = K.ranoDoplni(k);
     return L.length
       ? `<div class="kxg"><h4>${ic('swap')}Vyprodané</h4>${L.map(i => {
-          const { n: ma, ne } = K.doplniSe(k, i);
+          const { n: ma, ne } = R[i] || K.doplniSe(k, i);
           return `<div class="kxr vy" data-vypr="${i}">${im(i)}<b>${ITEMS[i].cs}<small class="${ma ? '' : 'z'}">0/${k.d[i]} · ${ma ? (ma < k.d[i] ? `ráno přibude ${ma}` : 'doplní se ráno') : ne}</small></b><span></span>
           <button class="ib on" data-dv="${i}" ${T('Doplňovat ze skladu', `Každé ráno se doplní do ${k.d[i]} ks. Co si necháváš doma, zůstane. Klik to zruší.`)}>${ic('swap')}</button><span></span></div>`;
         }).join('')}</div>`

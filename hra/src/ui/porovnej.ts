@@ -1,5 +1,5 @@
 // Který kus je lepší: jedno pravidlo pro batoh, výkup, partu i dílnu. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
-import { S, it, St, Crew, maSvetlo, temp, pancirKusu, jeZam } from '../core/state';
+import { S, it, St, Crew, horko, maSvetlo, temp, pancirKusu, jeZam } from '../core/state';
 import { MOD, Mod } from '../data/rules';
 import { niciSe } from '../data/dilna';
 import { hodnota } from '../game/bonusy';
@@ -146,15 +146,21 @@ export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = 
 export const prebije = (s: St, od: St) => !vynika(od, s) && vynika(s, od, true);
 /** Vyměnit bez rozmýšlení: nový je lepší a o nic se nepřijde. V horku nic hřejivějšího. */
 export const jasneLepsi = (novy: St, ma: St | undefined) => !ma || (prebije(novy, ma) && score(novy) > score(ma));
+const hreje = (s: St) => (it(s).heat || 0) * 0.6 - (it(s).chlad || 0) * 1.2;
 /** Co si z těch kusů obléct: na každé místo nejlepší z těch, u kterých není co řešit. Zbraně si hráč vybírá sám. Na pořadí kusů nezáleží. */
 export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
-  const o = new Map<string, St>();
+  const o = new Map<string, St>(),
+    // ve vedru se samo neobleče nic, z čeho by víc ubývala voda: to si hráč vybere ručně
+    strop = Math.max(0, horko(eq)),
+    snese = (m: string, s: St) => horko({ ...eq, ...Object.fromEntries(o), [m]: s }) <= strop + 1e-9;
+  // napřed co chladí nebo nehřeje, pak teprve to teplejší, dokud na to zbývá rezerva
+  if (temp() > 18) L = [...L].sort((a, b) => hreje(a) - hreje(b) || score(b) - score(a));
   for (const s of L) {
     const m = it(s).slot,
       p = m && o.get(m);
     // lampa bez benzínu není lepší než světlo, které hráč už má
     if (s.i === 'petrolejka' && !((S.lamp ?? 0) > 0) && maSvetlo()) continue;
-    if (m && m !== 'zbran' && jasneLepsi(s, eq[m]) && (!p || score(s) > score(p))) o.set(m, s);
+    if (m && m !== 'zbran' && jasneLepsi(s, eq[m]) && (!p || score(s) > score(p)) && snese(m, s)) o.set(m, s);
   }
   return [...o.values()];
 }

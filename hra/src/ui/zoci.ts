@@ -4,13 +4,17 @@ import { clamp } from '../core/rng';
 import { ic, el, vh, vw, U } from './kit';
 import { Z, otoc } from '../game/zoci';
 import { jeLuzko } from '../game/cinnost';
+import { obsazeno } from '../game/luzka';
 import { SPOTREBICE } from '../data/rules';
 import type { Box, Door } from '../world/level';
 import { telaSchodu } from '../world/podesta';
+import { PROPS } from '../world/props';
+import { delat } from '../game/venku';
 import type { Unit } from '../game/units';
 import type { Mach } from '../core/state';
 import type { Cil } from './ukazatel';
 import type { Mk, Ui } from './ui';
+import { STROJE, type StrojKind } from '../world/stroje';
 
 export const OCICSS = `
 #zvic{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:none}#zvic i{position:absolute;left:-10%;right:-10%;height:62%;background:#050403}#zvic i:first-child{top:0;border-radius:0 0 50% 50%/0 0 14% 14%;transform:translateY(calc((var(--v) - 1)*100%))}#zvic i:last-child{bottom:0;border-radius:50% 50% 0 0/14% 14% 0 0;transform:translateY(calc((1 - var(--v))*100%))}
@@ -93,13 +97,57 @@ const rozebrat = (ui: Ui, k: string): Mk | undefined => {
 };
 /** Kde se doma dá spát, tam klik na lůžko znamená lehnout si, i když značka visí nad jiným. */
 const luzko = (ui: Ui, b: Box): Mk | undefined => {
-  const m = jeLuzko(b.kind as string) && [...ui.marks.values()].find(r => r.m.k.startsWith('bed'))?.m;
-  if (!m) return;
-  const [x, , z] = m.p;
-  return x >= b.x && x <= b.x + b.w && z >= b.z && z <= b.z + b.d
-    ? m
-    : { ...m, k: 'bed:' + b.id, f: () => void ui.G.act(ui.G.boxTiles(b), true, () => ui.rest()) };
+  if (!jeLuzko(b.kind as string) || !ui.G.floor) return;
+  const M = [...ui.marks.values()].map(r => r.m).filter(m => m.k.startsWith('bed')),
+    x = b.x + b.w / 2,
+    z = b.z + b.d / 2,
+    m: Mk = {
+      k: 'bed:' + b.id,
+      p: [x, ui.G.lvl.y + 1.5, z],
+      ic: 'bed',
+      c: '',
+      l: 'Spát',
+      f: () => void ui.G.act(ui.G.boxTiles(b), true, () => ui.rest())
+    },
+    tu = M.find(m => Math.hypot(m.p[0] - x, m.p[2] - z) < 0.1);
+  if (tu) return tu;
+  // v posteli někdo leží: lehnout si jde jinam, a když je kam, hra to řekne
+  return obsazeno(ui.G, { x, z })
+    ? { ...m, l: 'Obsazeno', f: () => ui.toast(M.length ? 'Tady už někdo leží. Volno je vedle' : 'Tady už někdo leží', 'bed', -1) }
+    : m;
 };
+/** Strom, lavice nebo jiná věc na ulici, na kterou se hráč dívá, ať má značku, nebo ne. Číslo ve městě; `undefined` = na nic takového. */
+export function vecNaMusce(ui: Ui): number | undefined {
+  const G = ui.G,
+    mys = ui.namireno?.mys;
+  if (!mys || G.floor || G.mode !== 'volno') return;
+  const oko = Z.on && G.e.zOci ? G.e.paprsekOka(...mys) : null,
+    y = G.lvl.y;
+  let v: number | undefined,
+    min = oko ? 26 : 1;
+  G.city.props.forEach((p, i) => {
+    if (Math.abs(p.x - G.me.px) > 9 || Math.abs(p.z - G.me.pz) > 9 || !delat(p)) return;
+    const { w, d, h } = PROPS[p.k],
+      vrch = Math.min(3.2, h);
+    let q: number;
+    if (oko) {
+      const { o, d: s } = oko,
+        t = (p.x - o.x) * s.x + (p.z - o.z) * s.z;
+      if (t <= 0.15) return;
+      const a = clamp(o.y + s.y * t, y, y + vrch);
+      q = Math.hypot(o.x + s.x * t - p.x, o.y + s.y * t - a, o.z + s.z * t - p.z) < 0.35 + Math.min(w, d) / 4 ? t : 99;
+    } else {
+      // shora a šikmo: kmen od země po výšku člověka
+      q = 9;
+      for (const vy of [0, 0.5, 1]) {
+        const b = G.e.worldToScreen(p.x, y + vy * Math.min(2, vrch), p.z);
+        q = Math.min(q, Math.hypot(b.x - mys[0], b.y - mys[1]) / Math.max(20, G.e.ppm * 0.4));
+      }
+    }
+    if (q < min) ((min = q), (v = i));
+  });
+  return v;
+}
 /** Co má hráč na mušce: nejbližší věc, kterou paprsek z očí potká. Podle téhož se svítí značka, ukazuje cedulka i rozhoduje kliknutí. */
 export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const G = ui.G,
@@ -217,8 +265,13 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     for (const m of G.yard.y.m as Mach[]) {
       if (m.k === 'plot' || Math.hypot(m.x - G.me.x, m.z - G.me.z) > 22) continue;
       const [w, h] = G.yard.size(m.k, m.r),
-        t = kvadr(o, d, [m.x + 0.1, y, m.z + 0.1], [m.x + w - 0.1, y + (w * h > 1 ? 1.7 : 0.9), m.z + h - 0.1]);
-      if (t < 1e9 && G.sees(m)) ber(t, { m, zn: zn('m' + m.id) || zn('o' + m.id) });
+        vys = STROJE[m.k as StrojKind]?.h || 0,
+        t = Math.min(
+          kvadr(o, d, [m.x + 0.1, y, m.z + 0.1], [m.x + w - 0.1, y + (w * h > 1 ? 1.7 : 0.9), m.z + h - 0.1]),
+          // sloup a reflektor se berou po celé výšce, ale jen po dříku: vedle něj se míří na to, co stojí za ním
+          w * h < 2 && vys > 2 ? kvadr(o, d, [m.x + 0.34, y, m.z + 0.34], [m.x + 0.66, y + vys, m.z + 0.66]) : 1e9
+        );
+      if (t < 1e9 && G.seesM(m)) ber(t, { m, zn: zn('m' + m.id) || zn('o' + m.id) });
     }
     if (!G.rd)
       for (const h of G.yard.heaps) {

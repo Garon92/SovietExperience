@@ -285,7 +285,7 @@ for (const dil of [1, 0.5]) {
     c.stan = { kamna: c.own[0] } as any;
     c.topi = S.t + 300;
     S.store = L;
-    G.floor = { b: { id: c.base.b }, sec: c.base.sec, f: c.base.floor };
+    G.floor = { b: { id: c.base.b }, sec: c.base.sec, f: c.base.floor, puts: [], room: () => undefined };
     return G;
   };
   const stav = () => J(S.store.map(s => [s.i, s.n]).sort()) + S.t;

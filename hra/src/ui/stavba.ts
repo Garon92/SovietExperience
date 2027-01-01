@@ -32,7 +32,7 @@ import { vyzkumOkno } from './tovarna';
 import { prehledOkno } from './prehled';
 import { kdoVyrobi, strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
-import type { Mach, Sablona } from '../core/state';
+import type { Belt, Mach, Sablona } from '../core/state';
 import type { Uklizeno } from '../game/dvur';
 import { S, it, save, clamp, add, mk, zasoba } from '../core/state';
 import { PROPS, propBox } from '../world/props';
@@ -44,7 +44,7 @@ import { cvic } from '../game/vyvoj';
 import { cenaStroje, slevaStroju } from '../game/vliv';
 import { zbudeP } from '../game/mojeulice';
 import type { P2 } from '../world/level';
-import { STROJE } from '../world/stroje';
+import { STROJE, type StrojKind } from '../world/stroje';
 const MAT = ['srot', 'uhli', 'ocel', 'soucastky', 'cihly', 'prkna', 'drat', 'hrebiky', 'trubka', 'lozisko', 'panel'];
 type MSab = Sablona['m'][number];
 /** Nástroje, se kterými se táhne obdélník. */
@@ -339,7 +339,7 @@ export class Stavby {
     }
     // bez nástroje se točí tím, na co ukazuje myš
     if (!this.tool && this.hx != null) {
-      const m = this.Y.mach(this.hx, this.hz!) || this.near(this.gx!, this.gz!);
+      const { m } = this.pod(this.gx!, this.gz!);
       if (m) return void this.otocStroj(m);
     }
     if (!this.tool) return void this.ui.toast('Vyber, co stavíš, nebo najeď na stroj a stiskni R', 'tocit');
@@ -758,7 +758,7 @@ export class Stavby {
   private popis(px: number, pz: number) {
     const Y = this.Y,
       v = this.pred(px, pz),
-      m = v < 0 && (Y.mach(Math.floor(px), Math.floor(pz)) || this.near(px, pz));
+      { m, tr } = v < 0 ? this.pod(px, pz) : { m: null, tr: false };
     if (m) {
       const [s, ok] = stavStroje(this.ui, m),
         r = Y.rec(m);
@@ -775,11 +775,12 @@ export class Stavby {
           ? '<span class="no">nikam nevede</span>'
           : stoji && k.m.k === 'sklad'
             ? '<span class="no">sklad je plný</span>'
-            : stoji && !Y.rec(k.m)?.in.some(q => q[0] === k.i)
+            : stoji && !Y.patri(k.m, k.i)
               ? `<span class="no">${cs}: ${it(k.i).cs.toLowerCase()} sem nepatří</span>`
-              : `<span class="ok">→ ${cs}</span>`
+              : `<span class="ok">→ ${cs}${stoji && Y.plno(k.m, k.i) ? ': ' + Y.plno(k.m, k.i) : ''}</span>`
       }`;
-    } else {
+    } else if (tr) this.info = `<b>${STAVBY.potrubi!.cs}</b> · ${STAVBY.potrubi!.h}`;
+    else {
       const h = v < 0 && Y.heaps.find(h => px >= h.x && px < h.x + 3 && pz >= h.z && pz < h.z + 3);
       this.info = h
         ? `<b>${jmHaldy(h)}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'} · nevytěží se`
@@ -802,13 +803,12 @@ export class Stavby {
       x = Math.floor(px),
       z = Math.floor(pz),
       v = this.pred(px, pz, true),
-      b = v < 0 ? Y.belt(x, z) : null,
-      m = v < 0 ? Y.mach(x, z) || (b ? null : this.near(px, pz)) : null;
+      { m, b, tr } = v < 0 ? this.pod(px, pz) : { m: null, b: null, tr: false };
     if (m) {
       const [w, d] = Y.size(m.k, m.r);
       return { x: m.x, z: m.z, r: [m.x, m.z, m.x + w - 1, m.z + d - 1], cs: STAVBY[m.k as K]!.cs };
     }
-    if (b || (v < 0 && Y.tr.has(key(x, z)))) return { x, z, r: [x, z, x, z], cs: b ? (b.u ? 'Podchod' : 'Pás') : 'Potrubí' };
+    if (b || tr) return { x, z, r: [x, z, x, z], cs: b ? (b.u ? 'Podchod' : 'Pás') : 'Potrubí' };
     const i = this.podMysi(px, pz, true);
     if (i < 0) return null;
     const q = propBox(Y.E.props[i]);
@@ -1187,7 +1187,7 @@ export class Stavby {
       z = Math.floor(p.z);
     // Shift jako ve Factoriu: pravé tlačítko nastavení vezme, levé ho vloží
     if (ev.shiftKey && !this.tool) {
-      const m = this.Y.mach(x, z) || this.near(p.x, p.z);
+      const { m } = this.pod(p.x, p.z);
       if (ev.button === 2 && m) {
         this.vzorM = tov.opis(this.G, m);
         this.ui.toast('Nastavení zkopírováno', 'kopie', 1);
@@ -1840,7 +1840,12 @@ export class Stavby {
       if (lep) tov.jakoVylepseny(this.G, m, vz);
       tov.nastavPodle(this.G, m, vz);
     } else if (po)
-      tov.nastavPodle(this.G, m, { ...po, vf: undefined, vp: undefined, mo: undefined, bv: undefined, kdy: undefined, pt: undefined }, false);
+      tov.nastavPodle(
+        this.G,
+        m,
+        { ...po, vf: undefined, vp: undefined, mo: undefined, bv: undefined, kdy: undefined, pt: undefined, jen: undefined },
+        false
+      );
     this.G.solids();
     this.sfx('place', k === 'plot' || k === 'zed' ? 0.5 : 1);
     this.G.e.shake = Math.max(this.G.e.shake, k === 'plot' ? 0.08 : 0.28);
@@ -1916,7 +1921,7 @@ export class Stavby {
       this.G.checkGoals();
       return;
     }
-    const m = this.pred(px, pz) < 0 && (this.Y.mach(x, z) || this.near(px, pz));
+    const m = this.pred(px, pz) < 0 && this.pod(px, pz).m;
     if (m) return this.machine(m);
     const i = this.podMysi(px, pz);
     if (i >= 0) return this.ask(i);
@@ -1926,12 +1931,11 @@ export class Stavby {
   private kapatko() {
     const Y = this.Y;
     if (this.hx == null) return;
-    const m = Y.mach(this.hx, this.hz!) || (this.gx != null ? this.near(this.gx, this.gz!) : null),
-      b = Y.belt(this.hx, this.hz!);
+    const { m, b, tr } = this.pod(this.gx ?? this.hx + 0.5, this.gz ?? this.hz! + 0.5);
     let k: K | null = null;
     if (m) k = m.k as K;
     else if (b) k = b.u ? 'podchod' : b.l === 2 ? 'pas3' : b.l === 1 ? 'pas2' : 'pas';
-    else if (Y.tr.has(key(this.hx, this.hz!))) k = 'potrubi';
+    else if (tr) k = 'potrubi';
     if (k && !umiStavet(k)) return void this.ui.toast('Nejdřív výzkum: ' + UZEL[STAVBY[k]!.v!].cs, 'zamek', -1);
     this.vem(k);
     this.vzorM = m ? tov.opis(this.G, m) : null;
@@ -1943,13 +1947,22 @@ export class Stavby {
     this.draw();
     if (this.gx != null) this.ghost(this.gx, this.gz!);
   }
-  /** Vysoký stroj zakrývá i dlaždice za sebou: klepnutí na jeho vršek ho taky najde. */
+  /** Co je pod myší: napřed to, co na té dlaždici opravdu leží, a teprve na holé zemi vršek stroje, který ji zakrývá. Platí pro popis, kapátko i bourání. */
+  private pod(px: number, pz: number): { m: Mach | null; b: Belt | null; tr: boolean } {
+    const Y = this.Y,
+      x = Math.floor(px),
+      z = Math.floor(pz),
+      m = Y.mach(x, z),
+      b = m ? null : Y.belt(x, z),
+      tr = !m && !b && Y.tr.has(key(x, z));
+    return { m: m || (b || tr ? null : this.near(px, pz)), b, tr };
+  }
+  /** Vysoký stroj zakrývá i dlaždice za sebou: klepnutí na jeho vršek ho taky najde. Jde se po paprsku ke kameře, shora i šikmo, a jen do výšky toho stroje. */
   near(px: number, pz: number): Mach | null {
-    for (let h = 0.5; h < 2.6; h += 0.5) {
-      const x = Math.floor(px + h / 0.92),
-        z = Math.floor(pz + h / 0.92),
-        m = this.Y.mach(x, z);
-      if (m && this.Y.size(m.k, m.r)[0] > 1) return m;
+    const d = this.G.e.keKamere(px, this.G.lvl.y, pz);
+    for (let h = 2.5; h > 0.2; h -= 0.25) {
+      const m = this.Y.mach(Math.floor(px + (d.x / d.y) * h), Math.floor(pz + (d.z / d.y) * h));
+      if (m && this.Y.size(m.k, m.r)[0] > 1 && h <= (STROJE[m.k as StrojKind]?.h || 0) * 0.85) return m;
     }
     return null;
   }

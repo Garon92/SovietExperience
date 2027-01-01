@@ -19,7 +19,8 @@ import { ST5 } from '../data/moc';
 import { odkudJe } from '../data/odkud';
 import { uziti } from '../data/uziti';
 import { RECM, type Recept } from '../data/kraft';
-import { mojeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
+import { obecM } from '../data/mista';
+import { mojeZak, kdeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
 import { chybiStavbe, zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
 import { znaSlabinu } from '../game/combat';
 import { hledany, kolik, nepujdeDoma, stavHledaneho } from '../game/dilna';
@@ -96,7 +97,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
   /** Co chybí k tomu, aby si to hráč doma opravdu vyrobil. */
   const nepujde = (r: Recept) => {
     const t = nepujdeDoma(G, r);
-    return t && !/^(chybí|stojí|venku)/.test(t) ? 'chybí ' + t : t;
+    return t && !/^(chybí|není|stojí|venku)/.test(t) ? 'chybí ' + t : t;
   };
   const znam = new Set(S.znam || []),
     ceny = vCenach(),
@@ -110,6 +111,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     b: string;
     t?: string;
     ma?: number;
+    /** co ten pruh počítá */ maCs?: string;
     n?: number;
     do?: number;
     kam?: string;
@@ -125,7 +127,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       zb = o.do == null ? null : o.do - dayN();
     return `<div class="zu ${zb == null && !o.bt && (!o.kam || o.kam === S.city) ? 'k' : ''}">${o.ic}<div><b>${o.b}</b>${o.t ? `<small>${o.t}</small>` : ''}</div>${
       p >= 0
-        ? `<div ${T(o.b, '', [['hotovo', `${cz(Math.min(o.ma!, o.n!))} z ${cz(o.n!)}`]])}><div class="prb ${p >= 1 ? 'ho' : ''}"><i style="width:${p * 100}%"></i></div><small>${cz(Math.min(o.ma!, o.n!))} / ${cz(o.n!)}</small></div>`
+        ? `<div ${T(o.b, '', [[o.maCs || 'hotovo', `${cz(Math.min(o.ma!, o.n!))} z ${cz(o.n!)}`]])}><div class="prb ${p >= 1 ? 'ho' : ''}"><i style="width:${p * 100}%"></i></div><small>${o.maCs === 'naloženo' ? 'naloženo ' : ''}${cz(Math.min(o.ma!, o.n!))} / ${cz(o.n!)}</small></div>`
         : `<div>${o.hot ? `<small style="color:var(--dobre)">${ic('check')}</small>` : ''}</div>`
     }<div class="cs ${zb != null && zb <= 2 ? 'z' : ''}">${zb == null ? '' : zb < 0 ? 'pozdě' : zb === 0 ? 'dnes' : dni(zb)}</div>${
       o.bt
@@ -323,17 +325,21 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         'Zakázky',
         `${mojeZak().length} ze 6`,
         mojeZak()
-          .map(z =>
-            radek({
+          .map(z => {
+            // u převozu platí, co je naložené: co zůstalo ve skladu, to s hráčem nepojede
+            const K = z.kam !== obecM(S.city) && (z.typ === 'odvoz' || z.typ === 'tajny') ? kdeZak(z) : null,
+              lezi = K?.filter(q => !q.nalozeno).map(q => `${cz(q.n)} ${q.jm}`) || [];
+            return radek({
               ic: im(z.i),
               b: zakJm(z),
-              t: `${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
-              ma: naZak(z.i),
+              t: `${lezi.length ? `<span style="color:var(--zle)">nenaloženo: ${lezi.join(' · ')}</span> · ` : ''}${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
+              ma: K ? K.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) : naZak(z.i),
+              maCs: K ? 'naloženo' : 'hotovo',
               n: z.n,
               do: z.do,
               kam: z.kam
-            })
-          )
+            });
+          })
           .join('')
       ]);
     if (S.dluhy?.length)

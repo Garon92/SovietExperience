@@ -291,24 +291,29 @@ for (const id of ['vorkuta', 'soci', 'norilsk', 'taskent', 'kyjev'].filter(i => 
   const [b, sec, f, n] = G.c.own[0].split('/').map(Number),
     patro = (o: any) => new Floor(G.city.blds[b], sec, f, 77, { own: new Set([n]), svetlo: () => 1, topi: true, ...o } as any),
     F = patro({ bezProudu: false }),
-    pokus = (k: string, o: any) => {
-      const p: any = { k, x: 1, z: 1, ry: 0, seed: 1, room: F.rooms.find(r => r.flat === n)!.id, on: k !== 'televize' };
-      Object.assign(F.o, { bezProudu: false, agregat: undefined, tele: undefined }, o);
+    pokus = (k: string, o: any, vec: any = {}) => {
+      const p: any = { k, x: 1, z: 1, ry: 0, seed: 1, room: F.rooms.find(r => r.flat === n)!.id, on: k !== 'televize', ...vec };
+      Object.assign(F.o, { bezProudu: false, agregat: undefined }, o);
       (F as any).podleOkna(p);
       return p.on;
     };
   over(pokus('generator', { agregat: true }) === true, 'agregát s benzínem stojí');
   over(pokus('generator', { agregat: false }) === false, 'agregát bez benzínu běží');
-  over(pokus('televize', { tele: true }) === true, 'zapnutá televize je tmavá');
-  over(pokus('televize', { tele: true, bezProudu: true }) === false, 'televize hraje bez proudu');
-  over(pokus('televize', { tele: false }) === false, 'vypnutá televize hraje');
+  over(pokus('televize', {}, { zap: 1 }) === true, 'zapnutá televize je tmavá');
+  over(pokus('televize', { bezProudu: true }, { zap: 1 }) === false, 'televize hraje bez proudu');
+  over(pokus('televize', {}, { zap: 0 }) === false, 'vypnutá televize hraje');
   G.floor = F;
   F.o.bezProudu = true;
-  prepniTelevizi(G, true);
-  over(!G.c.tele, 'televize se zapnula bez proudu');
+  const R = F.rooms.find(r => r.flat === n)!.id,
+    T = [3, 5].map(x => ({ k: 'televize', x, z: 1, ry: 0, seed: 1, room: R })) as any[],
+    M = (G.c.puts[G.c.own[0]] = [...T]);
+  prepniTelevizi(G, true, T[0]);
+  over(!M.some(p => p.zap), 'televize se zapnula bez proudu');
   F.o.bezProudu = false;
-  prepniTelevizi(G, true);
-  over(G.c.tele === 1, 'televize se nezapnula');
+  prepniTelevizi(G, true, T[0]);
+  over(M[0].zap === 1 && M[1].zap === undefined, 'vypínač přepnul i druhou televizi');
+  prepniTelevizi(G, false, T[0]);
+  over(M[0].zap === 0, 'televize nejde vypnout');
 }
 
 // ——— voda ———

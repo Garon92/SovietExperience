@@ -1317,8 +1317,8 @@ export async function sklidRadu(G: Hra, L: number[]) {
   if (co && !vejdeLehce('batoh', co)) return void G.ui.toast('Víc už neuneseš, zbytek zůstal na poli', 'bag', -1);
   G.act(dlazdice(G.city.props[dal[0]]), true, () => void sklidRadu(G, dal));
 }
-/** Věci v dosahu, se kterými jde teď něco dělat. */
-export function okolo(G: Hra, r = 7): VenkuZn[] {
+/** Věci v dosahu, se kterými jde teď něco dělat. `mir` = na co hráč míří: to se mezi ostatními nikdy neztratí. */
+export function okolo(G: Hra, r = 7, mir = -1): VenkuZn[] {
   const o: VenkuZn[] = [],
     m = G.me;
   G.city.props.forEach((p, i) => {
@@ -1333,16 +1333,16 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
   let stromu = 0;
   // na poli stačí nejbližší záhon a vedle něj celá řada: čtyři stejné nápisy nic neřeknou
   const poli: Record<string, number> = {};
-  return o
+  const L = o
     .sort((a, b) => +!!a.d.dosah - +!!b.d.dosah || Math.hypot(a.p.x - m.px, a.p.z - m.pz) - Math.hypot(b.p.x - m.px, b.p.z - m.pz))
-    .filter(v => !v.d.dosah || ++stromu < 3)
+    .filter(v => !v.d.dosah || v.i === mir || ++stromu < 3)
     .filter(v => {
-      if (!v.d.pole || v.d.ne?.(G, v.p)) return true;
+      if (!v.d.pole || v.i === mir || v.d.ne?.(G, v.p)) return true;
       const n = (poli[v.p.k] = (poli[v.p.k] || 0) + 1);
       if (n === 2) v.rada = radaZahonu(G, v.i);
       return n < 2 || (v.rada?.length || 0) > 1;
-    })
-    .slice(0, 4);
+    });
+  return L.filter((v, n) => n < 4 || v.i === mir);
 }
 /** Věc → co ji na ulici dá, napsané přímo u činností. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
 export const VENKU_DA: Record<string, Put['k'][]> = {};

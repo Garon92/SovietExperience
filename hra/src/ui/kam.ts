@@ -19,7 +19,7 @@ import { bytyPatra, obytny } from '../world/domy';
 import { krokyOdsud, nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
 import { brani, nepujdeDoma, nutne } from '../game/dilna';
-import { kdeCs, kdeStoji, tady, zatop } from '../game/stanice';
+import { kdeCs, kdeStoji, kusStanice, tady, zatop } from '../game/stanice';
 import { dlazdiceVeci } from '../world/interior';
 import { mocOkno } from './moc';
 import { vchodPop } from './vchod';
@@ -392,7 +392,7 @@ export const kVeci = (ui: Ui, i: string): Kam | null => kProVec(ui, [i]) || kKra
 /** Dojde ke kamnům, která už doma stojí, a přiloží. */
 function keKamnum(ui: Ui) {
   const G = ui.G,
-    p = tady(G as any, 'kamna') && G.floor?.puts.findLast(p => p.k === 'kamna');
+    p = tady(G as any, 'kamna') && kusStanice(G as any, 'kamna');
   if (!p) return ui.toast('Kamna stojí: ' + kdeCs(G as any, 'kamna'), 'fire');
   G.act(dlazdiceVeci(p), true, () => {
     audio.sfx('zapalka');

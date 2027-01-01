@@ -1824,6 +1824,23 @@ export class Yard {
     const n = this.vstupy(m).find(q => q[0] === i);
     return !!n && (m.in[i] || 0) < this.strop(m, n[1]);
   }
+  /** Patří ta věc do toho stroje? Platí, i když je zrovna plný a čeká se, až se v něm udělá místo. */
+  patri(m: Mach, i: string): boolean {
+    if (m.k === 'sklad' || m.k === 'vyhybka') return true;
+    if (m.k === 'kulomet') return !!NABOJE[i];
+    if (m.k === 'ustav') return VYKRESY.includes(i);
+    if (m.k === 'kombajn') return i === 'voda';
+    if (m.k === 'pochoden') return PALI.includes(i);
+    return this.vstupy(m).some(q => q[0] === i);
+  }
+  /** Proč tam ta správná věc teď nejde: kolik v něm je a kolik se vejde. Prázdné = vejde se. */
+  plno(m: Mach, i: string): string {
+    if (m.hp <= 0 || m.po || this.accept(m, i) || !this.patri(m, i)) return '';
+    if (m.k === 'kulomet')
+      return (m.am || 0) >= KULOMET.max ? `plný, ${m.am} z ${KULOMET.max}` : `${m.am} z ${KULOMET.max}, čeká na místo pro celou krabičku`;
+    const max = m.k === 'ustav' ? USTAV_MAX : m.k === 'kombajn' ? KOMBAJN.n : m.k === 'pochoden' ? 3 : 0;
+    return max ? `plný, ${Math.floor(m.in[i] || 0)} z ${max}` : 'má dost';
+  }
   give(m: Mach, i: string, zas?: 1) {
     if (m.k === 'sklad') {
       if (this.maMisto(i)) this.doSkladu(i, 1);

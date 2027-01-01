@@ -16,7 +16,7 @@ import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
 import { najemniku, novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
-import { dolej, jdeTopit, jenZasilka, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
+import { dolej, jdeTopit, jenZasilka, jeTreba, kdeCs, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, vTomhle, zatop } from './stanice';
 import { PROPS } from '../world/props';
 import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
@@ -62,7 +62,7 @@ import { wait, Unit } from './units';
 import { oddech } from './oddech';
 import { Npc, zClovek } from './people';
 import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
-import { novyCrew as zKoho, denDoma, platny } from './domov';
+import { novyCrew as zKoho, denDoma, platny, praceTed } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
 import { denDluhu } from './vymahaci';
 import { denDvoru } from './dvory';
@@ -1472,7 +1472,7 @@ export class Hra extends Dvur {
     const c = this.c,
       st = STATIONS.find(s => s.id === id)!,
       od = kdeStoji(c, id);
-    if (!od || !this.isHome() || tady(this, id)) return false;
+    if (!od || !this.isHome() || vTomhle(this, id)) return false;
     const F = this.floor,
       misto = this.mistoStanice(id);
     if (!misto) {
@@ -1908,7 +1908,12 @@ export class Hra extends Dvur {
   async warmUp() {
     if (S.warm > 96) return this.ui.toast('Zima ti není', 'fire', -1);
     // u cizího ohně se nepřikládá, u svých kamen ano
-    if (!this.fireNear() && !zatop(this)) return this.ui.toast('Není čím topit. Chce to dřevo nebo uhlí', 'fire', -1);
+    if (!this.fireNear() && !zatop(this))
+      return this.ui.toast(
+        !tady(this, 'kamna') && this.c.stations.kamna ? 'Kamna stojí: ' + kdeCs(this, 'kamna') : 'Není čím topit. Chce to dřevo nebo uhlí',
+        'fire',
+        -1
+      );
     this.lock = true;
     const o = uOhne(this);
     if (o) this.me.face(Math.floor(o.x), Math.floor(o.z));
@@ -2306,7 +2311,7 @@ export class Hra extends Dvur {
     for (const q of c.crew) {
       // kdo je na cestě nebo leží, ten doma nic neudělal
       if (!zdravy(q)) continue;
-      const n = Math.floor((h / 3) * (q.job === 'hleda' ? 1 + q.lvl * 0.4 : 0.5) * this.power() + R());
+      const n = Math.floor((h / 3) * (praceTed(q, c) === 'hleda' ? 1 + q.lvl * 0.4 : 0.5) * this.power() + R());
       if (n > 0) {
         const i = R.pick(['prkna', 'soucastky', 'drat', 'latka', 'voda', 'chleb', 'cihly', 'zarovka']);
         add(S.store, mk(i, n));

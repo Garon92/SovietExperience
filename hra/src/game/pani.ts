@@ -13,6 +13,7 @@ import { Dvorek, ZBYLO, ZBYLO0, jeMaly, palba, pohromade, prodC, silaNajezdu, sk
 import { cisla } from './moc';
 import { domov } from './svet';
 import { svych } from './dvory';
+import { mn } from '../core/rod';
 import { nocT } from './tma';
 import { oken } from './obyvatele';
 import { zurila } from './vanice';
@@ -307,7 +308,8 @@ export function bezHrace(d: Dvorek, k: string, t: Tah, n: number, drzi: boolean)
     zavora = um('zamZavora');
   if (Q.jak === 'nic') return bezRvacky(d, k, t);
   const kolik = n === 1 ? 'v noci přišel jeden' : n < 5 ? `v noci přišli ${n}` : `v noci jich přišlo ${n}`;
-  spotreba(d, t, n);
+  const voda = spotreba(d, t, n);
+  if (voda) N.push(`Vodní dělo si vzalo i ${mn(voda, 'vodu', 'vody', 'vod')} z nechané zásoby`);
   if (drzi) {
     konecNoci(c, k, t, 'odrazen');
     N.push(Q.jak === 'kouka' ? `${Q.cs}: někdo na ně posvítil a byli pryč` : `${Q.cs}: ${kolik}. Neprošel nikdo.`);

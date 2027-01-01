@@ -16,7 +16,7 @@ import { audio } from '../audio/audio';
 import { thumbs } from '../world/yardview';
 import { spocitej, vyrobky, brzdy, hlad, type Brzda } from '../game/planovac';
 import { kusuN, plneni, premie, prikraslit, sanceVykazu, novaNorma, PRAPOR, zaDen, prapor } from '../game/norma';
-import { KYBL, setri, skl, vKrabici } from '../game/yard';
+import { HNOJIVA, KYBL, setri, skl, vKrabici } from '../game/yard';
 import { misto } from '../data/mista';
 import { SIGNALU, SIGNALY } from '../game/rizeni';
 import { htmlCidla, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -52,7 +52,8 @@ const PROC: Record<string, string> = {
   vyber: 'není vybráno co',
   konec: 'chybí druhý konec'
 };
-const NECHAT = [0, 5, 10, 20, 30, 50, 100, 200, 500];
+/** Kolik si jde nechat; u hnojiva i poslední kus, stejně jako ve skleníku. */
+const nechatZ = (i: string) => [0, ...(HNOJIVA.includes(i) ? [1] : []), 5, 10, 20, 30, 50, 100, 200, 500];
 let tab = 'vyroba',
   okno = 300,
   vyb = '',
@@ -182,7 +183,7 @@ export function prehledOkno(ui: Ui, t = '') {
       chce = hlad(y, vyb, lide()) * vKrabici(vyb);
     data.v = [m, u, 'vyrobeno', 'spotřeba'];
     data.p = [kw, kn, 'vyrobeno', 'potřeba'];
-    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma na stavění. Pod tuhle hranici si nevezmou stroje ani kulomety, na trhu to neprodáš a řidiči to neodvezou. Na cestu se z ní bere, jen když jinak nedojedeš. Když je toho míň, doplní se první.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
+    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma na stavění. Pod tuhle hranici si nevezmou stroje ani kulomety, jen vodní dělo při hašení a nájezdu. Na trhu to neprodáš a řidiči to neodvezou. Na cestu se z ní bere, jen když jinak nedojedeš. Když je toho míň, doplní se první.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
       i => {
         const a = (Q.m[i] || 0) * vKrabici(i),
           b = (Q.u[i] || 0) * vKrabici(i),
@@ -425,8 +426,10 @@ export function prehledOkno(ui: Ui, t = '') {
   /** Posune, kolik má z věci zůstat doma. */
   const nechat = (i: string, o: 1 | -1) => {
     const M = (G.c.min ||= {}),
-      j = Math.max(0, NECHAT.indexOf(M[i] || 0)) + o,
-      n = NECHAT[(j + NECHAT.length) % NECHAT.length];
+      ted = M[i] || 0,
+      R = nechatZ(i),
+      // nejbližší další hodnota tím směrem, ať je teď nastavené cokoliv; z konce řady na začátek
+      n = (o > 0 ? R.find(n => n > ted) : R.findLast(n => n < ted)) ?? (o > 0 ? R[0] : R[R.length - 1]);
     if (n) M[i] = n;
     else delete M[i];
     G.save();

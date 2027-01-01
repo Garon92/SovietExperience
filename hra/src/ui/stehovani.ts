@@ -11,6 +11,7 @@ import { poKolejich } from '../game/koleje';
 import { kmM } from '../game/doprava';
 import { audio } from '../audio/audio';
 import { ic, im } from './kit';
+import { autoJm } from '../game/obchod';
 import { T } from './rozhovor';
 
 export const STEHCSS = `
@@ -127,7 +128,8 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
     return `<div class="vlk">${vlak(P)}<div class="kp ${veze > P.kap + 0.5 ? 'm' : ''}"><b>${Math.round(veze)}</b> / ${Math.round(P.kap)} beden</div><div class="vic"><button data-v="-1" ${P.vozu <= (P.vlak || !P.svoje ? 1 : 0) ? 'disabled' : ''}>−</button>${mn(P.vozu, ...vuz)}<button data-v="1" ${P.vozu >= P.max ? 'disabled' : ''}>+</button></div></div>
     <div class="dl"><div class="rd">${radky}</div><div class="bk dk">
       <div class="r" ${T('Cesta', 'Na nové místo se přijíždí vždycky až za svítání. Za každou noc se tvoji lidé nají z toho, co se veze.', [['příjezd', den + '. den ráno']])}>${ic(P.vlak ? 'train' : 'truck')}${Math.round(P.km)} km, ${noci < 2 ? 'přes noc' : mn(noci, 'noc', 'noci', 'nocí')}</div>
-      <div class="r ${P.pal[2] < P.pal[1] ? 'z' : ''}" ${T(it(P.pal[0]).cs, P.pal[0] === 'uhli' ? 'Když dojde uhlí, topí se dřevem, tři polena za jedno uhlí. Méně vagonů, méně uhlí.' : 'Místo benzínu poslouží i nafta. Méně vozů, méně paliva.')}>${im(P.pal[0])}${Math.min(P.pal[2], 9999)} / ${P.pal[1]}</div>
+      ${P.jedou.length || P.vlak ? `<div class="r" ${T(P.vlak ? 'Táhne' : 'Jede', P.vlak ? (P.auto ? 'Topí i z toho, co už má naložené.' : 'Půjčí ji železničáři, uhlí dáš ty.') : 'Tvoje vozy. Palivo berou i z toho, co už mají na korbě.')}>${ic(P.vlak ? 'train' : 'truck')}${P.vlak ? 'táhne' : 'jede'}: ${P.auto ? autoJm(P.auto) : P.jedou.map(a => autoJm(a)).join(', ') || 'půjčená lokomotiva'}</div>` : ''}
+      ${!P.pal[1] ? `<div class="r" ${T('Bez paliva', P.voda >= P.km ? 'Celou cestu se vezete na přívozu, motory stojí.' : 'Nic z toho, co jede, motor nemá.')}>${ic('check')}bez paliva</div>` : `<div class="r ${P.pal[2] < P.pal[1] ? 'z' : ''}" ${T(it(P.pal[0]).cs, P.pal[0] === 'uhli' ? 'Když dojde uhlí, topí se dřevem, tři polena za jedno uhlí. Méně vagonů, méně uhlí.' : 'Místo benzínu poslouží i nafta. Méně vozů, méně paliva.')}>${im(P.pal[0])}${Math.min(P.pal[2], 9999)} / ${P.pal[1]}</div>`}
       ${P.stoji.length ? `<div class="r z" ${T('Nejede', 'Oprav ho, nebo pro něj přijeď později. Co má na korbě, na něm zůstane.')}>${ic('truck')}zůstane tu: ${P.stoji.join(', ')}</div>` : ''}
       ${P.veze.length ? `<div class="r" ${T('Veze se', 'Kolona jede po silnici na benzín. Psi a co potřebuje sníh se jen vezou a samy nic neuvezou.')}>${ic('truck')}na korbě: ${P.veze.join(', ')}</div>` : ''}
       <p>Domy zůstanou stát. ${misto(d)!.cs} bude osada a povede ji správce.${v ? ` S tebou jede vždycky i ${v}.` : ''}</p>

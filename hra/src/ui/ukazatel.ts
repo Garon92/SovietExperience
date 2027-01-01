@@ -6,10 +6,14 @@ import { ciloZOci } from './zoci';
 import type { Unit } from '../game/units';
 import type { Box } from '../world/level';
 import type { Mach } from '../core/state';
+import { praceTed } from '../game/domov';
 import { S, maxHp, weapon, it } from '../core/state';
 import { JOBS } from '../data/rules';
 import { FR } from '../data/moc';
-import { ic } from './kit';
+import { ic, im } from './kit';
+import { mn } from '../core/rod';
+import { cimUderi } from '../game/sila';
+import type { Fight } from '../game/combat';
 import { lezi, mujClovek, stavZdravi } from '../game/parta';
 import { naladaCs } from '../game/druh';
 import { smir } from '../game/pravidla';
@@ -34,6 +38,7 @@ export interface Cil {
   m: Mach | null;
   b: Box | null;
   h: { x: number; z: number } | null;
+  /** kde na obrazovce se mířilo */ mys?: [number, number];
   /** z očí: značka věci na mušce */ zn?: Mk | null;
   /** z očí: na tohle místo na zemi není vidět */ mimo?: boolean;
   /** z očí: zavřené vnitřní dveře, `x` a `z` je krok za prahem */ dv?: boolean;
@@ -67,7 +72,7 @@ export function naCo(ui: Ui, sx: number, sy: number): Cil {
   if (G.mode === 'boj') return o;
   if (!G.floor && G.yard) {
     const m = G.yard.mach(x, z) || ui.st.near(p.x, p.z);
-    if (m && m.k !== 'plot' && G.sees(m)) o.m = m;
+    if (m && m.k !== 'plot' && G.seesM(m)) o.m = m;
     if (!G.rd) o.h = G.yard.heaps.find(h => x >= h.x && x < h.x + 3 && z >= h.z && z < h.z + 3) || null;
   }
   const b =
@@ -79,8 +84,9 @@ export function naCo(ui: Ui, sx: number, sy: number): Cil {
 /** Jak těžký soupeř to pro hráče je: poměr ran, které kdo potřebuje. Slova bez rodu, soupeř může být i žena. */
 export function hrozba(u: Unit): [string, 1 | 0 | -1] {
   const f = u.foe!,
-    w = weapon(),
-    d = w ? it(w).dmg! : [3 + S.a.sil / 2, 6 + S.a.sil / 2],
+    // prázdná puška nikoho nezastraší: počítá se to, čím by hráč opravdu udeřil
+    w = cimUderi(),
+    d = w ? w.dmg! : [3 + S.a.sil / 2, 6 + S.a.sil / 2],
     ja = Math.max(1, (d[0] + d[1]) / 2 - f.arm * 0.6) * (w ? 1 : 1.3),
     on = ((f.dmg[0] + f.dmg[1]) / 2) * u.k,
     q = u.max / ja / Math.max(0.5, maxHp() / on);
@@ -96,6 +102,26 @@ export function hrozba(u: Unit): [string, 1 | 0 | -1] {
 }
 const BARVY: Record<string, number> = { zly: 0xff5a3c, npc: 0xffd77a, druh: 0x8fd0ff, stroj: 0xffd77a, krok: 0xe9e0c0, ne: 0x7a6a58 };
 
+/** Kam hozená věc dopadne, co to stojí a koho zasáhne, i když to jsou vlastní lidé. */
+export function hodSem(F: Fight, x: number, z: number) {
+  const d = it(F.hazi!),
+    [moji, oni] = F.kohoHod(x, z),
+    ja = F.odnesu(x, z),
+    ap = F.cost();
+  if (!F.dohodi(x, z)) return { ic: im(d.id), h: d.cs, p: 'Tam nedohodíš.' };
+  return {
+    ic: im(d.id),
+    h: d.cs,
+    p: '',
+    r: [
+      ['hod stojí', mn(ap, 'akci', 'akce', 'akcí'), F.ap < ap ? -1 : 0],
+      ['zasáhne', oni ? mn(oni, 'soupeře', 'soupeře', 'soupeřů') : 'žádného soupeře', oni ? 1 : 0],
+      ...(ja ? [['dosáhne i na tebe', ja, -1]] : []),
+      ...(moji.length ? [['odnese to i', moji.join(', '), -1]] : [])
+    ] as [string, string, number][],
+    d: F.ap < ap ? 'Na hod nemáš akce.' : 'Klik: hodíš to sem. Esc: rozmyslíš si to.'
+  };
+}
 export class Ukazatel {
   private o: THREE.LineSegments;
   private sig = '';
@@ -176,7 +202,7 @@ export class Ukazatel {
       return;
     }
     if (this.o.parent !== G.e.scene) G.e.scene.add(this.o);
-    const c = (ui.namireno = naCo(ui, ...this.p)),
+    const c = (ui.namireno = Object.assign(naCo(ui, ...this.p), { mys: this.p })),
       Y = G.lvl.y + 0.06,
       F = G.F;
     let k = '',
@@ -184,7 +210,16 @@ export class Ukazatel {
       dar: ReturnType<typeof darPod> = null,
       pam: Put | null = null,
       say: (() => any) | null = null;
-    if (c.u) {
+    if (F?.hazi && F.my && !F.busy && c.u?.side !== 'zly') {
+      // co má hráč v ruce, to tam dopadne: žádné prohození ani krok, dokud si to nerozmyslí
+      const [x, z] = c.u && c.u !== G.me ? [c.u.x, c.u.z] : [c.x, c.z];
+      if (F.dohodi(x, z) || c.u) {
+        k = 'h' + x + ',' + z;
+        cur = 'crosshair';
+        this.rohy(x, z, 1, 1, Y, F.dohodi(x, z) ? BARVY.zly : BARVY.ne);
+        say = () => F.hazi && hodSem(F, x, z);
+      }
+    } else if (c.u) {
       const u = c.u;
       k = 'u' + u.id;
       cur = u.side === 'zly' ? 'crosshair' : 'pointer';
@@ -309,6 +344,7 @@ export class Ukazatel {
         r: [
           ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
           ['síla', t, k],
+          ...(weapon() && !cimUderi() ? [['tvoje zbraň', 'není čím nabít', -1] as [string, string, -1]] : []),
           ...(pl && smiOmracit(G, u) ? [['omráčit', sanceOmracit(G, u) + ' %', 1] as [string, string, 1]] : [])
         ],
         d: pl
@@ -333,7 +369,7 @@ export class Ukazatel {
         p: lezi(q) ? 'Je z tvé party a stůně.' : 'Tvoje parta.',
         r: [
           ...(lezi(q) ? [] : [['životy', stavZdravi(G, q).join(' / ')] as [string, string]]),
-          ['práce', JOBS[q.job]?.[0] || 'jde s tebou'],
+          ['práce', S.parta.includes(q) ? 'jde s tebou' : JOBS[praceTed(q)]?.[0] || 'pomáhá'],
           ['nálada', naladaCs(q)[0], q.mood > 1.5 ? 1 : q.mood < 0 ? -1 : 0]
         ],
         d: G.mode === 'boj' || G.rd ? '' : 'Klik: promluvit.'

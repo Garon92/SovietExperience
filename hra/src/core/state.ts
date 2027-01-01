@@ -151,6 +151,8 @@ export interface Crew {
   /** na která místa už od hráče dostal výbavu */ obl?: string[];
   /** kde má při nájezdu stát; jinak si vybere */ stoji?: 'vez' | 'brana' | 'okno';
   /** co se s ním dneska dělo: [den, kolikrát co] */ dnes?: [number, Record<string, number>];
+  /** kdy mu hráč naposled dal najíst a kdy na něj naposled nezbyla snídaně */ jed?: number;
+  hl?: number;
 }
 export interface House {
   klid: number;
@@ -284,7 +286,6 @@ export interface City {
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
   /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
   benz?: number;
-  /** televize doma: 1 = hráč ji zapnul, 0 = vypnul */ tele?: 0 | 1;
   /** den, kdy tu hráč naposled uvařil: polní kuchyně krmí město, ve kterém stála */ varil?: number;
   puts: Record<string, Put[]>;
   /** uklizený nábytek, čeká na místo */ komora?: Kus[];
@@ -632,6 +633,7 @@ export interface Cidlo {
     pr?: Mach['pr'];
     kdy?: Rizeni;
     pt?: 1 | -1;
+    /** překladiště: co jediné se na něj vykládá */ jen?: string;
   }[];
   b: { x: number; z: number; d: number; x2?: 1; l?: 1 | 2; u?: 1 | 2 }[];
   /** potrubí */ t?: [number, number][];
@@ -2307,14 +2309,29 @@ export const vitr = (t = S.t) => {
     n = Math.sin(h * 0.31 + s) * 0.5 + Math.sin(h * 0.113 + s * 2.1) * 0.35 + Math.sin(h * 0.87 + s * 0.7) * 0.15;
   return clamp((VITR[cityS()?.kraj || ''] ?? 0.42) + n * 0.42 + storm() * 0.6, 0, 1);
 };
-/** Vedro: co je v Jakutsku k nezaplacení, je na poušti na obtíž. 0 až 14; uvnitř skoro nic. */
-export const prehrati = (uvnitr = false) => {
+/** Spočítá něco tak, jako by byl hráč obutý: na cestu se v ponožkách nevydá nikdo, ani když se doma zul. */
+export function vBotach<T>(f: () => T): T {
+  const b = S.boots;
+  S.boots = true;
+  try {
+    return f();
+  } finally {
+    S.boots = b;
+  }
+}
+/** O kolik je v tom oblečení tepleji, než by chtělo. Pod nulou je ještě rezerva, v chladnu nevadí nic. */
+export function horko(eq: Partial<Record<string, St>> = S.eq): number {
   const T = temp();
-  if (T <= 18) return 0;
+  if (T <= 18) return -Infinity;
   let v = (T - 18) * 0.35 - 4;
-  for (const [sl, s] of Object.entries(S.eq))
+  for (const [sl, s] of Object.entries(eq))
     if (s && !['zbran', 'zbran2', 'svetlo', 'zada'].includes(sl) && (sl !== 'nohy' || S.boots))
       v += (it(s).heat || 0) * 0.6 - (it(s).chlad || 0) * 1.2;
+  return v;
+}
+/** Vedro: co je v Jakutsku k nezaplacení, je na poušti na obtíž. 0 až 14; uvnitř skoro nic. */
+export const prehrati = (uvnitr = false) => {
+  const v = horko();
   return clamp(v * (uvnitr ? 0.3 : 1), 0, 14);
 };
 /** Kolik tepla za minutu přibude nebo ubude tam, kde je `room` stupňů. Komu mráz skoro nic nedělá, ten se ohřívá. */

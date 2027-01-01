@@ -78,6 +78,18 @@ export function oknaDomu(W: Win[], sec: number, mujByt: (w: Win) => boolean, bra
   }
   return o;
 }
+/** Vidí z věže na zem? Plot, stroj i strom přestřelí, dům vyšší než dráha střely ne. */
+export function zVeze(x0: number, z0: number, x: number, z: number, dum: (x: number, z: number) => Bld | undefined): boolean {
+  const n = Math.ceil(Math.hypot(x - x0, z - z0) * 2);
+  for (let k = 1; k < n; k++) {
+    const t = k / n,
+      B = dum(Math.floor(x0 + (x - x0) * t), Math.floor(z0 + (z - z0) * t));
+    if (B && (B.vyska ?? B.floors * FH + 1) > HLAVEN_VEZE + (1.1 - HLAVEN_VEZE) * t) return false;
+  }
+  return true;
+}
+/** Jak vysoko má hlídač na věži hlaveň. */
+export const HLAVEN_VEZE = 5.4;
 /** Vidí z okna na zem? Jen před dům, a co stojí v cestě vyšší než výstřel, to ho zastaví. */
 export function zOkna(
   w: Win,

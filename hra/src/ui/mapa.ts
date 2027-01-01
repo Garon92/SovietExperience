@@ -17,7 +17,7 @@ import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
 import { bod, hlasPod, ikona, mistoH, poPristavech, poTrati, vrstvy } from '../map/kresba';
 import type { Vrstvy } from '../map/kresba';
-import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, sviti, kdeSviti } from '../core/state';
+import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, vBotach, sviti, kdeSviti } from '../core/state';
 import { zijeProblem, hodnost, svitiSvaz } from '../game/moc';
 import { CITIES, MEST_SVAZU } from '../data/cities';
 import { adresaDopisu, postaDo } from '../game/posta';
@@ -160,7 +160,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   const G = ui.G;
   let zbo: string | null = null,
     /** přišel sem rovnou od svého vlaku nebo auta */ sVozem = O.autaTu().find(a => a.id === vuz0),
-    auto: O.Auto | null = sVozem || O.autaTu().find(a => AUT[a.t].kudy === 'silnice') || null,
+    auto: O.Auto | null = sVozem || (naVlaku() ? null : O.autaTu().find(a => AUT[a.t].kudy === 'silnice')) || null,
     /** hráč si vůz vybral sám; dokud ne, mapa počítá s tím, co dojede */ vybral = !!sVozem,
     sel: string | null = null,
     /** rozbité koleje se spravují cestou, dokud to hráč nevypne */ opravit = true,
@@ -959,6 +959,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ['máš', c.mam],
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
           ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
+          ...(c.cizich ? [['svěřené zůstane', c.cizich] as [string, number]] : []),
           ...(c.brec ? [['Břečka se nepočítá', c.brec] as [string, number]] : []),
           ...(c.navic ? [['svařák a syrové si sám od sebe nikdo nevezme', c.navic] as [string, number]] : []),
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
@@ -1083,7 +1084,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           [
             [c.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(c.mraz)],
             ...(c.vuz != null ? [['ve vagonech', mrz(c.vuz)] as [string, string]] : []),
-            ['oblečení', `+${Math.round(mod('heat'))}°`],
+            ['oblečení', `+${Math.round(vBotach(() => mod('heat')))}°`],
             // když lokomotiva nestačí, přikládá se uvnitř i do kamen
             ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
               ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]

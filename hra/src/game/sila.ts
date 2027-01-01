@@ -1,10 +1,11 @@
 // Síla míst: daná hned při založení hry, podle pořadí vzdálenosti od začátku. Cestování ji nezvedá.
 // Mění ji jen to, co hráč udělá: rozsvícené město je klidné, bez pána se uklidní celý kraj.
 import { blahoM, skalaQ, stropQ } from '../data/bohatstvi';
-import { S, City, mod, maxHp, propusti, it, neb, blizko } from '../core/state';
+import { S, City, has, mod, weapon, type St, maxHp, propusti, it, neb, blizko } from '../core/state';
 import { CITIES, MESTO } from '../data/cities';
 import { HLAVNI } from '../data/moc';
 import type { Item } from '../data/items';
+import { BODNUTI } from '../data/boj';
 import { jeMale, jeCast, kMestu, casti, misto, DRUH, Male } from '../data/mista';
 import { clamp } from '../core/rng';
 import { kmI, IX } from './svaz';
@@ -68,6 +69,14 @@ export function silaM(id: string, zac = zacatek()): number {
 
 // ——— na co hráč stačí ———
 /** Kolik ran přistane za jedno kolo a co udělají, když se držení zbraně počítá podle toho, co má hráč u sebe. */
+/** Čím by hráč opravdu udeřil se zbraní, kterou má v ruce: bez jediné rány v zásobníku i v batohu zbývá bajonet nebo pěst (null). */
+export function cimUderi(s: St | null | undefined = weapon()): Item | null {
+  const d = s && it(s);
+  if (!d?.dmg) return null;
+  if (!d.ammo || (d.mag ? s!.z || 0 : 0) + has(S.inv, d.ammo) >= (d.use || 1)) return d;
+  return d.ef?.bajonet ? ({ ...d, ...BODNUTI } as Item) : null;
+}
+const PEST = { dmg: [3, 6], ap: 3, rng: 1, hit: 0, ammo: '' };
 export function mojeRany(arm: number, uhyb: number): number {
   let n = 0;
   // každá zbraň se počítá, jako by byla v ruce: bonus jedné nepatří ke druhé
@@ -75,7 +84,8 @@ export function mojeRany(arm: number, uhyb: number): number {
   for (const z of ['zbran', 'zbran2'] as const) {
     S.hold = z;
     const s = S.eq[z],
-      d = s ? it(s) : z === 'zbran' ? { dmg: [3, 6], ap: 3, rng: 1, hit: 0, ammo: '' } : null;
+      // prázdná puška bez nábojů je jen klacek: počítá se bajonet, nebo pěst
+      d = cimUderi(s) || (z === 'zbran' ? PEST : null);
     if (!d?.dmg) continue;
     const dal = (d.rng || 1) > 2,
       nab = !d.ammo || (s?.z || 0) + S.inv.reduce((a, x) => a + (x.i === d.ammo ? x.n : 0), 0) > 5,

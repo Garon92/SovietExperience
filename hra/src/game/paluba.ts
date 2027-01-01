@@ -13,6 +13,7 @@ import { jdeTopit, zatop } from './stanice';
 import { naVlaku, vlakJa } from './souprava';
 import { druzinaPryc, druzinaSem } from './parta';
 import { zrusUc } from './ucinky';
+import { vlastnich } from './dvory';
 
 /** Pod kolik jídla a vody si hráč ve vlaku něco vezme, a kam až voda ze samovaru doplní. */
 export const JIST = 45,
@@ -23,13 +24,14 @@ const zbudeNaVareni = (i: string) => !naVareni.get(i) || has(S.store, i) + has(S
 /** Kolik kusů z téhle hromady smí někdo sníst, aby na rozvařenou várku zbylo. */
 export const vedleHrnce = (L: St[], i: string) =>
   naVareni.get(i) && (L === S.store || L === S.inv) ? Math.max(0, has(S.store, i) + has(S.inv, i) - naVareni.get(i)!) : Infinity;
-/** Co je v nákladu k snědku: od nejlevnějšího, a teprve když tam nic není, tak z batohu. Zamčené, vzácné a syrové zůstane. */
-export const kJidlu = (G: Hra): [St[], St][] =>
-  [S.store, S.inv].flatMap(L =>
-    L.filter(s => snimSam(G, s) && zbudeNaVareni(s.i))
+/** Co je v nákladu k snědku a kolik z toho: od nejlevnějšího, a teprve když tam nic není, tak z batohu. Zamčené, vzácné, syrové a svěřené zůstane. */
+export const kJidlu = (G: Hra): [St[], St, number][] =>
+  [S.store, S.inv].flatMap(L => {
+    const v = vlastnich(L);
+    return L.filter(s => v(s) >= 1 && snimSam(G, s) && zbudeNaVareni(s.i))
       .sort((a, b) => it(a).val / kolikDa(G, a, 'food') - it(b).val / kolikDa(G, b, 'food'))
-      .map(s => [L, s] as [St[], St])
-  );
+      .map(s => [L, s, v(s)] as [St[], St, number]);
+  });
 /** Co se cestou snědlo, dokud si to někdo zapisuje. */
 let zapis: Map<string, number> | null = null;
 /** Začne zapisovat, co si hráč ve vlaku bere k jídlu. Vrátí, jak to skončilo: „2× Konzerva, Chléb“. */
@@ -148,15 +150,9 @@ export const proudTu = () => naVlaku() && nejV(vlakJa()?.vag, 'proud') > 0 && sv
 export function palubaOdhad(G: Hra, topivo: [string, number][]): (v: number[]) => void {
   if (!naVlaku()) return () => {};
   // ešus sytí podle toho, co se do něj navařilo, stejně jako když se doopravdy sní
-  const K = kJidlu(G).map(([, s]) => {
+  const K = kJidlu(G).map(([, s, n]) => {
     const j = s.i === 'esus' ? jidloZ(s) : null;
-    return {
-      n: s.n,
-      f: j ? sytost(s) : kolikDa(G, s, 'food'),
-      d: j ? { water: j.water, warm: j.warm || 8, nrg: 0 } : it(s),
-      syr: SYROVE.has(s.i),
-      s
-    };
+    return { n, f: j ? sytost(s) : kolikDa(G, s, 'food'), d: j ? { water: j.water, warm: j.warm || 8, nrg: 0 } : it(s), syr: SYROVE.has(s.i), s };
   });
   return v => {
     if (v[1] < PIT) v[1] = PIT + 25;

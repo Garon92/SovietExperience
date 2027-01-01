@@ -6,6 +6,7 @@ import { MALE } from '../../src/data/hlasy-male';
 import { MOCNE } from '../../src/data/hlasy-moc';
 import { cestyK, hromada, jeTam, nejlip, navic, slibene } from '../../src/game/odmeny';
 import { ITEMS, LOOT } from '../../src/data/items';
+import { UMI_ZBRAN } from '../../src/data/boj';
 import { JM, JM_DRUH, LEDOVKA_OD } from '../../src/data/pojmenovane';
 import { CITIES } from '../../src/data/cities';
 import { STAVBY, MODULY, LAZEN } from '../../src/data/vyroba';
@@ -219,7 +220,9 @@ for (const j of ZBRANE) {
   over(!!A.hori === (j.id === 'plamen'), `${j.id}: hoří ${A.hori}`);
   over(!!A.prib === (j.id === 'kotva'), `${j.id}: přibitý ${A.prib}`);
   if (j.id === 'domaci') over(A.omracen, 'domaci: nesrazil');
-  over(vse.some(h => h[0] === 'B') === ['dlouhanoc', 'smrtka'].includes(j.id) || j.id === 'smrtka', `${j.id}: zasáhl souseda`);
+  // broky letí i do toho, kdo stojí vedle, stejně jako z ruky hráče
+  const vedle = ['dlouhanoc', 'smrtka'].includes(j.id) || !!UMI_ZBRAN[j.i]?.siroka;
+  over(vse.some(h => h[0] === 'B') === vedle || j.id === 'smrtka', `${j.id}: zasáhl souseda`);
   over(vse.some(h => h[0] === 'C') === (j.id === 'smrtka'), `${j.id}: zasáhl toho vedle sebe`);
   over(
     vse.every(h => h[3]),

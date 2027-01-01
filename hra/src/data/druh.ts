@@ -1,10 +1,15 @@
 // POZOR, PROZRAZUJE: co říkají vlastní lidé, když se s nimi hráč dá do řeči.
 /** Co člověka zrovna nejvíc tíží, od nejhoršího. */
-export type JakMu = 'rana' | 'hlad' | 'odejit' | 'nesnese' | 'stesk' | 'spatne' | 'zizen' | 'dobre' | 'ujde';
+export type JakMu = 'rana' | 'hlad' | 'rano' | 'odejit' | 'nesnese' | 'stesk' | 'spatne' | 'zizen' | 'dobre' | 'ujde';
 /** První věta i odpověď na „Jak ti je?“. {co} = jméno toho druhého. */
 export const JAK_JE: Record<JakMu, string[]> = {
   rana: ['Nerozesmívej mě. Bolí to.', 'Stehy drží. Já taky.', 'Ležet je horší než chodit.'],
   hlad: ['Máš něco k jídlu? Cokoliv.', 'Dneska jsem vařil{|a} vodu. Jen vodu.', 'V noci mi kručelo tak, že nás to mohlo prozradit.'],
+  rano: [
+    'Dneska dobré. Ale na ráno už tam nic není.',
+    'Přepočítal{|a} jsem zásoby. Na snídani to nevyjde.',
+    'Večer ještě jo. Ráno už nebude co krájet.'
+  ],
   odejit: ['Musím ti něco říct. Já už tu dlouho nevydržím.', 'Mám sbaleno. Jen abys věděl{o}.', 'Proč tu vlastně ještě jsem?'],
   nesnese: ['{co} mi leze na nervy.', 'Buď já, nebo {co}.', '{co} všechno ví nejlíp. Pořád.'],
   stesk: ['Doma na mě čeká {co}. Pořád na to myslím.', 'Kdy pojedeme domů?', 'Píšu dopisy. {co} je dostane, až se vrátíme.'],
@@ -22,6 +27,7 @@ export const JAK_JE: Record<JakMu, string[]> = {
 export const CO_POMUZE: Record<JakMu, string> = {
   rana: 'Pomůže ošetření a klid na lůžku.',
   hlad: 'Ráno nebude co jíst. Přidej jídlo {kam}.',
+  rano: 'Ráno nebude co jíst. Přidej jídlo {kam}.',
   odejit: 'Pomůže jídlo, dárek nebo splněné přání.',
   nesnese: 'Vedle sebe jim klesá věrnost. Vezmi s sebou jen jednoho.',
   stesk: 'Pomůže, když budou zase spolu.',

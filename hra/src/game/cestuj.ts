@@ -271,6 +271,8 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
       : c.ne || (c.pal && c.pal[2] < c.pal[1] ? 'Málo paliva' : dopad(c).hp >= S.hp ? (S.zena ? 'To bys nepřežila' : 'To bys nepřežil') : '');
   // nikam se nejede: co se na cestu odložilo, jde zpátky
   if (nejde) return (vratZCesty(), nejde);
+  // kdo se doma zul, na cestu se obuje
+  S.boots = true;
   const od = S.t,
     d0 = dayN(),
     pryc = S.city;

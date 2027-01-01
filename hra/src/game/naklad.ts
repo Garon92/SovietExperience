@@ -5,6 +5,7 @@ import {
   S,
   add,
   cityS,
+  clamp,
   has,
   hladK,
   hladV,
@@ -25,8 +26,8 @@ import { nejV, VAG } from '../data/vagony';
 import { ITEMS, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { odVlaku } from '../data/mista';
 import { kmZaDen, lahvi, naKm, POLEN, REZERVA } from './doprava';
-import { autoJm, kamy, nakladK, objem, presunVec, skladMesta, volnoNa, type Auto, type Kam } from './obchod';
-import { drzi, kPrevozu, svych } from './dvory';
+import { autoJm, kamy, nadNechane, nakladK, nespaleno, objem, presunVec, skladMesta, volnoNa, type Auto, type Kam } from './obchod';
+import { bezCizich, drzi, kPrevozu, svych, vlastnich } from './dvory';
 import { porceLidi } from './domov';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
@@ -186,7 +187,7 @@ export const variVlak = (a: Auto, spali: [string, number][] = [], pribyde: [stri
   return (
     (a.vag || []).some(v => VAG[v]?.st?.kamna) &&
     ((a.ves?.topi || 0) - S.t >= DOHORI ||
-      Object.keys(HORI).some(i => has(a.nak, i) + (jeTu(a) ? has(S.inv, i) : 0) + n(pribyde, i) - n(spali, i) > 0))
+      Object.keys(HORI).some(i => svych(a.nak, i) + (jeTu(a) ? svych(S.inv, i) : 0) + n(pribyde, i) - n(spali, i) > 0))
   );
 };
 /** Sní se tohle cestou samo? Ve vlaku nic syrového, když není čím zatopit: to by leželo v nákladu a lidé hladověli. */
@@ -263,7 +264,7 @@ export function vydrzi(a: Auto, z: Zasoba): number {
   if (z === 'jidlo')
     return dniJidla(
       a,
-      a.nak.filter(s => sniSe(a, s))
+      bezCizich(a.nak).filter(s => sniSe(a, s))
     );
   return Math.min(...NA_TRAT.map(([i, n]) => naTrat(a, i) / n)) * 100;
 }
@@ -313,7 +314,7 @@ export function davkaZ(a: Auto, z: Zasoba, batoh = false): [i: string, chce: num
     [
       '',
       jidloNa(a, batoh).L.reduce((q, x) => q + x[2], 0),
-      zdrojeD(a, batoh).reduce((q, k) => q + nakladK(k).reduce((x, s) => x + (sniSe(a, s) ? s.n : 0), 0), 0)
+      zdrojeD(a, batoh).reduce((q, k) => q + bezCizich(nakladK(k)).reduce((x, s) => x + (sniSe(a, s) ? s.n : 0), 0), 0)
     ]
   ];
 }
@@ -321,61 +322,133 @@ export function davkaZ(a: Auto, z: Zasoba, batoh = false): [i: string, chce: num
 const DNI = 3;
 /**
  * Co se na další tři dny naloží: odkud, co a kolik. Do vlaku jde napřed to, co za svou cenu nejvíc zasytí, protože v tom pořadí se tam i jí;
- * do auta to nejlevnější, tam se počítá na porce. `dni` = na jak dlouho to pak vystačí.
+ * do auta to nejlevnější, tam se počítá na porce. Když se levné a neskladné jídlo na tři dny nevejde, nechá se doma a vezme se to, co
+ * z téhož místa vystačí déle. `dni` = na jak dlouho to pak je, `plno` = víc už by se nevešlo.
  */
-export function jidloNa(a: Auto, batoh = false): { L: [Kam, St, number][]; dni: number } {
+export function jidloNa(a: Auto, batoh = false): { L: Beru[]; dni: number; plno: boolean } {
   const vlak = AUT[a.t].kudy === 'koleje',
     vari = variVlak(a),
     bere = (s: St) => sniSe(a, s),
     cena = (s: St) => it(s).val / (vlak ? Math.max(1, nasyti(a, s, vari)) : 1),
-    ma = a.nak.filter(bere),
+    ma = bezCizich(a.nak).filter(bere),
     cil = dniJidla(a, ma) + DNI,
-    L: [Kam, St, number][] = [];
-  for (const [k, s] of zdrojeD(a, batoh)
-    .flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s) ? [[k, s]] : [])))
-    // krmení zůstane psům, dokud je po ruce cokoliv jiného
-    .sort((x, y) => +(x[0] === 'batoh') - +(y[0] === 'batoh') || +(x[1].i === krmivo(a)) - +(y[1].i === krmivo(a)) || cena(x[1]) - cena(y[1]))) {
-    const x = { ...s };
+    nej = vyberJidlo(a, batoh, ma, cil, bere, cena);
+  if (!nej.plno) return nej;
+  // nevešlo se to: postupně se vynechává, co z jedné bedny nasytí nejmíň
+  const Z = zdrojeD(a, batoh).flatMap(k => bezCizich(nakladK(k)).filter(bere));
+  let L = nej;
+  for (const hustota of [(s: St) => 1 / objem(s.i), ...(vlak ? [(s: St) => nasyti(a, s, vari) / objem(s.i)] : [])])
+    for (const h of [...new Set(Z.map(hustota))].sort((x, y) => x - y).slice(1)) {
+      const q = vyberJidlo(a, batoh, ma, cil, s => bere(s) && hustota(s) >= h, cena);
+      if (q.dni > L.dni + 1e-6) L = q;
+      if (!q.plno) break;
+    }
+  return L;
+}
+/** Jeden pokus: od nejlevnějšího, dokud nejsou tři dny, nebo dokud je místo. */
+function vyberJidlo(a: Auto, batoh: boolean, mam: St[], cil: number, bere: (s: St) => boolean, cena: (s: St) => number) {
+  const ma = [...mam],
+    L: Beru[] = [];
+  let misto = Math.max(0, volnoNa(a, '') - (a.nak === S.store ? nespaleno() : 0)),
+    plno = false;
+  for (const [k, s, je, rez] of zdrojeD(a, batoh)
+    .flatMap(k => {
+      const l = nakladK(k),
+        v = vlastnich(l),
+        // kolik od každého jídla tam přebývá nad to, co si tam hráč nechává
+        pres: Record<string, number> = {};
+      return l.flatMap((s): Beru[] => {
+        if (v(s) <= 0 || !bere(s)) return [];
+        const n = clamp((pres[s.i] ??= nadNechane(l, s.i)), 0, v(s));
+        pres[s.i] -= n;
+        return ([[k, s, n, false], [k, s, v(s) - n, true]] as Beru[]).filter(q => q[2] > 0); // prettier-ignore
+      });
+    })
+    // na stálou zásobu jiného vozu se sáhne, až když není z čeho; krmení zůstane psům, dokud je po ruce cokoliv jiného
+    .sort(
+      (x, y) =>
+        +x[3] - +y[3] || +(x[0] === 'batoh') - +(y[0] === 'batoh') || +(x[1].i === krmivo(a)) - +(y[1].i === krmivo(a)) || cena(x[1]) - cena(y[1])
+    )) {
+    const vejde = Math.min(je, Math.floor(misto / objem(s.i) + 1e-6)),
+      x = { ...s, n: vejde };
+    if (vejde < je) plno = true;
+    if (!vejde) continue;
     ma.push(x);
-    if (dniJidla(a, ma) < cil) {
-      L.push([k, s, s.n]);
-      continue;
+    // z poslední hromádky jen tolik, kolik je na ty tři dny opravdu potřeba
+    if (dniJidla(a, ma) >= cil) {
+      let malo = 0,
+        dost = vejde;
+      while (dost - malo > 1) {
+        x.n = (malo + dost) >> 1;
+        if (dniJidla(a, ma) < cil) malo = x.n;
+        else dost = x.n;
+      }
+      x.n = dost;
     }
-    // z téhle hromádky jen tolik, kolik je na ty tři dny opravdu potřeba
-    let malo = 0,
-      dost = s.n;
-    while (dost - malo > 1) {
-      x.n = (malo + dost) >> 1;
-      if (dniJidla(a, ma) < cil) malo = x.n;
-      else dost = x.n;
-    }
-    x.n = dost;
-    L.push([k, s, dost]);
-    break;
+    L.push([k, s, x.n, rez]);
+    misto -= x.n * objem(s.i);
+    const dni = dniJidla(a, ma);
+    if (dni >= cil) return { L, dni, plno: false };
   }
-  return { L, dni: dniJidla(a, ma) };
+  return { L, dni: dniJidla(a, ma), plno };
+}
+/** Kolik kusů dávky se do vozu opravdu vejde, po řádcích: co zabere první, to už nezbyde na druhý. */
+export function vejdeZ(a: Auto, D: [string, number, number][]): number[] {
+  let zabrano = a.nak === S.store ? nespaleno() : 0;
+  return D.map(([i, chce, je]) => {
+    const n = Math.max(0, Math.min(chce, je, Math.floor((volnoNa(a, i) - zabrano) / objem(i) + 1e-6)));
+    zabrano += n * objem(i);
+    return n;
+  });
 }
 /** Kolik kusů jedné dávky půjde z otevřeného batohu, protože jinde jich není dost. */
 export function zBatohu(a: Auto, z: Zasoba): number {
   if (z === 'jidlo') return jidloNa(a, true).L.reduce((n, [k, , m]) => n + (k === 'batoh' ? m : 0), 0);
-  const jinde = vedleN(a).filter(k => k !== 'batoh'),
-    bez = (i: string) => jinde.reduce((n, k) => n + kolik(nakladK(k), i, k), 0);
-  return davkaZ(a, z, true).reduce((n, [i, chce, je]) => n + Math.max(0, Math.min(chce, je) - bez(i)), 0);
+  return odkudDavka(a, z, true).reduce((n, [k, , m]) => n + (k === 'batoh' ? m : 0), 0);
 }
+/** Jedna hromádka, ze které se doplňuje: odkud, co, kolik a jestli si to tam hráč nechával. */
+export type Beru = [Kam, St, number, boolean];
+/**
+ * Odkud přesně se dávka vezme. Napřed co jinde přebývá, potom z otevřeného batohu, a na stálé zásoby domova a vozů, které tu zůstanou,
+ * až když to jinak nejde. Stejně to počítá i odjezd z mapy.
+ */
+export function odkudDavka(a: Auto, z: Zasoba, batoh = false): Beru[] {
+  if (z === 'jidlo') return jidloNa(a, batoh).L;
+  const D = davkaZ(a, z, batoh),
+    V = vejdeZ(a, D),
+    o: Beru[] = [];
+  D.forEach(([i], q) => {
+    let zb = V[q];
+    for (const rez of [false, true])
+      for (const k of zdrojeD(a, batoh)) {
+        let smi = rez ? Infinity : nadNechane(nakladK(k), i);
+        for (const s of nakladK(k)) {
+          if (s.i !== i || !jdeVzit(s, k)) continue;
+          const n = Math.min(zb, smi, s.n - o.reduce((x, b) => x + (b[1] === s ? b[2] : 0), 0));
+          if (n <= 0) continue;
+          o.push([k, s, n, rez]);
+          zb -= n;
+          smi -= n;
+        }
+      }
+  });
+  return o;
+}
+/** Kolik by doplnění vzalo ze stálých zásob jiných vozů: ať to hráč ví dřív, než klikne. */
+export const zeStalych = (a: Auto, z: Zasoba, batoh = false): [Kam, string, number][] => {
+  const M = new Map<string, [Kam, string, number]>();
+  for (const [k, s, n, rez] of odkudDavka(a, z, batoh)) {
+    if (!rez) continue;
+    const q = M.get(k + s.i) || [k, s.i, 0];
+    q[2] += n;
+    M.set(k + s.i, q);
+  }
+  return [...M.values()];
+};
 /** Doplní do vlaku jednu dávku ze skladu a z ostatních míst. Vrátí, kolik kusů přibylo. */
 export function dopln(a: Auto, z: Zasoba, batoh = false): number {
   let m = 0;
   const kam = nakK(a);
-  if (z === 'jidlo') {
-    for (const [k, s, n] of jidloNa(a, batoh).L) m += presunVec(k, kam, s, n);
-    return m;
-  }
-  for (const [i, n] of davkaZ(a, z, batoh)) {
-    let zb = n;
-    const bere = (s: St, k: Kam) => s.i === i && jdeVzit(s, k),
-      L = zdrojeD(a, batoh).flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s, k) ? [[k, s]] : [])));
-    for (const [k, s] of L) if (zb > 0) zb -= presunVec(k, kam, s, zb);
-    m += n - zb;
-  }
+  for (const [k, s, n] of odkudDavka(a, z, batoh)) m += presunVec(k, kam, s, n);
   return m;
 }

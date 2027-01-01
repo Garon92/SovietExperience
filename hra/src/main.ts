@@ -1047,6 +1047,8 @@ function tap(sx: number, sy: number, run: boolean, prave = false) {
     if (bu && G.F?.foes.includes(bu)) G.F.attack(bu);
     // kdo se do rvačky neplete, na toho se neútočí, a hráč kvůli němu nikam nejde
     else if (bu && !G.F?.hazi && G.F?.mimo(bu)) ui.toast('Do boje se zatím neplete', 'eye');
+    // kdo klikne na parťáka, myslí jeho, ne zem, kterou má za zády
+    else if (bu && bu !== G.me) G.F?.click(bu.x, bu.z);
     else G.F?.click(x, z);
     return;
   }

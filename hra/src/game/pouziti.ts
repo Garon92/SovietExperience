@@ -1,6 +1,6 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
 import { rozhledniSe } from './venku';
-import { jdeTopit, zatop } from './stanice';
+import { jdeTopit, paliva, zatop } from './stanice';
 import { sytiV } from './souprava';
 import { jidloZ, poEsusu, ucinkyEsusu, zlePoBrecce } from './hrnec';
 import { podMestem, vMetru } from './podzemi';
@@ -478,8 +478,8 @@ export function coDoplni(
   const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || ztrata(a) - ztrata(b) || kolik(b) - kolik(a) || it(a).val - it(b).val);
   return vse || L.length <= vejde ? { L, dal: 0 } : { L: L.slice(0, vejde), dal: L.length - vejde };
 }
-/** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
-export const snimSam = (G: Hra, s: St): boolean => vezmeSi(s, jdeTopit(G));
+/** Vzal by si to ve vlaku k jídlu sám od sebe? Nic, kvůli čemu by se muselo topit cizím nákladem, nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
+export const snimSam = (G: Hra, s: St): boolean => vezmeSi(s, jdeTopit(G, paliva()));
 /** Totéž dopředu, ještě z nástupiště. `varit` = ve vlaku jsou kamna a je čím zatopit. */
 /** Nají se tím člověk hned, z ruky? Voda, sůl ani syrové brambory nejsou oběd a po vodce se jen motá hlava. */
 export const kJidlu = (s: St, varit = false): boolean => {
@@ -627,8 +627,9 @@ export function pouzijVec(G: Hra, s: St): boolean {
   return true;
 }
 /** Pomůže teď ten lék? Rána, záření, únava, nebo nemoc, na kterou je. */
-const pomuze = (s: St) => {
+export const pomuze = (s: St) => {
   const d = it(s);
+  if (s.i === 'esus') return spravi(s).length > 0;
   return (
     (d.hp! > 0 && S.hp < maxHp()) ||
     (!!d.rad && S.rad > 0) ||
@@ -637,16 +638,22 @@ const pomuze = (s: St) => {
   );
 };
 /** Které účinky, co hráč právě má, tahle věc spraví. */
-export const spravi = (s: St): string[] => (s.jm ? [] : S.uc.filter(u => u.do > S.t && lecitelne(s, u.id)).map(u => u.id));
+export const spravi = (s: St): string[] => (s.jm && s.i !== 'esus' ? [] : S.uc.filter(u => u.do > S.t && lecitelne(s, u.id)).map(u => u.id));
 /** Bez čeho se dá ještě chvíli být: rána z boje má přednost. */
 const LEHKE = ['nachlaz', 'kocovina', 'abstak'];
 /** Jak moc teď pomůže na zdraví: napřed vážná zranění, pak kolik životů opravdu přidá. Co je zrovna k ničemu, zůstane na konci. */
 export function pomocZdravi(G: Hra, s: St): number {
   const h = kolikDa(G, s, 'hp'),
     v = spravi(s).reduce((a, u) => a + (LEHKE.includes(u) ? 25 : 1000), 0) + (h > 0 ? Math.min(h, Math.max(0, maxHp() - S.hp)) : 0);
-  return v || (h > 0 ? 0.01 : 0);
+  // co hráče zbaví aspoň záření nebo únavy, to je před tím, co by teď nepomohlo vůbec
+  return v || (h > 0 ? (pomuze(s) ? 0.1 : 0.01) : 0);
 }
-const lecitelne = (s: St, id: string) => !!UCINKY[id]?.lek?.includes(s.i);
+const lecitelne = (s: St, id: string) => (s.i === 'esus' ? jidloZ(s).lek === id : !!UCINKY[id]?.lek?.includes(s.i));
+/** Co lék udělá, i když hráče nic nebolí: kolik záření vezme a kolik odpočinku přidá. Nula = k tomu by se teď nepoužil. */
+export const krome = (G: Hra, s: St): { rad: number; nrg: number } => ({
+  rad: pomuze(s) ? Math.min(S.rad, Math.max(0, -kolikDa(G, s, 'rad'))) : 0,
+  nrg: pomuze(s) ? Math.max(0, Math.min(kolikDa(G, s, 'nrg'), 100 - S.nrg)) : 0
+});
 export { hour, krajS, mk, ucin };
 
 /** Z čeho se dá pít; co tu není, z toho ne. */

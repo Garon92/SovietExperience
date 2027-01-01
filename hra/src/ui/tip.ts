@@ -8,7 +8,7 @@ import { maDomov, domov } from '../game/svet';
 import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
-import { hlidkuji, jedlici, zahreje } from '../game/domov';
+import { hlidkuji, jedlici, praceTed, zahreje } from '../game/domov';
 import { maRys } from '../game/lide';
 import { VODA } from '../data/boj';
 import { uspany } from '../game/umim';
@@ -61,7 +61,7 @@ import type { Unit } from '../game/units';
 import { hk } from '../game/game';
 import { bytCs, cile, radkyCilu } from '../game/adresa';
 import { predpoved, topiMesto } from '../game/krajove';
-import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK, vytahni } from './kit';
+import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK, potrva, vytahni } from './kit';
 import { ITEMS } from '../data/items';
 import { titul } from '../game/smery';
 
@@ -729,7 +729,7 @@ const znacka: Say = (e, t) => {
       const [z, max] = stavZdravi(G, q);
       return {
         h: q.name,
-        p: lezi(q) ? 'Stůně a nebojuje.' : S.parta.includes(q) ? 'Jde s tebou.' : `Je z tvých. ${JOBS[q.job]?.[0] || 'Pomáhá doma'}.`,
+        p: lezi(q) ? 'Stůně a nebojuje.' : S.parta.includes(q) ? 'Jde s tebou.' : `Je z tvých. ${JOBS[praceTed(q)]?.[0] || 'Pomáhá doma'}.`,
         r: [
           ['zdraví', `${z} z ${max}`, z > max * 0.6 ? 1 : -1],
           ['úroveň', q.lvl]
@@ -945,7 +945,8 @@ const znacka: Say = (e, t) => {
         r: [
           ...(ne ? [['teď ne', ne, -1] as Row] : []),
           ...((d.vic?.(p) || []) as Row[]),
-          ['trvá', trvaV(d) + ' min'],
+          // celá řada je víc práce po sobě, mezi záhony se ještě přechází
+          m.n ? ['trvá', `${m.n} × ${trvaV(d)} min = ${potrva(m.n * trvaV(d))} + chůze`] : ['trvá', trvaV(d) + ' min'],
           ...(zar ? [['ozáření', '+' + zar, -1] as Row] : []),
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],

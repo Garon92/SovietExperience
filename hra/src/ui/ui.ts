@@ -28,7 +28,7 @@ import { TAHY } from '../data/najezdy';
 import { drziVse, jmenoPana } from '../game/pani';
 import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
-import { ociFrame, zaZdi, znackyZOci, type MysZOci } from './zoci';
+import { ociFrame, vecNaMusce, zaZdi, znackyZOci, type MysZOci } from './zoci';
 import { Z } from '../game/zoci';
 import type { Cil } from './ukazatel';
 import { POR } from '../data/poruchy';
@@ -43,7 +43,8 @@ import type { Entry } from '../world/estate';
 import { dlazdiceVeci, type Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny, schodyKam } from '../world/domy';
 import { jedeVlak, naVlaku, vlakJa } from '../game/souprava';
-import { cizi } from '../game/spolucestujici';
+import { kdeSpat, obsazeno } from '../game/luzka';
+import { vByte } from '../game/stanice';
 import { lideKolem, oslov, sluzba } from '../game/provoz';
 import { SLUZBY } from '../data/provoz';
 import { koupel } from '../game/paluba';
@@ -158,6 +159,7 @@ export interface Mk {
   c: string;
   l?: string;
   f: (run: boolean) => void;
+  /** kolikrát po sobě se to udělá: celá řada záhonů */ n?: number;
 }
 const NEED: [keyof typeof S & string, string, string][] = [
   ['food', 'food', 'Jídlo'],
@@ -195,6 +197,7 @@ export class Ui extends Panels implements UI {
     }
   >();
   /** co má hráč pod myší, z očí uprostřed obrazu */ namireno: Cil | null = null;
+  /** věc na ulici, na kterou se naposledy díval */ private mir = -1;
   mysOci?: MysZOci;
   /** w = půl šířky bubliny řeči, u nápisů 0 */ fls: { e: HTMLElement; p: [number, number, number]; t: number; d: number; y: number; w: number }[] =
     [];
@@ -392,10 +395,12 @@ export class Ui extends Panels implements UI {
       G.look2();
       G.sense();
       this.hud();
+      // klávesa funguje i s otevřeným batohem: co lampa spálila, to v něm hned ubude
+      if (this.cur === 'bag') this.batohZnovu?.();
     } else if (a === 'pliz') prepniPlizeni(G);
     else if (a === 'boots') {
       // zouvá se jen u cizích, jinde klávesa nesmí víc než tlačítko
-      if (!G.floor || G.isHome()) return this.toast(G.floor ? 'Doma chodíš potichu i tak' : 'Zouvá se jen u cizích v domě', 'boots');
+      if (!G.floor || (G.isHome() && S.boots)) return this.toast(G.floor ? 'Doma chodíš potichu i tak' : 'Zouvá se jen u cizích v domě', 'boots');
       S.boots = !S.boots;
       audio.sfx('step_floor');
       this.toast(S.boots ? 'Obuto' : 'V ponožkách', S.boots ? 'boots' : 'slip');
@@ -416,6 +421,8 @@ export class Ui extends Panels implements UI {
       else this.toast(RULES[id].how, RULES[id].ic);
     } else super.pcmd(a, t);
   }
+  /** Překreslí otevřený batoh, když se v něm něco změnilo zvenčí. */
+  batohZnovu?: () => void;
   /** Zařídit ulici: z domu tě rovnou vyvede před dveře. */
   ulice(kram = false) {
     const G = this.G,
@@ -622,7 +629,8 @@ export class Ui extends Panels implements UI {
     this.set(R.torch.querySelector('small')!, maSvetlo() ? Math.round(nabiti()) + ' %' : '–');
     R.pliz.style.display = G.isHome() || G.mode !== 'volno' ? 'none' : '';
     R.pliz.className = 'ib ' + (G.plizi ? 'on' : '');
-    R.boots.style.display = G.floor && !G.isHome() ? '' : 'none';
+    // doma se zouvat nemusí, ale kdo přišel v ponožkách, ten se tu zase obuje
+    R.boots.style.display = G.floor && (!G.isHome() || !S.boots) ? '' : 'none';
     R.boots.className = 'ib ' + (S.boots ? '' : 'on');
     this.set(R.boots, ic(S.boots ? 'boots' : 'slip'));
     (this.root.querySelector('[data-a=postava].nb') as HTMLElement).classList.toggle('dot', ceka() > 0);
@@ -1268,13 +1276,24 @@ export class Ui extends Panels implements UI {
             const kl = naVlaku() ? co + p.room : co;
             return uz.has(kl) ? '' : (uz.add(kl), kl);
           };
-        const vagon = naVlaku() ? new Set<number>() : null;
+        const vagon = naVlaku() ? new Set<number>() : null,
+          kamnaV = vByte(G as any, 'kamna');
         let kl = '';
         for (const p of F.puts) {
           if (F.rooms[p.room]?.flat !== rm?.flat && !G.visRooms.has(p.room)) continue;
           const P: [number, number, number] = [p.x, y + 1.5, p.z],
             k = p.k as string;
-          if (k === 'kamna' && !G.c.stations.kamna)
+          if (k === 'kamna' && G.c.stations.kamna && kamnaV !== undefined && F.rooms[p.room]?.flat !== kamnaV)
+            // hřeje se a vaří u těch, která si hráč postavil; tyhle jsou studené, dokud sem ty svoje nepřestěhuje
+            o.push({
+              k: 'kamna' + p.x + ',' + p.z,
+              p: P,
+              ic: 'hand',
+              c: '',
+              l: 'Přestěhovat sem kamna',
+              f: () => G.act(dlazdiceVeci(p), true, () => this.base('stavba'))
+            });
+          else if (k === 'kamna' && !G.c.stations.kamna)
             o.push({
               k: 'kamna' + p.x + ',' + p.z,
               p: P,
@@ -1311,25 +1330,28 @@ export class Ui extends Panels implements UI {
               f: () => G.act(dlazdiceVeci(p), true, () => this.hrnec())
             });
           else if (jeLuzko(k)) {
-            // na lůžku, kde leží cizí cestující, se nabízet nebude
-            if (cizi(p)) continue;
-            if ((kl = jednou('bed', p)))
+            // shora jedna značka za byt nebo vůz, z očí u každého lůžka, na které se dá lehnout
+            const hlavni = kdeSpat(G, p.room) === p;
+            if (!hlavni && (!Z.on || p.broken || obsazeno(G, p))) continue;
+            if ((kl = hlavni ? jednou('bed', p) : 'bed:' + p.x + ',' + p.z))
               o.push({ k: kl, p: P, ic: 'bed', c: '', l: 'Spát', f: () => G.act(dlazdiceVeci(p), true, () => this.rest()) });
           } else if (k === 'televize' && !p.broken && !naVlaku()) {
-            if ((kl = jednou('tv', p)))
-              o.push({
-                k: kl,
-                p: P,
-                ic: 'tv',
-                c: '',
-                l: p.on ? 'Vypnout' : 'Zapnout',
-                f: () => G.act(dlazdiceVeci(p), true, () => prepniTelevizi(G as any, !p.on))
-              });
+            o.push({
+              k: 'tv' + p.x + ',' + p.z,
+              p: P,
+              ic: 'tv',
+              c: '',
+              l: p.on ? 'Vypnout' : 'Zapnout',
+              f: () => G.act(dlazdiceVeci(p), true, () => prepniTelevizi(G as any, !p.on, p))
+            });
           } else if (
             STOLKY.has(k) &&
             spoluhraci(G as any).length &&
             // na šachovém stolku se hrají šachy; karty na něm, jen když doma jiný stůl není
-            !(k === 'sachy_stolek' && F.puts.some(q => q.k !== p.k && STOLKY.has(q.k as string) && F.rooms[q.room]?.flat === rm?.flat))
+            !(
+              k === 'sachy_stolek' &&
+              F.puts.some(q => q.k !== p.k && STOLKY.has(q.k as string) && (naVlaku() ? q.room === p.room : F.rooms[q.room]?.flat === rm?.flat))
+            )
           ) {
             if ((kl = jednou('karty', p)))
               o.push({
@@ -1580,7 +1602,9 @@ export class Ui extends Panels implements UI {
           f: r => G.act(dlazdice(p), true, () => this.trafo(n), r)
         });
       });
-      for (const v of okolo(G)) {
+      // strom, na který se hráč podíval, značku dostane, i když je kolem věcí víc
+      this.mir = vecNaMusce(this) ?? this.mir;
+      for (const v of okolo(G, 7, this.mir)) {
         const h = PROPS[v.p.k].h;
         o.push({
           k: 'v' + v.i,
@@ -1588,6 +1612,7 @@ export class Ui extends Panels implements UI {
           ic: v.d.ic,
           c: 'e',
           l: v.rada ? `Celou řadu (${v.rada.length})` : v.d.cs,
+          n: v.rada?.length,
           f: r => G.act(dlazdice(v.p), true, () => void (v.rada ? sklidRadu(G, v.rada) : pouzijVenku(G, v.i)), r, trvaV(v.d))
         });
       }

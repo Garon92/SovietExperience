@@ -30,6 +30,7 @@ export interface ProOci {
   styl: (R: Room) => StylBytu | undefined;
   /** materiály zdí jednotlivých místností */ mat: WMat[];
   vpredu: Set<string>;
+  /** z nich ta, před kterými stojí skříň: závěs by jí trčel z boku */ zastavene: Set<string>;
   zpet: boolean;
   okenVpredu: (f: (x: number, z: number, s: 'S' | 'E') => void) => void;
 }
@@ -104,9 +105,14 @@ export function postavOci(D: ProOci): THREE.Group {
     for (const R of F.rooms)
       for (const [x, z] of R.cells) if (z === L.oz && L.edge(x, z, 0, -1) === E_WIN) D.vpredu.add([x, L.oz + L.h - 1, 'S'].join());
   D.okenVpredu((x, z, s) => {
-    // skříň postavená před oknem by v něm trčela
-    const i = L.i(x, z);
-    if (!L.solid[i] || L.low[i]) D.vpredu.add([x, z, s].join());
+    // skříň postavená před oknem by v něm trčela; rostlina nebo lampa ho nezakryje a ve vlastním bytě hráč ví, že tam okno je
+    const i = L.i(x, z),
+      k = [x, z, s].join();
+    if (!L.solid[i] || L.low[i] || F.skrz(x, z)) D.vpredu.add(k);
+    else if (F.o.own?.has(F.room(x, z)?.flat || 0)) {
+      D.vpredu.add(k);
+      D.zastavene.add(k);
+    }
   });
   const S = F.podesta ? [F.podesta.strop, F.jine?.tiles] : [F.up?.tiles, F.jine?.tiles],
     diry = new Set(S.flatMap(q => q?.map(p => p.join()) ?? []));

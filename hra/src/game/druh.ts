@@ -165,13 +165,20 @@ export function doRana(G: Hra, q: Crew): { t: string; v: number } {
     // jen jídlo není jisté: řekne se to horší a proč
     H = [...new Set(L.filter(x => x.hlad).map(o))],
     jenHlad = a !== b && H.length === 1 && H[0] === a && new Set(L.filter(x => !x.hlad).map(o)).size === 1,
-    t = jenHlad ? `${zn(a)}, když na ${q.f ? 'ni' : 'něj'} nezbyde jídlo` : a === b ? (a ? zn(a) : 'beze změny') : `${zn(a)} až ${zn(b)}`;
+    t = jenHlad
+      ? `${a ? zn(a) : 'beze změny'}, když na ${q.f ? 'ni' : 'něj'} nezbyde jídlo`
+      : a === b
+        ? a
+          ? zn(a)
+          : 'beze změny'
+        : `${zn(a)} až ${zn(b)}`;
   return { t: t + (muze ? `${jenHlad ? ',' : ''} a ${vse ? '' : 'možná '}odejde` : ''), v: muze ? Math.min(-1, a) : a };
 }
 /** Co ho zrovna nejvíc tíží. */
 export function jakMu(G: Hra, q: Crew): { k: JakMu; co?: Crew } {
   if (lezi(q)) return { k: 'rana' };
-  if (hladRano(G, q)) return { k: 'hlad' };
+  // hlad má, na koho dnes opravdu nezbylo; kdo se najedl, toho trápí až zítřek
+  if (hladRano(G, q)) return { k: q.hl === dayN() && q.jed !== dayN() ? 'hlad' : 'rano' };
   if ((q.ver ?? 50) < 20) return { k: 'odejit' };
   const x = sKym(G, q).find(x => x !== q && smir(q, x)),
     p = protejsek(q);
@@ -573,7 +580,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
         `Věrnost ${Math.round(q.ver ?? 50)}, do rána ${doRana(G, q).t}.`,
         ...zajem
       ],
-      ok: !['odejit', 'hlad', 'spatne'].includes(jak)
+      ok: !['odejit', 'hlad', 'rano', 'spatne'].includes(jak)
     };
   }
   if (id === 'lidi') {
@@ -644,22 +651,24 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   const kolik = d.dar || 0;
   if (kolik >= DARU) return { t: veta(jinak(DAREK.dost, bylo), q.f), ok: false };
   const i = s.i,
-    jidlo = JIDLO_DAR.includes(i);
+    jidlo = JIDLO_DAR.includes(i),
+    // jak na tom byl předtím: poslední porce sama o sobě hlad nedělá
+    hlad = jidlo && q.jed !== dayN() && ['hlad', 'rano'].includes(jakMu(G, q).k);
   take(L, s, 1);
   d.dar = kolik + 1;
   G.pass(3);
   if (G.poSmrti()) return PADL;
   if (!jeMuj(q)) return ODESEL;
   const nepije = maRys(q, 'stridmy') && ['vodka', 'vino'].includes(i),
-    hlad = jidlo && jakMu(G, q).k === 'hlad',
     v = nepije ? 0.5 : Math.min(9, (2 + Math.sqrt(it(i).val) * 0.9) * chut(q, i) * (hlad ? 1.5 : 1)) * [1, 0.5, 0.25][kolik];
-  if (jidlo) k.jed = dayN();
+  if (jidlo) k.jed = q.jed = dayN();
   if (S.lide[q.id]) pamatuj(k, jidlo ? 'dal' : 'dar', false);
   obdarovan(q.id);
   stat('dary');
   zrusUc('svedomi');
   audio.sfx(jidlo ? 'eat' : 'loot');
   const pozn = pridej(q, v, v / 12);
+  if (jidlo && jakMu(G, q).k === 'rano') pozn.push(`Na ráno už jídlo není. Jednu snídani ale ${q.f ? 'najedená' : 'najedený'} vydrží.`);
   return {
     t: veta(jinak(DAREK[nepije ? 'nepije' : kolik > 1 ? 'treti' : jidlo ? 'jidlo' : 'dar'], bylo), q.f),
     pozn,

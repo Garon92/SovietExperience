@@ -69,6 +69,7 @@ export interface Kram {
   /** co lidé dnes chtěli a nebylo */ ch: Record<string, number>;
   /** kolik se čeho prodalo celkem */ pr: Record<string, number>;
   /** kolik prodaných kusů ještě může někdo přinést zpátky: každý jen jednou */ rk?: Record<string, number>;
+  /** za kolik se ty kusy prodaly, od nejstaršího: tolik se při reklamaci vrací */ rc?: Record<string, number[]>;
   ob: Objednavka[];
   dl: { c: number; den: number; kdo: string; ok: boolean }[];
   /** zavřeno na petlici */ zav?: 1;
@@ -565,7 +566,13 @@ function zapisProdej(k: Kram, i: string, n: number, c: number) {
   trzba(k, c);
   const r = kReklamaci(k);
   k.pr[i] = (k.pr[i] || 0) + n;
-  if (c > 0 && VRACI.includes(ITEMS[i]?.cat)) r[i] = (r[i] || 0) + n;
+  if (c > 0 && VRACI.includes(ITEMS[i]?.cat)) {
+    r[i] = (r[i] || 0) + n;
+    // kdo přijde reklamovat, chce zpátky, co doopravdy zaplatil: pamatují se ceny posledních kusů
+    const C = ((k.rc ||= {})[i] ||= []);
+    for (let j = 0; j < Math.min(n, 12); j++) C.push(c / n);
+    C.splice(0, C.length - 12);
+  }
 }
 function trzba(k: Kram, c: number) {
   kapsa(c);
@@ -580,10 +587,16 @@ const VRACI = ['nastroj', 'cennost', 'odev', 'zbran'];
 /** Prodané kusy, se kterými ještě nikdo nepřišel zpátky. Starší kniha je nerozlišovala: platí, co je v ní zapsané. */
 export const kReklamaci = (k: Kram): Record<string, number> =>
   (k.rk ||= Object.fromEntries(Object.entries(k.pr).filter(([i]) => VRACI.includes(ITEMS[i]?.cat))));
+/** Za kolik se kus, se kterým teď někdo přišel, prodal. Starší kniha ceny nezná: platí obvyklá. */
+export const vratka = (k: Kram, i: string): number => k.rc?.[i]?.[0] ?? ITEMS[i].val * 0.8;
 /** S tímhle kusem už někdo přišel, ať to dopadlo jakkoliv: podruhé se vrátit nedá. */
 export function reklamovano(k: Kram, i: string) {
   const r = kReklamaci(k);
-  if (--r[i] <= 0) delete r[i];
+  k.rc?.[i]?.shift();
+  if (--r[i] <= 0) {
+    delete r[i];
+    delete k.rc?.[i];
+  }
 }
 export const povest = (k: Kram, d: number) => (k.pov = clamp(k.pov + d * (d > 0 ? 1.15 - k.pov / 100 : 0.4 + k.pov / 100), 0, 100));
 export interface Navsteva {
@@ -701,6 +714,21 @@ export function denKram(N: string[]) {
       let n = doplniSe(k, i).n;
       for (const s of sk.filter(s => s.i === i && jdeProdat(s))) if (n > 0) n -= vystav(sk, s, n);
     }
+}
+/** Co se ráno doplní celé po řadě: co zabere poslední místo na regálu, to už druhému druhu nezbude. Druh → kolik a proč ne. */
+export function ranoDoplni(k: Kram): Record<string, { n: number; ne: string }> {
+  let mist = mistaK(k),
+    posl = '';
+  const o: Record<string, { n: number; ne: string }> = {};
+  for (const i in k.d) {
+    if (!k.d[i] || !ITEMS[i]) continue;
+    const q = (o[i] = doplniSe(k, i)),
+      nove = q.n > 0 && !k.Z.some(s => s.i === i && !(s.jm || ''));
+    if (!nove) continue;
+    if (mist > 0) (mist--, (posl = i));
+    else o[i] = { n: 0, ne: posl ? `poslední místo ráno zabere ${ITEMS[posl].cs.toLowerCase()}` : 'na regálu není místo' };
+  }
+  return o;
 }
 /** Kolik kusů se ráno samo doplní ze skladu, a když nic, tak proč. Počítá to stejně ráno i okno krámu. */
 export function doplniSe(k: Kram, i: string): { n: number; ne: string } {

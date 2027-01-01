@@ -193,9 +193,13 @@ export const zKomory = (G: G, i: number): VRuce | null => {
   return q ? { k: q.k as PropKind, seed: q.seed, broken: q.broken, on: q.k !== 'televize', komora: i, plny: !!q.plny, ...pametKusu(q) } : null;
 };
 /** Televize doma: zapne se, nebo vypne. Bez proudu zůstane tmavá. */
-export function prepniTelevizi(G: G, on: boolean) {
+/** Zapne nebo vypne jednu televizi; ostatní na patře se nezmění. */
+export function prepniTelevizi(G: G, on: boolean, p: { x: number; z: number; room: number }) {
   if (on && G.floor?.o.bezProudu) return G.ui.toast('Nejde do ní proud', 'tv', -1);
-  G.c.tele = on ? 1 : 0;
+  const F = G.floor!,
+    q = G.c.puts[[F.b.id, F.sec, F.f, F.rooms[p.room].flat].join('/')]?.find(q => q.k === 'televize' && Math.hypot(q.x - p.x, q.z - p.z) < 0.1);
+  if (!q) return;
+  q.zap = on ? 1 : 0;
   audio.sfx(on ? 'light_on' : 'clank', { vol: 0.5 });
   G.rebuild();
   G.save();

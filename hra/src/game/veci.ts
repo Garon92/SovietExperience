@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import type { St } from '../core/state';
 import { preloz } from './dvory';
-import { S, add, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
+import { S, add, horsi, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, nespaleno, objem, vejde, volnoNa, type Auto, type Kam } from './obchod';
 
@@ -52,10 +52,10 @@ export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: numb
       }
       return (n > 0 && preloz(z, kam, s, n)?.n) || 0;
     };
-  // horší kusy jdou pryč první, lepší se první berou
+  // horší kusy jdou pryč první, lepší se první berou; ze stejných zbraní patří k hráči ta nabitá
   const uklid = () => {
     plno = 0;
-    for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
+    for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n || horsi(a, b))) {
       const n = nosit(s.i);
       // po čem bývá zle, to se do nošených porcí nepočítá a samo se nestěhuje
       if (uSebe(s) || nahravka(s) || (n && !jeZasoba(s))) continue;
@@ -66,7 +66,7 @@ export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: numb
   uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
     for (const Z of new Set(odkud.map(nakladK)))
-      for (const s of Z.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
+      for (const s of Z.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n || horsi(b, a)))
         vzal += dej(Z, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }

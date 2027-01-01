@@ -15,6 +15,8 @@ import { mn } from '../core/rod';
 import { odkudVlak, poKolejich } from './koleje';
 import { nasedli } from './ukoly';
 import { stehujKram } from './kram';
+import { AUT } from '../data/auta';
+import { kapacita } from './obchod';
 
 /** Naloží, odjede, dojede a vyloží. Vrátí, jestli se jelo. */
 export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
@@ -23,7 +25,9 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
   G.ui.close();
   if (G.mode !== 'volno') return false;
   const od = S.city,
-    cim = P.auto?.t || (P.vlak ? 'parni' : 'zil');
+    // sedí se v tom, co opravdu jede: ve vlastním, v půjčeném náklaďáku, nebo na kole
+    moje = P.jedou.filter(a => AUT[a.t].pali).sort((a, b) => kapacita(b) - kapacita(a))[0]?.t,
+    cim = P.auto?.t || (P.vlak ? 'parni' : moje || (P.vozu ? 'zil' : P.jedou[0]?.t || 'zil'));
   if (SPD.sim) {
     const v = prestehuj(G, P);
     if (v) hotovo(G, P, v);
@@ -38,7 +42,9 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
   await G.dim(1, 500);
   // jede se i přes noc: z okna je vidět ona, ne hodina odjezdu
   const noc = nocNaCeste(P.den);
-  await zOci(G, P.vlak ? 'vlak' : 'vuz', { auto: cim, mesto: P.kam, potme: true, cas: S.t + P.den * 1440 * Math.max(0, noc) });
+  // celou cestu na přívozu se neřídí: venku je jen tma a houkačka
+  if (!P.vlak && P.voda >= P.km) audio.sfx('horn', { vol: 0.4, rate: 0.7 });
+  else await zOci(G, P.vlak ? 'vlak' : 'vuz', { auto: cim, mesto: P.kam, potme: true, cas: S.t + P.den * 1440 * Math.max(0, noc) });
   G.lock = true;
   await G.dim(1, 200);
   // jeden prázdný snímek, ať obrazovka opravdu ztmavne, než se začne stavět nové město

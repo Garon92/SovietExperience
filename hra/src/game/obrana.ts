@@ -4,7 +4,7 @@ import { rozestav } from './hlidky';
 import { darPodz } from './podzemi';
 import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, nahravka, prizen, spend, take, um } from '../core/state';
-import { nocniDvur } from './dvory';
+import { nocniDvur, svych } from './dvory';
 import { najezdSila } from './vliv';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
 import { silaN } from './vyzkum';
@@ -263,14 +263,18 @@ export function skoda(d: Dvorek, t: Tah, zle: number, zavora = false): Skoda {
   }
   return o;
 }
-/** Co nájezd na dvoře spotřebuje: náboje, vodu a miny. */
-export function spotreba(d: Dvorek, t: Tah, n: number) {
+/** Co nájezd na dvoře spotřebuje: náboje, vodu a miny. Vrací, kolik vody vzalo dělo ze zásoby, kterou si hráč nechává. */
+export function spotreba(d: Dvorek, t: Tah, n: number): number {
   const c = d.c,
     K = stroje(c).filter(m => m.k === 'kulomet' && m.hp > 0 && m.am);
   for (const m of K) vystrel(m, Math.min(m.am!, Math.ceil((n * 5) / K.length)));
-  if (d.bezi('delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
+  // dělo bere i z nechané zásoby, hašení má přednost; cizí zásilku ne
+  const pred = svych(d.sklad, 'voda'),
+    voda = d.bezi('delo') ? Math.min(pred, n) : 0;
+  if (voda) spend([d.sklad], 'voda', voda);
   let min = Math.ceil(n / 2);
   c.pasti = (c.pasti || []).filter(p => p.k !== 'ulice' || min-- <= 0);
+  return Math.max(0, Math.min(pred, c.min?.voda || 0) - (pred - voda));
 }
 /** Co po odražených zbylo ležet. */
 export const ZBYLO: Partial<Record<Jak, string[]>> = {

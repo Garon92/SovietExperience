@@ -1,6 +1,7 @@
 // Okno Dílna. Vyrobit: místa vlevo, výrobky uprostřed, detail vpravo. Výbava: věc rozebraná na díly, suroviny pod ní, výsledek vpravo.
 import { jasneHorsi, soupisKusu } from './porovnej';
-import { kdeCs, tady } from '../game/stanice';
+import { hori, kdeCs, tady } from '../game/stanice';
+import { ohen } from '../game/hrnec';
 import { trva } from './cas';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
@@ -234,6 +235,8 @@ export function oknoDilna(
         ]
       );
     },
+    /** Čím se bude topit, než hráč klikne. */
+    naCem = () => ({ kamna: hori(G as any) ? 'v kamnech hoří' : 'přiloží se', sud: 'sud s ohněm', varic: 'vařič', '': 'není čím topit' })[ohen(G)],
     vyrobit = () => {
       const X = L();
       if (!X.length)
@@ -250,6 +253,16 @@ export function oknoDilna(
         Z = D.rozpis(G, r),
         max = D.nejvic(G, r, d.slot ? 1 : 50),
         pol = Object.fromEntries(Z.pol),
+        // z výstroje je vidět rovnou ten kus, který na to padne, a co se s ním ztratí
+        kusy = zn ? D.padneKusy(G, Z) : [],
+        padne = (i: string) =>
+          kusy
+            .filter(s => s.i === i)
+            .flatMap((s): [string, string, number][] => [
+              ['padne na to', QN[s.q || 0], D.jeSkoda(s) ? -1 : 0],
+              ...(s.m || []).map(([m, v]): [string, string, number] => [MOD[m][0], hodnota(m, v), 0])
+            ]),
+        kusQ = (i: string) => kusy.filter(s => s.i === i).map(s => 'q' + (s.q || 0))[0] || '',
         pin = S.pin === r.id;
       return `${sloupec()}<div class="vy pp">${X.map((r, i) => {
         const z = D.znaPlan(r),
@@ -265,9 +278,10 @@ export function oknoDilna(
               .map(([i, n]) => {
                 const m = D.kolik(G, i),
                   dod = m < n && pol[i] && !Z.chybi.some(c => c[0] === i);
-                return `<button class="rs ${m >= n ? '' : dod ? 'po' : 'ne'} ${kdeI === i ? 'on' : ''}" data-kde="${i}" ${T(ITEMS[i].cs, 'Klik: kde se to bere.')}><span class="it s">${im(i)}</span><span>${ITEMS[i].cs}${dod ? '<small>dodělá se cestou</small>' : m < n && !G.isHome() && has(S.store, i) ? `<small>doma ${has(S.store, i)}</small>` : ''}</span><i>${m}/${n}</i></button>${kdeI === i ? zdroje(i) : ''}`;
+                return `<button class="rs ${m >= n ? '' : dod ? 'po' : 'ne'} ${kdeI === i ? 'on' : ''}" data-kde="${i}" ${T(ITEMS[i].cs, 'Klik: kde se to bere.', padne(i))}><span class="it s ${kusQ(i)}">${im(i)}</span><span>${ITEMS[i].cs}${dod ? '<small>dodělá se cestou</small>' : m < n && !G.isHome() && has(S.store, i) ? `<small>doma ${has(S.store, i)}</small>` : ''}</span><i>${m}/${n}</i></button>${kdeI === i ? zdroje(i) : ''}`;
               })
               .join('') +
+            (D.NA_OHNI.has(r.id) ? `<div class="st"><span>oheň</span><b>${naCem()}</b><i></i></div>` : '') +
             (VENKU_BERE[r.id] ? `<div class="st"><span>k tomu</span><b>${VENKU_BERE[r.id][0]}</b><i></i></div>` : '') +
             (d.slot ? jakostR(r) + (druhVeci(d) ? radky(zaruka(r), zaruka(r)) : '') : '')
           : p
@@ -489,9 +503,15 @@ export function oknoDilna(
     } else if ((x = f('[data-vy]')) && !x.disabled && rec) {
       const n = +x.dataset.vy!,
         // poslední voda nebo sůl nezmizí jedním klikem, když o ní karta nic neříká
-        P = D.padnePosledni(G, rec, D.rozpis(G, rec, n)),
-        ptam = 'vy' + n;
-      if (P.length && bylo !== ptam) {
+        Z = D.rozpis(G, rec, n),
+        P = D.padnePosledni(G, rec, Z),
+        // a import nebo kus ze Západu taky ne
+        skoda = D.padneKusy(G, Z).filter(D.jeSkoda),
+        ptam = 'vy' + n + skoda.map(s => s.i + s.q).join();
+      if (skoda.length && bylo !== ptam) {
+        jist = ptam;
+        ui.toast(`Padne na to ${skoda.map(s => `${it(s).cs.toLowerCase()} (${QN[s.q || 0]})`).join(', ')}. Klikni znovu`, 'hammer', -1);
+      } else if (P.length && bylo !== ptam) {
         jist = ptam;
         ui.toast(
           `Padne na to i poslední: ${P.map(i => ITEMS[i].cs.toLowerCase()).join(', ')}. Klikni znovu`,

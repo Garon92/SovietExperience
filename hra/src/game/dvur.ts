@@ -47,7 +47,7 @@ import { hlidkuji, platny, predtucha } from './domov';
 import { partaNaDvore } from './sousede';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
-import { Hlidka, STANOVISTE, oknaDomu, rozestav, stanovisteV, zOkna } from './hlidky';
+import { Hlidka, HLAVEN_VEZE, STANOVISTE, oknaDomu, rozestav, stanovisteV, zOkna, zVeze } from './hlidky';
 import { key as oknoKlic } from '../world/cityview';
 import type { Win } from '../world/panelak';
 import { ZABRANY, rozeberStroj, spravStroje, vystrel } from './yard';
@@ -80,6 +80,7 @@ import {
   ubrani
 } from './obrana';
 import { rozsvitLampu, sviticiLampy, zhasniLampu } from '../world/pridane';
+import { svych } from './dvory';
 import type { Prop } from '../world/estate';
 /** Kolik člověkosekund trvá naložit stroj. */
 const NAKLAD = 34;
@@ -1473,7 +1474,14 @@ export class Dvur extends Game {
     for (const u of F) {
       const d = Math.hypot(u.px - g.px, u.pz - g.pz);
       if (u.st === 'mrtvy' || d >= bd) continue;
-      if (!(g.vez || (g.okno ? zOkna(g.okno, u.px, u.pz, this.city.blds[g.okno.b], this.lvl, dum) : this.lvl.los([g.x, g.z], [u.x, u.z])))) continue;
+      if (
+        !(g.vez
+          ? zVeze(g.px, g.pz, u.px, u.pz, dum)
+          : g.okno
+            ? zOkna(g.okno, u.px, u.pz, this.city.blds[g.okno.b], this.lvl, dum)
+            : this.lvl.los([g.x, g.z], [u.x, u.z]))
+      )
+        continue;
       bd = d;
       b = u;
     }
@@ -1488,7 +1496,7 @@ export class Dvur extends Game {
       g.tr = o + clamp(d, -1.15, 1.15);
     }
     g.play('shoot');
-    this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : g.y + 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
+    this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? HLAVEN_VEZE : g.y + 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
   }
   /** Vodní dělo: hasí, v mrazu přimrazí k zemi, jinak odhodí. Bere vodu ze zásob. */
   private delo(m: Mach, dt: number, r: Raid) {
@@ -1520,7 +1528,10 @@ export class Dvur extends Game {
     if (!h && !b) return;
     const [cx, cz] = h ? Y.mid(h) : [b!.px, b!.pz],
       ok = this.turnTo(m, Math.atan2(cx - x, cz - z), dt * 5);
-    if (t > 0 || !ok || !spend([S.store], 'voda', 1)) return;
+    // voda svěřená na převoz se nevystříká, nechaná zásoba ano: hašení má přednost
+    const zbyva = svych(S.store, 'voda');
+    if (t > 0 || !ok || zbyva < 1 || !spend([S.store], 'voda', 1)) return;
+    if (zbyva === (this.c.min?.voda || 0)) this.ui.toast('Vodní dělo bere i vodu, kterou si necháváš', 'water', -1);
     this.gunT.set(m.id, (DELO.cad * R.f(0.9, 1.15) * 2) / STUPNE[m.lv || 0].k / (1 + silaN('n_palba')));
     this.yv.voda(x, 1, z, cx, 0.8, cz);
     audio.sfx('steam', { vol: 0.35 });

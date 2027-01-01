@@ -43,7 +43,7 @@ import { preloz } from '../game/dvory';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
-import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pomocZdravi, pouzijZ, spravi } from '../game/pouziti';
+import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, krome, pomocZdravi, pomuze, pouzijZ, spravi } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { jeZasoba, kolikVyloz, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
@@ -140,11 +140,15 @@ export function doplnOkno(ui: Ui, k: string) {
     ztraty = (s: St) => (s.i === 'esus' && !s.jm ? prijdesO(jidloZ(s)) : []),
     /** číslo pod věcí: na zdraví co spraví a kolik životů opravdu přidá */ cislo = (s: St) => {
       if (!zdravi) return '+' + Math.round(kolik(s));
-      const h = Math.round(Math.min(kolikDa(G, s, 'hp'), maxHp() - S.hp));
+      const h = Math.round(Math.min(kolikDa(G, s, 'hp'), maxHp() - S.hp)),
+        k = krome(G, s),
+        jen = (n: number, i: string, t: string) =>
+          Math.abs(n) >= 1 ? `<span data-tip="${t}|Tohle to udělá.">${(n > 0 ? '+' : '−') + Math.round(Math.abs(n))}${ic(i)}</span>` : '';
       return (
         spravi(s)
           .map(u => `<span data-tip="${UCINKY[u].cs}|Tohle to spraví.">${ic(UCINKY[u].ic)}</span>`)
-          .join('') + (h > 0 ? '+' + h : '') || '<span style="color:var(--t3)">teď ne</span>'
+          .join('') + (h > 0 ? '+' + h : jen(-k.rad, 'rad', 'Ozáření') + jen(k.nrg, 'nrg', 'Odpočinek')) ||
+        '<span style="color:var(--t3)">teď ne</span>'
       );
     },
     e = document.createElement('div');
@@ -162,7 +166,7 @@ export function doplnOkno(ui: Ui, k: string) {
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.map(
             (s, i) =>
-              `<div style="position:relative;text-align:center${zdravi && kolik(s) < 0.1 ? ';opacity:.45' : ''}">${i < 9 ? `<i class="cis">${i + 1}</i>` : ''}${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">${cislo(s)}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
+              `<div style="position:relative;text-align:center${zdravi && !pomuze(s) ? ';opacity:.45' : ''}">${i < 9 ? `<i class="cis">${i + 1}</i>` : ''}${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">${cislo(s)}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
                 zle(s)
                   ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
                   : ''
@@ -476,7 +480,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         'beforeend',
         `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep
           .map(([s]) => `${it(s).cs}=${(S.eq[it(s).slot!] && vymena(s, S.eq[it(s).slot!]!, 2)) || 'lepší'}=1`)
-          .join(';')}|Co něco ubírá nebo je o moc těžší, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
+          .join(
+            ';'
+          )}|Co něco ubírá${temp() > 18 ? ', v tomhle vedru hřeje' : ''} nebo je o moc těžší, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
       );
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],
@@ -1038,6 +1044,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if ((ev.target as HTMLElement).tagName === 'INPUT' && ev.key !== 'Escape') ev.stopPropagation();
   });
   kresli();
+  ui.batohZnovu = kresli;
   // až teď je jasné, kolik místa vedle čísel na postavu zbylo
   fig = new Figura(vzhled(), F.clientWidth || 330, F.clientHeight || 380, 2.02);
   F.prepend(fig.el);

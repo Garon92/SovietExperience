@@ -94,7 +94,7 @@ import { misto } from '../data/mista';
 import { maDomov, domov } from './svet';
 import { podMestem, vMetru } from './podzemi';
 import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
-import { DOSAH_HODU, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
+import { BODNUTI, DOSAH_HODU, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
 import { rozkaz } from './rozkazy';
 import { druhVeci } from '../data/dilna';
 import { vzdal, say } from './people';
@@ -287,6 +287,8 @@ export function korist(G: Game, u: Unit): St[] {
   }
   return L;
 }
+/** Co umí zbraň sama od sebe; prázdné = nic navíc. */
+type Umi = Partial<(typeof UMI_ZBRAN)[string]>;
 
 const KM = new THREE.Matrix4(),
   KB = [new THREE.Color(0xe8452a), new THREE.Color(0x7fae4a), new THREE.Color(0x6d6a5c)];
@@ -719,7 +721,7 @@ export class Fight {
       d = w && it(w);
     if (!w || this.hazi || !d!.ammo || !d!.ef?.bajonet || this.nabito(w) >= (d!.use || 1)) return null;
     if (u ? Math.hypot(u.x - this.G.me.x, u.z - this.G.me.z) > 1.5 : this.maNaRanu(w)) return null;
-    return { ...d!, id: 'nuz', ammo: undefined, rng: 1, dmg: [9, 16], noise: 3 };
+    return { ...d!, ...BODNUTI };
   }
   d(): Item {
     if (this.hazi) return it(this.hazi);
@@ -908,14 +910,15 @@ export class Fight {
   cover(u: Unit) {
     return this.kryt(u.x, u.z, this.G.me.x, this.G.me.z);
   }
-  /** Stojí na (x,z) za něčím nízkým, když se dívám z (ax,az)? */
+  /** Stojí na (x,z) za něčím nízkým, když se na něj míří z (ax,az)? Chrání jen to, přes co střela opravdu přiletí; přesně rohem i to, co stojí na rohu. */
   private kryt(x: number, z: number, ax: number, az: number) {
     const L = this.G.lvl,
-      dx = Math.sign(ax - x),
-      dz = Math.sign(az - z);
+      dx = ax - x,
+      dz = az - z;
     return [
-      [dx, 0],
-      [0, dz]
+      [Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0, 0],
+      [0, Math.abs(dz) >= Math.abs(dx) ? Math.sign(dz) : 0],
+      Math.abs(dx) === Math.abs(dz) ? [Math.sign(dx), Math.sign(dz)] : [0, 0]
     ].some(([a, b]) => (a || b) && L.in(x + a, z + b) && L.solid[L.i(x + a, z + b)] && L.low[L.i(x + a, z + b)]);
   }
   mycover(u: { x: number; z: number }) {
@@ -1252,14 +1255,9 @@ export class Fight {
       this.ef.zrusPlan(u);
       u.plan = undefined;
     }
-    if (Z.nohy && R() * 100 < Z.nohy) u.slow = 2;
-    if (Z.fx && R() * 100 < Z.fx[1]) this.fx(u, Z.fx[0], Z.fx[0] === 'omracen' ? 1 : 3);
+    this.zbranTrefi(u, d, Z);
     this.upravyTrefi(u, d);
     if (jm === 'atamanka') this.used.add('atamanka');
-    if (d.id === 'raketnice') {
-      this.fx(u, 'hori', 2);
-      u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
-    }
     if (this.podriznout(u, jm)) {
       G.ui.float(u.head, 'Zezadu!', '#ffd86a', true);
       return this.naJistotu(u);
@@ -1324,6 +1322,15 @@ export class Fight {
     if (u.st === 'mrtvy') return;
     this.jmTrefi(u, jm);
     if (d.ammo) u.uhnul += (Z.tlak || 0) + (um('strKryci') ? 2 : 0);
+  }
+  /** Co umí zbraň sama od sebe, ať ji drží hráč, nebo parťák: podrazí nohy, zraní, omráčí nebo zapálí. */
+  private zbranTrefi(u: Unit, d: Item, Z: Umi) {
+    if (Z.nohy && R() * 100 < Z.nohy) u.slow = 2;
+    if (Z.fx && R() * 100 < Z.fx[1]) this.fx(u, Z.fx[0], Z.fx[0] === 'omracen' ? 1 : 3);
+    if (d.id === 'raketnice') {
+      this.fx(u, 'hori', 2);
+      u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
+    }
   }
   /** Hřeby, proud a kyselá drážka: dělají totéž, ať zbraň drží hráč, nebo parťák. */
   private upravyTrefi(u: Unit, d: Item) {
@@ -1665,6 +1672,18 @@ export class Fight {
     // jen se ptá: hláška o brýlích patří až k opravdovému záblesku
     if (d.hod === 'zar') return S.eq.oblicej?.i === 'svarbryle' || um('cheSvetlo') ? '' : 'do konce tahu nevidíš';
     return d.hod === 'ohen' || d.hod === 'vybuch' ? 'raní i tebe' : '';
+  }
+  /** Koho připravený hod na tomhle místě zasáhne: jména vlastních lidí, kterým ublíží, a počet soupeřů. */
+  kohoHod(x: number, z: number): [string[], number] {
+    const d = this.hazi && it(this.hazi);
+    if (!d) return [[], 0];
+    const r = this.dosahHodu(d),
+      v = <T extends Unit>(L: T[]) => L.filter(u => u.st !== 'mrtvy' && this.dopadneNa(x, z, u, r));
+    return [
+      // vlastní lidi raní výbuch a oheň; kyselina se jim vyhne a kouř, plyn ani světlice je neraní
+      d.hod === 'ohen' || d.hod === 'vybuch' ? v(this.mates).map(u => (u.name || u.crew?.name || 'parťák').split(' ')[0]) : [],
+      v(this.foes).length
+    ];
   }
   /** Dopad házené věci. Stejná pravidla pro hráče i soupeře, schopnosti se počítají jen tomu, kdo hází. */
   async dopad(d: Item, x: number, z: number, kdo: Unit) {
@@ -2544,6 +2563,7 @@ export class Fight {
       }
     }
     let g = 0;
+    const tlacil = new Set<Unit>();
     while (ap > 0 && g++ < 9 && !this.over && this.foes.length) {
       const f = this.komu(u, dosah);
       if (!f) {
@@ -2591,14 +2611,22 @@ export class Fight {
             G.ui.float(f.head, 'Zezadu!', '#ffd86a', true);
             await this.naJistotu(f);
           } else {
-            // kdo stojí vedle, na toho dosáhne kosa kolem parťáka a dávka kolem toho, koho trefil
-            const vedle = this.foes.filter(
-              x =>
-                x !== f &&
-                x.st !== 'mrtvy' &&
-                ((jm === 'smrtka' && x.dist(u) <= 2 && G.lvl.los([u.x, u.z], [x.x, x.z])) ||
-                  (jm === 'dlouhanoc' && Math.hypot(x.x - f.x, x.z - f.z) < 2.3 && G.lvl.los([f.x, f.z], [x.x, x.z])))
-            );
+            // kdo stojí vedle, na toho dosáhne kosa kolem parťáka a dávka nebo broky kolem toho, koho trefil
+            const Z: Umi = UMI_ZBRAN[d.id] || {},
+              sousedi = this.foes.filter(
+                x =>
+                  x !== f &&
+                  x.st !== 'mrtvy' &&
+                  ((!!Z.siroka && Math.hypot(x.x - f.x, x.z - f.z) < 1.6 && G.lvl.los([f.x, f.z], [x.x, x.z], strili(d))) ||
+                    (jm === 'smrtka' && x.dist(u) <= 2 && G.lvl.los([u.x, u.z], [x.x, x.z])) ||
+                    (jm === 'dlouhanoc' && Math.hypot(x.x - f.x, x.z - f.z) < 2.3 && G.lvl.los([f.x, f.z], [x.x, x.z])))
+              );
+            this.zbranTrefi(f, d, Z);
+            // palba přitlačí jen jednou za jeho tah, jinak by se soupeř přes víc parťáků nikdy nedostal ke slovu
+            if (Z.tlak && !tlacil.has(f)) {
+              tlacil.add(f);
+              f.uhnul += Z.tlak;
+            }
             this.upravyTrefi(f, d);
             this.jmTrefi(f, jm);
             if (jm === 'chirurg' && cr && u.hp < u.max) {
@@ -2606,8 +2634,9 @@ export class Fight {
               G.ui.float(u.head, '+9', '#9fd67a');
             }
             await this.harm(f, k, cr, d, u);
-            for (const x of vedle)
-              if ((x.st as string) !== 'mrtvy' && this.foes.includes(x)) await this.harm(x, k * (jm === 'smrtka' ? 0.8 : 0.5), false, d, u);
+            for (const x of sousedi)
+              if ((x.st as string) !== 'mrtvy' && this.foes.includes(x))
+                await this.harm(x, k * (jm === 'smrtka' ? 0.8 : jm === 'dlouhanoc' ? 0.5 : Z.siroka!), false, d, u);
           }
           if (jm === 'dedova' && (f.st as string) === 'mrtvy') ap += 4;
         } else G.ui.float(f.head, 'vedle', '#b9b29c');

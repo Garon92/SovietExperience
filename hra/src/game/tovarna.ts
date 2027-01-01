@@ -452,7 +452,8 @@ export const opis = (G: Game, m: Mach, ax = 0, az = 0): MSab => {
     dor: m.dor,
     pr: m.pr && { ...m.pr },
     kdy: opisR(m.kdy),
-    pt: m.pt
+    pt: m.pt,
+    jen: m.jen
   };
 };
 /**
@@ -482,6 +483,8 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): string[] 
   m.dor = s.dor;
   m.kdy = opisR(s.kdy);
   m.pt = s.pt;
+  if (s.jen) m.jen = s.jen;
+  else delete m.jen;
   if (moduly && s.pr) {
     // stejně jako při ruční přestavbě: celý stroj je s plátem zase celý, poškozený se tím nespraví
     const pr = vezmiPr(G, m, s.pr);
@@ -880,6 +883,7 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       pr,
       kdy: opisR(m.kdy),
       pt: m.pt,
+      ...(m.jen && { jen: m.jen }),
       // krok zpět a stěhování vrací tentýž stroj, ze šablony vzniká nový
       nv: tise ? m.nv : (S.stats.stroje = (S.stats.stroje || 0) + 1),
       lv: (lep && stupenTed(m)) || undefined,

@@ -29,7 +29,7 @@ import { kmCesty } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
-import { hori, jeTreba, kdeCs, LAHVI, lihem, NADRZ, paliva, proud, tady, vydrzi } from '../game/stanice';
+import { hori, jeTreba, kdeCs, LAHVI, lihem, NADRZ, paliva, proud, tady, vTomhle, vydrzi } from '../game/stanice';
 import { adresa, tipJob, zamceno } from '../game/adresa';
 import type { Job } from '../core/state';
 import { mn } from '../core/rod';
@@ -328,8 +328,9 @@ export class Panels {
               k = G.cenaStanice(s.id),
               po = !l && G.maZaklad(s.id),
               tu = l && tady(G, s.id),
+              zde = tu && vTomhle(G, s.id),
               kde = l ? kdeCs(G, s.id) : '',
-              sem = home && l && !tu,
+              sem = home && l && !zde,
               ne = !home
                 ? 'Stavět jde jen doma.'
                 : l && !tu
@@ -338,7 +339,7 @@ export class Panels {
                     ? coChybi(i => G.count(i), k)
                     : '';
             return `<div class="cd pp"><h3>${ic(s.ic)}${s.cs}<span class="lv">${[1, 2, 3].map(i => `<i class="${l >= i ? 'f' : ''}"></i>`).join('')}</span></h3><p>${k ? (l ? 'Dál: ' : '') + s.fx[l] : s.fx[2]}</p>${po ? `<p class="kdes tu">${ic('check')}v bytě už stojí, stačí ho spravit</p>` : ''}${
-              l ? `<p class="kdes ${tu ? 'tu' : ''}">${ic(tu ? 'check' : 'kam')}${tu ? 'stojí tady' : kde}</p>` : ''
+              l ? `<p class="kdes ${zde ? 'tu' : ''}">${ic(zde ? 'check' : 'kam')}${zde ? 'stojí tady' : kde}</p>` : ''
             }${this.stavStanice(s.id, l)}${k ? this.cost(k) : ''}<div class="ac3">${
               k
                 ? `<button class="bt ${ne ? '' : 'g'}" data-b="${s.id}" ${ne ? 'disabled ' + TT(l ? 'Vylepšit' : 'Postavit', ne) : ''}>${ic('hammer')}${l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit'}</button>`

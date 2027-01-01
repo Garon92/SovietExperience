@@ -307,7 +307,12 @@ export interface Auto {
   /** u kterého zátarasu vlak stojí a na které straně */ zs?: { z: string; s: number };
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
 }
-export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);
+export const autaTu = (mesto = S.city): Auto[] => {
+  // ve stojícím vlaku jsou po ruce i vozy vedle na nádraží; vlak sám je tu skladem a za jízdy venku nic není
+  const vlak = jeVlak(mesto);
+  if (vlak && S.vlak?.j) return [];
+  return ((S.auta || []) as Auto[]).filter(a => a.kde === odVlaku(mesto) && !a.trasa && !a.vrak && !(vlak && a.nak === S.store));
+};
 /** Kolik beden přidají vagony. */
 export const bednyVag = (a: Auto) => soucetV(a.vag, 'bedny');
 export const kapacita = (a: Auto) => {
@@ -338,6 +343,11 @@ export const volnoNa = (a: Auto, i: string) => Math.max(0, kapacita(a) - zabira(
 export const beden = (v: number) => {
   const n = v < 20 ? Math.round(v * 10) / 10 : Math.round(v);
   return n % 1 ? String(n).replace('.', ',') + ' bedny' : mn(n, 'bedna', 'bedny', 'beden');
+};
+/** Naloženo z kolika, na desetiny: „0,4 / 0,6 bedny“. Zaokrouhlené na celé by poslední volný kousek vypadal jako plno. */
+export const nalozeno = (a: Auto) => {
+  const v = zabira(a);
+  return `${String(v < 20 ? Math.round(v * 10) / 10 : Math.round(v)).replace('.', ',')} / ${beden(kapacita(a))}`;
 };
 export const autoJm = (a: Auto) => a.jm || AUT[a.t].cs;
 export type Kam = 'batoh' | 'sklad' | 'mesto' | string;

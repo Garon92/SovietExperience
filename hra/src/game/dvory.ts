@@ -1,7 +1,27 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { Cidlo, City, Hala, Mach, St } from '../core/state';
-import { S, add, cesta, clamp, dayN, kusy, has, it, naKopii, obdobi, spend, stat, svoje, take, temp, vitr, volne, vyrobene } from '../core/state';
+import {
+  S,
+  add,
+  cesta,
+  clamp,
+  dayN,
+  kusy,
+  has,
+  it,
+  jeZam,
+  naKopii,
+  obdobi,
+  spend,
+  stat,
+  svoje,
+  take,
+  temp,
+  vitr,
+  volne,
+  vyrobene
+} from '../core/state';
 import { hash } from '../core/rng';
 import type { Estate } from '../world/estate';
 import type { Rec, Stavba } from '../data/vyroba';
@@ -142,6 +162,24 @@ export function prejmenujZasilky(z: string, na: string) {
 }
 /** Kolik si z té hromady smí vzít dům sám: do strojů, do kamen i na talíř. Svěřený náklad není jeho. */
 export const svych = (L: St[], i: string) => volne(L, i) - drzi(L, i);
+/** Kolik je z které hromádky hráčovo: svěřený náklad se nejí ani nepálí. Za svěřené se berou napřed kusy, které hráč zamkl. */
+export function vlastnich(L: St[]): (s: St) => number {
+  const M = new Map<St, number>();
+  for (const i of new Set(L.map(s => s.i))) {
+    let z = sverene(i) ? drzi(L, i) : 0;
+    for (const s of z ? L.filter(s => s.i === i && !svoje(s)).sort((a, b) => +jeZam(b) - +jeZam(a)) : []) {
+      const k = Math.min(z, s.n);
+      z -= k;
+      M.set(s, s.n - k);
+    }
+  }
+  return s => M.get(s) ?? s.n;
+}
+/** Hromada bez svěřeného nákladu, jen ke čtení. */
+export function bezCizich(L: St[]): St[] {
+  const v = vlastnich(L);
+  return L.flatMap(s => (v(s) === s.n ? [s] : v(s) > 0 ? [{ ...s, n: v(s) }] : []));
+}
 /** Kolik kusů je doma nad to, co si hráč nechává. */
 export const nadZasobu = (m: string, i: string) => has(skladV(m) || [], i) - necha(m, i);
 /** Kolik smí řidič naložit: jen obyčejné kusy. Pojmenované a upravené zůstanou doma, do nechaných se ale počítají. Pod nulou = ještě chybí do zásoby. */
