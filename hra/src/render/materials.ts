@@ -50,8 +50,11 @@ white.needsUpdate = true;
  *  co stojí před budovou, by jinak schovalo toho, kdo je u zadní zdi, a zbyla by po něm jen značka. */
 export const rezM = (
   v: string
-) => `vec2 q=${v}.xz-uViewDir.xz*((${v}.y-uRezY)/uViewDir.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y));
-        if(${v}.x>uRez.z||${v}.z>uRez.w){ float a=uViewDir.x,I=min(uRez.z-${v}.x,uRez.w-${v}.z),O=min(${v}.x-uRez.x,${v}.z-uRez.y),s=clamp((O-I)/(2.*a),max(0.,(${v}.y-uRezY-2.4)/uViewDir.y),(${v}.y-uRezY)/uViewDir.y); m=max(m,min(I+a*s,O-a*s)); }`;
+) => `vec3 kR=smK(${v}); vec2 q=${v}.xz-kR.xz*((${v}.y-uRezY)/kR.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y));
+        if(uKam.w>.5){ q=${v}.xz-kR.xz*(max(${v}.y-uRezY-2.4,0.)/kR.y); m=max(m,min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y))); }
+        else if(${v}.x>uRez.z||${v}.z>uRez.w){ float a=uViewDir.x,I=min(uRez.z-${v}.x,uRez.w-${v}.z),O=min(${v}.x-uRez.x,${v}.z-uRez.y),s=clamp((O-I)/(2.*a),max(0.,(${v}.y-uRezY-2.4)/uViewDir.y),(${v}.y-uRezY)/uViewDir.y); m=max(m,min(I+a*s,O-a*s)); }`;
+/** GLSL: směr z místa ke kameře. Šikmo je všude stejný, shora se díváme z výšky, a tak je v každém místě jiný. */
+export const SMK = 'uniform vec4 uKam; vec3 smK(vec3 p){ return uKam.w>.5?normalize(uKam.xyz-p):uViewDir; }';
 export const WU = {
   uNoise: { value: noiseTex() as THREE.Texture },
   uMask: { value: white as THREE.Texture },
@@ -70,6 +73,7 @@ export const WU = {
   },
   uRezY: { value: 0 },
   uViewDir: { value: new THREE.Vector3(1, 1, 1).normalize() },
+  /** Pohled shora: kde je kamera; w = 1, když se svět kreslí z výšky s perspektivou. */ uKam: { value: new THREE.Vector4(0, 0, 0, 0) },
   uFlick: { value: 1 },
   /** Obloha za oknem, když je hráč uvnitř (vrcholy s emi 9). */ uOkno: { value: new THREE.Color(0) },
   /** Barva oblohy pro odlesky, otisky stop, síla mraků (0–1). */ uSky: { value: new THREE.Color(0x223344) },
@@ -236,7 +240,7 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <common>',
         `#include <common>
-      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform float uSpina,uSnih; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
+      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform float uSpina,uSnih; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${SMK} ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
       ${PLAMEN}
       ${o.decl || ''}
       vec4 tri3(float k){ vec3 a=abs(vWn); a*=a*a; a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
@@ -249,16 +253,16 @@ export function wmat(o: WO = {}): WMat {
       ${
         o.pred
           ? // paprsek za tímhle bodem protíná místnost s hráčem do výšky postavy: bod by v ní někoho schoval
-            'if(uPred.z>uPred.x&&vWp.y>uRezY+.66){ vec2 k=uViewDir.xz/uViewDir.y,b=vWp.xz-k*max(vWp.y-uRezY-1.9,0.),d=vWp.xz-k*(vWp.y-uRezY)-b,p=(uPred.xy-b)/d,q=(uPred.zw-b)/d,lo=min(p,q),hi=max(p,q); float s=min(min(hi.x,hi.y),1.)-max(max(lo.x,lo.y),0.); if(smoothstep(-.02,.16,s)>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }'
+            'if(uPred.z>uPred.x&&vWp.y>uRezY+.66){ vec3 kQ=smK(vWp); vec2 k=kQ.xz/kQ.y,b=vWp.xz-k*max(vWp.y-uRezY-1.9,0.),d=vWp.xz-k*(vWp.y-uRezY)-b,p=(uPred.xy-b)/d,q=(uPred.zw-b)/d,lo=min(p,q),hi=max(p,q); float s=min(min(hi.x,hi.y),1.)-max(max(lo.x,lo.y),0.); if(smoothstep(-.02,.16,s)>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }'
           : ''
       }
       ${o.stav ? 'if(uStav>.01&&vWp.y>.8&&uStav*.8*smoothstep(.8,1.8,vWp.y)>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;' : ''}
       ${
         o.occl
-          ? `if(uRez.z>uRez.x&&vEmi>-5.&&vWp.y>uRezY+.06){ ${rezM('vWp')} if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } if(uCutR>.05){ vec3 d=vWp-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2 && r<uCutR*${+(o.occl || 0) < 1 ? (+(o.occl || 0)).toFixed(2) : 'uCutD'} && dot(d.xz,uViewDir.xz)>.55){ float k=${+o.occl < 1 ? `mix(.36,1.,smoothstep(uCutR*${(+o.occl * 0.6).toFixed(3)},uCutR*${(+o.occl).toFixed(2)},r))` : 'smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)'}; if(k<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } } ${
+          ? `if(uRez.z>uRez.x&&vEmi>-5.&&vWp.y>uRezY+.06){ ${rezM('vWp')} if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } if(uCutR>.05){ vec3 d=vWp-uCutP,kC=smK(uCutP); float t=dot(d,kC),r=length(d-kC*t); if(t>1.2 && r<uCutR*${+(o.occl || 0) < 1 ? (+(o.occl || 0)).toFixed(2) : 'uCutD'} && dot(d.xz,kC.xz)>.55){ float k=${+o.occl < 1 ? `mix(.36,1.,smoothstep(uCutR*${(+o.occl * 0.6).toFixed(3)},uCutR*${(+o.occl).toFixed(2)},r))` : 'smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)'}; if(k<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } } ${
               // listí, lampa nebo plachta přímo před hráčem se rozestoupí, ať je na něj pořád vidět; vrak a boudička jen zprůhlední, ať z nich nezbudou cáry
               o.stav
-                ? '{ vec3 d=vWp-uP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>.45&&vWp.y>uP.y+.25&&mix(.34-.34*smoothstep(1.7,2.5,vWp.y-uP.y),1.,smoothstep(.72,1.4,r))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; for(int i=0;i<6;i++) if(uBoj[i].w>.01){ vec3 e=vWp-uBoj[i].xyz; float s=dot(e,uViewDir); if(s>.45&&vWp.y>uBoj[i].y+.1&&1.-uBoj[i].w*(1.-smoothstep(.62,1.25,length(e-uViewDir*s)))*(.66+.34*smoothstep(1.7,2.5,vWp.y-uBoj[i].y))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } }'
+                ? '{ vec3 d=vWp-uP,kP=smK(uP); float t=dot(d,kP),r=length(d-kP*t); if(t>.45&&vWp.y>uP.y+.25&&mix(.34-.34*smoothstep(1.7,2.5,vWp.y-uP.y),1.,smoothstep(.72,1.4,r))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; for(int i=0;i<6;i++) if(uBoj[i].w>.01){ vec3 e=vWp-uBoj[i].xyz,kB=smK(uBoj[i].xyz); float s=dot(e,kB); if(s>.45&&vWp.y>uBoj[i].y+.1&&1.-uBoj[i].w*(1.-smoothstep(.62,1.25,length(e-kB*s)))*(.66+.34*smoothstep(1.7,2.5,vWp.y-uBoj[i].y))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } }'
                 : ''
             }`
           : ''

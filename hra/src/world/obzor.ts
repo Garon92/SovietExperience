@@ -4,7 +4,7 @@ import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { trat3d } from './trat-mesta';
 import { rng, Rng, clamp } from '../core/rng';
-import { mostyU, type Estate } from './estate';
+import { koncUlic, mostyU, type Estate } from './estate';
 import { STAV, Obzor } from './stavebnice';
 import { SEZ } from './sezona';
 import { BREH } from './breh';
@@ -65,7 +65,8 @@ function koleje(s: Estate, g: GB) {
       a = sv ? z0 : x0,
       b = sv ? z1 : x1,
       A = a <= 0 ? a - 60 : a,
-      B = b >= (sv ? s.h : s.w) ? b + 60 : b,
+      hlavni = !!s.trat && (sv ? x0 : z0) === s.trat.hl,
+      B = b >= (sv ? s.h : s.w) ? b + (hlavni && s.trat!.most ? 86 : 60) : b,
       r = rng((x0 * 31 + z0 * 7) | 0);
     // odstavnou kolej s výhybkou kreslí trat3d
     if (s.trat && (sv ? x0 : z0) === s.trat.od) continue;
@@ -90,7 +91,8 @@ function koleje(s: Estate, g: GB) {
     // zarážka, kde kolej končí uvnitř mapy
     for (const [t, on] of [
       [A, a > 0],
-      [B, b < (sv ? s.h : s.w)]
+      // na konečné stojí velká, viz trat3d
+      [B, b < (sv ? s.h : s.w) && !(hlavni && s.trat!.kon !== undefined)]
     ] as [number, boolean][])
       if (on) {
         const X = sv ? x0 : t,
@@ -122,6 +124,10 @@ function mosty(s: Estate, g: GB) {
         });
     }
   }
+  // ulice u vody končí na kamenné zdi; zábradlí na ní je věc, aby se přes ně neprošlo
+  for (const { x0, x1, z } of koncUlic(s))
+    for (let x = x0; x < x1 - 0.5; x += (x1 - x0) / 3)
+      g.at(x + (x1 - x0) / 6, -0.7, z - 0.2, g => g.box((x1 - x0) / 3 - 0.06, 0.98, 1.5, '#7f7a70', { j: 0.14 }));
   for (const [a, b, c] of V)
     for (const q of s.ctvrti || [])
       if (q.id === 'pristav' && b > q.z1 - 2 && b < q.z1 + 5) {

@@ -1,7 +1,7 @@
 // Pokoje za rozsvícenými okny. Za sklem není model: shader v každém bodě okna dopočítá,
 // kam by paprsek v pokoji dopadl (podlaha, stěna, koberec, stůl, člověk). Stojí to jako obyčejná ploška.
 import * as THREE from 'three';
-import { WU, rezM } from './materials';
+import { SMK, WU, rezM } from './materials';
 
 const VERT = `
 attribute vec3 w1; attribute vec4 w2; attribute vec3 w3;
@@ -11,7 +11,7 @@ void main(){ L=vec3(uv,0.); W1=w1; W2=w2; W3=w3; vec4 p=modelMatrix*vec4(positio
 // W1 = šířka okna, výška okna, natočení · W2 = semínko, teplé/studené, nábytek, člověk · W3 = barva světla
 const FRAG = `precision highp float;
 varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying vec3 V;
-uniform sampler2D uNoise; uniform vec3 D,uCutP,uViewDir,uP; uniform float uTime,uK,uCutY,uCutR,uCutD,uRezY,uMraz; uniform vec4 uRez;
+uniform sampler2D uNoise; uniform vec3 D,uCutP,uViewDir,uP; uniform float uTime,uK,uCutY,uCutR,uCutD,uRezY,uMraz; uniform vec4 uRez; ${SMK}
 float h1(float n){ return fract(sin(n*127.1+11.7)*43758.5453); }
 vec3 pick(float s,vec3 a,vec3 b,vec3 c,vec3 d){ return s<.25?a:s<.5?b:s<.75?c:d; }
 
@@ -31,7 +31,7 @@ vec4 box(vec3 o,vec3 d,vec3 c,vec3 r){
 void main(){
   if(V.y>uCutY) discard;
   // když hráč stojí za domem, zmizí okna ve stejném kruhu jako zeď (materials.ts, occl)
-  if(uCutR*uCutD>.05){ vec3 d=V-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2&&r<uCutR*uCutD&&dot(d.xz,uViewDir.xz)>.55&&smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
+  if(uCutR*uCutD>.05){ vec3 d=V-uCutP,kC=smK(uCutP); float t=dot(d,kC),r=length(d-kC*t); if(t>1.2&&r<uCutR*uCutD&&dot(d.xz,kC.xz)>.55&&smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   if(uRez.z>uRez.x&&V.y>uRezY+.06){ ${rezM('V')} if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   float s=abs(W2.x), warm=W2.y, w=W1.x, h=W1.y;
   vec3 D_=isOrthographic?D:normalize(V-cameraPosition), d=W1.z<.5?D_:vec3(-D_.z,D_.y,D_.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
@@ -121,6 +121,7 @@ export const pokojMat = () =>
       uRez: WU.uRez,
       uRezY: WU.uRezY,
       uViewDir: WU.uViewDir,
+      uKam: WU.uKam,
       D: { value: WU.uViewDir.value.clone().negate() },
       uK: { value: 1 },
       uCutY: { value: 1e4 },

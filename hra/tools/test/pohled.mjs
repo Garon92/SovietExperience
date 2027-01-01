@@ -116,6 +116,29 @@ async function ikony(p) {
   if (!ok) spatne++;
   console.log(`${ok ? 'ok   ' : 'CHYBA'} šipka u stroje se otáčí s ním: ${ot.join(' ')}`);
 }
+/** Shora se díváme z výšky: dům se při posunu pohledu naklání ven od středu obrazu, šikmo zůstává stejný. A ukazovat jde přesně i na krajích. */
+async function naklon(p) {
+  const mer = () =>
+      p.eval(`(() => { const e = se.G.e, S = (x, y, z) => e.worldToScreen(x, y, z); let ch = 0;
+      for (const x of [6, 500, 1000, 1500]) for (const y of [6, 430, 850]) for (const v of [0, 1, 3]) { const a = e.screenToPlane(x, y, v), b = S(a.x, v, a.z); ch = Math.max(ch, Math.hypot(b.x - x, b.y - y)); }
+      const d = [...se.G.city.blds].sort((a, b) => Math.hypot(a.x - e.target.x, a.z - e.target.z) - Math.hypot(b.x - e.target.x, b.z - e.target.z))[0], s = S(d.x, d.floors * 3, d.z), t = S(d.x, 0, d.z);
+      return { ch, x: s.x - t.x, y: s.y - t.y }; })()`),
+    pan = async (x, y) => (await p.eval(`se.G.e.offset.set(${x}, ${y}); 1`), await p.wait(700), await mer());
+  for (const shora of [0, 1]) {
+    if (shora) (await p.key('e'), await p.wait(1500));
+    const a = await pan(-420, -160),
+      b = await pan(420, 160),
+      hnul = Math.hypot(a.x - b.x, a.y - b.y),
+      ok = a.ch < 0.5 && b.ch < 0.5 && (shora ? hnul > 40 && a.x > b.x : hnul < 1);
+    if (!ok) spatne++;
+    console.log(
+      `${ok ? 'ok   ' : 'CHYBA'} náklon ${shora ? 'shora' : 'šikmo'}: při posunu se střecha proti zemi pohne o ${hnul.toFixed(0)} bodů, trefa na ${Math.max(a.ch, b.ch).toFixed(2)}`
+    );
+  }
+  await pan(0, 0);
+  await p.key('e');
+  await p.wait(1200);
+}
 const konzole = (p, n) => {
   const ch = p.logs.filter(x => /Uncaught|TypeError|CHYBA/.test(x));
   if (ch.length) (spatne++, console.log(`CHYBA v konzoli (${n}):`, ch.slice(0, 3)));
@@ -143,6 +166,7 @@ await Promise.all([
         if (nad) await p.wait(400);
         await prepni(p, n);
         if (n === 'stavba') await ikony(p);
+        if (n === 'ulice') await naklon(p);
         await p.eval(`se.ui.zar.on && se.ui.zar.close(); se.ui.st.on && se.ui.st.close(); se.ui.ulc.on && se.ui.ulc.close(); 1`);
         await p.wait(300);
       }

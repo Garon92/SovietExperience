@@ -132,7 +132,10 @@ export interface Trat {
   /** přejezdy: od, do podél trati */ pr: [number, number][];
   /** pěší přechod z fošen: tudy se chodí k nádraží */ pes?: number;
   /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];
+  /** na kterou stranu se z odstavné koleje vyjíždí: k malému, nebo velkému a */ vyj: 1 | -1;
   /** širá trať bez nástupiště: vlaky jen projíždějí */ holo?: 1;
+  /** most přes řeku: od břehu na konec mapy, za ním vede trať dál */ most?: [number, number];
+  /** konečná: tady hlavní kolej končí zarážkou, za ní už je jen břeh */ kon?: number;
 }
 /** Voda bez ryb: stará bota z kaluže, mince z bazénu, sůl ze solných polí. */
 export type MrtvaVoda = 'kaluz' | 'bazen' | 'sul';
@@ -152,6 +155,14 @@ export function mostyU(E: Pick<Estate, 'voda'>): { x0: number; x1: number; z0: n
       if (a !== b && d >= 3 && d <= 12 && Math.abs(a[1] - b[1]) <= 1) o.push({ x0: a[2], x1: b[0], z0: a[1], z1: a[3] });
     }
   return o;
+}
+/** Kde ulice končí u vody: odkud kam napříč a kde začíná voda. Stojí tam kus kamenného nábřeží se zábradlím. */
+export function koncUlic(E: Pick<Estate, 'voda' | 'roads'>): { x0: number; x1: number; z: number }[] {
+  return E.roads.flatMap(([x0, z0, x1, z1]) =>
+    (E.voda || [])
+      .filter(v => x1 - x0 < z1 - z0 && z0 < v[1] - 6 && Math.abs(z1 - v[1]) < 3 && v[0] < x0 && v[2] > x1)
+      .map(v => ({ x0: x0 - 3, x1: x1 + 3, z: v[1] }))
+  );
 }
 /** Přes zábradlí je vidět, ale na led se leze až u konce mostu. */
 export function zabradli(E: Pick<Estate, 'voda' | 'lvl'>) {

@@ -12,7 +12,7 @@ import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { zavlaha } from './moc';
 import { maDomov, domov, jeDomov, postav } from './svet';
 import { cisloObd } from './obdobi';
-import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, kybl, maNaDavku, proStroje, podleKlice, skl, znamRecept } from './yard';
+import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, halaVzala, kybl, maNaDavku, podleKlice, poradiHal, proStroje, skl, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
@@ -591,10 +591,11 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
             spend([L], i, n * kus(i));
             den[i] = (den[i] || 0) - n;
           }
+          halaVzala(c, d);
           return true;
         };
       for (let q = 0; q < kroku; q++)
-        for (const [d, h] of Object.entries(c.haly || {})) {
+        for (const [d, h] of poradiHal(c)) {
           const R = r[d] ? receptHaly(c, d) : undefined;
           if (!R || h.n < 1) continue;
           if (h.p <= 0) {

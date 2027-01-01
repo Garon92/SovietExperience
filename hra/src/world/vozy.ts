@@ -87,7 +87,7 @@ export class Vozy {
   /** Vozidla po kolejích stojí za sebou na odstavné koleji, to nejbližší výjezdu první. Co se nevejde, stojí za městem. */
   private kolej(t: string, vag = 0): { x: number; z: number; ry: number } | null {
     const T = this.E.trat!,
-      k = T.ven[1] ? 1 : -1,
+      k = T.vyj,
       konec = k > 0 ? T.ao[0] : T.ao[1],
       d = DEF_AUTA[t],
       celek = d.w / 2 + zadStroje(t) + (vag ? PLOSINA + vag * ROZTEC : 0),
@@ -108,7 +108,7 @@ export class Vozy {
     if (id) return !s ? 'mesto' : (s.videt ?? vag) < vag ? 'stroj' : 'kolej';
     const p = this.kolej(t, vag);
     if (!p) return 'mesto';
-    const kk = T.ven[1] ? 1 : -1,
+    const kk = T.vyj,
       mista = ((T.svisle ? p.z : p.x) - (kk > 0 ? T.ao[0] : T.ao[1])) * kk - zadStroje(t);
     return Math.floor((mista - PLOSINA) / ROZTEC) < vag ? 'stroj' : 'kolej';
   }
@@ -198,7 +198,7 @@ export class Vozy {
       const T = this.E.trat;
       let [pripL, zadL] = T && poKoleji(v.t) ? delkaNavic(v.up) : [0, 0];
       if ((v.vag?.length || pripL || zadL) && T && poKoleji(v.t)) {
-        const kk = T.ven[1] ? 1 : -1,
+        const kk = T.vyj,
           stred = T.svisle ? p!.z : p!.x;
         // ta samá kolej může patřit i dalším vlakům, které přijely dřív
         let konec = kk > 0 ? T.ao[0] : T.ao[1];

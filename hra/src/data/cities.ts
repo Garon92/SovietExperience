@@ -394,6 +394,27 @@ export const CITIES: City[] = [];
     }
 }
 export const MESTO: Record<string, City> = Object.fromEntries(CITIES.map(c => [c.id, c]));
+/** Přístavy, které leží na řece: přes ni vede železnice po mostě dál. Ostatní přístavy jsou u moře a trať v nich končí. */
+const NA_RECE = new Set(
+  (
+    'kalinin jaroslavl rybinsk gorkij leningrad archangelsk kaliningrad kotlas kem narjan-mar tobolsk salechard kolpasevo jenisejsk igarka dudinka ' +
+    'kirensk lensk jakutsk cerskij nikolajevsk-na-amuru rostov-na-donu cernobyl izmail nikolajev cherson pinsk riga gurjev termez cardzou'
+  ).split(' ')
+);
+/** Města bez přístavu, která neleží na řece, ale u jezera nebo u moře. */
+const U_JEZERA = new Set(
+    'petrozavodsk poljarnyje-zori apatity moncegorsk udomlja desnogorsk cerepovec severobajkalsk volgodonsk energodar snieckus priozersk przevalsk'.split(
+      ' '
+    )
+  ),
+  U_MORE = new Set('sosnovyj-bor mys-smidta uelen ocha derbent sumgait'.split(' '));
+/** Jaká voda u toho města je, když tam nějaká je. */
+export const vodaMesta = (id: string): 'reka' | 'jezero' | 'more' => {
+  const t = MESTO[id]?.tags || [];
+  if (t.includes('reka')) return 'reka';
+  if (t.includes('pristav')) return NA_RECE.has(id) ? 'reka' : 'more';
+  return U_JEZERA.has(id) ? 'jezero' : U_MORE.has(id) ? 'more' : 'reka';
+};
 /** Kolik měst je celý Svaz. Moskva svítí navíc. */
 export const MEST_SVAZU = CITIES.filter(c => c.kraj !== 'moskva').length;
 /** Velká města, na která za války něco spadlo: mapa kolem nich kreslí krátery a slabou radiaci. */

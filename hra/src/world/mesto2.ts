@@ -1,6 +1,7 @@
 // Města: kraj dá stavebnici, počet obyvatel počet domů, povaha města čtvrti a semínko všechno ostatní.
 import { podDomy, velkeDvory, vynech } from './dvorky';
-import { podjezdy, zabradli, type Estate } from './estate';
+import { koncUlic, podjezdy, zabradli, type Estate } from './estate';
+import { pridej } from './pridane';
 import { PLODINY, Stavitel, Ctv } from './stavitel';
 import { CTVRTE } from './ctvrte';
 import { MESTSKE_CTVRTE, trzik } from './ctvrte-mesto';
@@ -39,6 +40,7 @@ export interface MestoO {
   /** trať je tu přehrazená nebo zapadlá */ zatar?: 'pan' | 'zavej';
   /** který vagon tu leží vedle kolejí a dá se zachránit */ vuz?: string;
   /** true = podél města vede trať, false = koleje sem nevedou a nádraží tu není */ trat?: boolean;
+  /** voda u města je řeka: trať přes ni vede po mostě dál, u moře má konečnou */ most?: boolean;
   /** co ve městě ještě svítí, viz divy.ts */ div?: string;
   /** výstaviště: které kraje svítí */ vyst?: VystO;
   /** Moskva: dostavět prázdná místa (game/svet.ts husta) */ husto?: boolean;
@@ -307,7 +309,8 @@ function mesto(seed: number, o: MestoO): Estate {
       male: n < 9,
       huste: n >= 22,
       zed: zavrene,
-      trat: o.trat
+      trat: o.trat,
+      most: o.most
     });
   const m = new Stavitel(seed, V.w, V.h, zeme(o.kraj, obd), o.kraj, o.ruin ?? 0.35, n >= 22 ? 3 : 2),
     r = m.r;
@@ -396,7 +399,24 @@ function mesto(seed: number, o: MestoO): Estate {
   m.obrubniky();
   const E = dokonci(m);
   zaMostem(m, V.S);
+  uVody(m);
   return E;
+}
+/** Ulice, která končí u vody, má na konci zábradlí a lampu: dál už je jen řeka nebo moře. Staví se do hotového města a co tam stálo, ustoupí. */
+function uVody(m: Stavitel) {
+  const E = m.E;
+  for (const { x0, x1, z } of koncUlic(E)) {
+    const n = Math.round((x1 - x0) / 4),
+      a = Math.round((x0 + x1) / 2 - n * 2),
+      Z = Math.floor(z) - 1;
+    m.smaz(
+      E.props.filter(p => {
+        const q = m.obrys(p);
+        return !p.off && q[0] < a + n * 4 && q[2] > a && q[1] < Z + 1 && q[3] > Z - 1;
+      })
+    );
+    for (let i = 0; i < n; i++) pridej(E, 'zabradli', a + 2 + i * 4, Z + 0.5);
+  }
 }
 /** Most končí na břehu, ulice na jih začínají jinde: podél vody je spojí nábřeží, ať silnice nekončí v plotě. */
 function zaMostem(m: Stavitel, S: Ulice[]) {

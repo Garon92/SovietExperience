@@ -9,7 +9,7 @@ const ZA = new Set<string>(['cela', 'zbrojnice']),
   /** prutů na metr: z pohledu shora se zdánlivě zhustí, hustší mříž by lidi v cele schovala */ N = 6;
 /** Přímo před hráčem se pruty rozestoupí, ať je na něj v cele vidět. */
 export const ROZESTUP = {
-  frag: '{ vec3 d=vWp-uP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>.15&&vWp.y>uP.y-.7&&smoothstep(.4,1.05,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }'
+  frag: '{ vec3 d=vWp-uP,kM=smK(uP); float t=dot(d,kM),r=length(d-kM*t); if(t>.15&&vWp.y>uP.y-.7&&smoothstep(.4,1.05,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }'
 };
 /** Dělí tyhle dvě místnosti mříž? */
 export const zaMrizi = (a?: RT, b?: RT): boolean => !!a && !!b && ((ZA.has(a) && /^chodba/.test(b)) || (ZA.has(b) && /^chodba/.test(a)));

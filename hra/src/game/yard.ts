@@ -190,6 +190,13 @@ export const proStroje = (c: City, L: St[], i: string) => svych(L, i) - (c.min?.
 /** Zásoba, kterou si hráč nechává, je pod hranicí: napřed se doplní ona. */
 export const doplnuje = (c: City, L: St[], i: string) => !!c.min?.[i] && svych(L, i) / kus(i) < c.min[i] - 1 + 1e-6;
 export const maNaDavku = (c: City, L: St[], R: Rec) => R.in.every(([i, n]) => proStroje(c, L, i) >= n * kus(i));
+/** Kolikátá v pořadí si hala naposled vzala materiál (město|vchod): když ho je málo, střídají se. */
+const halaBrala = new Map<string, number>();
+let brani = 0;
+export const halaVzala = (c: City, k: string) => void halaBrala.set(c.id + '|' + k, ++brani);
+const kdyBrala = (c: City, k: string) => halaBrala.get(c.id + '|' + k) || 0;
+/** Haly v pořadí, v jakém mají brát: napřed ta, která čeká nejdéle. */
+export const poradiHal = (c: City): [string, Hala][] => Object.entries(c.haly || {}).sort((a, b) => kdyBrala(c, a[0]) - kdyBrala(c, b[0]));
 /** Proč stroj čeká, když té věci doma pár kusů je: nechává ji hráči. */
 export const setri = (c: City, i: string): string => {
   const z = drzi(S.store, i),
@@ -252,6 +259,7 @@ interface Rt {
   outs: (Belt | Mach)[];
   /** kterým směrem je který výstup */ od: number[];
   rr: number;
+  /** výdej: kdy si naposled vzal věc ze zásob */ bral: number;
   t: number;
   cool: number;
   /** recept, pro které číslo a pro kolik výzkumů platí */ R?: Rec;
@@ -429,6 +437,7 @@ export class Yard {
   /** potrubí: dlaždice → kus */ tr = new Map<number, Trubky>();
   trub: Trubky[] = [];
   rt = new Map<Mach, Rt>();
+  private vydeje: Mach[] = [];
   ord: Belt[] = [];
   nx = new Map<Belt, Belt | Mach | null>();
   /** jak dlouhý je díl pásu: podchod víc než jednu dlaždici */ ln = new Map<Belt, number>();
@@ -879,6 +888,7 @@ export class Yard {
       else this.at.set(k, b);
     }
     for (const m of y.m) for (const [x, z] of this.cells(m)) this.at.set(key(x, z), m);
+    this.vydeje = y.m.filter(m => m.k === 'vydej');
     this.nx.clear();
     this.ln.clear();
     this.memo.clear();
@@ -920,6 +930,7 @@ export class Yard {
         outs,
         od,
         rr: o?.rr || 0,
+        bral: o?.bral ?? -1,
         t: o?.t || 0,
         cool: o?.cool || 0,
         Rn: o ? o.Rn : -1,
@@ -1692,6 +1703,16 @@ export class Yard {
     this.pis('s', i, -n);
     return true;
   }
+  /** Když je věci málo, dostane ji výdej, který na ni čeká nejdéle. Kdyby si bral každý, jak přijde, ten dřív postavený by sebral všechno. */
+  private naRade(m: Mach, r: Rt): boolean {
+    let pred = 0;
+    for (const q of this.vydeje) {
+      if (q === m || q.f !== m.f || q.out > 0 || q.hp <= 0 || q.po) continue;
+      const o = this.rt.get(q)!;
+      if (o.bral < r.bral && !o.vyp && this.maKam(o, m.f!)) pred++;
+    }
+    return !pred || proStroje(this.c, S.store, m.f!) >= (pred + 1) * kus(m.f!);
+  }
   /** Zapíše do posledního kyblíku: m vyrobeno, u spotřebováno, s pohyb ve skladu. */
   private pis(co: 'm' | 'u' | 's', i: string, n: number) {
     const k = this.kyb[this.kyb.length - 1][co];
@@ -2260,8 +2281,9 @@ export class Yard {
         } else if (r.cool <= 0) return this.set(r, kam ? 'plno' : 'stoji');
         return this.set(r, 'jede');
       }
-      if (kam && this.zeSkladu(m.f, 1)) {
+      if (kam && this.naRade(m, r) && this.zeSkladu(m.f, 1)) {
         m.out = 1;
+        r.bral = this.cas;
         return this.set(r, 'jede');
       }
       return this.set(r, kam ? 'ceka' : 'stoji', m.f);
@@ -2890,7 +2912,7 @@ export class Yard {
         this.pis('u', i, n);
       }
     };
-    for (const [k, h] of Object.entries(this.c.haly!)) {
+    for (const [k, h] of poradiHal(this.c)) {
       const R = this.halaRec(h),
         st = this.oko && h.p <= 0 ? this.stavHaly(k, { ...h, p: 1 }) : this.stavHaly(k, h);
       if (!R || st !== 'jede') {
@@ -2904,6 +2926,7 @@ export class Yard {
       }
       if (h.p <= 0) {
         vem(R);
+        halaVzala(this.c, k);
         h.p = 1e-6;
       }
       h.st = 'jede';
@@ -2915,6 +2938,7 @@ export class Yard {
         // další várka jen z toho, co opravdu je; jinak se začne znovu od nuly
         if (this.vejdeDavka(k, R) && maNaDavku(this.c, S.store, R)) {
           vem(R);
+          halaVzala(this.c, k);
           h.p = Math.max(1e-6, h.p);
         } else {
           h.p = 0;

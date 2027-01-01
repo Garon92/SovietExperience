@@ -1,7 +1,7 @@
 // Živý kouř z komínů: jeden draw call pro celé město. Stoupá, trhá se na chomáče a táhne po větru.
 import * as THREE from 'three';
 import type { Engine } from './engine';
-import { WU } from './materials';
+import { SMK, WU } from './materials';
 /** ústí komína ve světě, dům a jeho vchod, síla; `stale` = kouří se z něj, kdykoliv v domě někdo topí */
 export interface Komin {
   x: number;
@@ -19,7 +19,7 @@ export const VAGON = 9999;
 const VS = `attribute vec4 aP; attribute vec3 aS; uniform float uDum; uniform vec3 uViewDir; varying vec2 U; varying float S,K,B; varying vec3 W;
 void main(){ B=step(aS.y,-5.); K=aS.z*(abs(aS.y-uDum)<.5?0.:1.); S=aS.x; U=position.xy; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
   float k=aP.w*mix(.55,1.,K); W=aP.xyz+R*(U.x+.72)*3.1*k+vec3(0.,U.y*6.6*k,0.)+uViewDir*.35; gl_Position=K<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(W,1.); }`;
-const FS = `uniform sampler2D uNoise,uMask; uniform vec4 uMaskInfo; uniform vec3 uFogCol,uAmb,uP,uViewDir; uniform float uTime,uVitr,uRano; varying vec2 U; varying float S,K,B; varying vec3 W;
+const FS = `uniform sampler2D uNoise,uMask; uniform vec4 uMaskInfo; uniform vec3 uFogCol,uAmb,uP,uViewDir; ${SMK} uniform float uTime,uVitr,uRano; varying vec2 U; varying float S,K,B; varying vec3 W;
 void main(){ float y=U.y,t=uTime*(.75+uVitr*.9)+S*9.;
   float ax=-.72+(.95*(1.-.85*uRano)+.5*uVitr)*pow(y,1.55)+(texture2D(uNoise,vec2(S*.37+.1,y*.22-t*.020)).r-.5)*.8*y, hw=mix(.075+.40*pow(y,.85),.30+.30*y,B), d=(U.x-ax)/hw;
   float n1=texture2D(uNoise,vec2(d*.05+S*.31,y*.36-t*.036)).r, n2=texture2D(uNoise,vec2(d*.11-S*.17,y*.80-t*.080)).r, n3=texture2D(uNoise,vec2(d*.23+S*.53,y*1.9-t*.17)).r;
@@ -29,7 +29,7 @@ void main(){ float y=U.y,t=uTime*(.75+uVitr*.9)+S*9.;
   /* spodek je tmavý od sazí, nahoru se ředí; z boku na chomáče svítí slunce */
   vec3 c=mix(vec3(.040,.040,.043),vec3(.29,.305,.325),smoothstep(0.,.8,y+(n-.6)*.6))*(.18+1.35*n)*(1.+.6*smoothstep(-.2,.9,-d+(b2-.6)*1.6))*uAmb;
   c=mix(c,vec3(.30,.315,.33)*(.55+.75*n)*(1.+.5*smoothstep(-.3,.9,-d+(b2-.6)*1.4))*uAmb,B); a*=mix(1.,.8,B); vec4 mk=texture2D(uMask,(W.xz-uMaskInfo.xy)*uMaskInfo.zw); float vis=max(mk.r,mk.g*.5); c=mix(uFogCol+c*.3,c,vis); a*=mix(.55,1.,vis);
-  /* před hráčem se rozestoupí */ vec3 q=W-uP; float s=dot(q,uViewDir); if(s>0.) a*=smoothstep(.7,1.7,length(q-uViewDir*s));
+  /* před hráčem se rozestoupí */ vec3 q=W-uP,k=smK(uP); float s=dot(q,k); if(s>0.) a*=smoothstep(.7,1.7,length(q-k*s));
   if(a<.004) discard; gl_FragColor=vec4(c,a); }`;
 export class Kour {
   mesh: THREE.Mesh;
@@ -52,7 +52,7 @@ export class Kour {
     g.setAttribute('aS', this.S);
     g.instanceCount = n;
     this.cil = new Float32Array(n);
-    const { uNoise, uMask, uMaskInfo, uFogCol, uP, uViewDir, uTime } = WU;
+    const { uNoise, uMask, uMaskInfo, uFogCol, uP, uViewDir, uKam, uTime } = WU;
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -63,6 +63,7 @@ export class Kour {
         uFogCol,
         uP,
         uViewDir,
+        uKam,
         uTime,
         uDum: { value: -1 },
         uVitr: { value: 0 },

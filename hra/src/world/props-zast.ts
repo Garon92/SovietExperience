@@ -29,11 +29,9 @@ const OCEL = ['#5a686c', '#64716f', '#55625f'],
   TMAVA = '#23282b',
   PI2 = Math.PI / 2;
 /** Jedno příhradové pole mostu: dva boky, příčníky a ztužení nahoře. Leží od x = -L/2 do L/2. */
-function pole(g: GB, r: Rng, L: number, rez: number) {
+function pole(g: GB, r: Rng, L: number, rez: number, { H = 4.7, n = 6, nyty = true } = {}) {
   const c = () => (r.ch(rez) ? r.pick(REZ) : r.pick(OCEL)),
-    H = 4.7,
     B = 2.35,
-    n = 6,
     k = L / n;
   for (const z of [-B, B]) {
     const P = (i: number, h: number): V3 => [-L / 2 + i * k, h, z],
@@ -46,7 +44,7 @@ function pole(g: GB, r: Rng, L: number, rez: number) {
       nos(g, P(i, 0.35), P(i, vrch(i)), 0.15, 0.17, c(), { cap: false, e: -0.2 });
       if (i < n - 1) nos(g, P(i, i < n / 2 ? vrch(i) : 0.35), P(i + 1, i < n / 2 ? 0.35 : vrch(i + 1)), 0.1, 0.14, c(), { cap: false, e: -0.2 });
       // styčníkové plechy s nýty
-      for (const h of [0.45, vrch(i) - 0.08])
+      for (const h of nyty ? [0.45, vrch(i) - 0.08] : [])
         g.at(-L / 2 + i * k, h - 0.22, z + (z > 0 ? 0.14 : -0.14), g => {
           g.box(0.62, 0.46, 0.04, c(), { j: 0.08 });
           for (const a of [-0.2, 0, 0.2])
@@ -61,6 +59,29 @@ function pole(g: GB, r: Rng, L: number, rez: number) {
     nos(g, [-L / 2 + i * k, h, -B], [-L / 2 + i * k, h, B], 0.14, 0.16, c(), { cap: false });
     if (i < n - 1) nos(g, [-L / 2 + i * k, h, i % 2 ? -B : B], [-L / 2 + (i + 1) * k, h, i % 2 ? B : -B], 0.08, 0.1, c(), { cap: false });
   }
+}
+/** Železniční most od břehu na druhou stranu řeky: kamenné pilíře a dlouhá příhradová pole. `p` = kde na břehu začíná, svisle = vede po ose z. */
+export function mostPres(g: GB, r: Rng, p: V3, L: number, svisle: boolean) {
+  const n = Math.max(1, Math.round(L / 22)),
+    k = L / n;
+  g.at(...p, g => {
+    // osa x modelu míří od břehu na vodu
+    if (svisle) g.ry(-PI2);
+    for (let i = 0; i <= n; i++) {
+      const kraj = !i;
+      for (let y = 0; y < 3; y++)
+        for (let q = 0; q < 4; q++)
+          g.at(i * k + r.f(-0.04, 0.04) + (kraj ? 0.5 : 0), -0.95 + y * 0.44, (q - 1.5) * 1.5, g =>
+            g.box(kraj ? 2.6 : 2.1, 0.42, 1.46, r.pick(KAMEN), { j: 0.12 })
+          );
+      // návodní hrana pilíře láme led
+      if (!kraj) for (const s of [-1, 1]) g.at(i * k, -0.95, s * 3.35, g => g.ry(PI2 / 2).box(1.45, 1.05, 1.45, r.pick(KAMEN), { j: 0.1 }));
+    }
+    for (let i = 0; i < n; i++) g.at((i + 0.5) * k, 0, 0, g => pole(g, r, k - 0.5, 0.26, { H: 5.9, n: 8, nyty: i < 2 }));
+    // lávka pro strážného po straně k městu
+    for (let x = 1; x < Math.min(L, 46); x += 2.44)
+      if (!r.ch(0.05)) g.at(x + 1.2, 0.42, 2.95, g => g.box(2.36, 0.06, 0.8, r.pick(PRKNO), { j: 0.16 }));
+  });
 }
 export const ZASTAVKOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
   /** Vagon vedle kolejí, který se dá zachránit: jeho vlastní druh, nakloněný a zabořený do štěrku. */

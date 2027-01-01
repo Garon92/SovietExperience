@@ -184,6 +184,7 @@ import { bezHry, loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra,
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
+import { kamKlavesami, smerKlaves } from './game/klavesami';
 import { lerp, clamp, hash } from './core/rng';
 import { VEL } from './data/hlasy';
 import { wait, SPD } from './game/units';
@@ -1128,6 +1129,7 @@ addEventListener('keydown', ev => {
 });
 addEventListener('keyup', ev => keys.delete(klavesa(ev)));
 addEventListener('blur', () => keys.clear());
+/** tímhle stiskem už se do dveří nebo na schody vešlo: dál se jde až po novém */ let prosel = false;
 function wasd() {
   if (ui.st.on || ui.zar.on) {
     const q = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
@@ -1135,30 +1137,29 @@ function wasd() {
       G.mode === 'okno' ? [0, 0] : [q('d', 'arrowright') - q('a', 'arrowleft'), q('w', 'arrowup') - q('s', 'arrowdown')];
     return;
   }
-  if (G.mode !== 'volno' || G.lock || G.me.path.length || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
   let u = 0,
     r = 0;
   if (keys.has('w') || keys.has('arrowup')) u++;
   if (keys.has('s') || keys.has('arrowdown')) u--;
   if (keys.has('d') || keys.has('arrowright')) r++;
   if (keys.has('a') || keys.has('arrowleft')) r--;
-  if (!u && !r) return;
-  const dx = clamp(-u + r, -1, 1),
-    dz = clamp(-u - r, -1, 1),
-    run = keys.has('shift'),
-    T: [number, number][] = [
-      [dx, dz],
-      [dx, 0],
-      [0, dz]
-    ];
-  for (const [a, b] of T)
-    if ((a || b) && G.lvl.mine(() => G.lvl.step(G.me.x, G.me.z, a, b, !a || !b)) && !G.occu(G.me.x + a, G.me.z + b)) {
-      ui.close();
-      G.goalAct = null;
-      G.rozbehni(run);
-      G.me.goto([[G.me.x + a, G.me.z + b]]);
-      return;
-    }
+  if (!u && !r) return void (prosel = false);
+  if (G.mode !== 'volno' || G.lock || G.me.path.length || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
+  const run = keys.has('shift'),
+    k = kamKlavesami(G, smerKlaves(u, r), (x, z) => !G.occu(x, z), !prosel);
+  if (!k) return;
+  if (k.co === 'krok') {
+    ui.close();
+    G.goalAct = null;
+    G.rozbehni(run);
+    return G.me.goto([k.kam]);
+  }
+  // do dveří, na schody a ven se vejde stejně, jako když se na ně klikne
+  prosel = true;
+  if (k.co === 'dvere') G.atDoor(k.d, run);
+  else if (k.co === 'vchod') ui.vejdi(k.en, run);
+  else if (k.co === 'schody') G.stairs(k.nahoru);
+  else if (!jedeVlak()) G.exit();
 }
 // ——— smyčka ———
 const hlidac = new Hlidac(e);

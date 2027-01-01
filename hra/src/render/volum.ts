@@ -36,10 +36,10 @@ float mist(vec3 p){
 void main(){
   float z0=texture2D(tD,v).r, tE; vec3 O, dd; if(per>.5){ dd=normalize(cD+cR*(v.x-.5)+cU*(v.y-.5)); O=cO; tE=nf.x*nf.y/(nf.y-z0*(nf.y-nf.x))/dot(dd,cD); } else { dd=cD; O=cO+cR*(v.x-.5)+cU*(v.y-.5); tE=rng.x+z0*rng.y; }
   vec3 P=O+dd*tE;
-  float n=smoothstep(.28,.72,mist(per>.5?O+dd*min(tE,26.):P));
+  float n=smoothstep(.28,.72,mist(per>1.5?O+dd*min(tE,26.):P));
 
   // přízemní opar: kolik ho paprsek protne, než narazí na povrch
-  float len; if(per>.5){ float top=floorY+2.4,a_=0.,b_=min(tE,90.); if(abs(dd.y)>1e-4){ float th=(top-O.y)/dd.y; if(dd.y>0.) b_=min(b_,max(th,0.)); else a_=max(0.,th); } else if(O.y>top) b_=0.; len=max(0.,b_-a_)*.42; } else len=max(0.,2.4-max(P.y-floorY,0.))/max(.2,-cD.y);
+  float len; if(per>1.5){ float top=floorY+2.4,a_=0.,b_=min(tE,90.); if(abs(dd.y)>1e-4){ float th=(top-O.y)/dd.y; if(dd.y>0.) b_=min(b_,max(th,0.)); else a_=max(0.,th); } else if(O.y>top) b_=0.; len=max(0.,b_-a_)*.42; } else len=max(0.,2.4-max(P.y-floorY,0.))/max(.2,-dd.y);
   float f=(1.-exp(-len*dens*(.10+1.8*n)))*(.22+.78*smoothstep(5.,24.,length(P.xz-eye.xz)));
   vec3 add=fogCol*f;
 
@@ -48,7 +48,7 @@ void main(){
   for(int i=0;i<NL;i++){
     float R=lP[i].w; vec3 w=lP[i].xyz-O; float t0=dot(w,dd), h2=dot(w,w)-t0*t0;
     if(h2>R*R||lC[i].r+lC[i].g+lC[i].b<=0.) continue;
-    float h=sqrt(h2+.10), a=(atan((tE-t0)/h)-atan(per>.5?max(-R,-t0)/h:-R/h))/h, s=1.-h2/(R*R); a*=s*s;
+    float h=sqrt(h2+.10), a=(atan((tE-t0)/h)-atan(per>1.5?max(-R,-t0)/h:-R/h))/h, s=1.-h2/(R*R); a*=s*s;
     vec3 cp=O+dd*min(t0,tE), d=(cp-lP[i].xyz)/h;
     float cone=mix(1.,smoothstep(.12,.70,-d.y)*.95+.05*smoothstep(1.2,.2,h),lD[i]);
     lm+=lC[i]*max(a,0.)*cone*(.45+1.1*smoothstep(.2,.8,mist(cp*1.7+3.)))*.0105*vol;
@@ -73,7 +73,7 @@ void main(){
     }
   }
   // baterky a světlomety při pohledu z očí
-  if(per>.5) for(int k=0;k<NK;k++){
+  if(per>1.5) for(int k=0;k<NK;k++){
     if(kC[k].r<=0.) continue;
     float R=kA[k].z; vec3 w=kP[k]-O; float t0=dot(w,dd), h2=dot(w,w)-t0*t0;
     if(h2>R*R) continue;

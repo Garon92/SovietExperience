@@ -266,9 +266,19 @@ export class Engine {
     null;
   /** Baterky a světlomety pro pohled z očí, nejvýš tři. Půjčí si stínová světla lamp, ať se kvůli nim nic nepřekládá. */ kuzely: Kuzel[] = [];
   /** Kamera pohledu z očí. */ okoCam = new THREE.PerspectiveCamera(50, 1, 0.1, 620);
-  /** Hodnoty pohledu z očí společné pro obraz, stíny v koutech, mlhu i vločky. */
+  /** Kamera pohledu shora: visí nad záběrem, takže domy i věci se od středu obrazu naklánějí ven. */ private vysCam = new THREE.PerspectiveCamera(
+    20,
+    1,
+    1,
+    600
+  );
+  /** Jak vysoko sahá nejvyšší dům nebo věž kolem záběru: kamera shora musí zůstat nad ní. */ vyska = 0;
+  private vyskaK = 0;
+  /** Kolikrát dál, než je půlka výšky obrazu, kamera shora visí: míň = větší náklon. V bytě jsou věci nízké, tak visí níž. */ nadhled = 9;
+  private vysD = 260;
+  /** Hodnoty pohledu z očí a z výšky společné pro obraz, stíny v koutech, mlhu i vločky. */
   private U = {
-    per: { value: 0 },
+    /** 0 = rovnoběžně (šikmo), 1 = z výšky (shora), 2 = z očí */ per: { value: 0 },
     /** 0 = ještě shora, 1 = už z očí */ bliz: { value: 0 },
     nf: { value: new THREE.Vector2(1, 600) },
     vF: { value: new THREE.Vector3() },
@@ -407,7 +417,7 @@ export class Engine {
       `uniform sampler2D tD; uniform vec2 px; uniform vec4 sz; uniform float ppm,seed,per; uniform vec2 nf; float LD(float z){ return per>.5? nf.x*nf.y/(nf.y-z*(nf.y-nf.x)) : z*sz.w; }
       float D(vec2 u){ return LD(texture2D(tD,u).r); } vec3 PP(vec2 u){ float d=D(u); return vec3((u-.5)*sz.xy*(per>.5?d:1.),-d); }
       void main(){ float d=D(v); vec3 p=PP(v); vec2 e=px; vec3 a=PP(v+vec2(e.x,0.))-p,b=PP(v+vec2(0.,e.y))-p,a2=p-PP(v-vec2(e.x,0.)),b2=p-PP(v-vec2(0.,e.y)); if(abs(a2.z)<abs(a.z))a=a2; if(abs(b2.z)<abs(b.z))b=b2; vec3 n=normalize(cross(a,b));
-        float o=0.,W=0.,rnd=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<N;i++){ float f=float(i)+.5,R=i<N/2?1.1:3.4,k=sqrt(fract(f*2./float(N)))*R,g=f*2.39996+rnd; if(per>.5){ float m=clamp(d/7.,.05,1.); k*=m; R*=m; } vec2 u=vec2(cos(g),sin(g))*k; vec2 q=v+u/(sz.xy*(per>.5?d:1.)); vec3 s=PP(q)-p; float l=length(s)+1e-4; float c=max(0.,dot(n,s)/l-.12)*smoothstep(R*2.2,0.,l); o+=c; W+=1.; } gl_FragColor=vec4(vec3(clamp(1.-o/W*2.35,0.,1.)),1.); }`,
+        float o=0.,W=0.,rnd=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<N;i++){ float f=float(i)+.5,R=i<N/2?1.1:3.4,k=sqrt(fract(f*2./float(N)))*R,g=f*2.39996+rnd; if(per>1.5){ float m=clamp(d/7.,.05,1.); k*=m; R*=m; } vec2 u=vec2(cos(g),sin(g))*k; vec2 q=v+u/(sz.xy*(per>.5?d:1.)); vec3 s=PP(q)-p; float l=length(s)+1e-4; float c=max(0.,dot(n,s)/l-.12)*smoothstep(R*2.2,0.,l); o+=c; W+=1.; } gl_FragColor=vec4(vec3(clamp(1.-o/W*2.35,0.,1.)),1.); }`,
       { tD: null, px: new THREE.Vector2(), sz: new THREE.Vector4(), ppm: 1, seed: 0 },
       { N: this.q > 1 ? 14 : 8 }
     );
@@ -439,8 +449,8 @@ export class Engine {
         return s; }
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       /* kouř z očí: v alfě obrazu je, kolik toho za ním ještě prosvítá; nebe a opar se tak dostanou jen za něj, ne přes něj */
-      void main(){ vec4 c4=texture2D(t,v); vec3 c=c4.rgb; float za=per>.5?clamp(c4.a,0.,1.):1., o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
-        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5)))*za; l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; float hk=clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.); c=c*(1.-hk)+hk*(haze*za+dymC*(1.-za)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
+      void main(){ vec4 c4=texture2D(t,v); vec3 c=c4.rgb; float za=per>1.5?clamp(c4.a,0.,1.):1., o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
+        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>1.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5)))*za; l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; float hk=clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.); c=c*(1.-hk)+hk*(haze*za+dymC*(1.-za)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
         c=aces(c*expo*.92); float l=dot(c,vec3(.27,.6,.13)); c=mix(vec3(l),c,sat); c+=vec3(-.018,.006,.03)*cold*(1.-l)*2.4*smoothstep(0.,.2,l+.06); c*=mix(vec3(1.),vec3(1.09,1.0,.84),warm*4.*smoothstep(.12,.85,l)); c=mix(c,smoothstep(vec3(-.015),vec3(1.02),c),.42);
         gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`,
       {
@@ -540,7 +550,7 @@ export class Engine {
         lD: FL.dir
       },
       defines: { NL: FOG_LAMPS, NK: KUZELU },
-      vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; varying vec3 G; attribute float s; uniform float t,box,sz,w,wt,dr,per,bliz; uniform vec3 c,kP[NK],kN[NK],kC[NK],kA[NK]; uniform vec4 rect; uniform float ry; varying float A; void main(){ vec3 q=position*vec3(box,box*.62,box); float ra=step(.5,dr)*step(dr,1.5),du=step(1.5,dr); q.x+=t*(1.1+s*.9)+sin(t*.7+s*40.)*.5*(1.-ra)+du*t*(8.+s*7.); q.z+=t*(.35+s*.4)+cos(t*.6+s*31.)*.4*(1.-ra)+du*t*(2.+s*2.); q.y-=t*(1.5+s*1.6)*(1.-du*.9)*(1.+ra*9.); q.x+=wt*(15.+s*9.); q.z+=wt*(5.+s*3.); q.y-=wt*(1.5+s*2.); q=mod(q-c,vec3(box,box*.62,box))-vec3(box*.5,2.,box*.5)+c; A=(.35+.65*s); vec2 pq=q.xz-vec2((q.y-ry)/.92); if((pq.x>rect.x&&pq.x<rect.z&&pq.y>rect.y&&pq.y<rect.w)||(q.x>rect.x&&q.x<rect.z&&q.z>rect.y&&q.z<rect.w))A=0.; G=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=q-lP[i].xyz; float r=length(d),k=max(0.,1.-r/lP[i].w); G+=lC[i]*k*k/(1.+r*r*.55)*mix(1.,smoothstep(-.1,.6,-d.y/max(r,.01)),lD[i]); } gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); gl_PointSize=sz*(.6+s*1.1)*(1.+w*3.2)*(1.+ra*4.2)*(1.+du*7.); A*=1.-du*.86*(.5+.5*s); if(per>.5){ float dz=-(viewMatrix*vec4(q,1.)).z; gl_PointSize=mix(gl_PointSize,clamp(sz*(.5+s)*20./max(dz,.3),sz*.8,sz*9.)*(1.+ra*2.6)*(1.+w*1.2),bliz); A*=mix(1.,smoothstep(1.,3.6,dz)*mix(.85,.5,smoothstep(8.,40.,dz)),bliz); for(int k=0;k<NK;k++){ if(kC[k].r<=0.) continue; vec3 d=q-kP[k]; float r=length(d); G+=kC[k]*smoothstep(kA[k].x,kA[k].y,dot(d/max(r,.01),kN[k]))*pow(max(0.,1.-r/kA[k].z),1.4)/(1.+r*r*.03)*4.5; } } }`,
+      vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; varying vec3 G; attribute float s; uniform float t,box,sz,w,wt,dr,per,bliz; uniform vec3 c,kP[NK],kN[NK],kC[NK],kA[NK]; uniform vec4 rect; uniform float ry; varying float A; void main(){ vec3 q=position*vec3(box,box*.62,box); float ra=step(.5,dr)*step(dr,1.5),du=step(1.5,dr); q.x+=t*(1.1+s*.9)+sin(t*.7+s*40.)*.5*(1.-ra)+du*t*(8.+s*7.); q.z+=t*(.35+s*.4)+cos(t*.6+s*31.)*.4*(1.-ra)+du*t*(2.+s*2.); q.y-=t*(1.5+s*1.6)*(1.-du*.9)*(1.+ra*9.); q.x+=wt*(15.+s*9.); q.z+=wt*(5.+s*3.); q.y-=wt*(1.5+s*2.); q=mod(q-c,vec3(box,box*.62,box))-vec3(box*.5,2.,box*.5)+c; A=(.35+.65*s); vec2 pq=q.xz-vec2((q.y-ry)/.92); if((pq.x>rect.x&&pq.x<rect.z&&pq.y>rect.y&&pq.y<rect.w)||(q.x>rect.x&&q.x<rect.z&&q.z>rect.y&&q.z<rect.w))A=0.; G=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=q-lP[i].xyz; float r=length(d),k=max(0.,1.-r/lP[i].w); G+=lC[i]*k*k/(1.+r*r*.55)*mix(1.,smoothstep(-.1,.6,-d.y/max(r,.01)),lD[i]); } gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); gl_PointSize=sz*(.6+s*1.1)*(1.+w*3.2)*(1.+ra*4.2)*(1.+du*7.); A*=1.-du*.86*(.5+.5*s); if(per>1.5){ float dz=-(viewMatrix*vec4(q,1.)).z; gl_PointSize=mix(gl_PointSize,clamp(sz*(.5+s)*20./max(dz,.3),sz*.8,sz*9.)*(1.+ra*2.6)*(1.+w*1.2),bliz); A*=mix(1.,smoothstep(1.,3.6,dz)*mix(.85,.5,smoothstep(8.,40.,dz)),bliz); for(int k=0;k<NK;k++){ if(kC[k].r<=0.) continue; vec3 d=q-kP[k]; float r=length(d); G+=kC[k]*smoothstep(kA[k].x,kA[k].y,dot(d/max(r,.01),kN[k]))*pow(max(0.,1.-r/kA[k].z),1.4)/(1.+r*r*.03)*4.5; } } }`,
       fragmentShader: `uniform vec3 col; uniform float a,w,dr; uniform vec2 wd; varying float A; varying vec3 G; void main(){ vec2 p=gl_PointCoord-.5; float d=length(vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x))*(1.+w*4.5))); if(dr>.5&&dr<1.5)d=length(vec2((p.x-p.y*.10)*15.,p.y)); if(dr>1.5)d=length(p); if(A<=0.)discard; gl_FragColor=vec4(col+min(G*.30,vec3(3.)),smoothstep(.5,.12,d)*A*a); }`
     });
     Object.assign(m.uniforms, this.U);
@@ -688,13 +698,29 @@ export class Engine {
     this.U.dymC.value.copy(c);
   }
   worldToScreen(x: number, y: number, z: number) {
-    const p = new THREE.Vector3(x, y, z).project(this.cam);
+    const p = new THREE.Vector3(x, y, z).project(this.kamera);
     return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h };
   }
   screenToPlane(sx: number, sy: number, y = 0) {
-    const p = new THREE.Vector3((sx / this.w) * 2 - 1, -((sy / this.h) * 2 - 1), -1).unproject(this.cam),
-      t = (p.y - y) / DIR.y;
-    return p.addScaledVector(DIR, -t);
+    const p = new THREE.Vector3((sx / this.w) * 2 - 1, -((sy / this.h) * 2 - 1), -1).unproject(this.kamera),
+      d = this.zVysky ? this.vysCam.position.clone().sub(p).normalize() : DIR;
+    return p.addScaledVector(d, -(p.y - y) / d.y);
+  }
+  private get zVysky() {
+    return this.U.per.value === 1;
+  }
+  /** Kamera, kterou se hra zrovna kreslí, když to není pohled z očí. */
+  private get kamera() {
+    return this.zVysky ? this.vysCam : this.cam;
+  }
+  /** Směr z místa ke kameře: šikmo je všude stejný, shora v každém místě jiný. */
+  keKamere(x: number, y: number, z: number, o = new THREE.Vector3()): THREE.Vector3 {
+    return this.zVysky
+      ? o
+          .copy(this.vysCam.position)
+          .sub(v3.set(x, y, z))
+          .normalize()
+      : o.copy(DIR);
   }
   /** Kamera se skloní nad hlavu nebo zpátky. Živá mapa, pohlednice a filmové záběry počítají s šikmým pohledem a mají ho hned. */
   private sklon(dt: number, cela: boolean) {
@@ -773,6 +799,7 @@ export class Engine {
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.kameraOci(hw, hh);
+    this.kameraVysky(T, hh, dt);
     // slunce a jeho stín sledují záběr
     const span = Math.max(hw, hh * 1.35) * 1.12 + 14,
       S = this.sun;
@@ -889,7 +916,7 @@ export class Engine {
       m = this.mood;
     void hw;
     if (!o) {
-      if (U.per.value) {
+      if (U.per.value > 1) {
         U.per.value = 0;
         WU.uViewDir.value.copy(DIR);
       }
@@ -909,7 +936,7 @@ export class Engine {
     else if (q.view) q.clearViewOffset();
     q.updateProjectionMatrix();
     q.updateMatrixWorld();
-    U.per.value = 1;
+    U.per.value = 2;
     // než kamera sjede, je pohled skoro stejný jako shora; vločky a mlha se podle toho přelijí
     U.bliz.value = 1 - THREE.MathUtils.smoothstep(D * f, 6, Math.max(12, hh));
     U.nf.value.set(q.near, q.far);
@@ -922,6 +949,40 @@ export class Engine {
     U.nebe.value.setHex(m.haze).multiplyScalar(0.1).lerp(cB.setHex(m.sky).multiplyScalar(0.62), den);
     U.svit.value.setHex(m.sun).multiplyScalar((1 - (o.mraky ?? 0) * 0.55) * (den > 0.5 ? 1.5 : 0.55));
     U.neb.value.set(o.hvezdy ?? 0, o.mraky ?? 0, WU.uAur.value.x, this.t);
+  }
+  /** Čím víc se kamera sklání nad hlavu, tím je blíž: z rovnoběžného pohledu se plynule stane pohled z výšky. Měřítko u země zůstává stejné. */
+  private kameraVysky(T: THREE.Vector3, hh: number, dt: number) {
+    // posunutý střed záběru zůstává ve stejné výšce, jinak by se při posouvání měnilo měřítko
+    T = T.clone().addScaledVector(DIR, (this.target.y - T.y) / DIR.y);
+    const U = this.U,
+      k = this.oko ? 0 : this.sklonK,
+      K = WU.uKam.value;
+    this.vyskaK = k < 0.03 || Math.abs(this.vyskaK - this.vyska) > 90 ? this.vyska : lerp(this.vyskaK, this.vyska, 1 - Math.exp(-dt * 1.6));
+    if (k < 0.02) {
+      if (this.zVysky) U.per.value = 0;
+      K.w = 0;
+      return;
+    }
+    const q = this.vysCam,
+      // nad věžáky se vznese výš, jinak by se kácely přes půl obrazu
+      D = Math.max(hh * this.nadhled, (this.vyskaK - T.y) * 2.4) / k,
+      f = hh / D;
+    this.vysD = D;
+    q.fov = (Math.atan(f) * 360) / Math.PI;
+    q.aspect = this.w / this.h;
+    q.near = Math.max(1, D - Math.max(250, this.vyskaK + 40));
+    q.far = D + 200;
+    q.position.copy(T).addScaledVector(DIR, D);
+    q.up.copy(this.up);
+    q.lookAt(T);
+    q.updateProjectionMatrix();
+    q.updateMatrixWorld();
+    U.per.value = 1;
+    U.nf.value.set(q.near, q.far);
+    U.vF.value.copy(DIR).negate();
+    U.vR.value.copy(this.right).multiplyScalar(2 * f * q.aspect);
+    U.vU.value.copy(this.up).multiplyScalar(2 * f);
+    K.set(q.position.x, q.position.y, q.position.z, 1);
   }
   /** Bod světa na obrazu při pohledu z očí. */
   private naObraz(x: number, y: number, z: number) {
@@ -1092,11 +1153,11 @@ export class Engine {
       W = this.rt.width,
       H = this.rt.height;
     u.tD.value = this.rt.depthTexture;
-    u.cO.value.copy(this.oko ? this.okoCam.position : c.position);
+    u.cO.value.copy(this.oko ? this.okoCam.position : this.kamera.position);
     u.cR.value.copy(this.right).multiplyScalar(c.right - c.left);
     u.cU.value.copy(this.up).multiplyScalar(c.top - c.bottom);
     u.cD.value.copy(DIR).negate();
-    if (this.oko) {
+    if (this.U.per.value) {
       u.cR.value.copy(this.U.vR.value);
       u.cU.value.copy(this.U.vU.value);
       u.cD.value.copy(this.U.vF.value);
@@ -1136,15 +1197,16 @@ export class Engine {
     const nove = (this.nove ||= new Nove(r, this.scene));
     // ve tmě se připravuje všechno najednou a záběr z očí musí být celý hned od začátku
     if (cela || this.fade.value > 0.99 || this.oko || this.reziser) nove.zapomen();
-    else nove.tik(this.oko ? this.okoCam : c, performance.now());
+    else nove.tik(this.oko ? this.okoCam : this.kamera, performance.now());
     r.setRenderTarget(this.rt);
     r.clear();
-    r.render(this.scene, this.oko ? this.okoCam : c);
+    r.render(this.scene, this.oko ? this.okoCam : this.kamera);
     r.shadowMap.autoUpdate = true;
     this.drzPreklady();
     const oko = this.oko,
-      T2 = oko ? 2 * Math.tan((oko.f * Math.PI) / 360) : 0,
-      sz = oko ? new THREE.Vector4(T2 * this.okoCam.aspect, T2, 1, 1) : new THREE.Vector4(c.right - c.left, c.top - c.bottom, 1, c.far - c.near);
+      per = oko ? this.okoCam : this.zVysky ? this.vysCam : null,
+      T2 = per ? 2 * Math.tan((per.fov * Math.PI) / 360) : 0,
+      sz = per ? new THREE.Vector4(T2 * per.aspect, T2, 1, 1) : new THREE.Vector4(c.right - c.left, c.top - c.bottom, 1, c.far - c.near);
     let u = this.pAO.uniforms;
     u.tD.value = this.rt.depthTexture;
     u.px.value.set(2 / W, 2 / H);
@@ -1169,7 +1231,7 @@ export class Engine {
     u.sat.value = m.sat;
     u.warm.value = m.warm;
     u.cold.value = m.cold;
-    u.dT.value = oko ? (oko.opar ?? 9) : 260 - c.near;
+    u.dT.value = oko ? (oko.opar ?? 9) : per ? this.vysD : 260 - c.near;
     u.span.value = oko ? (oko.dal ?? 75) : Math.max(22, (c.top - c.bottom) * 0.95);
     this.flash = Math.max(0, this.flash - 0.08);
     u.flash.value = this.flash;
@@ -1178,7 +1240,7 @@ export class Engine {
     const pw = this.r.domElement.width,
       ph = this.r.domElement.height,
       // tah štětce patří k věcem ve světě: z dálky je užší, jinak by přejel celé stroje a lidi a obraz by se rozmazal
-      tk = Math.max(0.75, this.odpr * 0.8) * (this.U.per.value > 0.5 ? 1 : clamp(this.ppm / STETEC, 0.4, 1));
+      tk = Math.max(0.75, this.odpr * 0.8) * (this.U.per.value > 1.5 ? 1 : clamp(this.ppm / STETEC, 0.4, 1));
     u = this.pTahy.uniforms;
     u.t.value = this.c1.texture;
     u.px.value.set(1 / pw, 1 / ph);

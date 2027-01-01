@@ -1,14 +1,14 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
 import { chceFotku, vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
-import { jeVlak, obecM, odVlaku, vodaMista, type DruhVody } from '../data/mista';
+import { jeVlak, kMestu, obecM, odVlaku, vodaMista, type DruhVody } from '../data/mista';
 import type { Hra } from './base';
 import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp, kapsa } from '../core/state';
 import { popisJob } from './adresa';
 import { R } from '../core/rng';
 import { KRAJE, KRAJ } from '../data/kraje';
 import { odmena } from './nastenka';
-import { MESTO } from '../data/cities';
+import { MESTO, vodaMesta } from '../data/cities';
 import { audio } from '../audio/audio';
 import { obytny, jeDum, jmenoDomu } from '../world/domy';
 import type { Bld } from '../world/panelak';
@@ -158,11 +158,11 @@ export function vodaU(G: Hra): DruhVody | undefined {
     m = G.me,
     q = (E.voda || []).find(q => m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
   if (!q || E.led) return undefined;
-  // široká voda od kraje mapy až dolů je ve městě moře
+  // široká voda od kraje mapy až dolů je to, u čeho město leží; uprostřed města teče řeka
   return (
     E.mrtva?.find(v => v[0] === q[0] && v[1] === q[1] && v[2] === q[2] && v[3] === q[3])?.[4] ||
     vodaMista(S.city) ||
-    (q[0] <= 0 && q[3] >= E.h - 1 ? 'more' : 'reka')
+    (q[0] <= 0 && q[3] >= E.h - 1 ? vodaMesta(kMestu(S.city)) : 'reka')
   );
 }
 /** Co se vytáhne z vody bez ryb. Hráč to ví dřív, než hodí: ryby tu nejsou a trvá to jen chvíli. */

@@ -130,9 +130,32 @@ export const KARTYCSS = `
 .kst .saz{display:grid;gap:7px;margin-bottom:13px}.kst .saz>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:44px}.kst .saz h4{margin:0;width:96px;font:400 15px 'Russo One';color:var(--t2);display:flex;gap:7px;align-items:center}.kst .saz button.sa{min-height:42px;padding:0 13px;border:0;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:400 16px 'Russo One';cursor:pointer;display:flex;align-items:center;gap:7px}.kst .saz button.sa:hover{background:var(--kar2)}.kst .saz button.sa.on{box-shadow:inset 0 0 0 2px var(--zar);color:var(--zar)}.kst .saz button.sa.ob{padding:3px}.kst .saz button.sa .it{width:46px;height:46px;pointer-events:none}.kst .saz em{font:15px 'PT Sans Narrow';color:var(--t2)}
 .kst .kvs{display:flex;gap:16px;align-items:center}.kst .kvs .ftk{position:relative;flex:none;width:112px;border:5px solid #e9dcbc;border-bottom-width:22px;rotate:-3deg;box-shadow:0 8px 20px #000c;background:#222}.kst .kvs .ftk .por{width:100%;height:auto;aspect-ratio:.8}.kst .kvs .ftk:after{content:'ДУРАК';position:absolute;left:-9px;right:-9px;top:58%;text-align:center;font:400 25px 'Russo One';color:#c23a26;border:3px solid #c23a26;border-radius:4px;rotate:-13deg;background:#e9dcbc26;letter-spacing:1px;animation:ksraz .28s .35s cubic-bezier(.2,1.500,.5,1) both}@keyframes ksraz{from{opacity:0;transform:scale(2.300)}}.kst .kvs .fo.nik:after{content:none}
 .kst .kvs ul{margin:6px 0 0;padding:0;list-style:none;font:17px 'PT Sans Narrow';color:var(--t1);display:grid;gap:3px}.kst .kvs q{display:block;margin-top:8px;font:italic 18px/1.300 'PT Sans Narrow';color:var(--t0);quotes:'„' '“'}.kst .bts1{display:flex;gap:9px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-@media(max-height:520px){.kst{height:calc(var(--vh)*97);width:calc(var(--vw)*98)}.kst .hrc .ftk{width:56px;left:-28px;border-width:3px;border-bottom-width:15px}.kst .hrc .ftk b{font-size:11px;line-height:13px;bottom:-14px}.kst .hrc .bub{left:36px;font-size:15px;padding:5px 9px}.kst .hrc.vp .bub{right:36px}.kst .rk{opacity:.7}.kst .ovl .st1{font-size:15px}}
+.kst .prv{z-index:990;background:#0a0805b8}.kst .prv dl{margin:10px 0 8px;display:grid;grid-template-columns:auto 1fr;gap:0 16px}.kst .prv dt,.kst .prv dd{margin:0;padding:7px 0;border-top:1px solid #ffffff12;min-height:28px;display:flex;align-items:center}.kst .prv dt{font:400 15px 'Russo One';color:var(--zar)}.kst .prv dd{gap:14px;font:17px/1.25 'PT Sans Narrow';color:var(--t1)}.kst .prv dd span{flex:1}
+.kst .prv dd i{--kw:38px;display:flex;gap:5px;align-items:center;flex:none}.kst .prv .krc{position:relative;transition:none}.kst .prv dd u{width:0;height:0;border:5px solid #0000;border-left:8px solid var(--t2);margin:0 -2px 0 3px}.kst .prv .prvp b{font:400 15px 'Russo One';color:var(--t0)}
+@media(max-height:520px){.kst .prv dt,.kst .prv dd{padding:3px 0}.kst{height:calc(var(--vh)*97);width:calc(var(--vw)*98)}.kst .hrc .ftk{width:56px;left:-28px;border-width:3px;border-bottom-width:15px}.kst .hrc .ftk b{font-size:11px;line-height:13px;bottom:-14px}.kst .hrc .bub{left:36px;font-size:15px;padding:5px 9px}.kst .hrc.vp .bub{right:36px}.kst .rk{opacity:.7}.kst .ovl .st1{font-size:15px}}
 @media(max-width:700px){.kst{height:calc(var(--vh)*94)}.kst .rk{display:none}.kst .hrc .bub{max-width:170px;font-size:16px}}
 `;
+/** Celý durak v sedmi větách. U každé jsou karty, na kterých je to vidět. `t` = jaká barva je zrovna trumf. */
+export function pravidlaHtml(t: number): string {
+  const b = t === 0 ? 2 : 0,
+    k = (barvy: number, h: number) => `<div class="krc lic"><div>${lic(barvy * 9 + h)}</div></div>`,
+    L: [string, string, string][] = [
+      ['Cíl', 'Zbav se všech karet. Kdo s nimi zůstane poslední, je durak a prohrál.', ''],
+      ['Trumf', 'Barva karty otočené pod balíkem. I nejnižší trumf přebije každou jinou barvu.', k(t, 0)],
+      ['Útok', 'Útočník vyloží kartu. Přihodit se smí jen hodnota, která už na stole leží.', k(b, 2) + k(b + 1 === t ? 3 : b + 1, 2)],
+      ['Obrana', 'Přebij kartu vyšší stejné barvy, nebo trumfem. Přebiješ všechno, karty jdou pryč a útočíš ty.', k(b, 2) + '<u></u>' + k(b, 5)],
+      ['Beru', 'Když nepřebiješ, vezmeš si celý stůl a o útok přijdeš.', ''],
+      ['Dobírání', 'Po každém kole si všichni líznou do šesti, dokud je z čeho.', ''],
+      [
+        'Podvod',
+        'Soupeř občas přebije kartou, která nesedí. Klikni na ni: chycený bere celý stůl.',
+        k(b, 6) + '<u></u>' + k(b + 1 === t ? 3 : b + 1, 1)
+      ]
+    ];
+  return `<div class="prd prv"><div><h2>Jak se hraje durak</h2><dl>${L.map(([h, p, c]) => `<dt>${h}</dt><dd><span>${p}</span>${c ? `<i>${c}</i>` : ''}</dd>`).join('')}</dl>
+    <p class="prvp">Od nejnižší: ${CS_H.map((c, i) => `<b>${c}</b>${['', '', '', '', '', ' kluk', ' dáma', ' král', ' eso'][i]}`).join(' · ')}</p>
+    <div class="bts1"><button class="bt g" data-zpet>Zpátky ke stolu</button></div></div></div>`;
+}
 /** Jméno karty: azbuka na figurách není každému jasná. */
 /** Co stojí přistižené nakouknutí, když v balíku zbývá tolik karet: předem a potom. */
 export const trest = (n: number): [string, string] =>
@@ -205,6 +228,19 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     zpet?.();
   };
 
+  /** Pravidla přes celý stůl; karty v nich jsou tytéž, se kterými se hraje. */
+  function pravidla() {
+    const je = K.querySelector('.prv');
+    if (je) return je.remove();
+    const w = el(pravidlaHtml(d?.trumf ?? 1));
+    w.addEventListener('click', ev => {
+      if (ev.target !== w && !(ev.target as HTMLElement).closest('button')) return;
+      audio.sfx('click', { vol: 0.5 });
+      w.remove();
+    });
+    K.append(w);
+  }
+
   // ——— kdo a o co ———
   function predem() {
     hor.innerHTML = '';
@@ -240,13 +276,15 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
       }</div>`
         : ''
     }<div><h4>${ic('talk')}Jinak</h4>${slovo ? `<button class="sa ${on(z.id === 'slovo')}" data-j="slovo" ${S.rub < SLOVO ? 'disabled' : ''} ${T('O to, co ví', `Když vyhraješ, něco ti poví. Když ne, dáš ${SLOVO} ₽.`)}>${ic('ear')}Co ví</button>` : ''}${sam || p.cizi ? '' : `<button class="sa ${on(z.id === 'sluzba')}" data-j="sluzba" ${T('O nádobí', 'Durak umývá. Trochu to unaví.')}>${ic('cup')}O nádobí</button>`}<button class="sa ${on(z.id === 'nic')}" data-j="nic" ${T('Jen tak', 'Sblíží to nejvíc.')}>${ic('heart')}Jen tak</button></div></div>
-    <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt g" data-roz ${konec || !kdo.size || !hotovo ? 'disabled' : ''}>${ic('karty')}${konec ? 'Dnes už má dost' : 'Rozdat'}</button></div></div></div>`);
+    <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt" data-prav>${ic('book')}Pravidla</button><button class="bt g" data-roz ${konec || !kdo.size || !hotovo ? 'disabled' : ''}>${ic('karty')}${konec ? 'Dnes už má dost' : 'Rozdat'}</button></div></div></div>`);
     w.addEventListener('click', ev => {
       const b = (ev.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
       const q = b.dataset;
       audio.sfx('click', { vol: 0.5 });
       if (q.pryc !== undefined) return vstan();
+      // pravidla otevírá stůl sám
+      if (q.prav !== undefined) return;
       if (q.roz !== undefined) return zacni();
       if (q.kdo) {
         if (kdo.has(q.kdo)) kdo.delete(q.kdo);
@@ -381,7 +419,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
       'beforeend',
       `<div class="sto" style="left:${Math.max(bx, 74)}px;top:${cy - kh * (W < H ? 0.86 : -0.5)}px">${o.b.length || 'Balík došel'}${o.b.length ? ' v balíku' : ''} · trumf<svg viewBox="0 0 100 100" style="fill:${barva(o.trumf * 9) > 1 ? '#ff7a5e' : '#f1e7cd'}"><path d="${ZNAK[o.trumf]}"/></svg></div>
       ${vlozeno ? `<div class="rhl"><div class="vkl" ${T('Na stole', 'O tohle se hraje.')}>${vlozeno}</div></div>` : ''}
-      <div class="roh"><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sance(sanceK(), 'karty').p} %`, `Do konce kola uvidíš cizí karty. Když tě chytí, ${trest(o.b.length)[0]}. Jednou za hru.`)}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
+      <div class="roh"><button class="ib" data-prav ${T('Pravidla', 'Jak se durak hraje. Partie počká.')}>${ic('book')}</button><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sance(sanceK(), 'karty').p} %`, `Do konce kola uvidíš cizí karty. Když tě chytí, ${trest(o.b.length)[0]}. Jednou za hru.`)}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
       <div class="ovl" style="bottom:${kh + kw * 0.2}px">${
         hraje
           ? `<span class="st1">${branim ? (moz ? 'Přebij, nebo ber' : 'Nemáš čím přebít') : d!.st.length ? (d!.bere ? 'Bere. Přihodíš ještě?' : 'Přihodíš?') : 'Útočíš'}</span>${branim ? `<button class="bt ${moz ? '' : 'g'}" data-t="beru">${ic('hand')}Beru</button>` : d!.st.length ? `<button class="bt" data-t="dost">${ic('check')}Stačí</button>` : ''}`
@@ -461,7 +499,9 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     if (d.na === 0) return;
     ceka = true;
     const i = d.na;
-    krok = za(520 + R.f(0, 480) + (styly[i - 1].um > 0.8 ? 180 : 0), () => {
+    const mysli = (): void => {
+      // kdo si čte pravidla, tomu partie neuteče
+      if (K.querySelector('.prv')) return void (krok = za(250, mysli));
       const t = rozmysli(d!, styly[i - 1]);
       if (typeof t.co === 'number') {
         if (t.cerna) rec(i, 'bije', 0.5);
@@ -469,7 +509,8 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
         else rec(i, d!.r[i].length === 1 && !d!.b.length ? 'posledni' : d!.st.length ? 'prihod' : 'utok', 0.24);
       } else if (t.co === 'beru') rec(i, 'beru', 0.7);
       tah(t.co, !!t.cerna);
-    });
+    };
+    krok = za(520 + R.f(0, 480) + (styly[i - 1].um > 0.8 ? 180 : 0), mysli);
   }
   /** Zahraje tah: karta napřed dopadne na stůl, teprve pak se počítá, co to znamená. */
   function tah(co: number | 'dost' | 'beru', cerna = false) {
@@ -640,7 +681,8 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
   hor.addEventListener('click', ev => {
     const b = (ev.target as HTMLElement).closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.vzdat !== undefined) vzdat();
+    if (b.dataset.prav !== undefined) pravidla();
+    else if (b.dataset.vzdat !== undefined) vzdat();
     else if (b.dataset.t && d && !ceka && !d.na) {
       audio.sfx('click', { vol: 0.5 });
       tah(b.dataset.t as 'dost' | 'beru');

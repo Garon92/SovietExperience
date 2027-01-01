@@ -15,7 +15,7 @@ import { VYSTAVISTE } from '../data/moskva';
 import { vystO } from './vystava-stav';
 import { postavVlak } from '../world/souprava';
 import { misto, jeVlak, jeMale, kMestu, obecM, casti, domuCasti, povahaCasti, hlasMista, Male } from '../data/mista';
-import { MESTO } from '../data/cities';
+import { MESTO, vodaMesta } from '../data/cities';
 import { vrakZ, zastM } from '../data/zastavky';
 import { HLAVNI, SIDLO } from '../data/moc';
 import { SPRAVCI } from '../data/spravci';
@@ -232,6 +232,7 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     cast: c.cast,
     // střed města na železnici má podél kraje trať; jiné části jen svoje vlečky
     trat: jeMale(c.id) || (naTrati(kMestu(c.id)) && c.cast) ? undefined : naTrati(kMestu(c.id)),
+    most: vodaMesta(kMestu(c.id)) === 'reka',
     ruin: Math.min(0.75, ruin),
     obd,
     prvni: first,

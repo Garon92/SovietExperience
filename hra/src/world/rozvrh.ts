@@ -20,6 +20,7 @@ export interface Pruh {
   s0: number;
   a0: number;
   a1: number;
+  /** kde podél trati začíná voda: za tím je most, nebo tam trať končí kousek před břehem */ breh?: number;
 }
 export interface RozvrhO {
   svisle: boolean;
@@ -29,6 +30,7 @@ export interface RozvrhO {
   /** velkoměsto: čtvrti jsou menší a stojí v nich víc domů */ huste?: boolean;
   /** zavřené město: u vjezdu je místo na zeď s branou */ zed?: boolean;
   /** město leží na železnici: podél kraje mu vede trať se zastávkou */ trat?: boolean;
+  /** voda na jihu je řeka: trať přes ni vede po mostě dál */ most?: boolean;
 }
 const KR = 7, // okraj mapy
   CH = 4, // chodník a rezerva kolem silnice
@@ -38,7 +40,8 @@ const KR = 7, // okraj mapy
   MORE = 26,
   ZED = 12,
   TR = 6, // o kolik je kraj širší, když tudy vede trať
-  PR = KR + TR;
+  PR = KR + TR,
+  /** konečná u moře: kolik metrů před břehem stojí zarážka */ KONEC = 9;
 const soucet = (L: number[]) => L.reduce((a, b) => a + b, 0);
 /** Rozdělí délku na n kusů, každý jinak dlouhý, žádný kratší než mn. */
 function delky(r: Rng, L: number, n: number, mn: number, roz = 0.14): number[] {
@@ -53,6 +56,8 @@ function delky(r: Rng, L: number, n: number, mn: number, roz = 0.14): number[] {
   }
   return o;
 }
+/** Trať, která jde k vodě: přes řeku po mostě dál z mapy, u moře končí před břehem. */
+const podelVody = (s0: number, breh: number, H: number, o: RozvrhO): Pruh => ({ svisle: true, s0, a0: 0, a1: o.most ? H : breh - KONEC, breh });
 /** Mřížka pro daný počet čtvrtí: [řad, čtvrtí v řadě]. Políčka navíc dostane příroda, park nebo stadion. */
 export function mrizka(r: Rng, n: number, male: boolean): [number, number] {
   if (n <= 2) return [1, 2];
@@ -139,7 +144,7 @@ function vodorovne(r: Rng, n: number, o: RozvrhO): Rozvrh {
       }
     });
   });
-  const trat = !o.trat ? undefined : bok ? { svisle: true, s0: W - PR, a0: 0, a1: H - MORE } : { svisle: false, s0: H - PR, a0: 0, a1: W };
+  const trat = !o.trat ? undefined : bok ? podelVody(W - PR, H - MORE, H, o) : { svisle: false, s0: H - PR, a0: 0, a1: W };
   return { w: W, h: H, P, S, voda, start: [W - 7 - (bok ? PR : 0), Math.round(zm + HL / 2)], ry: Math.PI, svisle: false, trat };
 }
 /** Hlavní ulice vede svisle, čtvrti stojí ve sloupcích vedle ní. */
@@ -167,7 +172,7 @@ function svisle(r: Rng, n: number, o: RozvrhO): Rozvrh {
       const hl = i === hlavni,
         a = x + CH,
         b = a + (hl ? HL : VE);
-      S.push([a, 0, b, o.more ? dno + 1 : H, hl]);
+      S.push([a, 0, b, o.more ? dno : H, hl]);
       if (hl) xm = a;
       mezery.push([a, b]);
       x = b + CH;
@@ -191,7 +196,7 @@ function svisle(r: Rng, n: number, o: RozvrhO): Rozvrh {
     });
   });
   if (o.more) voda.push([0, dno + 1, W, H]);
-  const trat = o.trat ? { svisle: true, s0: W - PR, a0: 0, a1: o.more ? dno - 1 : H } : undefined;
+  const trat = !o.trat ? undefined : o.more ? podelVody(W - PR, dno, H, o) : { svisle: true, s0: W - PR, a0: 0, a1: H };
   return { w: W, h: H, P, S, voda, start: [Math.round(xm + HL / 2), o.more ? 6 : H - 6], ry: Math.PI / 2, svisle: true, trat };
 }
 /** Rozvrhne město pro daný počet čtvrtí. Políček může být víc, přebytek zůstane přírodě. */

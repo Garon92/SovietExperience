@@ -337,7 +337,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   potrubi: D('pasy', 'Potrubí', 'potrubi', 'srot:2', 1, 'co je tekuté, teče samo, i pod pásem', { solid: false, v: 'potrubi' }),
   sklad: D('pasy', 'Sklad', 'sklad', 'prkna:4 srot:2', 120, 'co přijede, máš doma v zásobách'),
   vyhybka: D('pasy', 'Výhybka', 'vyhybka', 'srot:3 soucastky', 40, 'rozdělí pás, umí i třídit', { low: true }),
-  vydej: D('pasy', 'Výdej', 'crate', 'prkna:2 srot:3', 60, 'dává věci ze zásob na pás', { low: true }),
+  vydej: D('pasy', 'Výdej', 'crate', 'prkna:2 srot:3', 60, 'dává věci ze zásob na pás; když je jich málo, výdeje se střídají', { low: true }),
   opravna: D('pasy', 'Údržba', 'oprava', 'ocel:10 soucastky:10 lozisko:2', 110, 'sama opravuje stroje kolem, chce součástky', { v: 'udrzba', kw: 8 }),
   vozovna: D('pasy', 'Vozovna', 'vozik', 'ocel:16 motor aku:2 prkna:10', 130, 'vozíky dovezou, co strojům kolem chybí', { v: 'vozovna', kw: 10 }),
   prekladiste: D('pasy', 'Překladiště', 'lodnik', 'lodnik ocel:16 prkna:12 lozisko:4', 180, 'auta z tras vyloží rovnou na pás. Otevírá kontejnery', {

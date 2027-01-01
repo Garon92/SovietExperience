@@ -4499,6 +4499,8 @@ export class Game {
       }
     }
     e.shora = volby.shora && !this.scena ? 1 : 0;
+    e.nadhled = this.floor ? 5 : 9;
+    e.vyska = this.floor ? y + 3 : this.nejvyssi(e.target.x, e.target.z);
     if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);
     else if (this.cam) e.goal.set(this.cam.x, this.floor ? y + 0.6 : 0.9, this.cam.z);
     else e.goal.set(gx, y + (this.floor ? 0.6 : 0.9), gz);
@@ -4574,7 +4576,6 @@ export class Game {
   /** Kdo se pere za domem: střed a poloměr průhledu, do kterého se vejdou všichni. Poloměr 0 = nikdo; dum: 2 = je to dům, 1 = jen stroj nebo vrak. */
   private kdoZaDomem(): { p: THREE.Vector3; r: number; dum: number } {
     const F = (this as any).F,
-      V = WU.uViewDir.value,
       p = new THREE.Vector3(),
       L = [this.me, ...(F?.foes || []), ...(F?.mates || [])].filter(
         (u: Unit) => u.st !== 'mrtvy' && (u === this.me || u.vis || u.crew) && this.hidden(u.px, u.pz)
@@ -4582,6 +4583,7 @@ export class Game {
     if (!L.length) return { p, r: 0, dum: 0 };
     for (const u of L) p.add(new THREE.Vector3(u.px, u.y + 0.9, u.pz));
     p.divideScalar(L.length);
+    const V = this.e.keKamere(p.x, p.y, p.z);
     let r = 0,
       zad = 0;
     for (const u of L) {
@@ -4604,15 +4606,48 @@ export class Game {
     });
   }
   /** Kam při stavění ukazuje myš (místo na zemi). */ mys: [number, number] | null = null;
+  private vysoke: { E: unknown; n: number; L: [number, number, number, number, number][] } | null = null;
+  /** Jak vysoko sahají domy a věže kolem místa. Nízká zástavba se nepočítá, tu kamera shora přehlédne vždycky. */
+  private nejvyssi(x: number, z: number): number {
+    const E = this.city,
+      // přistavěný dům i nová věž se počítají hned
+      n = E.blds.length * 1e5 + E.props.length;
+    if (this.vysoke?.E !== E || this.vysoke.n !== n)
+      this.vysoke = {
+        E,
+        n,
+        L: [
+          ...E.blds.map(
+            b =>
+              [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D), (b.vyska ?? b.floors * FH + 1) + 2] as [
+                number,
+                number,
+                number,
+                number,
+                number
+              ]
+          ),
+          ...E.props
+            .filter(p => PROPS[p.k].h > 18)
+            .map(p => [p.x - 4, p.z - 4, p.x + 4, p.z + 4, PROPS[p.k].h] as [number, number, number, number, number])
+        ].filter(q => q[4] > 18)
+      };
+    let v = 18;
+    for (const q of this.vysoke.L) if (q[4] > v && Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - z, 0, z - q[3])) < 40) v = q[4];
+    return v;
+  }
   /** Stojí mezi kamerou a tímhle místem dům (2), stroj nebo jiná velká věc (1), nebo nic (0)? */
   hidden(px: number, pz: number): number {
     if (this.floor) return 0;
     const L = this.city.lvl,
-      strmo = this.e.strmost;
+      // šikmo je to vždycky úhlopříčka, shora záleží na tom, kde na obrazu to místo je
+      V = this.e.keKamere(px, 1, pz),
+      dal = Math.max(Math.abs(V.x), Math.abs(V.z), 0.01),
+      [kx, kz, strmo] = [V.x / dal, V.z / dal, V.y / dal];
     let co = 0;
-    for (let k = 1; k < 34; k++) {
-      const x = Math.floor(px + k),
-        z = Math.floor(pz + k);
+    for (let k = 1; k < 34 && k * strmo < 70; k++) {
+      const x = Math.floor(px + k * kx),
+        z = Math.floor(pz + k * kz);
       if (!L.in(x, z)) break;
       if (!L.solid[L.i(x, z)] || L.low[L.i(x, z)]) continue;
       const b = this.city.blds.find(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D));
