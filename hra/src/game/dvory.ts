@@ -20,7 +20,8 @@ import {
   temp,
   vitr,
   volne,
-  vyrobene
+  vyrobene,
+  hlidejCizi
 } from '../core/state';
 import { hash } from '../core/rng';
 import type { Estate } from '../world/estate';
@@ -119,6 +120,7 @@ export function rozdeleno(i: string): { z: Prevoz; L: St[]; n: number }[] {
 }
 /** Kolik svěřených kusů leží právě v téhle hromadě. Dohromady jich všechny hromady drží přesně tolik, kolik je svěřeno. */
 export const drzi = (L: St[], i: string): number => rozdeleno(i).reduce((a, q) => a + (q.L === L ? q.n : 0), 0);
+hlidejCizi(drzi);
 /** Zapíše, kde svěřený náklad právě leží: než hráč odjede a pokaždé, když ho přendá. */
 export function zapisZasilky(i?: string) {
   for (const x of i ? [i] : new Set((S.zak || []).filter(svereno).map(z => z.i as string))) {

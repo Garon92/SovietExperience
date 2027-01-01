@@ -18,7 +18,8 @@ import {
   svoje,
   um,
   volne,
-  type St
+  type St,
+  spend
 } from '../core/state';
 import { mn } from '../core/rod';
 import { AUT } from '../data/auta';
@@ -82,6 +83,22 @@ function kVylozeni(a: Auto): [St, number][] {
     zb[s.i] -= n;
     return n > 0 ? [[s, n]] : [];
   });
+}
+/** Co by vykládka udělala: věc, kolik jí půjde do skladu a kolik zůstane ve voze. Napřed to, čemu hráč určil zásobu: tam jde pryč i palivo a jídlo. */
+export function planVylozeni(a: Auto): { i: string; jde: number; zustane: number }[] {
+  const M = new Map<string, number>();
+  for (const [s, n] of skladTu(a) ? kVylozeni(a) : []) M.set(s.i, (M.get(s.i) || 0) + n);
+  return [...M]
+    .map(([i, jde]) => ({ i, jde, zustane: a.nak.reduce((n, s) => n + (s.i === i ? s.n : 0), 0) - jde }))
+    .sort((x, y) => +!!mit(a, y.i) - +!!mit(a, x.i) || y.jde - x.jde);
+}
+/** Kam to dojede po vykládce; null = na palivo se nesáhne. */
+export function kmPoVylozeni(a: Auto): number | null {
+  const P = planVylozeni(a);
+  if (!P.some(q => palivaV(a).some(p => p[0] === q.i))) return null;
+  const zkus = { ...a, nak: a.nak.map(s => ({ ...s })) } as Auto;
+  for (const q of P) spend([zkus.nak], q.i, q.jde);
+  return vydrzi(zkus, 'pal');
 }
 /** Vyloží do skladu všechno, nebo jen to, co není na cestu. Vrátí, kolik kusů. */
 export function vyloz(a: Auto, vse = false): number {

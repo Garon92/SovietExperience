@@ -9,7 +9,7 @@ import { ZB } from '../data/zbozi';
 import { DRUHY_P, podzemiM } from '../data/podzemi';
 import { SPRAVCI } from '../data/spravci';
 import { jmenoDomu } from '../world/domy';
-import { poRuce, vejde } from './obchod';
+import { bezSverenych, vejde } from './obchod';
 import { skladV, volnoV } from './dvory';
 import { zPoRuky } from './doprava';
 import { domov, maDomov } from './svet';
@@ -97,7 +97,7 @@ export const CENA_OSADY: N = [
   ['tusonka', 4],
   ['drat', 4]
 ];
-export const mamNaOsadu = () => CENA_OSADY.every(([i, n]) => poRuce(i) >= n);
+export const mamNaOsadu = () => CENA_OSADY.every(([i, n]) => bezSverenych(i) >= n);
 export function zalozOsadu(G: Hra): boolean {
   if (osadaNe(G) || !mamNaOsadu()) return false;
   for (const [i, n] of CENA_OSADY) zPoRuky(i, n);

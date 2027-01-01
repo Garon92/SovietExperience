@@ -9,7 +9,7 @@ import { hotovoZ, kdeCeka, poMrtvem, vUkolech as vSlibech } from '../game/ukoly'
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
-import { S, St, clamp, dayN, it, zRuky } from '../core/state';
+import { S, St, clamp, dayN, it, kPraci, zRuky } from '../core/state';
 import { score } from './porovnej';
 import { ITEMS, ORDER, QN, VZACNOST } from '../data/items';
 import { MESTO } from '../data/cities';
@@ -239,7 +239,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         '',
         J.map(({ c, j }) => {
           // co se shání jinam, to si hráč veze v batohu; ze zdejšího skladu se tam nic nedá
-          const ma = c.id === S.city || j.k !== 'sezen' ? G.jobHave(j) : zRuky([S.inv], j.i);
+          const ma = c.id === S.city || j.k !== 'sezen' ? G.jobHave(j) : Math.min(zRuky([S.inv], j.i), kPraci(S.inv, j.i));
           return radek({
             ic: j.k === 'sezen' ? im(j.i) : ic(j.k === 'byt' ? 'search' : 'swords'),
             b: G.jobName(j),
@@ -335,7 +335,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               ic: im(z.i),
               b: zakJm(z),
               t: `${lezi.length ? `<span style="color:var(--zle)">nenaloženo: ${lezi.join(' · ')}</span> · ` : ''}${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
-              ma: K ? K.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) : naZak(z.i),
+              ma: K ? K.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) : naZak(z.i, z),
               maCs: K ? 'naloženo' : 'hotovo',
               n: z.n,
               do: z.do,
@@ -456,6 +456,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       )
       .join('')}</div>`;
   };
+  /** kolik známých je zrovna vypsaných */
+  let kolikL = 60;
   /** Koho hráč poznal, kde teď je a co se mu mezitím stalo. Kdo je u hráče, ten má svoje okno jinde. */
   const lide = () => {
     const doma = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id)),
@@ -463,9 +465,11 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       L = Object.values(S.lide)
         .filter(c => c.pam.length && !doma.has(c.id))
         .sort((a, b) => (a.mrtvy || 0) - (b.mrtvy || 0) || den(b) - den(a) || Math.abs(b.vz) - Math.abs(a.vz)),
-      zivi = L.filter(c => !c.mrtvy).length;
+      zivi = L.filter(c => !c.mrtvy).length,
+      // hledá se ve všech, i v těch, na které se jinak nedojde
+      H = hled ? L.filter(c => [c.name, MESTO[c.mesto]?.cs, MESTO[c.kde || '']?.cs].some(t => t && bez(t).includes(bez(hled)))) : L;
     return `<div class="st pp"><h3>${ic('people')}Koho znám<small>${zivi}</small></h3><div class="zso zli">${
-      L.slice(0, 60)
+      H.slice(0, kolikL)
         .map(c => {
           const o = c.os && (c.os[2] || c.mrtvy || OSUD[c.os[0]]?.zp || c.os[0] === 'dopis') ? OSUD[c.os[0]] : null,
             p = c.pam.at(-1)!;
@@ -474,8 +478,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
           }</small></div></div>`;
         })
         .join('') ||
-      `<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">${S.parta.length ? 'Zatím nikdo další. Tvoje parta je v okně Domov.' : 'Zatím nikdo. Promluv s někým.'}</p>`
-    }</div></div>`;
+      `<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">${hled ? 'Nikoho takového neznáš.' : S.parta.length ? 'Zatím nikdo další. Tvoje parta je v okně Domov.' : 'Zatím nikdo. Promluv s někým.'}</p>`
+    }</div>${H.length > kolikL ? `<button class="bt" data-dal style="margin:12px auto 0;display:flex">${ic('people')}Ukázat starší<small style="margin-left:8px">${kolikL} z ${H.length}</small></button>` : ''}</div>`;
   };
   /** Koho už hráč porazil, kolikrát, a kam ho to bolí; na to se přijde po osmém, kdo zná těla, ten hned. */
   const souperi = () => {
@@ -575,7 +579,9 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         ([k, i, n]) =>
           `<button class="tb ${k === tab ? 'on' : ''}" data-t="${k}">${ic(i)}${n}${k === 'album' && novych() ? `<i class="pvno">${novych()}</i>` : ''}</button>`
       )
-      .join('')}${tab === 'veci' ? `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">` : ''}</div>${t}`;
+      .join(
+        ''
+      )}${tab === 'veci' || tab === 'lide' ? `<input placeholder="${tab === 'lide' ? 'jméno nebo město' : 'hledat'}" value="${hled.replace(/"/g, '')}" maxlength="18">` : ''}</div>${t}`;
   };
   ho.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -586,9 +592,18 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         audio.sfx('paper', { vol: 0.4 });
         return pohAlbum(ui);
       }
+      if (tab !== x.dataset.t) ((hled = ''), (kolikL = 60));
       tab = x.dataset.t as Tab;
       audio.sfx('paper', { vol: 0.4 });
       return kresli();
+    }
+    if (q('[data-dal]')) {
+      const y = ho.children[1].scrollTop;
+      kolikL += 60;
+      audio.sfx('paper', { vol: 0.4 });
+      kresli();
+      ho.children[1].scrollTop = y;
+      return;
     }
     if ((x = q('[data-chy]'))) {
       tab = 'veci';
@@ -630,6 +645,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
   ho.addEventListener('input', ev => {
     hled = (ev.target as HTMLInputElement).value.trim();
     sel = '';
+    kolikL = 60;
     kresli();
   });
   // psaní do hledání nesmí ovládat hru

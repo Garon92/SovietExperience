@@ -68,7 +68,8 @@ import { bod, kartaT, pravidloT } from '../game/bonusy';
 import { ATTR, Attr, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
-import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi, prekresli } from './kit';
+import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli } from './kit';
+import { coChybi, cizich } from './zdroje';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
 import { cenaMisky, doplatek, doUctu, jmeno, say, tvrdost, vyuctuj, type Miska } from '../game/people';
@@ -265,7 +266,8 @@ export class Panels {
         const h = this.G.count(i);
         return `<span class="c1 ${h >= n ? '' : 'no'}" ${TT(ITEMS[i].cs, h >= n ? '' : 'Kde to sehnat, řekne zápisník.', [
           ['třeba', n],
-          ['máš', h]
+          ['máš', h],
+          ...(cizich(i) ? [['svěřené, nepočítají se', cizich(i), -1] as [string, number, number]] : [])
         ])}>${im(i)}${h}/${n}</span>`;
       })
       .join('')}</div>`;

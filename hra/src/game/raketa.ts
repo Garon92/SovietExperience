@@ -4,7 +4,7 @@ import { S, add, mk, stat } from '../core/state';
 import { obecM } from '../data/mista';
 import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
 import type { DruzId } from '../data/raketa';
-import { poRuce } from './obchod';
+import { bezSverenych } from './obchod';
 import { zPoRuky } from './doprava';
 import { dohotov } from './vyzkum';
 import { skladDoma } from './svet';
@@ -39,7 +39,7 @@ export function navezRaketu(G: Hra): number {
     prvni = !Object.values(q.dano).some(n => n > 0);
   let k = 0;
   for (const [i, n] of START) {
-    const m = Math.min(chybi(i, n), poRuce(i));
+    const m = Math.min(chybi(i, n), bezSverenych(i));
     if (m <= 0) continue;
     zPoRuky(i, m);
     q.dano[i] = (q.dano[i] || 0) + m;

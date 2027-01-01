@@ -16,7 +16,7 @@ import { SIGNALY, slovyR } from './rizeni';
 import { maDomov } from './svet';
 import { skladV } from './dvory';
 import { zapis } from './denik';
-import { autaTu, poRuce, type Auto } from './obchod';
+import { autaTu, bezSverenych, type Auto } from './obchod';
 import { naTrati, NEDODELAL, novaIdA } from './doprava';
 import { zKterych } from './koleje';
 import { odpracuj, stranou } from './prace';
@@ -113,7 +113,7 @@ export const dilaTu = (c: City | undefined = cityS()): Dilo[] =>
   c && maDomov(c) ? DILA.filter(d => maVyz(d.v) && (!poKoleji(d.t) || naTrati(c.id))) : [];
 /** Založí kostru: stojí venku a postupně se do ní dodělá zbytek jako do vraku. */
 export function zalozDilo(G: Hra, d: Dilo): string {
-  for (const [i, n] of d.kos) if (poRuce(i) < n) return `Chybí ${ITEMS[i].cs.toLowerCase()}`;
+  for (const [i, n] of d.kos) if (bezSverenych(i) < n) return `Chybí ${ITEMS[i].cs.toLowerCase()}`;
   if (!odpracuj(G, 180, stranou(zKterych(), d.kos))) return NEDODELAL;
   ((S.auta ||= []) as Auto[]).push({
     id: novaIdA(),

@@ -26,7 +26,7 @@ const casRozebrani = (n: number) => {
 };
 export const DILCSS = `
 .dw{width:min(1180px,calc(100vw - 60px));height:min(720px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.dw .hl{display:flex;gap:8px;align-items:center}.dw .hl h2{margin-right:10px}.dw .te{display:grid;grid-template-columns:196px 1fr 306px;gap:12px;min-height:0}.dw .sl1{overflow:auto;display:flex;flex-direction:column;gap:5px}.dw .mi{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:9px 10px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:400 15px 'Russo One';text-align:left}.dw .mi svg{font-size:26px;color:#c9a24a}.dw .mi small{font:14px 'PT Sans Narrow';color:#b3a67f;display:block}.dw .mi.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .mi u{font:400 13px 'Russo One';text-decoration:none;background:#4b6b26;color:var(--t0);border-radius:9px;padding:1px 7px}.dw .mi:hover{filter:brightness(1.25)}
-.dw .vy{overflow:auto;scrollbar-gutter:stable;padding:10px;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start}.dw .vr{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.dw .vr .im{width:62px;height:62px}.dw .vr b{font:400 13px/1.05 'Russo One';text-align:center;min-height:27px;display:flex;align-items:center}.dw .vr.ne{background:var(--kar2);color:var(--t2)}.dw .vr.ne .im{filter:grayscale(.7) opacity(.62)}.dw .vr.ta .im{filter:brightness(0) opacity(.42)}.dw .vr.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .vr:hover{background:var(--p4)}.dw .vr .zm{position:absolute;right:5px;top:5px;font-size:18px;color:var(--zar)}.dw .vr .ks{position:absolute;left:6px;top:4px;font:400 14px 'Russo One';color:var(--zar)}
+.dw .vrna{grid-column:1/-1;margin:8px 2px 0;font:400 15px 'Russo One';color:var(--t2)}.dw .vy{overflow:auto;scrollbar-gutter:stable;padding:10px;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start}.dw .vr{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.dw .vr .im{width:62px;height:62px}.dw .vr b{font:400 13px/1.05 'Russo One';text-align:center;min-height:27px;display:flex;align-items:center}.dw .vr.ne{background:var(--kar2);color:var(--t2)}.dw .vr.ne .im{filter:grayscale(.7) opacity(.62)}.dw .vr.ta .im{filter:brightness(0) opacity(.42)}.dw .vr.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .vr:hover{background:var(--p4)}.dw .vr .zm{position:absolute;right:5px;top:5px;font-size:18px;color:var(--zar)}.dw .vr .ks{position:absolute;left:6px;top:4px;font:400 14px 'Russo One';color:var(--zar)}
 .dw .de{border-radius:4px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:#14130ee8;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.dw .de .nz{display:grid;grid-template-columns:78px 1fr;gap:12px;align-items:center}.dw .de .nz .it{width:78px;height:78px}.dw .de .nz b{font:400 20px/1.1 'Russo One';color:var(--t1);display:block}.dw .de .nz small{font:15px 'PT Sans Narrow';color:#b3a67f}.dw .de .rs{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;font:16px 'PT Sans Narrow'}.dw .de .rs .it{width:34px;height:34px}.dw .de .rs i{font:400 15px 'Russo One';color:var(--dobre)}.dw .de .rs.ne i{color:var(--zle)}.dw .de .st{display:grid;grid-template-columns:1fr auto 52px;gap:8px;align-items:baseline;font:17px/1.15 'PT Sans Narrow';color:var(--t2);border-bottom:1px solid #ffffff14;padding-bottom:2px}.dw .de .st b{font:400 18px 'Russo One';color:var(--t1)}.dw .de .st i{font:400 15px 'Russo One';text-align:right}.dw .de .st i.ok{color:var(--dobre)}.dw .de .st i.no{color:var(--zle)}.dw .de .bt{width:100%;justify-content:center;min-height:42px}.dw .de .du{color:var(--zar);font:16px 'PT Sans Narrow';text-align:center}.dw .de .dol{margin:auto -16px -14px;padding:8px 16px 14px;position:sticky;bottom:-14px;background:var(--p1);box-shadow:0 -10px 12px -4px #15110b;display:grid;gap:8px}.dw .de .r2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .dw .ob{display:grid;grid-template-rows:1fr auto;gap:10px;min-height:0}.dw .vkr{position:relative;border-radius:4px;overflow:hidden;min-height:260px}.dw .vkr .vel{position:absolute;left:50%;top:50%;width:min(46%,300px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 12px #0006)}.dw .vkr .vel .im{width:100%;height:100%}.dw .vkr h3{position:absolute;left:18px;top:12px;font-size:24px;color:var(--t1)}.dw .vkr h3 small{display:block;font:15px 'PT Mono';color:#b6a67f}.dw .vkr svg.ca{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dw .dl{position:absolute;display:flex;gap:9px;align-items:center;width:206px;padding:6px;border-radius:4px;background:#2a261be8;box-shadow:0 0 0 1px var(--l3),0 2px 8px #0005;text-align:left;color:var(--t1)}.dw .dl .it{width:48px;height:48px;flex:none}.dw .dl small{display:block;font:13px 'PT Mono';color:#b6a67f}.dw .dl b{font:400 16px/1.1 'Russo One';display:block}.dw .dl i{font:15px 'PT Sans Narrow';font-style:normal;color:var(--t2)}.dw .dl.on{box-shadow:0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .dl:hover{background:var(--p4)}
 .dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 132px 1fr 52px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:var(--t1);text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#b6a67f}.dw .su .mt.zh b{font:inherit;color:inherit}.dw .su .mt.zh i{font:inherit}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt .zmn{display:flex;flex-wrap:wrap;gap:4px 6px}.dw .zmn.bon{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0}.dw .zmn em{font:15px var(--fu,'PT Sans Narrow');padding:1px 7px;border-radius:3px;background:#0d0d09;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);white-space:nowrap}.dw .zmn em b{font:400 14px 'Russo One'}.dw .zmn .ok b{color:#a6cf6a}.dw .zmn .no b{color:#ff8a6a}.dw .zmn .nc{background:none;box-shadow:none;padding:1px 0}.dw .su button.mt:hover{background:var(--kar2)}.dw .su .mt.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .mt.ne .it,.dw .su .mt.ne>b{opacity:.5}.dw .su .mt.ne>i{color:#ff8a6a}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:var(--t1);text-align:left}.dw .su .up svg{font-size:28px;color:var(--t2)}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:var(--t2)}.dw .su .up:hover{background:var(--kar2)}.dw .su .up.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:var(--zle)}
@@ -117,12 +117,13 @@ export function oknoDilna(
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase(),
-    L = () =>
-      hled
-        ? RECEPTY.filter(r => D.znaPlan(r) && [r.out, ...r.need.map(n => n[0])].some(i => bez(ITEMS[i].cs).includes(bez(hled)))).sort(
-            (a, b) => (bez(ITEMS[b.out].cs).includes(bez(hled)) ? 1 : 0) - (bez(ITEMS[a.out].cs).includes(bez(hled)) ? 1 : 0)
-          )
-        : RECEPTY.filter(r => r.st === mi),
+    /** Jak recept sedí na hledané slovo: 0 = přesně tohle vznikne, 1 = jmenuje se podobně, 2 = jen se na něj spotřebuje, 3 = vůbec. */
+    sedi = (r: Recept) => {
+      const h = bez(hled),
+        o = bez(ITEMS[r.out].cs);
+      return o === h ? 0 : o.includes(h) ? 1 : r.need.some(n => bez(ITEMS[n[0]].cs).includes(h)) ? 2 : 3;
+    },
+    L = () => (hled ? RECEPTY.filter(r => D.znaPlan(r) && sedi(r) < 3).sort((a, b) => sedi(a) - sedi(b)) : RECEPTY.filter(r => r.st === mi)),
     /** Kde surovinu vzít; na recept se dá skočit. */
     zdroje = (i: string) =>
       `<div class="kd">${odkudJe(i)
@@ -250,8 +251,13 @@ export function oknoDilna(
           sloupec() +
           `<div class="vy pp" style="place-content:center"><p class="mono" style="color:var(--t2);grid-column:1/-1;text-align:center">Nic takového. Zkus surovinu, třeba „drát“.</p></div><div class="de"></div>`
         );
-      if (!rec || !X.includes(rec)) rec = X.find(r => !D.brani(G, r)) || X.find(r => D.nejvic(G, r, 1)) || X.find(r => D.znaPlan(r)) || X[0];
-      const r = rec,
+      if (!rec || !X.includes(rec)) {
+        // kdo něco hledá, chce to vyrobit: recept, který to spotřebuje, se sám nevybere, ani když je na něj jako na jediný všechno
+        const V = hled ? X.filter(r => sedi(r) === sedi(X[0])) : X;
+        rec = V.find(r => !D.brani(G, r)) || V.find(r => D.nejvic(G, r, 1)) || V.find(r => D.znaPlan(r)) || V[0];
+      }
+      const naCo = hled && sedi(X[0]) < 2 ? X.findIndex(r => sedi(r) === 2) : -1,
+        r = rec,
         zn = D.znaPlan(r),
         p = D.kPlanu(r.out),
         d = ITEMS[r.out],
@@ -275,7 +281,7 @@ export function oknoDilna(
           b = D.brani(G, r),
           pul = b === 'chybí suroviny' && D.nejvic(G, r, 1),
           q = D.kPlanu(r.out);
-        return `<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
+        return `${i === naCo ? '<h4 class="vrna">Používá se na</h4>' : ''}<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
       }).join(
         ''
       )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${zn && !d.slot && coUdela({ i: r.out, n: 1 }).length ? `<div class="udl">${udela({ i: r.out, n: 1 })}</div>` : ''}${
@@ -293,7 +299,7 @@ export function oknoDilna(
           : p
             ? `<div class="st"><span>rozebráno</span><b>${p[0]} z ${p[1]}</b><i></i></div>`
             : ''
-      }<div class="dol">${b0 && b0 !== 'chybí suroviny' ? `<div class="du">${ic('zamek')} ${b0}</div>` : ''}<div class="r2 ${max > 1 ? '' : 'r1'}"><button class="bt ${max ? 'g' : ''}" data-vy="1" ${max ? '' : 'disabled'} ${max ? davka(r, 1) : !max ? T('Vyrobit', b0 && b0 !== 'chybí suroviny' ? b0 + '.' : 'Chybí suroviny. Které, je vidět nahoře.') : ''}>${ic('hammer')}Vyrobit</button>${
+      }<div class="dol">${b0 && b0 !== 'chybí suroviny' ? `<div class="du">${ic('zamek')} ${b0}</div>` : ''}<div class="r2 ${max > 1 ? '' : 'r1'}"><button class="bt ${max ? 'g' : ''}" data-vy="1" ${max ? '' : 'disabled'} ${max ? davka(r, 1) : !max ? T('Vyrobit', b0 && b0 !== 'chybí suroviny' ? b0 + '.' : 'Chybí suroviny. Které, je vidět nahoře.') : ''}>${ic('hammer')}Vyrobit${r.n > 1 && zn ? ` ${ks(r.n)}` : ''}</button>${
         max > 1
           ? `<span class="prs">${[5, 10]
               .filter(k => k < max)

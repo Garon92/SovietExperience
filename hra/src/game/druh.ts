@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
 import { naladaDolu } from './vliv';
-import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat, kapsa, radsiNe } from '../core/state';
+import { S, add, clamp, dayN, has, it, kPraci, proNedam, stat, take, val, volne, zRuky, zaplat, kapsa, radsiNe } from '../core/state';
 import type { City, Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
 import { mn } from '../core/rod';
@@ -363,7 +363,8 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
     return o;
   }
   if (sub === 'spolu') {
-    const mam = (i: string) => (zRuky(Z, i) ? undefined : proNedam(Z, i) || 'chybí ' + it(i).cs.toLowerCase());
+    const mam = (i: string) =>
+      zRuky(Z, i) ? (Z.some(L => kPraci(L, i) >= 1) ? undefined : 'zbylo jen svěřené') : proNedam(Z, i) || 'chybí ' + it(i).cs.toLowerCase();
     o.push({
       id: 'durak',
       cs: 'Karty: durak',
@@ -488,7 +489,7 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
   else if (k.prani === 'vec' || k.prani === 'lek') {
     // bez předané věci žádná věrnost
     const L = kus && Z.find(L => L.includes(kus));
-    if (kus ? !L || !jdeDat(kus) || !take(L, kus, 1) : !zRuky(Z, k.pn!) || !zaplat(Z, [[k.pn!, 1]])) return 'Nemáš to u sebe.';
+    if (kus ? !L || !jdeDat(kus) || !take(L, kus, 1) : !zRuky(Z, k.pn!) || !zaplat(Z, [[k.pn!, 1]], true)) return 'Nemáš to u sebe.';
     if (k.prani === 'lek') vylec(k);
     // předaná věc je dar, ať se dala přes přání, z nabídky dárků, nebo na kartě
     obdarovan(q.id);
@@ -693,7 +694,7 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
     k = kdoTo(q);
   d[id] = 1;
   if (id === 'vodka' && maRys(q, 'stridmy')) return { t: 'Díky, nepiju. Ale ty si dej.', rys: zjisti(q, 1, 'stridmy') };
-  if (id === 'caj' || id === 'vodka') spend(Z, id, 1);
+  if (id === 'caj' || id === 'vodka') zaplat(Z, [[id, 1]]);
   G.pass({ caj: 20, vodka: 40, sachy: 60, hudba: 20 }[id]!);
   if (G.poSmrti()) return PADL;
   // než se dopilo, stihl se sbalit

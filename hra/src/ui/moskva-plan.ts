@@ -209,7 +209,7 @@ export function koupM(G: Hra, i: string, n: number, c: number, max: number): boo
   return true;
 }
 export function prodejM(G: Hra, i: string, c: number, max: number): boolean {
-  if (zbyvaM('b' + i, max) <= 0 || !zRuky([S.inv], i) || !zaplat([S.inv], [[i, 1]])) return false;
+  if (zbyvaM('b' + i, max) <= 0 || !zRuky([S.inv], i) || !zaplat([S.inv], [[i, 1]], true)) return false;
   odepisM('b' + i);
   dejPet(G, c, true);
   stat('trhDole');

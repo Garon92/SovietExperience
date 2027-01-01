@@ -12,7 +12,7 @@ import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { kMestu, misto, odVlaku } from '../data/mista';
 import { nasedli, vUkolech } from './ukoly';
-import { poRuce, vejde, type Auto } from './obchod';
+import { bezSverenych, vejde, type Auto } from './obchod';
 import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './souprava';
 import { stanice, tikObraz, vlakVen } from './vlak-obraz';
 import { tikPasazeri } from './spolucestujici';
@@ -185,7 +185,7 @@ export function rozjed(G: Hra, c: Cesta): string {
     opr = U.map(([x, y], i) => ({ k: klicTrati(x, y), co: cenaUseku(x, y).co, min: c.oprava!.dniU[i] * 1440 }));
   // kde dělá četa, tam vlak počká: materiál je zaplacený a úsek je pak hotový
   for (const q of c.ceta || []) opr.push({ k: q.k, co: [], min: q.dni * 1440 });
-  const mat = U.length ? { co: zaplatUseky(U), ocel: poRuce('ocel') } : undefined,
+  const mat = U.length ? { co: zaplatUseky(U), ocel: bezSverenych('ocel') } : undefined,
     vz = c.pal ? spalPalivo(c.pal[0], c.pal[1], a) : undefined;
   // pošta a svěřený náklad: co má jet, jede, a co zůstalo ve skladu, to se hlídá tam
   vezmiPostu(c.kam);
@@ -428,7 +428,7 @@ function vratMaterial(j: JizdaV) {
   const m = j.puv?.mat;
   if (!m) return;
   // volná ocel, co byla po ruce při odjezdu, se mohla cestou spotřebovat: platí jen ta, která tu ještě je
-  const volna = Math.min(m.ocel, poRuce('ocel')),
+  const volna = Math.min(m.ocel, bezSverenych('ocel')),
     s = cimZaplatit(sectiRozpis((j.opr || []).map(o => o.co)), i => kolikJe(m.co, i) + (i === 'ocel' ? volna : 0));
   doNakladu(zbytek(m.co, s));
   // na kratší kus se nevyplatí načínat kolejnici: pár kusů oceli navíc se vezme z nákladu

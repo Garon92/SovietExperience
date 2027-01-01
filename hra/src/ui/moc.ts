@@ -14,11 +14,12 @@ import { SEFOVE } from '../data/nepratele';
 import { DOV } from '../data/postava';
 import * as M from '../game/moc';
 import * as O from '../game/osady';
-import { poRuce, procChybi } from '../game/obchod';
+import { bezSverenych, procChybi } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
 import { cenaOpravy, coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim, zvenku } from '../game/misto';
-import { ic, im, dni, pct, por, coChybi, stestiR } from './kit';
+import { ic, im, dni, pct, por, stestiR } from './kit';
+import { coChybi } from './zdroje';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { rozsvitLampu } from '../world/pridane';
@@ -110,7 +111,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         T(
           'Studené pojistky',
           tu ? 'Vyměň je u trafostanice, půl hodiny práce.' : 'Pošli opraváře, dojeď tam, nebo počkej, až si poradí.',
-          tu ? C.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any) : []
+          tu ? C.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1] as any) : []
         )
       )}</div></div>`;
     } else if (!sv) {
@@ -125,7 +126,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         T(
           'Trafostanice',
           'Bez nich proud do města neteče.',
-          ct.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any),
+          ct.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1] as any),
           'Najdeš je i na plánu města.'
         )
       )}
@@ -153,7 +154,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
               T(
                 'Vedení',
                 'Přivede přebytek z města, které už svítí.',
-                r.ved.co.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any)
+                r.ved.co.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1] as any)
               )
             )
           : ''
@@ -225,7 +226,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           ['stojí', rub + ' ₽'],
           ['máš', Math.floor(S.rub) + ' ₽']
         ])}>${rub} ₽</span>`
-      : '') + L.map(([i, n]) => `<span class="${poRuce(i) < n ? 'no' : ''}">${im(i)}${n}</span>`).join('');
+      : '') + L.map(([i, n]) => `<span class="${bezSverenych(i) < n ? 'no' : ''}">${im(i)}${n}</span>`).join('');
   /** Co by lidem pomohlo, od nejúčinnějšího. */
   const rady = (tu: boolean, kolik: number) =>
     M.rady(G, m)
@@ -266,10 +267,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     <button data-r="obchod" ${R.obchod.ne ? 'data-off="1"' : ''} ${T(
       R.obchod.cs,
       R.obchod.dal ? 'Na dálku přes kooperativu, o polovinu dráž.' : 'Cesta obchodem. Potěší kooperativu.',
-      R.obchod.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any),
+      R.obchod.zbo.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1] as any),
       R.obchod.ne
     )}>${ic('scales')}<b>${R.obchod.cs}</b><span class="ce">${ceny(R.obchod.zbo, R.obchod.rub)}</span></button>
-    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...(t.sance !== t.zaklad ? [['štěstí', `${t.sance > t.zaklad ? '+' : '−'}${Math.abs(t.sance - t.zaklad)} %`, t.sance > t.zaklad ? 1 : -1]] : []), ...stestiR(t.sance, 'prihoda'), ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance, 'prihoda')}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
+    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...(t.sance !== t.zaklad ? [['štěstí', `${t.sance > t.zaklad ? '+' : '−'}${Math.abs(t.sance - t.zaklad)} %`, t.sance > t.zaklad ? 1 : -1]] : []), ...stestiR(t.sance, 'prihoda'), ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance, 'prihoda')}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
   };
   const jine = (m0: string) => {
     // otevřené město v seznamu zůstává: kdyby zmizelo, posunulo by se pod myš jiné
@@ -371,7 +372,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           : `<button class="bt" data-o="1" ${ma ? '' : 'disabled '}${T(
               'Založit osadu',
               'Zůstanou tu lidé a co vyrobí, pošlou domů.',
-              O.CENA_OSADY.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any)
+              O.CENA_OSADY.map(([i, n]) => [ITEMS[i].cs, `${bezSverenych(i)} z ${n}`, bezSverenych(i) >= n ? 1 : -1] as any)
             )}>Založit</button>`
       }</div>`;
     for (const id of L) {
@@ -432,11 +433,11 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
                     ([k, n]) =>
                       `<span class="${(x.dano[k] || 0) >= n ? '' : 'no'}" ${T(ITEMS[k].cs, '', [
                         ['navezeno', `${Math.min(n, x.dano[k] || 0)} z ${n}`],
-                        ['po ruce', poRuce(k)]
+                        ['po ruce', bezSverenych(k)]
                       ])}>${im(k)}${Math.min(n, x.dano[k] || 0)}/${n}</span>`
                   ).join(
                     ''
-                  )}</div><button class="bt g" data-w="${S.moc.st.indexOf(x)}" ${tu && C.some(([k, n]) => (x.dano[k] || 0) < n && poRuce(k) > 0) ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Musíš být ve městě ${misto(x.m)!.cs}.`)}>Navézt</button>`
+                  )}</div><button class="bt g" data-w="${S.moc.st.indexOf(x)}" ${tu && C.some(([k, n]) => (x.dano[k] || 0) < n && bezSverenych(k) > 0) ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Musíš být ve městě ${misto(x.m)!.cs}.`)}>Navézt</button>`
             }</div>`;
           }).join('')
         : `<div class="mck" style="display:flex;padding:22px">${ic('jerab')}Zatím se nestaví nic velkého.</div>`
@@ -696,7 +697,7 @@ function nahodPop(ui: Ui, p: { x: number; z: number }) {
       `<h3>${ic('moon')}Pojistky jsou studené</h3><button class="bt ${jde ? 'g' : ''}" style="width:100%;min-height:48px" ${
         jde
           ? T('Vyměnit pojistky', C.map(([i, n]) => ITEMS[i].cs + ' ' + n + '×').join(', ') + ' a půl hodiny práce.')
-          : `disabled ${T('Vyměnit', coChybi(poRuce, C))}`
+          : `disabled ${T('Vyměnit', coChybi(bezSverenych, C))}`
       }>${ic('bulb')}Nahodit světlo</button>`,
       'trafo'
     );
@@ -735,16 +736,16 @@ export function trafoPop(ui: Ui, i: number) {
         ? `<div class="mono" style="font-size:16px">${r.jde ? 'Všechno je připravené.' : 'Bzučí. Ještě chybí:'}</div>${r.jde ? '' : `<div style="font:17px 'Russo One';margin-top:7px;display:grid;gap:4px">${r.traf.ma < r.traf.chce ? `<span>trafostanice ${r.traf.ma} z ${r.traf.chce}</span>` : ''}${r.kw.ma < r.kw.chce ? `<span>proud ${Math.round(r.kw.ma)} z ${r.kw.chce} kW</span>` : ''}${r.pan ? '<span>vládne tu pán kraje</span>' : ''}</div>`}`
         : `<div style="display:flex;gap:14px;flex-wrap:wrap">${C.map(
             ([k, q]) =>
-              `<span style="display:flex;align-items:center;gap:6px;font:18px 'Russo One';${poRuce(k) < q ? 'color:var(--zle)' : ''}" ${T(
+              `<span style="display:flex;align-items:center;gap:6px;font:18px 'Russo One';${bezSverenych(k) < q ? 'color:var(--zle)' : ''}" ${T(
                 ITEMS[k].cs,
                 '',
                 [
-                  ['po ruce', poRuce(k)],
+                  ['po ruce', bezSverenych(k)],
                   ['potřeba', q]
                 ]
-              )}><span style="width:40px;height:40px;display:inline-block">${im(k)}</span>${poRuce(k)}/${q}</span>`
+              )}><span style="width:40px;height:40px;display:inline-block">${im(k)}</span>${bezSverenych(k)}/${q}</span>`
           ).join('')}</div>`
-    }</div><button class="bt ${ok ? (r.jde ? 'g' : '') : jde ? 'g' : ''}" style="width:100%;min-height:48px" ${ok || jde ? '' : `disabled ${T('Opravit', coChybi(poRuce, C))}`}>${ok ? (r.jde ? 'ROZSVÍTIT MĚSTO' : 'Co ještě chybí') : 'Opravit'}</button>`,
+    }</div><button class="bt ${ok ? (r.jde ? 'g' : '') : jde ? 'g' : ''}" style="width:100%;min-height:48px" ${ok || jde ? '' : `disabled ${T('Opravit', coChybi(bezSverenych, C))}`}>${ok ? (r.jde ? 'ROZSVÍTIT MĚSTO' : 'Co ještě chybí') : 'Opravit'}</button>`,
     'trafo'
   );
   const im0 = e.querySelectorAll('.im');

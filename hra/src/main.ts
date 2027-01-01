@@ -61,6 +61,7 @@ import * as MISTA from './data/mista';
 import * as OBCH from './game/obchod';
 import * as VYPR from './game/vyprava';
 import { novyClovek } from './game/lide';
+import { RECEPTY } from './data/kraft';
 import { SITM } from './data/situace';
 import { odpovez, moznosti } from './game/rozhovor';
 import { PRICSS } from './ui/prihoda';
@@ -184,7 +185,7 @@ import * as OB from './game/obyvatele';
 import * as OS from './game/osady';
 import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
-import { bezHry, loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti, uschovej } from './core/state';
+import { bezHry, kusy, loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti, uschovej } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
@@ -443,6 +444,8 @@ ui.G = G;
     vyber,
     SITM,
     novyClovek,
+    RECEPTY,
+    kusy,
     odpovez,
     moznosti,
     MOC,

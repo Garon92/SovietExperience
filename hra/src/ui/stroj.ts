@@ -162,6 +162,9 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
     const n = [...Y.rt.values()].filter(q => q.rb.includes(m)).length;
     return n ? [`Hraje, zrychluje ${mn(n, 'stroj', 'stroje', 'strojů')}`, 'ok'] : ['Hraje, ale kolem nikdo nevyrábí', 'no'];
   }
+  // údržba nemlčí o tom, na co sama nestačí
+  const cekaT = m.k === 'opravna' && r.st === 'jede' && Y.nadSily(m);
+  if (cekaT) return [`${Y.def(cekaT.k).cs} čeká na tebe: ${POR[cekaT.po!].cs.toLowerCase()}`, 'no'];
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
   if (r.st === 'ceka' && m.k === 'kulomet')
     return [
@@ -727,7 +730,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     else if (a === 'ammo') {
       const n = nabojiDo(ui, m);
       if (n) {
-        if (spend([S.store, S.inv], n[0], n[1])) nabij(m, n[0], n[1]);
+        if (G.pay([n])) nabij(m, n[0], n[1]);
         audio.sfx('reload');
       }
     } else if (a === 'turn') st.otocStroj(m);

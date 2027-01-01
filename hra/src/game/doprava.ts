@@ -88,7 +88,8 @@ import {
   vlastni,
   nadNechane,
   zeZasilky,
-  tuSverene
+  tuSverene,
+  bezSverenych
 } from './obchod';
 import { bezCizich, preloz, sverene, vlastnich, zapisZasilky } from './dvory';
 import { IX, M as MZ } from './svaz';
@@ -1880,7 +1881,7 @@ export const utahnou = (): Auto[] =>
 /** Koho to u práce složilo, tomu materiál zůstal a hotovo není. */
 export const NEDODELAL = 'Práce zůstala nedodělaná';
 export function opravVrak(G: Hra, a: Auto): string {
-  for (const [i, n] of cenaVraku(a)) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
+  for (const [i, n] of cenaVraku(a)) if (bezSverenych(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
   if (!odpracuj(G, 360, stranou(zKterych(), cenaVraku(a)))) return NEDODELAL;
   delete a.vrak;
   delete a.vlek;
@@ -1934,7 +1935,7 @@ export function planOprav(a: Auto, mam: number): { s: Auto; n: number; po: numbe
 export const minutOprav = (kusu: number) => 20 + kusu * 12;
 export function opravAuto(G: Hra, a: Auto): string {
   if (!keOprave(a).length) return nejhorsiSt(a) > 97 ? 'Jede jako nové' : 'Líp to neumíš';
-  const mam = poRuce('soucastky');
+  const mam = bezSverenych('soucastky');
   if (!mam) return 'Chybí součástky';
   const P = planOprav(a, mam),
     m = P.reduce((n, x) => n + x.n, 0);
@@ -1951,7 +1952,7 @@ export const cenaStavby = (d: AutoD): [string, number][] => d.stavba!.map(([i, n
 export function postavVozidlo(G: Hra, t: string): string {
   const d = AUT[t];
   if (d.kudy === 'koleje' && !naTrati(S.city)) return 'Tady nejsou koleje';
-  for (const [i, n] of cenaStavby(d)) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()} ${n - poRuce(i)}×`;
+  for (const [i, n] of cenaStavby(d)) if (bezSverenych(i) < n) return `Chybí ${it(i).cs.toLowerCase()} ${n - bezSverenych(i)}×`;
   if (!odpracuj(G, hodinStavby(d) * 60, stranou(zKterych(), cenaStavby(d)))) return NEDODELAL;
   (S.auta ||= []).push({ id: novaIdA(), t, kde: odVlaku(S.city), st: stavPoStavbe(), nak: [], up: [] });
   cvic('mec', 80, 'stavba');
@@ -1967,7 +1968,7 @@ export const vylVse = (a: Auto): VylD[] => (jeStroj(a.t) ? [] : Object.values(VY
 export const MIST_VYL = 3;
 export function vylepsiAuto(G: Hra, a: Auto, v: VylD): string {
   if (a.up.length >= MIST_VYL) return 'Víc než tři se tam nevejde';
-  for (const [i, n] of v.c) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
+  for (const [i, n] of v.c) if (bezSverenych(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
   if (!odpracuj(G, 180, stranou(zKterych(), v.c))) return NEDODELAL;
   a.up.push(v.id);
   cvic('mec', 55, 'autoup');

@@ -2,7 +2,7 @@
 import { strana } from '../core/strana';
 import type { Hra } from './base';
 import type { City, St } from '../core/state';
-import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne } from '../core/state';
+import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne, kPraci, zaplat } from '../core/state';
 import { mn } from '../core/rod';
 import { R } from '../core/rng';
 import { VANICE, POJ } from '../data/vanice';
@@ -187,7 +187,7 @@ export const maU = (k: Ukon, id: string): boolean => {
   const x = S.van?.[k];
   return Array.isArray(x) ? x.includes(id) : !!x && id === domov();
 };
-export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => volne(S.inv, i) + volne(S.store, i) < n);
+export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => kPraci(S.inv, i) + kPraci(S.store, i) < n);
 export function udelejU(G: Hra, k: Ukon): boolean {
   const v = S.van;
   if (!v || maU(k, G.c.id) || !jeDomov(G.c) || G.poSmrti() || !odpracuj(G, UKONY[k].min, stranou([S.store, S.inv], UKONY[k].da))) return false;
@@ -331,9 +331,11 @@ POJ.lidi = n => {
 };
 POJ.topivo = n => {
   const L = [S.store, S.inv],
-    u = Math.min(n, has(S.store, 'uhli') + has(S.inv, 'uhli'));
-  if (u) spend(L, 'uhli', u);
-  const d = Math.min((n - u) * 2, has(S.store, 'drevo') + has(S.inv, 'drevo'));
-  if (d) spend(L, 'drevo', d);
+    // co hráč někomu veze, to sousedům nespálí
+    mam = (i: string) => L.reduce((a, l) => a + kPraci(l, i), 0),
+    u = Math.min(n, mam('uhli'));
+  if (u) zaplat(L, [['uhli', u]]);
+  const d = Math.min((n - u) * 2, mam('drevo'));
+  if (d) zaplat(L, [['drevo', d]]);
   return [u ? `−${u} uhlí` : '', d ? `−${d} dřeva` : ''].filter(Boolean).join(', ') || 'Nebylo čím';
 };

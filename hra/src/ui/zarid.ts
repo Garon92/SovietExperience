@@ -34,7 +34,8 @@ import {
 } from '../game/zarid';
 import { jmenoPameti, popisZbrane, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
 import { T } from './rozhovor';
-import { coChybi, el, ic, im, imK, prekresli } from './kit';
+import { el, ic, im, imK, prekresli } from './kit';
+import { coChybi, mas } from './zdroje';
 const PIC: Record<string, string> = {};
 const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_zed: [0.78, 1.56], mapa_svaz: [1.02, 1.72], koutek: [0.52, 0.42] };
 /** Podle čeho se pozná fotka: trofej a kout vypadá pokaždé jinak. */
@@ -379,7 +380,7 @@ export class Zarid {
           return `<button class="sk ${G.can(C) ? '' : 'no'} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
             PROPS[k as PropKind].cs,
             vic(k),
-            [...C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]), ['čas', VYROBA_KUSU + ' min']]
+            [...C.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string]), ['čas', VYROBA_KUSU + ' min']]
           )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
             ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
           ).join('')}</span></button>`;

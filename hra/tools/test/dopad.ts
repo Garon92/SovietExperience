@@ -107,12 +107,15 @@ for (const i of ['drevo', 'uhli', 'ryba', 'obili', 'naboje762', 'ropa']) {
   over(!O.vezmiZak(G, G.c.zak[0], 'sklad'), `${i}: zakázka nejde vzít`);
   over(volne(S.store, i) === 30 && DV.drzi(S.store, i) === 20, `${i}: ve skladu ${volne(S.store, i)}, svěřeno ${DV.drzi(S.store, i)}`);
   over(proStroje(G.c, S.store, i) === 10 && DV.kPrevozu(m, i) === 10, `${i}: stroje smí ${proStroje(G.c, S.store, i)}, řidiči ${DV.kPrevozu(m, i)}`);
-  over(O.naZak(i) === 30, `${i}: odevzdat jde ${O.naZak(i)}`);
+  // na tuhle zakázku jde svěřené i vlastní, na cizí jen vlastní
+  const z = S.zak![0];
+  over(O.naZak(i, z) === 30, `${i}: odevzdat jde ${O.naZak(i, z)}`);
+  over(O.naZak(i) === 10, `${i}: na jinou zakázku by padlo ${O.naZak(i)}`);
   // rezerva se zásilkou nehýbe: ani jí nic neubere, ani se z ní neplní
   G.c.min = { [i]: 20 };
   const kus = i === 'naboje762' ? 5 : 1;
   over(proStroje(G.c, S.store, i) === 10 - 20 * kus, `${i}: s rezervou smí stroje ${proStroje(G.c, S.store, i)}`);
-  over(O.naZak(i) >= 20, `${i}: s rezervou jde odevzdat ${O.naZak(i)}`);
+  over(O.naZak(i, z) >= 20, `${i}: s rezervou jde odevzdat ${O.naZak(i, z)}`);
   over(!!setri(G.c, i) && setri(G.c, i).includes('zakázku'), `${i}: stroj neřekne proč: ${setri(G.c, i)}`);
   G.c.min = {};
   // zásilka u sebe neblokuje vlastní věci doma

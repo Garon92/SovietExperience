@@ -242,7 +242,7 @@ function keSvemu(G: Hra, m: Misto, beh: boolean) {
 /** Dojde k místu na ulici, a když je u něj, udělá `pak`. */
 export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, spech(G)), [x, z]);
 /** Dojde ke dveřím vchodu a zůstane před nimi stát. */
-export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}), en.out);
+export const keDverim = (G: Hra, en: { out: P2 }, beh = spech(G)) => zvenku(G, () => G.act(en.out, false, () => {}, beh), en.out, beh);
 /** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. `adresa` = do kterého z vlastních bytů, když na tom záleží. */
 export function domuPak(G: Hra, pak: () => void, beh = spech(G), adresa?: string) {
   const [b0, s0, f0, n0] = (adresa || '').split('/').map(Number),

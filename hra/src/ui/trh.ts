@@ -348,7 +348,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   const vykup = () => prodejna(s => !RADKY.some(z => z.i === s.i), O.cenaProdeje, true);
   const zakH = (z: O.Zak, moje: boolean, i: number) => {
     const tu = z.kam === obecM(S.city),
-      ma = O.naZak(z.i),
+      ma = O.naZak(z.i, z),
       vse = O.poRuce(z.i),
       zb = z.do - dayN(),
       ne = moje ? '' : O.procZak(z, kam),
@@ -373,7 +373,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         ? tu
           ? O.cekaZak(z)
             ? `<span class="od" style="grid-column:3;grid-row:1/3">za ${dni(O.cekaZak(z))}</span>`
-            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', O.procChybi(z.i, z.n) || 'Dostaneš zaplaceno hned.', [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
+            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', O.procChybi(z.i, z.n, z) || 'Dostaneš zaplaceno hned.', [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
           : `<button class="bt" data-dovoz="${z.kam}" ${T('Na mapě', 'Ukáže cestu tam, kde ti zaplatí.')}>${ic('map')}<span class="nam">Na mapě · </span>${cz(z.cena)} ₽</button>`
         : `<button class="bt" data-vem="${i}" ${ne ? `disabled ${T('Teď ne', ne)}` : ''}>${ic('hand')}Vzít · +${cz(z.cena)} ₽</button>`
     }</div>`;

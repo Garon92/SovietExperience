@@ -24,7 +24,8 @@ import { coDa } from '../game/vynosy';
 import { ikonaDomu } from '../world/domy';
 import type { Parcela } from '../world/pristavba';
 import { cityPlan, Vyber } from './cityplan';
-import { coChybi, el, ic } from './kit';
+import { el, ic } from './kit';
+import { coChybi } from './zdroje';
 import { T } from './rozhovor';
 const dniCs = (n: number) => mn(n, 'den', 'dny', 'dní');
 /** Naposledy vybraný dům: kdo staví řadu paneláků, nechce ho hledat pokaždé znovu. */

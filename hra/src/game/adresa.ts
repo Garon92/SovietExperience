@@ -60,6 +60,8 @@ export function minutChuze(G: Game, L: Pole[], beh = false): number {
   }
   return t;
 }
+/** Proč běh teď nepomůže; '' = pomůže. */
+export const procNeBeh = () => (S.nrg <= 3 ? 'Nemáš na běh síly.' : tihne(true) > tihne() * 1.1 ? '' : 'Neseš toho moc, běh by nepřidal.');
 /** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */
 export function chuzeMin(G: Game, k: string): number {
   const [b, s] = cast(k),

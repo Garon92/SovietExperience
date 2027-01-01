@@ -35,7 +35,7 @@ import { POR } from '../data/poruchy';
 import { setri, ZABRANY } from '../game/yard';
 import { sance, stesti } from '../core/stesti';
 import { fk, hk } from '../game/game';
-import { hledany, nutne, proPin, shanim, stavHledaneho } from '../game/dilna';
+import { hledany, nutne, pinMesto, proPin, shanim, stavHledaneho, vzitS } from '../game/dilna';
 import { ITEMS } from '../data/items';
 import type { Unit } from '../game/units';
 import type { Box, Door } from '../world/level';
@@ -770,10 +770,15 @@ export class Ui extends Panels implements UI {
     const r = hledany();
     if (!r) return '';
     const { C, ne } = stavHledaneho(this.G, r),
-      ma = new Map(nutne(r));
-    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : ne ? 'Suroviny máš, ' + ne + '.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
+      ma = new Map(nutne(r)),
+      // vyrábí se jinde: ať je vidět kde, a co z toho leží ve skladu rovnou tady
+      m = C.length || ne ? pinMesto(this.G) : '',
+      tady = C.map(([i, n]) => [i, vzitS(this.G, i, n)] as const).filter(q => q[1] > 0);
+    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${tady.length ? `Vezmi odsud: ${tady.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ')}.` : C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : ne ? 'Suroviny máš, ' + ne + '.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}${m ? ' · ' + m : ''}<small>${
       C.slice(0, 3)
-        .map(([i]) => `${ITEMS[i].cs.toLowerCase()} ${proPin(this.G, i)}/${ma.get(i)}`)
+        .map(
+          ([i, n]) => `${ITEMS[i].cs.toLowerCase()} ${proPin(this.G, i)}/${ma.get(i)}${vzitS(this.G, i, n) ? `, tady ${vzitS(this.G, i, n)}` : ''}`
+        )
         .concat(C.length > 3 ? [`a ještě ${mn(C.length - 3, 'věc', 'věci', 'věcí')}`] : [])
         .join('<br>') ||
       ne ||

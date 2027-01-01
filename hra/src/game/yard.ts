@@ -2931,8 +2931,11 @@ export class Yard {
       if (!this.zeSkladu('soucastky', 1)) return this.set(r, 'ceka', 'soucastky');
       m.p = 0;
       // na co je potřeba člověk, to údržba nechá být a spraví aspoň plechy
-      if (sama(t)) t.po = t.pd = undefined;
-      else {
+      if (sama(t)) {
+        t.po = t.pd = undefined;
+        // sklad zase bere z pásů i z potrubí
+        this.index();
+      } else {
         const byl = t.hp <= 0;
         t.hp = Math.min(this.hpMax(t), t.hp + 60);
         if (byl) this.dirty = true;
@@ -2941,6 +2944,11 @@ export class Yard {
       this.opraveno?.(t);
     }
     this.set(r, 'jede');
+  }
+  /** Stroj v dosahu téhle údržby, na který sama nestačí a čeká na hráče. */
+  nadSily(m: Mach): Mach | undefined {
+    const [x, z] = this.mid(m);
+    return this.y.m.find(q => q.hp > 0 && !!q.po && !q.pd && !sama(q) && Math.hypot(this.mid(q)[0] - x, this.mid(q)[1] - z) < OPRAVNA.r);
   }
   /** Rozbitý stroj zase stojí: hra má přepočítat mřížku. */ dirty = false;
   opraveno?: (m: Mach) => void;
@@ -3301,4 +3309,5 @@ export class Yard {
 /** Sklad, do kterého může z potrubí stéct, co je navíc: stojí a nikdo v něm nepřekáží. */
 const berePrepad = (m: Mach) => m.k === 'sklad' && m.hp > 0 && !m.po;
 const sama = (m: Mach) => !!m.po && PORUCHY_SAMY.has(m.po);
-/** Poruchy, které zvládne údržba bez lidí. */ export const PORUCHY_SAMY = new Set(['lozisko', 'zkrat', 'ucpane', 'zamrzle']);
+/** Poruchy, které zvládne údržba bez lidí: závady, škůdci, voda a písek. Co se musí domluvit nebo vystát, to čeká na hráče. */
+export const PORUCHY_SAMY = new Set(['lozisko', 'zkrat', 'ucpane', 'zamrzle', 'krysy', 'zaplava', 'pisek']);

@@ -43,7 +43,8 @@ import {
   val,
   temp,
   kapsa,
-  radsiNe
+  radsiNe,
+  kPraci
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { hod, STROP } from '../core/stesti';
@@ -246,7 +247,13 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: 'cup',
       im: 'caj',
       t: 'Zahřeje, nikoho neurazí.',
-      off: !zRuky([S.inv], 'caj') ? proNedam([S.inv], 'caj') || 'chybí čaj' : n.hot.caj ? 'dnes stačilo' : procNeCaj(G, uSebe(G, u)) || undefined
+      off: !zRuky([S.inv], 'caj')
+        ? proNedam([S.inv], 'caj') || 'chybí čaj'
+        : !kPraci(S.inv, 'caj')
+          ? 'zbylo jen svěřené'
+          : n.hot.caj
+            ? 'dnes stačilo'
+            : procNeCaj(G, uSebe(G, u)) || undefined
     });
     const sach = has(S.inv, 'sachy') || (G.isHome() && has(S.store, 'sachy'));
     if (sach || has(S.store, 'sachy'))

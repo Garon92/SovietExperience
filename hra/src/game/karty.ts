@@ -6,6 +6,7 @@ import { STOLY, type StulD } from '../data/karty';
 import type { Hra } from './base';
 import type { Styl } from './durak';
 import { splnDruhovi } from './druh';
+import { vlastnich } from './dvory';
 import { maRys, nalada, pamatuj, sklon, tajD, tajRec, uloz, veta } from './lide';
 import { lezi } from './parta';
 import type { Npc } from './people';
@@ -83,12 +84,13 @@ export const jehoVeci = (n?: Npc): St[] =>
     .filter(s => cenaSt(s) >= 6)
     .sort((a, b) => cenaSt(b) - cenaSt(a))
     .slice(0, 3);
-/** Čím to hráč dorovná: tři nejbližší věci z batohu, které nemá zamčené. */
+/** Čím to hráč dorovná: tři nejbližší věci z batohu, které nemá zamčené. Cizí náklad se neprosází. */
 export const mojeVeci = (s: St): St[] => {
-  const cil = cenaSt(s);
+  const cil = cenaSt(s),
+    me = vlastnich(S.inv);
   return S.inv
-    .filter(q => !jeZam(q) && it(q).val > 0 && !q.jm)
-    .map(q => ({ ...q, n: it(q).slot ? 1 : clamp(Math.ceil((cil * 0.85) / it(q).val), 1, q.n) }))
+    .filter(q => !jeZam(q) && it(q).val > 0 && !q.jm && me(q) >= 1)
+    .map(q => ({ ...q, n: it(q).slot ? 1 : clamp(Math.ceil((cil * 0.85) / it(q).val), 1, Math.floor(me(q))) }))
     .filter(q => cenaSt(q) >= cil * 0.75 && cenaSt(q) <= cil * 2.4)
     .sort((a, b) => cenaSt(a) - cenaSt(b))
     .slice(0, 3);
@@ -108,7 +110,8 @@ export function vloz(p: Spoluhrac | undefined, z: Sazka, G?: Hra): boolean {
     p.n.rub -= z.rub!;
   } else if (z.id === 'vec') {
     // na stůl jde přesně ten kus, který si hráč vybral: ne jiný stejně dobrý, a nikdy zamčený
-    const muj = S.inv.find(q => !jeZam(q) && !q.jm && stejnyKus(q, z.moje!) && q.n >= z.moje!.n),
+    const me = vlastnich(S.inv),
+      muj = S.inv.find(q => !jeZam(q) && !q.jm && stejnyKus(q, z.moje!) && me(q) >= z.moje!.n),
       jeho = p?.n?.goods.find(q => stejnyKus(q, z.jeho!) && q.n >= z.jeho!.n);
     if (!muj || !jeho) return false;
     z.moje = take(S.inv, muj, z.moje!.n)!;

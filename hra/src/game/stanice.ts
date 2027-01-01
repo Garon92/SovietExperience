@@ -3,7 +3,7 @@ import type { Game } from './game';
 import type { City, St } from '../core/state';
 import { obrys, type Put } from '../world/interior';
 import { obytny } from '../world/domy';
-import { S, has, spend, temp, um, volne } from '../core/state';
+import { S, has, spend, temp, um, volne, kPraci } from '../core/state';
 import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
 import { teploK } from './pravidla';
@@ -142,7 +142,7 @@ function priloz(
     i = k?.[0];
   if (!i) return 0;
   if (nanecisto) k[1]--;
-  else spend([S.store, S.inv], i, 1);
+  else spend([S.store, S.inv], i, 1, undefined, jenZasilka() ? undefined : L => kPraci(L, i));
   return HORI[i] * hlidaKamna(G.c) * tahKamen(G.c);
 }
 /** Lepší kamna drží žár: z téhož uhlí topí od druhého stupně o třetinu déle. */

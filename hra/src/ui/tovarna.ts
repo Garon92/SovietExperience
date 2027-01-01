@@ -28,7 +28,8 @@ import {
 import { trva } from './cas';
 import { STOJI_TMA } from './stroj';
 import { setri, skl, vKrabici } from '../game/yard';
-import { ic, im, por, obr, coChybi, prekresli } from './kit';
+import { ic, im, por, obr, prekresli } from './kit';
+import { coChybi, mas } from './zdroje';
 import { mn } from '../core/rod';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -102,7 +103,7 @@ export function vyzkumOkno(ui: Ui, kam = '') {
               tov.chybiCervene(G) > vic ? `Nakreslit ${vic} najednou` : 'Dokreslit chybějící',
               tov.chybiCervene(G) > vic ? `Chybí jich ${tov.chybiCervene(G)}. Tolik jich teď půjde.` : 'Přesně tolik, kolik k výzkumu chybí.',
               [
-                ...tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n * vic} (máš ${G.count(i)})`] as [string, string]),
+                ...tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n * vic} (${mas(G, i)})`] as [string, string]),
                 ['zabere', trva((tov.RUKA.min * vic) / 60)]
               ]
             )}>${im('v_cerv')}Nakreslit ${vic}</button>`
@@ -110,7 +111,7 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       rucne = `<button class="bt" data-kr="1" ${G.can(tov.RUKA.z) ? '' : 'disabled'} ${T(
         'Nakreslit ručně',
         `Jeden červený výkres za ${tov.RUKA.min} minut.`,
-        tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+        tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string])
       )}>${im('v_cerv')}${dokresli ? 'Nakreslit 1' : 'Nakreslit ručně'}</button>${dokresli}`;
     if (!u)
       return `<div class="ted"><i>${ic('vyzkum')}</i><div><b>${ust ? 'Ústav čeká na úkol' : 'Výzkum běží v ústavu'}</b><p>${ust ? 'Klikni na uzel. Co mu chybí, zařadí se samo.' : `Výkresy dělá Kreslírna, ústav z nich udělá výzkum. ${kresl ? 'Kreslírnu už máš.' : 'Obě najdeš v záložce Věda.'}`}</p></div>${ust || kresl ? rucne : ''}</div>`;

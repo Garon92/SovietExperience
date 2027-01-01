@@ -30,7 +30,8 @@ import {
   nahravka,
   prizen,
   um,
-  pocasi
+  pocasi,
+  kPraci
 } from '../core/state';
 import { KULOMET, KOPANI, naHalde, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
@@ -127,9 +128,9 @@ export class Dvur extends Game {
   get morning(): string[] {
     return ceka().noc;
   }
-  /** Kolik toho jde použít. Zamčená, vylepšená a pojmenovaná výbava se nepočítá: ta se nikdy nespotřebuje. */
+  /** Kolik toho jde použít. Zamčená, vylepšená a pojmenovaná výbava se nepočítá: ta se nikdy nespotřebuje. Ani náklad, který hráč někomu veze. */
   count(i: string) {
-    return volne(S.inv, i) + volne(S.store, i);
+    return kPraci(S.inv, i) + kPraci(S.store, i);
   }
   can(c: [string, number][]) {
     return dost([S.store, S.inv], c);

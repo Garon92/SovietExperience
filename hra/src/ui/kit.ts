@@ -310,13 +310,18 @@ export const pise = (ev: Event): boolean => {
     t?.tagName === 'TEXTAREA' || (t?.tagName === 'INPUT' && !/^(range|checkbox|radio|button|file|color)$/.test(t.type)) || !!t?.isContentEditable
   );
 };
+/** Klávesy v políčku neřídí hru pod oknem. Enter i klik jinam uloží, co hráč napsal, Escape vrátí, co tam bylo předtím; okno zůstane otevřené. */
+export const klavPole = (ev: KeyboardEvent, i: HTMLInputElement, uloz = () => i.blur()) => {
+  ev.stopPropagation();
+  if (ev.key === 'Escape') {
+    i.value = i.defaultValue;
+    // náhled vedle políčka se vrátí s ním
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (ev.key === 'Enter' || ev.key === 'Escape') uloz();
+};
 let stisk = false;
 globalThis.addEventListener?.('mousedown', () => (stisk = true), true);
 globalThis.addEventListener?.('mouseup', () => (stisk = false), true);
 /** Psaní často ukončí klik na jiné tlačítko. Překreslení na něj počká, jinak by tlačítko pod myší zmizelo a klik s ním. */
 export const poKliku = (f: () => void) => void (stisk ? addEventListener('mouseup', () => setTimeout(f), { once: true, capture: true }) : f());
-/** „Chybí 4× Prkna, 2× Ocel.“ Prázdné = je všechno. */
-export function coChybi(mam: (i: string) => number, c: readonly [string, number][]) {
-  const L = c.filter(([i, n]) => mam(i) < n).map(([i, n]) => `${n - mam(i)}× ${it(i).cs}`);
-  return L.length ? `Chybí ${L.join(', ')}.` : '';
-}

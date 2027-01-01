@@ -1123,40 +1123,46 @@ export const nadNechane = (l: St[], i: string) => {
     a = k ? null : ((S.auta || []) as Auto[]).find(a => a.nak === l);
   return k ? clamp(naProdej(k, i) - (vlakSklad() && k === 'sklad' ? 0 : drzi(l, i)), 0, v) : a?.mit?.[i] ? clamp(naProdej(a.id, i), 0, v) : v;
 };
-/** Rozdělí `n` kusů mezi hromady: v jejich pořadí, na nechanou zásobu až potom a na svěřený náklad až úplně nakonec. */
+/** Rozdělí `n` kusů mezi hromady: v jejich pořadí a na nechanou zásobu až potom. Na svěřený náklad nesáhne. */
 export function zHromad(L: St[][], i: string, n: number): [St[], number][] {
   const o = L.map(l => [l, 0] as [St[], number]);
-  for (const f of [nadNechane, vlastni, volne])
+  for (const f of [nadNechane, vlastni])
     for (const q of o) {
       const m = Math.min(n, f(q[0], i) - q[1]);
       if (m > 0) ((q[1] += m), (n -= m));
     }
   return o.filter(q => q[1] > 0);
 }
-/** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
-export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
+/** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. Z převozů se počítá jen náklad téhle zakázky, ten ostatní patří někomu jinému. */
+export const naZak = (i: string, z?: Zak) => kamy().reduce((a, k) => a + zKam(k, i, z), 0);
 /** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. Svěřený náklad mezi nechané nepatří nikdy. */
-const zKam = (k: Kam, i: string) => {
-  const n = zRuky([nakladK(k)], i);
-  return k === 'sklad' || k === 'mesto' ? Math.min(n, Math.max(naProdej(k, i), drzi(nakladK(k), i))) : n;
+const zKam = (k: Kam, i: string, z?: Zak) => {
+  const L = nakladK(k),
+    sv = drzi(L, i),
+    jeho = z && sv ? rozdeleno(i).reduce((a, q) => a + (q.z === z && q.L === L ? q.n : 0), 0) : 0;
+  return Math.min(zRuky([L], i), Math.max(0, (k === 'sklad' || k === 'mesto' ? naProdej(k, i) : volne(L, i)) - sv) + jeho);
 };
 /** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
 export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);
 /** Proč se `n` kusů odevzdat nedá, i když je hráč třeba má. '' = dá. */
-export function procChybi(i: string, n: number): string {
-  const ma = naZak(i);
+export function procChybi(i: string, n: number, z?: Zak): string {
+  const ma = naZak(i, z);
   return ma >= n
     ? ''
     : ma + zamcZak(i) >= n
       ? 'Máš to zamčené. Odemkneš v batohu nebo ve skladu.'
-      : poRuce(i) >= n
-        ? 'Necháváš si to doma. Vezmi to do batohu, nebo to povol v přehledu dvora.'
-        : `Chybí ${n - ma}× ${ITEMS[i].cs}.`;
+      : poRuce(i) >= n && bezSverenych(i) + (z ? kdeZak(z).reduce((a, q) => a + q.n, 0) : 0) < n
+        ? 'Zbytek vezeš někomu jinému, ten na to nepadne.'
+        : poRuce(i) >= n
+          ? 'Necháváš si to doma. Vezmi to do batohu, nebo to povol v přehledu dvora.'
+          : `Chybí ${n - ma}× ${ITEMS[i].cs}.`;
 }
 /** Vezme na odevzdání jen to, co počítá `naZak`: nic zamčeného a nic z toho, co si hráč nechává. */
-export function odevzdej(i: string, n: number) {
-  for (const k of kamy().reverse()) {
-    let smi = Math.min(n, zKam(k, i));
+export function odevzdej(i: string, n: number, z?: Zak) {
+  // kolik odkud smí, to se ví, než se začne brát
+  const Z = kamy().map(k => [k, zKam(k, i, z)] as const);
+  for (const [k, m] of Z.reverse()) {
+    let smi = Math.min(n, m);
     for (const s of [...nakladK(k)])
       if (s.i === i && !svoje(s) && !jeZam(s) && smi > 0) {
         const m = Math.min(smi, s.n);
@@ -1167,8 +1173,8 @@ export function odevzdej(i: string, n: number) {
   }
 }
 export function predejZak(G: Hra, z: Zak): boolean {
-  if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
-  odevzdej(z.i, z.n);
+  if (z.kam !== obecM(S.city) || naZak(z.i, z) < z.n || cekaZak(z)) return false;
+  odevzdej(z.i, z.n, z);
   const zb = ITEMS[z.i].zb;
   if (zb) svaz().vec(ix(S.city), z.i, z.n);
   kapsa(z.cena);

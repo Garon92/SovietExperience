@@ -1,7 +1,7 @@
 // Jak dlouho a čím by to hráči trvalo nejrychleji: počítá to stejný plán cesty jako mapa, ať rádio slibuje totéž co ona.
 import { S, dayN, maJm, tihne, um } from '../core/state';
 import { AUT } from '../data/auta';
-import { autaTu, naplneno, poRuce, prelozeno, smena } from './obchod';
+import { autaTu, naplneno, poRuce, prelozeno, smena, bezSverenych } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
 import { jizdne, navicVlak, stojici, trate } from './koleje';
 import { volniTu, zdravy } from './parta';
@@ -55,7 +55,7 @@ export const klicCest = () =>
     // vánice zavírá silnice
     S.van && S.t >= S.van.od && S.t < S.van.do ? S.van.kr : '',
     // rozbitou trať si vlak spraví z toho, co je po ruce, a na četu na trati počká
-    ...['ocel', 'kolej', 'prkna', 'hrebiky', 'drevo'].map(i => Math.min(400, poRuce(i))),
+    ...['ocel', 'kolej', 'prkna', 'hrebiky', 'drevo'].map(i => Math.min(400, bezSverenych(i))),
     (S.prace || []).map(p => p.k + p.do).join(),
     S.vlak ? 1 : 0,
     // z vlaku se jede vlakem, který na žádném nádraží mezi auty není

@@ -12,7 +12,7 @@ import { AUT } from '../data/auta';
 import TRATE from '../../assets/trate.json';
 import { Zast, usekZ, zastM } from '../data/zastavky';
 import { IX } from './svaz';
-import { Auto, autaTu, plat, poRuce, skladMesta, smena, zHromad, type Kam } from './obchod';
+import { Auto, autaTu, plat, poRuce, skladMesta, smena, zHromad, type Kam, bezSverenych } from './obchod';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 
@@ -181,7 +181,7 @@ export function pomocnici(a: string, b: string): Pomoc[] {
   return L;
 }
 /** Kolik toho je na trať po ruce. Kolejnice z válcovny dá tolik co pět kusů oceli. */
-export const naTrat = (i: string) => poRuce(i) + (i === 'ocel' ? poRuce('kolej') * 5 : 0);
+export const naTrat = (i: string) => bezSverenych(i) + (i === 'ocel' ? bezSverenych('kolej') * 5 : 0);
 export interface CenaUseku {
   km: number;
   co: [string, number][];
@@ -256,10 +256,10 @@ export function sectiRozpis(R: [string, number][][]): [string, number][] {
 /** Zaplatí víc úseků najednou: co z kolejnice zbude na jednom, to se položí na dalším. Stojí to přesně tolik, kolik říká plán. Vrátí, co se vzalo. */
 export const zaplatUseky = (U: [string, string][]) => zaplatRozpis(sectiRozpis(U.map(([a, b]) => cenaUseku(a, b).co)));
 /** Kolejnice, které rozpis chce samy za sebe, už nenahradí ocel. */
-const kolejiNaOcel = (co: [string, number][], ma = poRuce) => Math.max(0, ma('kolej') - (co.find(q => q[0] === 'kolej')?.[1] || 0));
+const kolejiNaOcel = (co: [string, number][], ma = bezSverenych) => Math.max(0, ma('kolej') - (co.find(q => q[0] === 'kolej')?.[1] || 0));
 /** Rozpis stavby u trati: věc, kolik jí chce a kolik jí na to je po ruce. */
 export const rozpis = (co: [string, number][]): [string, number, number][] =>
-  co.map(([i, n]) => [i, n, poRuce(i) + (i === 'ocel' ? kolejiNaOcel(co) * 5 : 0)]);
+  co.map(([i, n]) => [i, n, bezSverenych(i) + (i === 'ocel' ? kolejiNaOcel(co) * 5 : 0)]);
 /** Čím se rozpis zaplatí, když je po ruce `ma`: ocel napřed kolejnicemi, které zbývají, pak kusy. */
 export function cimZaplatit(co: [string, number][], ma: (i: string) => number): [string, number][] {
   const o: [string, number][] = [];
@@ -281,7 +281,7 @@ export function cimZaplatit(co: [string, number][], ma: (i: string) => number): 
 }
 /** Vezme materiál podle rozpisu. Vrátí, čím se doopravdy platilo. */
 export function zaplatRozpis(co: [string, number][]): [string, number][] {
-  const L = cimZaplatit(co, poRuce);
+  const L = cimZaplatit(co, bezSverenych);
   for (const [i, n] of L) zMist(i, n);
   return L;
 }

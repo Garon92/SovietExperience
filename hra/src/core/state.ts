@@ -1684,6 +1684,11 @@ export const svoje = (s: St) =>
   !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot) || nahravka(s) || (s.i === 'dopis' && !!s.u?.length);
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
+/** Kolik kusů z hromady patří zákazníkovi, kterému je hráč veze. Počítají to převozy, sem jen řeknou jak. */
+let cizich: (L: St[], i: string) => number = () => 0;
+export const hlidejCizi = (f: typeof cizich) => void (cizich = f);
+/** Kolik kusů jde na stavbu, do dílny a na opravy: jen hráčovy. Svěřený náklad se potichu nespotřebuje nikdy. */
+export const kPraci = (L: St[], i: string) => Math.max(0, volne(L, i) - cizich(L, i));
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
 /** Co je po ruce, v jednom řádku: lišty podle něj poznají, že materiál přibyl nebo ubyl. */
 export const zasoba = () => [S.inv, S.store].map(L => L.map(s => s.i + s.n).join()).join(';');
@@ -1712,7 +1717,7 @@ export const spend = (
   i: string,
   n: number,
   /** kam přijde, co bylo v zásobníku */ naboje = (L: St[]) => L,
-  /** kolik kusů výbavy smí odejít z které zásoby */ strop?: (L: St[]) => number
+  /** kolik kusů smí odejít z které zásoby */ strop?: (L: St[]) => number
 ) => {
   if (ITEMS[i]?.slot) {
     // z výbavy padne ten nejhorší kus, ať leží kdekoliv, a co v něm bylo nabito, zůstane ležet na jeho místě
@@ -1723,13 +1728,18 @@ export const spend = (
       }
     return n <= 0;
   }
-  for (const L of Ls)
+  // kolik smí odkud, to se ví, než se začne brát
+  const Z = Ls.map(L => strop?.(L) ?? Infinity);
+  Ls.forEach((L, j) => {
     for (const s of [...L]) {
       if (s.i !== i || n <= 0 || svoje(s)) continue;
-      const m = Math.min(n, s.n);
+      const m = Math.min(n, s.n, Z[j]);
+      if (m <= 0) break;
       take(L, s, m);
       n -= m;
+      Z[j] -= m;
     }
+  });
   return n <= 0;
 };
 /** Vezme n kusů věci i s tím, jaké jsou: co je v ešusu, jak je co obnošené. Vlastních kusů se nedotkne. */
@@ -1745,18 +1755,19 @@ export const vyndej = (L: St[], i: string, n: number): St[] => {
   }
   return o;
 };
-/** Vezme přesně to, co by z těchhle zásob spotřebovala `spend`, ale vrátí to tak, jaké to je: s jakostí, bonusy i zásobníkem. A k tomu, kde to leželo. */
+/** Vezme přesně to, co by z těchhle zásob spotřebovalo placení, ale vrátí to tak, jaké to je: s jakostí, bonusy i zásobníkem. A k tomu, kde to leželo. */
 export const vyndejOdkud = (Ls: St[][], i: string, n: number): [St[], St][] => {
   const o: [St[], St][] = [];
   if (!ITEMS[i]?.slot) {
-    for (const L of Ls)
-      for (const x of vyndej(L, i, n)) {
+    const Z = Ls.map(L => kPraci(L, i));
+    for (const [j, L] of Ls.entries())
+      for (const x of vyndej(L, i, Math.min(n, Z[j]))) {
         n -= x.n;
         o.push([L, x]);
       }
     return o;
   }
-  for (const [L, s] of ktereKusy(Ls, i, n)) {
+  for (const [L, s] of ktereKusy(Ls, i, n, L => kPraci(L, i))) {
     const x = take(L, s);
     if (x) o.push([L, x]);
   }
@@ -1764,17 +1775,17 @@ export const vyndejOdkud = (Ls: St[][], i: string, n: number): [St[], St][] => {
 };
 export const vyndejZe = (Ls: St[][], i: string, n: number): St[] => vyndejOdkud(Ls, i, n).map(q => q[1]);
 type Cena = readonly (readonly [string, number])[];
-/** Dá se to celé zaplatit tím, co jde z ruky? Věc uvedená dvakrát se počítá dvakrát. */
-export const dost = (Ls: St[][], c: Cena): boolean => {
+/** Dá se to celé zaplatit tím, co jde z ruky? Věc uvedená dvakrát se počítá dvakrát. `cizi` = smí padnout i svěřený náklad: jen když to hráč výslovně chce. */
+export const dost = (Ls: St[][], c: Cena, cizi = false): boolean => {
   const C = new Map<string, number>();
   for (const [i, n] of c) C.set(i, (C.get(i) || 0) + n);
-  for (const [i, n] of C) if (Ls.reduce((a, L) => a + volne(L, i), 0) < n - 1e-6) return false;
+  for (const [i, n] of C) if (Ls.reduce((a, L) => a + (cizi ? volne : kPraci)(L, i), 0) < n - 1e-6) return false;
   return true;
 };
 /** Zaplatí všechno, nebo nic: nejdřív spočítá, co jde opravdu dát z ruky, a teprve potom bere. */
-export const zaplat = (Ls: St[][], c: Cena): boolean => {
-  if (!dost(Ls, c)) return false;
-  for (const [i, n] of c) spend(Ls, i, n);
+export const zaplat = (Ls: St[][], c: Cena, cizi = false): boolean => {
+  if (!dost(Ls, c, cizi)) return false;
+  for (const [i, n] of c) spend(Ls, i, n, undefined, cizi ? undefined : L => kPraci(L, i));
   return true;
 };
 /** Ubere teplo nebo sílu, ale ne pod dno. Kdo už je pod ním, tomu nic nepřidá. */

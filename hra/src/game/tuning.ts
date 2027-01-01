@@ -5,7 +5,7 @@ import { SLOT, SLOTY, STUP, VELIKOST, jeUprava, stupen, type Stup } from '../dat
 import { CELA, NATER, celoV, naterV, rozloz, sNaterem, type Kam } from '../data/nater';
 import { VYL } from '../data/auta';
 import { jeMale, kMestu, odVlaku } from '../data/mista';
-import { maloPenez, poRuce, plat, platPredem, zaplatim, type Auto } from './obchod';
+import { maloPenez, bezSverenych, plat, platPredem, zaplatim, type Auto } from './obchod';
 import { zKterych } from './koleje';
 import { dohromady, NIC, odpracuj, stranou } from './prace';
 import { NEDODELAL } from './doprava';
@@ -48,7 +48,7 @@ export function nejdeSt(a: Auto, slot: string): string {
   if (ne) return ne;
   const c = cenaSt(a, d);
   if (!zaplatim(c.rub).jde) return maloPenez();
-  const ch = c.c.find(([i, n]) => poRuce(i) < n);
+  const ch = c.c.find(([i, n]) => bezSverenych(i) < n);
   return ch ? `Chybí ${it(ch[0]).cs.toLowerCase()}` : '';
 }
 export function namontuj(G: Hra, a: Auto, slot: string): string {

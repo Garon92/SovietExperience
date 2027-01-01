@@ -25,7 +25,9 @@ import {
   stat,
   prizen,
   lasts,
-  storm
+  storm,
+  kPraci,
+  zaplat
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { KRAJ } from '../data/kraje';
@@ -418,11 +420,11 @@ export function zamrzne(N: string[], jede?: Auto | null) {
     const i = AUT[a.t].pali![0],
       benz = i === 'kanystr',
       L = a.kde === S.city ? [...(jede === undefined ? [S.inv] : []), S.store, a.nak] : [S.cities[a.kde]?.sklad || [], a.nak],
-      je = L.reduce((n, l) => n + volne(l, i), 0);
+      je = L.reduce((n, l) => n + kPraci(l, i), 0);
     // běží celou noc: dvě nafty, ať leží kdekoliv, nebo necelá půlka kanystru. Na poslední naftu se to do rána taky dotáhne
     if (benz && (a.nad || 0) >= 0.4) a.nad = Math.round((a.nad! - 0.4) * 10) / 10;
     else if (je) {
-      spend(L, i, benz ? 1 : Math.min(2, je));
+      zaplat(L, [[i, benz ? Math.min(1, je) : Math.min(2, je)]]);
       if (benz) a.nad = Math.round(((a.nad || 0) + 0.6) * 10) / 10;
     } else {
       a.st = clamp(a.st - 22, 4, 100);

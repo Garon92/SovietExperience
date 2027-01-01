@@ -4,7 +4,7 @@ import { mn } from '../core/rod';
 import { maDomov } from '../game/svet';
 import type { Ui } from './ui';
 import { S, it, um, clamp } from '../core/state';
-import { ic, im, autoIm, dni, poKliku } from './kit';
+import { ic, im, autoIm, dni, klavPole, poKliku } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
@@ -476,16 +476,16 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
         if (!jmeno) return;
         jmeno = false;
         const v = i.value.replace(/[<>&"]/g, '').trim();
-        if (v && v !== AUT[c.a.t].cs) c.a.jm = v;
-        else delete c.a.jm;
-        G.save();
+        // kdo nic nezměnil, tomu se nic nepřejmenuje
+        if (i.value !== i.defaultValue) {
+          if (v && v !== AUT[c.a.t].cs) c.a.jm = v;
+          else delete c.a.jm;
+          G.save();
+        }
         poKliku(() => e.isConnected && kresli());
       };
       i.addEventListener('blur', uloz);
-      i.addEventListener('keydown', ev => {
-        ev.stopPropagation();
-        if (ev.key === 'Enter' || ev.key === 'Escape') uloz();
-      });
+      i.addEventListener('keydown', ev => klavPole(ev, i, uloz));
       return;
     }
     if (q.nak !== undefined) {

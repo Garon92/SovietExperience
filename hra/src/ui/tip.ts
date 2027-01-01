@@ -61,6 +61,8 @@ import type { Unit } from '../game/units';
 import { hk } from '../game/game';
 import { bytCs, cile, radkyCilu } from '../game/adresa';
 import { predpoved, topiMesto } from '../game/krajove';
+import { mas } from './zdroje';
+import { vlastnich } from '../game/dvory';
 import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK, potrva, vytahni } from './kit';
 import { ITEMS } from '../data/items';
 import { titul } from '../game/smery';
@@ -449,6 +451,9 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     r: [
       // ve vlastním krámu leží vedle sebe zásoby domácí i ty na cestu
       ...(e.closest('.kxi') && maDomov(cityS()) ? [['vystavíš', k === 's' ? 'ze skladu' : 'z batohu'] as Row] : []),
+      ...(e.closest('.kxi') && cizichZ(k === 's' ? S.store : S.inv, s)
+        ? [['svěřené, zůstanou', cizichZ(k === 's' ? S.store : S.inv, s) + '×', -1] as Row]
+        : []),
       ...r,
       ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
       ...(s.jm || jidlo ? [] : radkyVyroby(s.i)),
@@ -652,7 +657,7 @@ const RADY_STROJ: Partial<Record<Stavba, string>> = {
   vodni: 'Musí stát u řeky nebo jezera.',
   vez: 'Chce hlídače: doma u lidí dej někomu Hlídá.',
   delo: 'Bere vodu ze zásob a chce proud.',
-  opravna: 'Bere součástky ze zásob, dosáhne 16 metrů.',
+  opravna: 'Dosáhne 16 metrů a bere součástky ze zásob. Spraví poškození, závady i krysy. Kde je potřeba člověk, tam se čeká na tebe.',
   akumulator: 'Nabíjí se, když proud zbývá.',
   pas: 'Táhni myší od stroje ke stroji. Klik na hotový pás ho otočí.'
 };
@@ -672,10 +677,12 @@ const vyroba = (k: Stavba, t: Tip): T => {
   if (d.mraz) r.push(['zamrzá pod', `${d.mraz}°`.replace('-', '−')]);
   for (const [i, n] of cenaStroje(k as any)) {
     const h = t.G.count(i);
-    r.push(['stojí ' + it(i).cs.toLowerCase(), `${n} (máš ${h})`, h >= n ? 1 : -1]);
+    r.push(['stojí ' + it(i).cs.toLowerCase(), `${n} (${mas(t.G, i)})`, h >= n ? 1 : -1]);
   }
   return { h: d.cs, p: cap(d.h) + '.', r, d: RADY_STROJ[k] || (d.recs && !umi.length ? 'V tomhle kraji nemá co dělat.' : '') };
 };
+/** Kolik z hromádky hráč někomu veze: to se nevystaví ani nezpracuje. */
+const cizichZ = (L: St[], s: St) => Math.ceil(s.n - vlastnich(L)(s));
 /** Od koho se cizí vchod přebírá a kde přesně bydlí. */
 const drziHo = (G: Tip['G'], b: number, s: number): Row[] => {
   const k = bytDomovnika(G, b, s);

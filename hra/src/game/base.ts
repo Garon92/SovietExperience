@@ -26,7 +26,7 @@ import { bytDomovnika, hrozil } from './domovnik';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { ceka, horsi, val, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
+import { ceka, horsi, val, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, kPraci, zRuky, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { denRoku } from './rok';
@@ -785,7 +785,7 @@ export class Hra extends Dvur {
   jobHave(j: Job) {
     if (j.k === 'parta' && this.c.board?.includes(j)) return kolikPadlo(this.c, j);
     // cizímu se dává jen to, co hráč nemá zamčené
-    return j.k === 'sezen' ? zRuky([S.inv, S.store], j.i) : j.h;
+    return j.k === 'sezen' ? Math.min(zRuky([S.inv, S.store], j.i), kPraci(S.inv, j.i) + kPraci(S.store, j.i)) : j.h;
   }
   jobName(j: Job) {
     if (j.k === 'sezen') return 'Sežeň: ' + it(j.i).cs;

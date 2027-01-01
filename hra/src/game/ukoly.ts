@@ -388,7 +388,7 @@ export function splnPrani(G: Hra, c: Clovek, kus?: St): { t: string; got: St[] }
   const k = c.prani!;
   if (
     (k === 'vec' || k === 'lek') &&
-    !(kus ? !jeZam(kus) && !svoje(kus) && take(S.inv, kus) : zRuky([S.inv], c.pn!) && zaplat([S.inv], [[c.pn!, 1]]))
+    !(kus ? !jeZam(kus) && !svoje(kus) && take(S.inv, kus) : zRuky([S.inv], c.pn!) && zaplat([S.inv], [[c.pn!, 1]], true))
   )
     return null;
   c.vz = clamp(c.vz + 10, -100, 100);

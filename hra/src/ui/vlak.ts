@@ -37,7 +37,7 @@ import {
 } from '../game/souprava';
 import { nastup } from '../game/jizda-vlaku';
 import { jeZast } from '../game/zastavky';
-import { ic, poKliku } from './kit';
+import { ic, klavPole, poKliku } from './kit';
 import { T } from './rozhovor';
 import { castka, opravdu, sDluhem, vyplatou, zapl } from './platba';
 import { ROZTEC } from '../world/vagony3d';
@@ -704,16 +704,14 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     G.save();
     poKliku(() => zmena(false, false));
   });
-  // jméno je hned při psaní vidět tak, jak bude na boku; Enter i Escape ho potvrdí a okno nechají otevřené
+  // jméno je hned při psaní vidět tak, jak bude na boku; Enter ho potvrdí, Escape vrátí to předchozí a okno zůstane otevřené
   e.addEventListener('input', ev => {
     const az = (ev.target as HTMLElement).closest('.jmv') && e.querySelector('.az');
     if (az) az.textContent = azbuka((ev.target as HTMLInputElement).value.replace(/[<>&"]/g, '').trim());
   });
   e.addEventListener('keydown', ev => {
     const i = ev.target as HTMLInputElement;
-    if (i.tagName !== 'INPUT') return;
-    ev.stopPropagation();
-    if (ev.key === 'Enter' || ev.key === 'Escape') i.blur();
+    if (i.tagName === 'INPUT') klavPole(ev, i);
   });
   // dlouhý vlak se posouvá i obyčejným kolečkem
   e.addEventListener(

@@ -5,7 +5,7 @@ import { ohni } from '../core/rod';
 import type { Hra } from '../game/base';
 import { hk, fk } from '../game/game';
 import { S, clamp, mod } from '../core/state';
-import { RULES } from '../data/rules';
+import { BEH_NRG, RULES } from '../data/rules';
 import { ic, el, small, U, vw, vh } from './kit';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
@@ -16,13 +16,14 @@ import { IC } from './icons.gen';
 import { hori } from '../world/hori';
 import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV, ucelDomu } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { cilePodleVchodu, kdeCil, minutChuze, napis, radkyCilu } from '../game/adresa';
+import { cilePodleVchodu, kdeCil, minutChuze, napis, procNeBeh, radkyCilu } from '../game/adresa';
 import { coDa } from '../game/vynosy';
 import { jmenoCasti, doCastiJak, doCasti, JakCast } from '../game/cestuj';
 import { kamMestem } from '../game/moskva';
 import { SLOVA, slovoM } from '../game/sila';
 import { petCs } from '../game/moskva-metro';
 import { maDomov } from '../game/svet';
+import { cz } from '../game/obchod';
 import { T } from './rozhovor';
 import { halaJde } from '../game/tovarna';
 import { nejblizsi, rozloz } from './rozloz';
@@ -609,7 +610,20 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
             `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:var(--zle)">${ic(q.ic)}<span><b>${kdeCil(G, q)}</b> · ${q.cs}</span></div>`
         )
         .join(''),
-      tam = t ? `<button class="bt" data-tam="1" style="margin-top:9px;width:100%">${ic('boots')}Dojít tam</button>` : '',
+      tb = p ? minutChuze(G, p, true) : 0,
+      neb = procNeBeh(),
+      tam = t
+        ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px"><button class="bt" data-tam="0" ${T('Dojít tam', '', [['tam', hhmm(t / 2)]])}>${ic('boots')}Dojít</button><button class="bt" data-tam="1" ${neb ? 'disabled' : ''} ${T(
+            'Běžet tam',
+            neb || 'Jsi tam dřív, ale unaví to a je tě slyšet.',
+            neb
+              ? []
+              : [
+                  ['tam', hhmm(tb)],
+                  ['síly', '−' + cz(Math.max(0.1, Math.min(p!.length, (S.nrg - 3) / BEH_NRG) * BEH_NRG)), -1]
+                ]
+          )}>${ic('run')}Běžet</button></div>`
+        : '',
       venku = `<div style="font:14px 'PT Sans Narrow';color:${t > m * 0.8 ? 'var(--zle)' : 'var(--dobre)'}">Venku vydržíš ${m > 6000 ? 'dlouho' : hhmm(m)} (${why})</div>`;
     card = el(
       !K.get(en.b)
@@ -622,9 +636,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       const b = ev.target as HTMLElement;
       if (b.closest('[data-hala]')) naHalu?.(hk(en.b, en.sec));
       else if (b.closest('[data-tam]')) {
+        const q = b.closest('[data-tam]') as HTMLButtonElement;
+        if (q.disabled) return;
         audio.sfx('click');
         G.ui.close();
-        keDverim(G, en);
+        keDverim(G, en, q.dataset.tam === '1');
       }
     });
   };

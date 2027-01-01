@@ -7,7 +7,7 @@ import type { DruzId, Druz } from '../data/raketa';
 import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import * as K from '../game/raketa';
-import { poRuce } from '../game/obchod';
+import { bezSverenych } from '../game/obchod';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -69,7 +69,7 @@ export function raketaOkno(ui: Ui) {
       tu = K.uRampy(),
       ma = K.nalozeno(),
       venku = !G.floor,
-      lze = tu && START.some(([i, n]) => K.chybi(i, n) > 0 && poRuce(i) > 0),
+      lze = tu && START.some(([i, n]) => K.chybi(i, n) > 0 && bezSverenych(i) > 0),
       d = DRUZICE.find(z => z.id === vyb)!;
     e.innerHTML = `<div class="rfo"><div class="n">Kosmodrom<small>${MESTO[x.m].cs}</small></div><img alt="" src="${fotoRampy(ui, K.dilu())}"></div>
     <div class="pr2"><h2>${q.n ? `Start ${q.n + 1}` : 'První start'}</h2>
@@ -77,7 +77,7 @@ export function raketaOkno(ui: Ui) {
       const m = q.dano[i] || 0;
       return `<div class="${m >= n ? 'ok' : ''}" ${T(ITEMS[i].cs, ITEMS[i].hint || '', [
         ['na rampě', `${m} z ${n}`, m >= n ? 1 : -1],
-        ['po ruce', poRuce(i)],
+        ['po ruce', bezSverenych(i)],
         ...radkyVyroby(i),
         ...((odkudKratce(i, true) ? [['kde vzít', odkudKratce(i, true)]] : []) as [string, string][])
       ])}>${im(i)}<b>${ITEMS[i].cs}</b><span>${m}/${n}</span><div class="li"><i style="width:${Math.min(100, (m / n) * 100)}%"></i></div></div>`;

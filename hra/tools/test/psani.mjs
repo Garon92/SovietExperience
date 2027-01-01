@@ -35,6 +35,7 @@ const POLE = {
   'hledání v dílně': ['ui/dilna.ts', 'se.ui.dilna()', '#wn .hl input', {}],
   'hledání v batohu': ['ui/batoh.ts', 'se.ui.bag()', '#wn input:not([type=range])', {}],
   'hledání v zápisníku': ['ui/zapisnik.ts', `se.ui.zapisnik('veci')`, '#wn .hl input', {}],
+  'hledání známých': ['ui/zapisnik.ts', `se.ui.zapisnik('lide')`, '#wn .hl input', {}],
   'hledání na mapě': ['ui/mapa.ts', `se.ui.map('zeme')`, '.hlm input', {}],
   'přenos hry': ['ui/prenos.ts', `se.T.prenosOkno(se.ui, () => 0, 'sem'); document.querySelector('#wn [data-a=t]').click()`, '#wn textarea', {}],
   'jméno šablony': [
@@ -139,19 +140,20 @@ async function hra(jmena) {
           ok(`${jm}: rozepsané přežije překreslení lišty`, v === 'Santa', v);
         }
         if (!jmeno) continue;
-        // Enter jméno potvrdí a okno zůstane
+        // Enter jméno potvrdí, Escape vrátí to, co tam bylo před psaním, a okno zůstane
         for (const [k, vk, t] of [
           ['Enter', 13, cisla?.[0] || 'Santa'],
           ['Escape', 27, cisla?.[1] || 'Nina']
         ]) {
           await otevri();
+          const ma = k === 'Enter' ? t : await p.eval(jmeno);
           const okno = await p.eval('[se.ui.cur, se.ui.st.on]+""');
           await p.eval(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.focus(); i.select(); return 1; })()`);
           await naber(p, t);
           await klav(p, k, vk);
           await p.wait(200);
           const v = await p.eval(`[${jmeno}, [se.ui.cur, se.ui.st.on]+'']`);
-          ok(`${jm}: ${k} uloží „${t}“ a okno zůstane`, v[0] === t && v[1] === okno, { v, okno });
+          ok(`${jm}: ${k} po „${t}“ nechá „${ma}“ a okno zůstane`, v[0] === ma && v[1] === okno, { v, okno });
         }
         // klik rovnou na jiné tlačítko: jméno se uloží a tlačítko se zmáčkne napoprvé
         await otevri();

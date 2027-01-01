@@ -2,10 +2,22 @@
 import { S, it } from '../core/state';
 import { veVete } from '../data/auta';
 import * as K from '../game/koleje';
-import { poRuce, nakladK, vlakSklad, type Auto, type Kam } from '../game/obchod';
+import { bezSverenych, tuSverene, nakladK, vlakSklad, type Auto, type Kam } from '../game/obchod';
+import { drzi } from '../game/dvory';
 import { im } from './kit';
 import { T } from './rozhovor';
 
+/** Kolik svěřených kusů leží u hráče nebo doma: má je, ale na práci nepadnou. */
+export const cizich = (i: string) => Math.ceil(drzi(S.inv, i) + drzi(S.store, i));
+/** „máš 5“; kdo veze i cizí, dozví se, že se nepočítá: „máš 5, svěřených 45“. */
+export const mas = (G: { count(i: string): number }, i: string) => `máš ${G.count(i)}${cizich(i) ? `, svěřených ${cizich(i)}` : ''}`;
+/** „Chybí 4× Prkna, 2× Ocel.“ Prázdné = je všechno. Když je po ruce jen náklad na zakázku, řekne to. */
+export function coChybi(mam: (i: string) => number, c: readonly [string, number][]) {
+  const L = c
+    .filter(([i, n]) => mam(i) < n)
+    .map(([i, n]) => `${n - mam(i)}× ${it(i).cs}${tuSverene(i) ? ` (${Math.ceil(tuSverene(i))} máš svěřených)` : ''}`);
+  return L.length ? `Chybí ${L.join(', ')}.` : '';
+}
 /** „ze skladu“, „z batohu“, „z vlaku Santa“ */
 export function odkudCs(k: Kam): string {
   if (k === 'batoh') return 'z batohu';
@@ -24,13 +36,16 @@ const kdeJsou = (i: string): [string, number][] =>
 function rozpisV(i: string, n: number, trat: boolean): { z: [Kam, number, string][]; mam: number } {
   const z: [Kam, number, string][] = [];
   if (trat && i === 'ocel') {
-    const kol = Math.min(poRuce('kolej'), Math.max(Math.floor(n / 5), poRuce('ocel') < n ? Math.ceil((n - poRuce('ocel')) / 5) : 0));
+    const kol = Math.min(
+      bezSverenych('kolej'),
+      Math.max(Math.floor(n / 5), bezSverenych('ocel') < n ? Math.ceil((n - bezSverenych('ocel')) / 5) : 0)
+    );
     for (const [k, m] of K.odkud('kolej', kol)) z.push([k, m, 'kolejnice']);
     for (const [k, m] of K.odkud('ocel', Math.max(0, n - kol * 5))) z.push([k, m, '']);
     return { z, mam: K.naTrat('ocel') };
   }
   for (const [k, m] of K.odkud(i, n)) z.push([k, m, '']);
-  return { z, mam: poRuce(i) };
+  return { z, mam: bezSverenych(i) };
 }
 /** Všechna místa, ze kterých se bude brát, v pořadí, v jakém na ně přijde řada. */
 export function odkudVse(L: [string, number][], trat = false): string[] {
@@ -52,7 +67,7 @@ export const veciHtml = (L: [string, number][], trat = false): string =>
     const { z, mam } = rozpisV(i, n, trat),
       ne = mam < n,
       R: [string, string | number, number?][] = ne
-        ? [['třeba', n], ['máš', mam, -1], ...kdeJsou(i)] // prettier-ignore
+        ? [['třeba', n], ['máš', mam, -1], ...(tuSverene(i) ? [['svěřené, nepočítají se', Math.ceil(tuSverene(i)), -1] as [string, number, number]] : []), ...kdeJsou(i)] // prettier-ignore
         : z.map(([k, m, co]) => [odkudCs(k), m + '×' + (co ? ' ' + co : '')] as [string, string]);
     return `<span class="${ne ? 'z' : ''}" ${T(it(i).cs, trat && i === 'ocel' ? 'Kolejnice z válcovny vydá za pět kusů oceli.' : ne ? 'Kde to sehnat, řekne zápisník.' : '', R)}>${im(i)}${ne ? `${mam}<u>/${n}</u>` : n}</span>`;
   }).join('')}</div>`;
@@ -62,4 +77,4 @@ export const zdrojeHtml = (L: [string, number][], trat = false): string => {
   const v = staciV(L, trat) && vetaZdroju(L, trat);
   return veciHtml(L, trat) + (v ? `<p class="zdo">${v}.</p>` : '');
 };
-export const staciV = (L: [string, number][], trat = false) => L.every(([i, n]) => (trat ? K.naTrat(i) : poRuce(i)) >= n);
+export const staciV = (L: [string, number][], trat = false) => L.every(([i, n]) => (trat ? K.naTrat(i) : bezSverenych(i)) >= n);

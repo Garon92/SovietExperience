@@ -54,7 +54,7 @@ import { topiMesto } from './krajove';
 import { SPRAVCI } from '../data/spravci';
 import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
-import { svaz, naZak, odevzdej, poRuce, zapisCeny, znamPult } from './obchod';
+import { svaz, naZak, odevzdej, bezSverenych, zapisCeny, znamPult } from './obchod';
 import { NEDODELAL, zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
 import { hotovyUsek, zKterych } from './koleje';
 import { odpracuj, stranou } from './prace';
@@ -262,7 +262,7 @@ function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number, kr
     .map(q => q[0]);
   return L.find(k => zbyva(M(k).kraj) >= Math.max(1, chybi)) || L.find(k => zbyva(M(k).kraj) > 0) || L[0];
 }
-export const mamNa = (L: N) => L.every(([i, n]) => poRuce(i) >= n);
+export const mamNa = (L: N) => L.every(([i, n]) => bezSverenych(i) >= n);
 export const vezmi = (L: N) => L.forEach(([i, n]) => zPoRuky(i, n));
 export function postavVedeni(G: Hra, id: string): boolean {
   const v = rozsv(G, id).ved;
@@ -294,7 +294,7 @@ export function opravTrafo(G: Hra, k: number, min = 0): string {
   const c = cenaTrafa();
   if (G.city.trafo?.[k] === undefined) return 'Tahle nic nenapájí';
   if ((cityS().trafo || 0) & (1 << k)) return 'Už bzučí';
-  for (const [x, n] of c) if (poRuce(x) < n) return `Chybí ${ITEMS[x].cs.toLowerCase()} ${n - poRuce(x)}×`;
+  for (const [x, n] of c) if (bezSverenych(x) < n) return `Chybí ${ITEMS[x].cs.toLowerCase()} ${n - bezSverenych(x)}×`;
   if (!odpracuj(G, min, stranou(zKterych(), c))) return NEDODELAL;
   cityS().trafo = (cityS().trafo || 0) | (1 << k);
   stat('trafa');
@@ -1015,7 +1015,7 @@ export function navez(G: Hra, x: StavS): number {
   const prvni = !Object.values(x.dano).some(n => n > 0);
   let k = 0;
   for (const [i, n] of cenaFaze(ST5[x.id], x.f)) {
-    const m = Math.min(n - (x.dano[i] || 0), poRuce(i));
+    const m = Math.min(n - (x.dano[i] || 0), bezSverenych(i));
     if (m <= 0) continue;
     zPoRuky(i, m);
     x.dano[i] = (x.dano[i] || 0) + m;

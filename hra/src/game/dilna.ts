@@ -24,7 +24,8 @@ import {
   kusy,
   dnes,
   pouzij,
-  STROP_VYROBY
+  STROP_VYROBY,
+  kPraci
 } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, nutne, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
@@ -53,8 +54,15 @@ export function uroven(G: Hra, st: Misto): number {
   if (um('mecDilna')) return Math.max(1, l, G.c.stations[st] || 0);
   return l || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
 }
-/** Doma se bere i ze skladu, venku jen z batohu. */
-export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (naDalku ? volne(skladV(naDalku) || [], i) : G.isHome() ? volne(S.store, i) : 0);
+/** Doma se bere i ze skladu, venku jen z batohu. Svěřený náklad se do výroby nepočítá. */
+export const kolik = (G: Hra, i: string) => kPraci(S.inv, i) + (naDalku ? kPraci(skladV(naDalku) || [], i) : G.isHome() ? kPraci(S.store, i) : 0);
+/** Čím by se peklo v dílně, pro kterou se počítá: rozhodují kamna tam a topivo, které tam je nebo ho hráč nese, ne oheň, u kterého zrovna stojí. */
+const ohenV = (G: Hra): ReturnType<typeof ohen> => {
+  const c = naDalku && S.cities[naDalku];
+  if (!c) return ohen(G);
+  const hori = (c.topi || 0) > S.t || Object.keys(HORI).some(i => has(S.inv, i) + has(skladV(naDalku!) || [], i) > 0);
+  return c.stations.kamna && hori ? 'kamna' : has(S.inv, 'varic') ? 'varic' : '';
+};
 /** Z čeho se při práci bere. Náboje z předělané zbraně zůstanou, stejně jako při rozebrání. */
 const zasobyPrace = (G: Hra): St[][] => (G.isHome() ? [S.store, S.inv] : [S.inv]);
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
@@ -88,7 +96,7 @@ export function brani(G: Hra, r: Recept, k = 1, mamSe = false): string {
   if (l < r.lvl) return !naDalku && G.c.stations[r.st] >= r.lvl ? 'stojí: ' + kdeCs(G, r.st) : jakouStanici(r);
   // co je potřeba venku a na čem se peče, to se pozná dřív než suroviny: jinak by se začalo vyrábět něco, co nejde dodělat
   if (VENKU_BERE[r.id] && !jeSnih()) return VENKU_BERE[r.id][1];
-  if (NA_OHNI.has(r.id) && !ohen(G)) return 'není čím topit';
+  if (NA_OHNI.has(r.id) && !ohenV(G)) return 'není čím topit';
   if (
     !mamSe &&
     !mamSur(
@@ -197,10 +205,10 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
     !Object.keys(chybi).length &&
     kroky.length > 1 &&
     kroky.some(([q]) => NA_OHNI.has(q.id)) &&
-    ohen(G) === 'kamna' &&
+    ohenV(G) === 'kamna' &&
     !has(S.inv, 'varic') &&
-    !G.fireNear() &&
-    (G.c.topi || 0) - S.t < minut({ kroky, chybi: [], pol: [] }) &&
+    (!!naDalku || !G.fireNear()) &&
+    ((naDalku ? S.cities[naDalku].topi : G.c.topi) || 0) - S.t < minut({ kroky, chybi: [], pol: [] }) &&
     !Object.keys(HORI).some(i => kol(i) > 0)
   )
     chybi.drevo = 1;
@@ -278,10 +286,16 @@ export function pripni(G: Hra, r: Recept) {
   S.pin = S.pin === r.id ? undefined : r.id;
   S.pinM = S.pin && maDomov(G.c) ? G.c.id : undefined;
 }
+/** Stojí hráč v té dílně, pro kterou shání? Vlastní byt v jiném městě to není. */
+export const vPinu = (G: Hra): boolean => G.isHome() && pinKde() === G.c.id;
+/** Jméno města, kde se připnutý recept bude vyrábět. Prázdné = tady. */
+export const pinMesto = (G: Hra): string => (pinKde() === G.c.id ? '' : MESTO[kMestu(pinKde())]?.cs || naMape(pinKde())?.cs || '');
+/** Co z chybějícího leží ve vlastním skladu tady a má se vzít s sebou tam, kde se bude vyrábět. */
+export const vzitS = (G: Hra, i: string, n: number): number => (G.isHome() && !vPinu(G) ? Math.min(n, Math.floor(kPraci(S.store, i))) : 0);
 /** Spočítá něco tak, jako by hráč s tím, co nese, došel do dílny, pro kterou shání. */
 const vDilne = <X>(G: Hra, f: () => X): X => {
   const m = pinKde();
-  if (G.isHome() || !m || !S.cities[m]) return f();
+  if (vPinu(G) || !m || !S.cities[m]) return f();
   naDalku = m;
   try {
     return f();
@@ -303,13 +317,12 @@ export const shanim = (G: Hra, i: string): number =>
 /** Jak je na tom hledaný recept: co opravdu chybí, a když nic, tak co ho ještě brání. */
 export function stavHledaneho(G: Hra, r: Recept): { C: [string, number][]; ne: string } {
   // co jde vyrobit na místě, to není proč nosit domů
-  if (!G.isHome() && jdeHned(G, r)) return { C: [], ne: '' };
+  if (!vPinu(G) && jdeHned(G, r)) return { C: [], ne: '' };
   const [C, b] = vDilne(G, () => {
     const C = rozpis(G, r).chybi;
     return [C, C.length ? '' : brani(G, r)] as const;
   });
-  if (!C.length && !b && !G.isHome())
-    return { C, ne: pinKde() === G.c.id ? 'vyrobíš to doma' : `vyrobíš to doma (${MESTO[kMestu(pinKde())]?.cs || naMape(pinKde())?.cs || ''})` };
+  if (!C.length && !b && !vPinu(G)) return { C, ne: pinMesto(G) ? `vyrobíš to doma (${pinMesto(G)})` : 'vyrobíš to doma' };
   return {
     C,
     ne:

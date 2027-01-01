@@ -37,7 +37,8 @@ import type { Uklizeno } from '../game/dvur';
 import { S, it, save, clamp, add, mk, zasoba } from '../core/state';
 import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
-import { autoIm, el, ic, im, poKliku, prekresli, small, U } from './kit';
+import { autoIm, el, ic, im, klavPole, poKliku, prekresli, small, U } from './kit';
+import { mas } from './zdroje';
 import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
@@ -563,7 +564,7 @@ export class Stavby {
             ? `<button class="ib opr ${G.can(this.rozb().c) ? '' : 'malo'}" data-s="opr" ${T(
                 'Opravit všechno',
                 `Poškozených strojů: ${this.roz}. Když je materiálu málo, začne se tím, co stojí.`,
-                this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
+                this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (${mas(G, a)})`] as [string, string])
               )}>${ic('oprava')}<u>${this.roz}</u></button>`
             : ''
         }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${this.tipLep()}>${ic('stupen')}${this.lep ? `<u class="lp">${this.lep}</u>` : ''}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`
@@ -589,7 +590,7 @@ export class Stavby {
               `${mn(s.m.length, 'stroj', 'stroje', 'strojů')} a ${mn(s.b.length, 'díl', 'díly', 'dílů')} pásu.` +
                 (u.navic.length ? ' Cena je i s vylepšením, na které máš.' : '') +
                 (u.misto ? ` Bez sazenic tu porostou: ${u.misto}.` : ''),
-              c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string]),
+              c.map(([a, n]) => [it(a).cs, `${n} (${mas(G, a)})`] as [string, string]),
               'Klik: vzít do ruky. R otáčí.'
             )}><i class="ma">${this.mapka(s)}</i><b>${s.cs}</b><span>${c
               .slice(0, 3)
@@ -615,7 +616,7 @@ export class Stavby {
           d.cs,
           d.h[0].toUpperCase() + d.h.slice(1) + '.',
           [
-            ...cena.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
+            ...cena.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string]),
             ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', Math.abs(d.kw) + ' kW'] as [string, string]] : []),
             ...(k === 'sloup' ? [['k dalšímu sloupu', mn(Math.floor(DRAT), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(dosahStavby(k) ? [['dosah', mn(Math.round(dosahStavby(k)), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
@@ -634,7 +635,7 @@ export class Stavby {
             `<button class="sk ${G.can(d.kos) ? '' : 'no'}" data-s="dilo:${d.t}" ${T(
               d.cs,
               d.p,
-              d.kos.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+              d.kos.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string])
             )}>${autoIm(d.t, true)}<b>${d.cs}</b><span>${d.kos.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`
         )
         .join('');
@@ -664,10 +665,7 @@ export class Stavby {
     };
     p.addEventListener('blur', uloz);
     p.addEventListener('click', ev => ev.stopPropagation());
-    p.addEventListener('keydown', ev => {
-      ev.stopPropagation();
-      if (ev.key === 'Enter' || ev.key === 'Escape') uloz();
-    });
+    p.addEventListener('keydown', ev => klavPole(ev, p, uloz));
   }
   /** Ústavy nemají co dělat, i když by mohly. */
   private vyzva() {

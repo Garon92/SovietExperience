@@ -149,7 +149,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         filtr,
         'data-f="'
       )}
-      <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vejdeK(k, q.s) ? '' : 'no', doma() ? `<span class="kde">${ic(q.kde === 'sklad' ? 'sklad' : 'bag')}</span>` : '')).join('') || `<p>${L.length ? 'V téhle skupině už nic není.' : doma() ? 'Ve skladu ani v batohu není nic na prodej.' : 'V batohu není nic na prodej.'}</p>`}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
+      <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vystaviSe(k, q.kde === 'sklad' ? S.store : S.inv, q.s) > 0 ? '' : 'no', doma() ? `<span class="kde">${ic(q.kde === 'sklad' ? 'sklad' : 'bag')}</span>` : '')).join('') || `<p>${L.length ? 'V téhle skupině už nic není.' : doma() ? 'Ve skladu ani v batohu není nic na prodej.' : 'V batohu není nic na prodej.'}</p>`}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
   };
 
   // ——— kniha ———
@@ -261,7 +261,9 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     return s ? { L, s } : null;
   };
   const neVejde = (k: K.Kram, s: St) =>
-    ui.toast(K.mistaK(k) <= 0 || !it(s).stack ? 'Regály jsou plné' : `Víc než ${K.DK(k).kus} ks se na regál nevejde`, 'crate', -1);
+    K.vejdeK(k, s) > 0
+      ? ui.toast('Zbylo jen svěřené, to se neprodává', 'papir', -1)
+      : ui.toast(K.mistaK(k) <= 0 || !it(s).stack ? 'Regály jsou plné' : `Víc než ${K.DK(k).kus} ks se na regál nevejde`, 'crate', -1);
   e.addEventListener('click', ev => {
     ev.stopPropagation();
     const k = K.kram(),

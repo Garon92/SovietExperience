@@ -30,8 +30,10 @@ import {
   mit,
   MIT_MAX,
   NA_TRAT,
+  kmPoVylozeni,
   nakK,
   nastavMit,
+  planVylozeni,
   rekniMit,
   skladTu,
   syroveV,
@@ -50,7 +52,7 @@ import { kolikVyloz, kusu, kVylozeni, srovnej, uneseZ, vyloz as vyprazdni } from
 import { hlasSrovnani, kolikNosit } from './batoh';
 import { drz } from './drz';
 import { castka } from './platba';
-import { dni, ic, im, itm, poKliku, zamek } from './kit';
+import { dni, ic, im, itm, klavPole, poKliku, zamek } from './kit';
 import { T } from './rozhovor';
 
 export const NKLCSS = `
@@ -318,6 +320,16 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         : ''
     }</div>`;
   };
+  /** Co vykládka udělá, věc po věci: kolik půjde do skladu a kolik zůstane. Ubude-li paliva, tak i kam to pak dojede. */
+  const vylozitR = (): [string, string | number, number?][] => {
+    const P = planVylozeni(a),
+      km = kmPoVylozeni(a);
+    return [
+      ...P.slice(0, 6).map(q => [it(q.i).cs.toLowerCase(), `${q.jde}×${q.zustane ? `, zůstane ${q.zustane}` : ''}`] as [string, string]),
+      ...(P.length > 6 ? [['a ještě', mn(P.length - 6, 'věc', 'věci', 'věcí')] as [string, string]] : []),
+      ...(km != null && isFinite(km) ? [['pak dojede', Math.round(km) + ' km', -1] as [string, string, number]] : [])
+    ];
+  };
   /** Totéž z druhé strany: co se z vozidla vejde do batohu, nebo celý náklad jinam. */
   const zpatky = (): string => {
     const sk = skladTu(a),
@@ -336,9 +348,9 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             jede
               ? 'Vlak jede.'
               : kv
-                ? 'Jde do skladu. Palivo, jídlo, stálé zásoby, zamčené věci a svěřený náklad zůstanou naložené.'
+                ? `Jde do skladu. Palivo a jídlo zůstanou${Object.keys(a.mit || {}).length ? '. Čemu máš určenou stálou zásobu, z toho zůstane jen ta' : ', stejně jako zamčené věci a svěřený náklad'}.`
                 : 'Kromě zásob na cestu tu nic není.',
-            kv ? [['vyloží se', kv + '×']] : []
+            kv ? vylozitR() : []
           )}>${ic('sklad')}Vyložit mimo zásoby</button>`
         : ''
     }${
@@ -409,7 +421,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         : prst()
           ? 'Klepnutí přesune celou hromádku. Podržení věc použije, z materiálu vezme kus.'
           : '<b>Klik</b>přesunout<b>Pravé tlačítko</b>použít, obléct<b>Shift + pravé</b>po kusech, drž a jedou další'
-    }</u><button class="tb ${a.vyl ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, všechno kromě paliva, jídla, stálých zásob a zamčených věcí jde samo do skladu. Každý vůz to má nastavené zvlášť.', [['teď', a.vyl ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
+    }</u><button class="tb ${a.vyl ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, jde všechno samo do skladu. Zůstane palivo, jídlo a zamčené věci. Čemu určíš stálou zásobu, z toho zůstane jen ta, i z paliva.', [['teď', a.vyl ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
   };
   /** Přesune z jedné strany na druhou nejvýš n kusů. */
   const dej = (p: 'L' | 'V', s: St, n: number, ticho = false): number => {
@@ -587,9 +599,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       const pole = (ev: Event) => ((ev.target as HTMLElement).matches?.('[data-mi]') ? (ev.target as HTMLInputElement) : null);
       e.addEventListener('keydown', ev => {
         const i = pole(ev);
-        if (!i) return;
-        ev.stopPropagation();
-        if (ev.key === 'Enter' || ev.key === 'Escape') i.blur();
+        if (i) klavPole(ev, i);
       });
       e.addEventListener('input', ev => {
         const i = pole(ev);
