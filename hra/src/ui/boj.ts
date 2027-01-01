@@ -1,6 +1,6 @@
 // Obrazovka boje: soupeři a jejich stav, parťáci, zbraně se zásobníky, míření, schopnosti, věci a klávesy.
 import type { Ui } from './ui';
-import type { Unit } from '../game/units';
+import { metru as metruK, type Unit } from '../game/units';
 import { prepniSam, samNe } from '../game/samo';
 import { neustoupi, Part, KAM, SKILL } from '../game/combat';
 import { FX, Fx, RADY, TRIK, TRIKY, UMI_ZBRAN } from '../data/boj';
@@ -39,7 +39,7 @@ const CASTI: [Part, string][] = [
 const T = (h: string, p = '', r = '', k = '') => `data-tip="${[h, p, r, k].join('|').replace(/"/g, '&quot;')}"`;
 /** Parťák, který poslouchá; rozložený kulomet ne. */
 const muzeRozkaz = (u: Unit) => !!u.crew && !(u as any).kulomet;
-/** Čtyři rozkazy vedle sebe. Zapnutý platí pořád, i v dalších bojích. */
+/** Rozkazy vedle sebe. Zapnutý platí pořád, i v dalších bojích. */
 export const prepinacRozkazu = (popis = false) =>
   `<div class="roz ${popis ? 'pop' : ''}">${ROZKAZY.map(
     r =>
@@ -161,7 +161,7 @@ export function boj(ui: Ui, on: boolean) {
       [a, b] = c ? F.odhad(u) : [0, 0];
     return [c ? c + ' %' : '–', c ? `${a}–${b}` : metru(u), c >= 75 ? 'hi' : c < 40 ? 'lo' : ''];
   };
-  const metru = (u: Unit) => Math.round(u.dist(G.me)) + ' m';
+  const metru = (u: Unit) => metruK(u, G.me) + ' m';
   const karta = (u: Unit, i: number) => {
     const [c, pod, tr] = zas(u);
     return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${neustoupi(u) ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${tr}">${!u.vis ? ic('ear') : c}${!u.vis ? `<small>${metru(u)}</small>` : pod ? `<small>${pod}</small>` : ''}</div></button>`;

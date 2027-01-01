@@ -1,5 +1,5 @@
 // Přejezd: zaplatit cestu, přepnout město i se skladem, dopočítat dny, které mezitím uběhly doma i ve Svazu.
-import { nacekani } from './sila-vlaku';
+import { mistV, nacekani } from './sila-vlaku';
 import { tma } from './nebe';
 import { denLidi, denTela } from './osudy';
 import { navrat } from './okoli';
@@ -67,7 +67,7 @@ export { nocNaCeste } from './nebe';
 import { metrem } from './moskva-metro';
 import { oddech } from './oddech';
 import { jeZast, znamZ, zastM } from './zastavky';
-import { doplnVozy, vyloz } from './naklad';
+import { doplnVuz, vyloz } from './naklad';
 
 /** Zná hráč tohle místo? Malá místa se musí objevit, města jsou na každé mapě. */
 export const zna = (id: string) => (jeZast(id) ? znamZ(zastM(id)!) : jeMale(id) ? !!S.zna?.includes(id) || !!S.cities[id] : znaMesto(kMestu(id)));
@@ -318,7 +318,8 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   const vyl = c.auto?.vyl && !jeSpoj(c.auto) ? vyloz(c.auto) : 0;
   if (vyl) G.vzkazy.push(`Náklad je ve skladu: ${vyl}×`);
   // a co má vlak nebo auto vozit vždycky, to se hned zase doplní
-  G.vzkazy.push(...doplnVozy());
+  const dopl = doplnVuz(c.auto);
+  if (dopl) G.vzkazy.push(dopl);
   if (cest) G.vzkazy.push(zaplatili(cest));
   const N = dorazil(G, c, pryc, d0, nov, true),
     dal = () => poPrijezdu(G, c, nov, N);
@@ -490,12 +491,11 @@ export interface CestaCast {
 /** Čím se dá jet přes město: všechno, co tu stojí a má kola. Napřed to, co opravdu pojede, a z toho to, na čem je náklad. */
 function vozy(kam: string): { a: Auto; ne: string }[] {
   const A = ((S.auta || []) as Auto[]).filter(a => a.kde === S.city && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t));
-  return A.map(a => ({
-    a,
-    ne: vejdeSe(a) ? pocastiNe(a, S.city, kam || S.city) : `Místo je pro ${AUT[a.t].mist}, je vás ${1 + S.parta.length}`
-  })).sort((p, q) => +!!p.ne - +!!q.ne || naplneno(q.a.nak) - naplneno(p.a.nak));
+  return A.map(a => ({ a, ne: vejdeSe(a) ? pocastiNe(a, S.city, kam || S.city) : `Místo je pro ${mistV(a)}, je vás ${1 + S.parta.length}` })).sort(
+    (p, q) => +!!p.ne - +!!q.ne || naplneno(q.a.nak) - naplneno(p.a.nak)
+  );
 }
-const vejdeSe = (a: Auto) => AUT[a.t].mist > S.parta.length;
+const vejdeSe = (a: Auto) => mistV(a) > S.parta.length;
 /** Kde se tu vychází z metra: před stanicí, na Výstavišti před vestibulem. Odtud se jezdí i zpátky. */
 export function uMetra(G: Hra): [number, number] | undefined {
   const en = G.city.entries.find(e => G.city.blds[e.b]?.kind === 'metro');

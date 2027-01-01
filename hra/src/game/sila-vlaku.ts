@@ -5,6 +5,8 @@ import { AUT, NEJEDE } from '../data/auta';
 import { nejV, soucetV, zbudeV } from '../data/vagony';
 
 type V = Pick<Auto, 't' | 'up' | 'vag' | 'lok'> | null | undefined;
+/** Kolik lidí sebou stroj vezme, i s hráčem: u vlaku stejná místa, jaká se ve vagonech prodávají cizím, nebo aspoň ta ve stroji. */
+export const mistV = (a: V) => (a ? Math.max(AUT[a.t].mist, soucetV(a.vag, 'cest')) : 0);
 /** Stroje, které jsou pancéřované od výroby. */
 export const jePancir = (t?: string) => t === 'obrneny' || t === 'kolos';
 /** Kolik nočních přepadení zbude. */

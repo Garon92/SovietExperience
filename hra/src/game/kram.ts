@@ -351,24 +351,28 @@ export const jednu = (s: St): St => ({ ...s, n: 1 });
 export const obvykla = (k: Kram, s: St) => Math.max(0.1, val(jednu(s)) * nasobek(s.i, k.m.split('#')[0]));
 /** Cena celého druhu. Materiál míval cenu jednu, náboje svou: platí, dokud si je hráč nezmění. */
 export const kratD = (k: Kram, d: DruhV) => k.c[d] ?? (d === 'surovina' || d === 'vyrobek' ? k.c.material : undefined) ?? 1;
-/** Pod čím se drží vlastní cena: výstroj podle jakosti a jména, protože lepší kus má na regálu své místo i svou cenovku. */
-export const klicC = (s: St) => (it(s).slot ? `${s.i}:${s.q || 0}${s.jm ? ':' + s.jm : ''}` : s.i);
+/** Vlastní cena: u zboží platí pro celý druh, výstroj má na regálu každý kus své místo i svou cenovku. */
+const svaC = (k: Kram, s: St): number | undefined => (it(s).slot ? s.cn : k.c[s.i]);
+const dejC = (k: Kram, s: St, x?: number) => {
+  if (x == null) it(s).slot ? delete s.cn : delete k.c[s.i];
+  else if (it(s).slot) s.cn = x;
+  else k.c[s.i] = x;
+};
 /** Má tahle věc cenu nastavenou zvlášť? Jinak jede s cenou celého regálu. */
-export const vlastniC = (k: Kram, s: St) => k.c[klicC(s)] != null;
+export const vlastniC = (k: Kram, s: St) => svaC(k, s) != null;
 /** Násobek celého regálu, na kterém věc leží. */
 export const kratR = (k: Kram, s: St) => k.c[druhyV(s.i)[0]] ?? k.c[it(s).cat] ?? 1;
-export const kratK = (k: Kram, s: St) => k.c[klicC(s)] ?? kratR(k, s);
+export const kratK = (k: Kram, s: St) => svaC(k, s) ?? kratR(k, s);
 /** Násobky po dvacetinách, od poloviny do trojnásobku. */
 const krokC = (x: number) => clamp(Math.round(x * 20) / 20, 0.5, 3);
 /** Změní cenu jedné věci. Když se vrátí na cenu regálu, jede zase s ním. */
 export function cenaVeci(k: Kram, s: St, d: number) {
   const x = krokC(kratK(k, s) + d);
-  if (x === krokC(kratR(k, s))) delete k.c[klicC(s)];
-  else k.c[klicC(s)] = x;
+  dejC(k, s, x === krokC(kratR(k, s)) ? undefined : x);
 }
 export const cenaRegalu = (k: Kram, c: DruhV, d: number) => void (k.c[c] = krokC(kratD(k, c) + d));
 /** Věc zase jede s cenou regálu. */
-export const sRegalem = (k: Kram, s: St) => void delete k.c[klicC(s)];
+export const sRegalem = (k: Kram, s: St) => dejC(k, s);
 export const cenaK = (k: Kram, s: St) => naCenu(obvykla(k, s) * kratK(k, s));
 export const slovoCeny = (x: number): [string, string] =>
   x < 0.8
@@ -404,8 +408,10 @@ export function vystav(z: St[], s: St, n: number): number {
 export function stahni(kam: St[], s: St, n: number): number {
   const k = S.kram;
   if (!k) return 0;
-  const m = Math.min(n, s.n);
-  add(kam, { ...s, n: m });
+  const m = Math.min(n, s.n),
+    { cn: _, ...kus } = s;
+  // cenovka zůstane v krámu, náboje v zásobníku
+  add(kam, { ...kus, n: m });
   uber(k, s, m);
   // co hráč stáhl celé, to se samo zase nevystaví; po vyprodání se doplňuje dál
   if (!k.Z.some(x => x.i === s.i)) delete k.d[s.i];
@@ -542,10 +548,19 @@ export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas'
     n = clamp(Math.floor((p.pen * r.f(0.4, 1)) / cenaK(k, s)), 1, Math.min(s.n, NARAZ[it(s).cat] || 1));
   return { s, n };
 }
+/** Kolik nábojů je v zásobníku vystavené zbraně. Zákazník je neplatí, a tak si je nechá hráč. */
+export const nabitoV = (s: St) => (it(s).slot && it(s).ammo && s.z! > 0 ? s.z! : 0);
 /** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. `k tomu` = druhá věc pro stejného zákazníka. Co na regálu není, to se neprodá. */
 export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
-  const x = c / Math.max(0.1, obvykla(k, s) * n);
+  const x = c / Math.max(0.1, obvykla(k, s) * n),
+    nab = nabitoV(s);
   if (!uber(k, s, n)) return false;
+  // náboje ze zásobníku nikdo nezaplatil: vrátí se do skladu, jako na trhu i u objednávky
+  if (nab) {
+    const c = S.cities[k.m];
+    add(!c || k.m === S.city ? S.store : (c.sklad ||= []), { i: it(s).ammo!, n: nab });
+    s.z = 0;
+  }
   if (!kTomu) k.dn[1]++;
   zapisProdej(k, s.i, n, c);
   povest(k, clamp((1.22 - x) * 1.1, -0.5, 0.6));

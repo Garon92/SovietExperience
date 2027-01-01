@@ -78,7 +78,14 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       jde = ne.filter(x => mam(x.z[0])),
       // jedna karta pro každou surovinu, která něco načne; kolik jídel z ní vede, je na ní napsané
       napady = [...jde.reduce((m, x) => m.set(mam(x.z[0])!, [...(m.get(mam(x.z[0])!) || []), x]), new Map<string, typeof jde>())];
-    ho.innerHTML = `<div class="hl" style="display:flex;gap:12px;align-items:center"><h2>${ic('kotlik').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} HRNEC</h2><span class="tag" ${T('Vaření ' + Math.floor(S.dov.var), 'Lepší kuchař uvaří víc porcí a jídlo drží déle.', [['porcí z hrnce', porci(3)]])}>${ic('cook')}${Math.floor(S.dov.var)}</span><span class="tag">${ic(na === 'varic' ? 'fire' : 'fire')}${na === 'kamna' ? 'kamna' : na === 'sud' ? 'oheň v sudu' : na === 'varic' ? 'lihový vařič' : tady(G as any, 'kamna') ? 'chybí dřevo nebo uhlí' : 'není na čem vařit'}</span>${
+    ho.innerHTML = `<div class="hl" style="display:flex;gap:12px;align-items:center"><h2>${ic('kotlik').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} HRNEC</h2><span class="tag" ${T(
+      'Vaření ' + Math.floor(S.dov.var),
+      'Lepší kuchař uvaří víc porcí a jídlo drží déle.',
+      [
+        ['ze dvou surovin', mn(porci(2), 'porce', 'porce', 'porcí')],
+        ['ze tří surovin', mn(porci(3), 'porce', 'porce', 'porcí')]
+      ]
+    )}>${ic('cook')}${Math.floor(S.dov.var)}</span><span class="tag">${ic(na === 'varic' ? 'fire' : 'fire')}${na === 'kamna' ? 'kamna' : na === 'sud' ? 'oheň v sudu' : na === 'varic' ? 'lihový vařič' : tady(G as any, 'kamna') ? 'chybí dřevo nebo uhlí' : 'není na čem vařit'}</span>${
       jeSnih()
         ? `<button class="tb" data-sn="1" style="margin:0 34px 0 auto" ${na ? '' : 'disabled'} ${T('Rozpustit sníh', 'Kastrol sněhu z ulice dá jednu láhev vody.', [['trvá', na === 'kamna' ? '20 min' : '30 min']], na ? '' : tady(G as any, 'kamna') ? 'Do kamen chybí dřevo nebo uhlí.' : 'Není na čem vařit.')}>${ic('vlocka')}Rozpustit sníh</button>`
         : ''
@@ -115,7 +122,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
         const e = porceZ(x, m);
         return `<button data-j="${x.id}" class="${m ? 'jd' : ''}" ${T(x.cs, m ? 'Klik vloží suroviny.' : 'Něco chybí. Čísla jsou z obvyklých surovin.', [...coUdela(e).map(([, a, b]) => [a, sg(b)] as [string, string]), ...ucinkyJidla(x)])}><b>${x.cs}</b><span class="sr">${m ? m.map(i => `<span class="it s">${im(i)}</span>`).join('') : x.z.map(surovina).join('')}</span><span class="udl">${stitky(e, false)}</span></button>`;
       })
-      .join('')}${umi.length ? '' : '<p>Co poprvé uvaříš, to se sem zapíše.</p>'}${
+      .join('')}${umi.length ? '' : '<p>Sem se zapisují objevené recepty. Obyčejná jídla jako guláš umíš od začátku.</p>'}${
       napady.length
         ? `<h4>Zkus uvařit <small>první surovinu znáš</small></h4><div class="nz">${napady
             .map(

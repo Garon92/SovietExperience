@@ -260,7 +260,9 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     ${
       opr
         ? `<div class="opv">${zdrojeHtml([['soucastky', opr]])}${opravy(a, mam)}${B('data-opr', 'wrench', mam && mam < opr ? 'Opravit, na co mám' : a.lok?.length ? 'Opravit všechny stroje' : `Opravit na ${Math.round(D.poOprave(a, mam))} %`, `Zabere ${trva(D.minutOprav(mam) / 60)}. Čím lepší mechanik, tím líp se povede.`, mam ? '' : 'Chybí součástky')}</div>`
-        : ''
+        : jeTu(a) && D.nejhorsiSt(a) < 100
+          ? `<p class="mono">${D.procNeopravis(a)}.</p>`
+          : ''
     }
     <div class="vkb">${
       naVlaku() || nejdeTu(a)

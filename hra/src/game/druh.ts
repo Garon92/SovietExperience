@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
+import { naladaDolu } from './vliv';
 import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat, kapsa, radsiNe } from '../core/state';
 import type { City, Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
@@ -69,10 +70,19 @@ function zjisti(q: Crew, sila: number, x: string | null = poznej(kdoTo(q), sila)
 function pridej(q: Crew, v: number, m: number): string[] {
   const bylo = q.ver ?? 50;
   q.ver = clamp(bylo + v * (bylo > 80 && v > 0 ? 0.4 : 1), 0, 100);
-  q.mood = clamp(q.mood + m, -3, 3);
+  q.mood = clamp(q.mood + naladaDolu(m), -3, 3);
   const d = Math.round(q.ver) - Math.round(bylo);
   return d ? ['věrnost ' + zn(d)] : [];
 }
+
+/** Kolik věrnosti opravdu přibude: přes sto už to nejde. */
+export const verNavic = (q: Crew, n = 25) => Math.max(0, Math.round(clamp((q.ver ?? 50) + n, 0, 100)) - Math.round(q.ver ?? 50));
+/** Totéž větou pod tlačítko. */
+const verCs = (q: Crew) => (verNavic(q) ? `Věrnost +${verNavic(q)}.` : 'Víc už ti věřit nemůže, ale potěší to.');
+/** Kolik přibylo za poslední splněné přání. Říká se to, co se opravdu stalo. */
+let pribylo = 0;
+export const pribyloVer = () => pribylo;
+const pozVer = (cs = '') => (pribylo ? [`${cs ? cs + ': ' : ''}věrnost +${pribylo}`] : cs ? [cs] : []);
 
 /** Nálada slovem a jejím znakem. Všude stejně: na kartě, v rozhovoru i pod myší. */
 export const naladaCs = (q: Crew): [string, string] =>
@@ -430,8 +440,8 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
   if (!S.lide[q.id]) return [];
   const u = ukolOd(k.id),
     p = k.prani,
-    t = praniJak(k) + ' Věrnost +25.';
-  if (u?.hot) return [{ id: 'prani', cs: 'Je to hotové', ic: 'check', t: ukolCs(u) + '. Věrnost +25.' }];
+    t = praniJak(k) + ' ' + verCs(q);
+  if (u?.hot) return [{ id: 'prani', cs: 'Je to hotové', ic: 'check', t: ukolCs(u) + '. ' + verCs(q) }];
   if (u) return [{ id: 'nic', cs: ukolCs(u), ic: u.ic, off: 'ještě to není' }];
   if (!p || p === 'prace') return [];
   if (p === 'vec' || p === 'lek')
@@ -440,7 +450,7 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
     ];
   if (p === 'dluh')
     return [{ id: 'prani', cs: `Zaplatit ${k.pn} ₽`, ic: 'coin', off: S.rub >= +k.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`, t }];
-  if (p === 'hrob') return [{ id: 'prani', cs: 'Vykopat hrob', ic: 'hrob', off: bezNacini(G) || undefined, t: 'Hodina a půl práce. Věrnost +25.' }];
+  if (p === 'hrob') return [{ id: 'prani', cs: 'Vykopat hrob', ic: 'hrob', off: bezNacini(G) || undefined, t: 'Hodina a půl práce. ' + verCs(q) }];
   if (p === 'spolecnost') return [{ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t }];
   return [
     {
@@ -500,6 +510,7 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
   } else if (k.prani !== 'spolecnost') return 'Napřed to musíš slíbit.';
   k.prani = k.pn = undefined;
   q.prani = q.pn = undefined;
+  pribylo = verNavic(q);
   q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
   q.mood = Math.min(3, q.mood + 1.2);
   // splněná prosba je splněná prosba, ať se vyřídí v rozhovoru, nebo na kartě
@@ -532,7 +543,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     if (G.poSmrti()) return PADL;
     return z
       ? { t: 'A kde to máš?', pozn: [z], ok: false }
-      : { t: rec(vec ? DAREK.dar : ['To ti nezapomenu.', 'Děkuju. Vážně.']), pozn: ['věrnost +25'], ok: true };
+      : { t: rec(vec ? DAREK.dar : ['To ti nezapomenu.', 'Děkuju. Vážně.']), pozn: pozVer(), ok: true };
   }
   if (id === 'slib') {
     const ne = slibNe(k, G);
@@ -646,7 +657,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   // dal zrovna to, co si přál: to je splněné přání, ne dárek
   if (S.lide[q.id] && s.i === k.pn && (k.prani === 'vec' || k.prani === 'lek') && !ukolOd(k.id)) {
     if (splnDruhovi(G, q, Z, s)) return { t: 'Nemáš to.', ok: false };
-    return { t: veta(jinak(DAREK.dar, bylo), q.f), pozn: ['Přesně to chtěl' + (q.f ? 'a' : '') + ': věrnost +25'], ok: true };
+    return { t: veta(jinak(DAREK.dar, bylo), q.f), pozn: pozVer('Přesně to chtěl' + (q.f ? 'a' : '')), ok: true };
   }
   const kolik = d.dar || 0;
   if (kolik >= DARU) return { t: veta(jinak(DAREK.dost, bylo), q.f), ok: false };
@@ -704,6 +715,6 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
   const t = veta(jinak(POSEZENI[id], bylo), q.f),
     rys = zjisti(q, 3);
   // komu chyběla společnost, ten ji právě dostal
-  if (S.lide[q.id] && k.prani === 'spolecnost' && !splnDruhovi(G, q, Z)) return { t, rys, pozn: ['Přesně tohle chybělo: věrnost +25'], ok: true };
+  if (S.lide[q.id] && k.prani === 'spolecnost' && !splnDruhovi(G, q, Z)) return { t, rys, pozn: pozVer('Přesně tohle chybělo'), ok: true };
   return { t, rys, pozn: pridej(q, { caj: 2, vodka: maRys(q, 'opilec') ? 6 : 3, sachy: 4, hudba: 2 }[id]!, 0.4), ok: true };
 }

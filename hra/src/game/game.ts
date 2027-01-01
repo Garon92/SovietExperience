@@ -141,7 +141,7 @@ import { patri, vKraji } from '../data/korist';
 import { blahoB, blahoM, pocetB, sesleQ, vahaZ, zdrojB } from '../data/bohatstvi';
 import { druhVeci } from '../data/dilna';
 import { MISTNI, pojmenovana } from './nalezy';
-import { BEH_NRG, KROK_BEH, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
+import { BEH_NRG, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
 import { sklon, volby } from '../core/volby';
@@ -197,7 +197,7 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
-import { plizFrame, skrzMriz, slysiKrok, slysiRanu, zvoni } from './plizeni';
+import { dalekKrok, plizFrame, skrzMriz, slysiKrok, slysiRanu, zvoni } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost, zacatek } from './sila';
@@ -1099,6 +1099,12 @@ export class Game {
     // kdo si sundal poslední světlo, ten zhasl
     if (S.torch && !maSvetlo()) S.torch = false;
     this.me?.a.setLook(this.look(postavicka(POV[S.cls].look, S.tvar)));
+    // zdraví navíc odejde s tím, co ho dávalo. Až po celém převlékání: mezi dvěma kusy by se ztratilo i to, co druhý zase přidá
+    queueMicrotask(() => {
+      if (!(S?.hp > maxHp())) return;
+      S.hp = maxHp();
+      this.ui.hud();
+    });
   }
   house(b: number, sec: number): House {
     const k = hk(b, sec);
@@ -3017,7 +3023,9 @@ export class Game {
       // proč se neběhá pořád: řekne se to jednou, při prvním běhu
       if (!S.goals.beh) {
         S.goals.beh = 1;
-        this.ui.toast(`Běh: jsi rychlejší, ale je tě slyšet na ${KROK_BEH} m a unaví tě`, 'run');
+        // na kolik metrů, to záleží na tom, v čem a po čem se běží
+        const m = Math.round(dalekKrok(this, true));
+        this.ui.toast(`Běh: jsi rychlejší, ale ${m ? `je tě slyšet na ${m} m a ` : ''}unaví tě`, 'run');
       }
     }
     // čím víc nad mez, tím víc to bere sílu

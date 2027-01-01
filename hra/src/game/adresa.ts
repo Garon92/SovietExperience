@@ -292,5 +292,7 @@ export function cilePodleVchodu(G: Hra): Map<string, Cil[]> {
   }
   return M;
 }
+/** Kde přesně za vchodem cíl je. Výtah se spravuje dole, žádný byt k němu nepatří. */
+export const kdeCil = (G: Hra, q: Cil) => (q.t === 'oprav' ? 'přízemí' : bytCs(G, q.k));
 /** Řádky do vysvětlivky: byt a proč tam jít. */
-export const radkyCilu = (G: Hra, L: Cil[]): [string, string][] => L.slice(0, 5).map(q => [q.t === 'oprav' ? 'přízemí' : bytCs(G, q.k), q.cs]);
+export const radkyCilu = (G: Hra, L: Cil[]): [string, string][] => L.slice(0, 5).map(q => [kdeCil(G, q), q.cs]);

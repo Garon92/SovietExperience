@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { S, clamp, type Crew } from '../core/state';
 import { JOBS } from '../data/rules';
 import { RYS } from '../data/lide';
-import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven, sKym } from '../game/druh';
+import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven, sKym, verNavic } from '../game/druh';
 import { smir } from '../game/domov';
 import { prace, rysJm, veta } from '../game/lide';
 import { jeMuj, lezi, mujClovek, stavZdravi } from '../game/parta';
@@ -21,7 +21,7 @@ export function vernostTip(ui: Ui, q: Crew, vedleNej: Crew[] = []): string {
     uStolu = sKym(ui.G as any, q);
   return T('Věrnost ' + Math.round(q.ver ?? 50), 'Pod 20 začne balit. Nad 80 tě nikdy nezradí.', [
     ['do rána', r.t, Math.sign(r.v)],
-    ['splněné přání', '+25'],
+    ['splněné přání', verNavic(q) ? '+' + verNavic(q) : 'potěší'],
     ['dárek, posezení', 'až +9'],
     ['výbava', '+6'],
     ...vedleNej

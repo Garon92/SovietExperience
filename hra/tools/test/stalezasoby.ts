@@ -152,12 +152,12 @@ for (const [t, pal] of [
   const { a } = vlak([], [kusy('uhli', 500)]);
   N.nastavMit(a, 'uhli', 100);
   a.kde = 'inta';
-  over(!N.doplnMit(a).L.length && !N.doplnVozy().length, 'doplnil se vlak, který stojí jinde');
+  over(!N.doplnMit(a).L.length && !N.doplnVuz(a), 'doplnil se vlak, který stojí jinde');
   a.kde = S.city;
   a.trasa = 't';
-  over(!N.doplnVozy().length && !has(a.nak, 'uhli'), 'vzalo se autu, které jezdí na trase');
+  over(!N.doplnVuz(a) && !has(a.nak, 'uhli'), 'vzalo se autu, které jezdí na trase');
   delete a.trasa;
-  over(N.doplnVozy().length === 1 && has(a.nak, 'uhli') === 100, 'doma se nedoplnil');
+  over(!!N.doplnVuz(a) && has(a.nak, 'uhli') === 100, 'doma se nedoplnil');
 }
 // ═════════ příjezd domů vlakem i přes mapu, s vykládáním i bez něj ═════════
 for (const vyl of [0, 1]) {

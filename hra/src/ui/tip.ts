@@ -10,7 +10,7 @@ import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
 import { hlidkuji, jedlici, praceTed, zahreje } from '../game/domov';
 import { maRys } from '../game/lide';
-import { VODA } from '../data/boj';
+import { KOL_SPI, VODA } from '../data/boj';
 import { uspany } from '../game/umim';
 import { popisUVeci } from '../game/uveci';
 import { stavZdravi, lezi, mujClovek, slouziDruhu } from '../game/parta';
@@ -610,7 +610,7 @@ const sance = (u: Unit, t: Tip): T => {
       // vlastní kyselina hráče neleptá; výbuch si nevybírá a plyn bez masky taky ne
       const ja = F.odnesu(u.x, u.z);
       if (ja) r.push(['dosáhne i na tebe', ja, -1]);
-      if (h.hod === 'plyn' && !u.foe!.stroj && u.a.look.face !== 'gp5') r.push(['probudí ho', 'až rána', 0]);
+      if (h.hod === 'plyn' && !u.foe!.stroj && u.a.look.face !== 'gp5') r.push(['vynechá', `${KOL_SPI} tahy, rána ho probudí dřív`, 1]);
     }
   } else if (F.my && !F.mimo(u)) {
     const c = F.chance(u);

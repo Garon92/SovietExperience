@@ -130,12 +130,13 @@ const pevna = (zb: string) => {
   const p = S.pevna;
   return p && um('obcPevna') && p.zb === zb && p.do >= dayN() ? p.m : undefined;
 };
-/** Co si obchodník nechá pro sebe. Jeden bod lepších cen je jedno procento z ceny, při nákupu i při prodeji. */
-export const prirazka = () =>
+const krajM = (id: string) => (S.cities[id] || (id ? misto(id) : undefined))?.kraj;
+/** Co si obchodník nechá pro sebe. Jeden bod lepších cen je jedno procento z ceny, při nákupu i při prodeji. Rozhoduje, jak hráče znají tam. */
+export const prirazka = (mesto = S.city) =>
   maJm('perla')
     ? 0
     : clamp(
-        (0.2 - mod('trade') / 100 - povestM() / 900 - (cityS()?.kraj === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() -
+        (0.2 - mod('trade') / 100 - povestM(mesto) / 900 - (krajM(mesto) === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() -
           prirazkaM() -
           dojemCena(),
         0.02,
@@ -148,7 +149,7 @@ const zaVybavu = () => Math.min(0.75, MENE + mod('trade') / 100);
 const ekv = (d: Item, n: number) => (n * d.val) / ITEMS[ZB[d.zb!].i].val;
 export function cenaKoupe(i: string, n: number, mesto = S.city): number {
   const d = ITEMS[i],
-    x = (1 + prirazka()) * nakupV(d.zb);
+    x = (1 + prirazka(mesto)) * nakupV(d.zb);
   if (!d.zb) return d.val * n * nasobek(i, mesto) * x;
   const q = ekv(d, n);
   return (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], q) / ITEMS[ZB[d.zb].i].val) * d.val * n * x;
@@ -161,7 +162,7 @@ const RUKAMA: Record<string, Recept[]> = {};
 for (const r of RECEPTY) (RUKAMA[r.out] ||= []).push(r);
 /** Kolik oken musí ve městě svítit, aby platil Monopol. */
 export const MONOPOL = 12;
-const monopol = () => (um('obcJediny') && oken(cityS()) >= MONOPOL ? 1.25 : 1);
+const monopol = (mesto = S.city) => (um('obcJediny') && S.cities[mesto] && oken(S.cities[mesto]) >= MONOPOL ? 1.25 : 1);
 /** Čím je tahle věc tady dražší: pro bublinu u výkupu. Říká to jen, co se opravdu počítá. */
 export function priplatky(s: St): [string, string, 1][] {
   const o: [string, string, 1][] = [];
@@ -176,17 +177,19 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
     // koho hráč pozval rádiem, ten u něj doma platí líp
     kupci = kupciDoma(mesto) ? 1 + VYS.drazsi : 1,
     // koupit a hned tady prodat se nikdy nevyplatí, ať má hráč jakékoli slevy
-    x = Math.min((1 - prirazka()) * vykupV() * kupci * neurodaV(d.zb) * monopol() * znakKvality(s.i), (1 + prirazka()) * nakupV(d.zb) * 0.98),
+    pr = prirazka(mesto),
+    mo = monopol(mesto),
+    x = Math.min((1 - pr) * vykupV() * kupci * neurodaV(d.zb) * mo * znakKvality(s.i), (1 + pr) * nakupV(d.zb) * 0.98),
     v = val({ ...s, n });
   if (s.i === 'zlato') return v * 0.9;
   // z katakomb jde zboží mimo celnici
   const pod = darPodz('kata', mesto) ? 1.08 : 1;
   // ani s Monopolem nikdo nedá za výbavu tolik, kolik stojí nová
-  if (!d.zb) return v * nasobek(s.i, mesto) * Math.min(0.9, zaVybavu() * monopol()) * vykupV() * kupci * pod * znakKvality(s.i);
+  if (!d.zb) return v * nasobek(s.i, mesto) * Math.min(0.9, zaVybavu() * mo) * vykupV() * kupci * pod * znakKvality(s.i);
   return (
     (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) *
     v *
-    Math.min(x * pod, (1 + prirazka()) * nakupV(d.zb) * 0.98) *
+    Math.min(x * pod, (1 + pr) * nakupV(d.zb) * 0.98) *
     (i0(s) ? 1 : 0.8)
   );
 }
@@ -734,6 +737,12 @@ export const znama = (mesto: string, zb: string): { c: number; stari: number } |
   if (obecM(mesto) === obecM(S.city)) return { c: ITEMS[ZB[zb].i].val * svaz().nas(mesto, zb), stari: 0 };
   return z ? { c: ITEMS[ZB[zb].i].val * odkod(z[1].charCodeAt(ZBI[zb])), stari: dayN() - z[0] } : null;
 };
+/** Kolikrát se cena, kterou hráč zná, liší od té, jaká tam je. Zapisuje se po stupních: co je pořád ve stejném, to je dnešní cena přesně. */
+const jinaNez = (mesto: string, zb: string, c: number) => {
+  const x = c / ITEMS[ZB[zb].i].val,
+    ted = svaz().nas(mesto, zb);
+  return kod(x) === kod(ted) ? 1 : x / Math.max(1e-6, ted);
+};
 export interface KamS {
   mesto: string;
   c: number;
@@ -765,7 +774,7 @@ export function kamS(zb: string, prodej = 1, nakup = prodej): KamS | null {
     if (m === obecM(S.city)) continue;
     const z = znama(m, zb)!,
       // platí cena, kterou hráč zná, i když je to stará zpráva; z města je jen to, jak ji dávka pohne
-      stara = z.c / Math.max(1e-6, ITEMS[i].val * svaz().nas(m, zb)),
+      stara = jinaNez(m, zb, z.c),
       w = 1 / (1 + kmI(a, ix(m)) / 1500) / (1 + z.stari / 40),
       dam = za(m) * stara,
       dam2 = od(m) * stara,
@@ -783,17 +792,21 @@ export function kamS(zb: string, prodej = 1, nakup = prodej): KamS | null {
  * Jedna bedna mezi tímhle městem a jiným, jak ji trh opravdu zaplatí: nákup i s přirážkou, výkup i s tím, jak větší dávka srazí cenu.
  * `sem` = koupit tam a prodat tady. Cizí cena platí tak, jak ji hráč zná.
  */
-export function bedna(zb: string, mesto: string, sem: boolean): { n: number; koupe: number; prodej: number } | null {
+export function bedna(
+  zb: string,
+  mesto: string,
+  sem: boolean
+): { n: number; koupe: number; prodej: number; /** co by za totéž dali tady */ tady: number } | null {
   const i = ZB[zb].i,
     z = znama(mesto, zb),
     zde = obecM(S.city);
   if (!z || pevna(zb) != null) return null;
   const n = Math.min(ZB[zb].ks, naSklade(i, sem ? mesto : zde)),
-    stara = z.c / Math.max(1e-6, ITEMS[i].val * svaz().nas(mesto, zb));
-  if (n < 1) return { n: 0, koupe: 0, prodej: 0 };
+    stara = jinaNez(mesto, zb, z.c);
+  if (n < 1) return { n: 0, koupe: 0, prodej: 0, tady: 0 };
   const koupe = cenaKoupe(i, n, sem ? mesto : zde) * (sem ? stara : 1),
     prodej = cenaProdeje(kusy(i, n), n, sem ? zde : mesto) * (sem ? 1 : stara);
-  return { n, koupe: naCenu(koupe), prodej: naCenu(prodej) };
+  return { n, koupe: naCenu(koupe), prodej: naCenu(prodej), tady: sem ? 0 : naCenu(cenaProdeje(kusy(i, n), n, zde)) };
 }
 /** Ceny za posledních 30 dní tady: z paměti, u známých měst i ze zápisu. */
 export function krivka(mesto: string, zb: string): number[] {
@@ -1095,8 +1108,9 @@ export const kdeZak = (z: Zak): { jm: string; L: St[]; n: number; /** ve voze ne
         nalozeno: L === S.inv || !!a
       };
     });
-/** Kolik z nákladu zakázky pojede s hráčem, když vyrazí s tímhle vozem. */
-export const pojede = (z: Zak, a?: Auto | null) => kdeZak(z).reduce((n, q) => n + (q.L === S.inv || q.L === a?.nak ? q.n : 0), 0);
+/** Kolik z nákladu zakázky pojede s hráčem, když vyrazí s tímhle vozem. `dalsi` = co jede s ním, třeba sáně v zavazadlovém voze. */
+export const pojede = (z: Zak, a?: Auto | null, dalsi: Auto[] = []) =>
+  kdeZak(z).reduce((n, q) => n + (q.L === S.inv || q.L === a?.nak || dalsi.some(b => b.nak === q.L) ? q.n : 0), 0);
 export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${MESTO[z.kam].cs}`;
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);

@@ -157,12 +157,26 @@ export function rekniMit(a: Auto, r: ReturnType<typeof doplnMit>, vse = true): s
     ].filter(Boolean);
   return o.length ? `${autoJm(a)}, ${o.join('. ').replace(/\. ./g, x => x.toUpperCase())}` : '';
 }
-/** Doma se doplní každé vozidlo, které tu stojí: po příjezdu a znovu před cestou, protože doma mezitím mohlo přibýt. */
-export function doplnVozy(vse = true): string[] {
-  return ((S.auta || []) as Auto[]).flatMap(a => {
-    if (!a.mit || a.trasa || a.vrak || a.dil || !skladTu(a)) return [];
-    return rekniMit(a, doplnMit(a), vse) || [];
-  });
+/** Dá se téhle voze teď doplnit, co má vozit vždycky? */
+const jdeDoplnit = (a?: Auto | null): a is Auto => !!a?.mit && !a.trasa && !a.vrak && !a.dil && !S.vlak?.j && !!skladTu(a);
+/** Doma se doplní vůz, kterým se přijelo, a před cestou ten, kterým se pojede. Ostatní nechají zásoby na něj. */
+export const doplnVuz = (a?: Auto | null, vse = true): string => (jdeDoplnit(a) ? rekniMit(a, doplnMit(a), vse) : '');
+/** Co se do vozu doloží, až se s ním vyrazí. */
+export const dolozi = (a?: Auto | null): [string, number][] =>
+  jdeDoplnit(a) ? planMit(a).flatMap(({ i, jde }): [string, number][] => (jde ? [[i, jde]] : [])) : [];
+/** Spočítá `f`, jako by vůz už měl stálé zásoby doplněné, a všechno vrátí, jak bylo. Kdo se jen dívá do mapy, ten nic nenakládá. */
+export function sDolozenym<T>(a: Auto | null | undefined, f: () => T): T {
+  if (!jdeDoplnit(a) || !dolozi(a).length) return f();
+  const pred = [nakladK(skladTu(a) as Kam), a.nak].map(L => ({ L, veci: L.map(s => ({ s, o: { ...s } })) }));
+  doplnMit(a);
+  try {
+    return f();
+  } finally {
+    for (const { L, veci } of pred) {
+      L.length = 0;
+      for (const { s, o } of veci) L.push(Object.assign(s, o));
+    }
+  }
 }
 
 // ——— zásoby na cestu ———

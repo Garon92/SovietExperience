@@ -8,6 +8,8 @@ import type { Npc } from './people';
 import type { Win } from '../world/panelak';
 import { lerp } from '../core/rng';
 export type USt = 'klid' | 'sedi' | 'bloudi' | 'zira' | 'zly' | 'mrtvy';
+/** Kolik je to metrů přímou čarou, stejně jako se měří hod i výstřel. Nahoru: co je za dostřelem, nesmí vypadat, že je v něm. */
+export const metru = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) - 1e-6);
 export class Unit {
   a: Actor;
   px: number;
@@ -243,6 +245,7 @@ export class Unit {
     }
     if (p.length && this.moving) this.play(this.run ? 'run' : 'walk');
   }
+  /** Na kolik kroků: šikmo je to stejně jako rovně. Dostřel se měří přes `metru`. */
   dist(o: { x: number; z: number }) {
     return Math.max(Math.abs(o.x - this.x), Math.abs(o.z - this.z));
   }

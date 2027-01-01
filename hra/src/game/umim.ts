@@ -342,7 +342,8 @@ export function vchod(G: Game): Volba[] {
     znam = povol('hornik') || um('zamDruhy'),
     proud = povol('elektrikar') || um('zamProud'),
     umim = proud || S.dov.mec >= 25,
-    dil = has(S.inv, 'soucastky') + has(S.store, 'soucastky') >= 2;
+    dil = has(S.inv, 'soucastky') + has(S.store, 'soucastky') >= 2,
+    /** dolů se dá normálně sejít po schodech: zasypaná je jen jedna kóje */ sklep = !!F.down;
   // dům, který postavil hráč, nemá pod sebou nic a po nikom tu nic nezbylo: jen po těch, kdo ho stavěli
   if (h.druh)
     o.push({
@@ -357,10 +358,16 @@ export function vchod(G: Game): Volba[] {
   if (!h.druh)
     o.push({
       id: 'sklep',
-      cs: 'Sklep',
+      cs: sklep ? 'Zasypaná kóje' : 'Sklep',
       ic: 'dolu',
-      t: znam ? 'Víš, kudy dolů.' : 'Vchod je zasypaný. Hodina kopání.',
-      no: h.sklep ? 'už je vybraný' : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
+      t: sklep
+        ? znam
+          ? 'Za sutí zůstaly zásoby. Víš, kudy k nim.'
+          : 'Za sutí zůstaly zásoby. Hodina kopání.'
+        : znam
+          ? 'Víš, kudy dolů.'
+          : 'Vchod je zasypaný. Hodina kopání.',
+      no: h.sklep ? (sklep ? 'už je vybraná' : 'už je vybraný') : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
       pozn: znam ? '15 min' : '1 h'
     });
   // sklepy na sebe navazují: z prostředního vchodu se dá na obě strany, z krajního jen na jednu
@@ -509,13 +516,14 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     vezmi(G, poStavbe(h.druh!, F.b.tpl.length), 'Po stavitelích');
   } else if (id === 'sklep') {
     audio.sfx('clank');
-    if (!(await prace(G, znam ? 1100 : 2400, 'Sklep', 'attack', znam ? 15 : 60))) return;
+    const kde = F.down ? 'Zasypaná kóje' : 'Sklep';
+    if (!(await prace(G, znam ? 1100 : 2400, kde, 'attack', znam ? 15 : 60))) return;
     h.sklep = 1;
     stat('sklepy');
     S.nrg = clamp(S.nrg - (znam ? 3 : 9), 0, 100);
     cvic('tez', 30, 'sklep');
     G.xp(12);
-    vezmi(G, koristZ(G, 'sklep', 2), 'Sklep');
+    vezmi(G, koristZ(G, 'sklep', 2), kde);
     G.vSklepe();
   } else if (id === 'chodbou') {
     const s = vedlejsi(F.b, F.sec);

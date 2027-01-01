@@ -1,5 +1,5 @@
 // Svaz v noci: města, hlasy a cesty nad skutečným terénem. Karta cesty a cesta sama. Kresba je v map/kresba, přijímač v naslouch.
-import { setriParta } from '../game/naklad';
+import { dolozi, doplnVuz, sDolozenym, setriParta } from '../game/naklad';
 import { cimTam, kudyTam } from '../game/kudytam';
 import { kolikJe, odlozeno } from '../game/odlozene';
 import { rozsviceno as okenM } from '../game/obyvatele';
@@ -290,17 +290,19 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   const mv = el('<div class="mv"></div>'),
     /** tři ikony uprostřed cesty: jak dlouho, jaká zima, jak je tam nebezpečno */ mcs = el('<div class="ntr"></div>');
   let mcsId = '';
+  /** Plán cesty s tím, co se do vozu při odjezdu ze stálých zásob doloží. */
+  const plan = (id: string, a: O.Auto | null, oprav = opravit) => sDolozenym(a, () => D.planCesty(G, id, a, zde, oprav));
   const dojede = (c: D.Cesta) => !c.ne && !(c.pal && c.pal[2] < c.pal[1]) && D.dopad(c).hp < S.hp;
   /** Čím se tam pojede: co si hráč vybral, jinak auto, a když nedojede, to nejrychlejší, co dojede živé. */
   const tam = (id: string): D.Cesta => {
     // co hráč vybral přímo u tohohle města, to platí, i když to nejde: karta řekne proč
     const r = rucne(id),
-      c = D.planCesty(G, id, r === undefined ? auto : r, zde, opravit);
+      c = plan(id, r === undefined ? auto : r);
     if (r !== undefined) return c;
     if (vybral ? !c.ne : auto && dojede(c)) return c;
     return (
       D.cim(id)
-        .map(a => D.planCesty(G, id, a, zde, opravit))
+        .map(a => plan(id, a))
         .filter(dojede)
         .sort((a, b) => a.den - b.den)[0] || (c.ne ? D.planCesty(G, id, null) : c)
     );
@@ -781,7 +783,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 : 'Tam je to levnější pro tebe. Na prodej to nevoz, výkup tady nákup nezaplatí.'
           : B?.n && zisk > B.koupe * 0.1
             ? 'Tam to vezmou dráž než tady. Vyplatí se to tam vozit.'
-            : 'Tam to vezmou dráž než tady. Vyplatí se to, jen když to už máš.',
+            : B?.n && B.prodej <= B.tady
+              ? 'Stojí to tam víc, ale tobě by za to dali míň než tady.'
+              : 'Tam to vezmou dráž než tady. Vyplatí se to, jen když to už máš.',
         [
           ['tady', cz(q.a!) + ' ₽'],
           ['tam', cz(q.b!.c) + ' ₽'],
@@ -789,6 +793,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             ? ([
                 [`koupíš ${sem ? 'tam' : 'tady'} ${O.ks(B.n)}×`, cz(B.koupe) + ' ₽'],
                 [`prodáš ${sem ? 'tady' : 'tam'} za`, cz(B.prodej) + ' ₽'],
+                ...(!sem && B.prodej <= B.tady ? [['tady by dali', cz(B.tady) + ' ₽']] : []),
                 [zisk > 0 ? 'vyděláš' : 'proděláš', cz(Math.abs(zisk)) + ' ₽', zisk > 0 ? 1 : -1]
               ] as any)
             : []),
@@ -800,7 +805,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   /** Trať před vlakem: co se spraví cestou, i když to má hráč zrovna vypnuté, a co by stály čety. */
   const oKolejich = (c: D.Cesta, id: string): string =>
     c.auto && AUT[c.auto.t].kudy === 'koleje' && c.pres
-      ? tratCesty(c, c.oprava || (opravit ? undefined : D.planCesty(G, id, c.auto, zde, true).oprava), opravit)
+      ? tratCesty(c, c.oprava || (opravit ? undefined : plan(id, c.auto, true).oprava), opravit)
       : '';
   const pick = (id: string, znova = true) => {
     // dovolení přitopit zásilkou patří k jedné cestě: u jiného cíle se rozhoduje znovu
@@ -818,19 +823,34 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     const m = misto(id)!,
       V = D.cim(id),
       N = new Map<D.Cesta, ReturnType<typeof D.nalozit>>(),
-      P = V.map(a => {
-        const p = D.planCesty(G, id, a, zde, opravit);
-        if (!uvnitr(p) && !naVlaku()) return p;
-        if (p.ne || (p.pal && p.pal[2] < p.pal[1]) || (naVlaku() && !O.skladMesta())) return { ...p, navic: D.porciNavic(a!, p) };
-        // jede se uvnitř: co leží jen na nádraží nebo doma, se musí napřed naložit, a cestou se jí jen to, co se vešlo
-        const nal = D.nalozit(a!, p),
-          q = { ...p, mam: D.porciVeVlaku(a!, nal.L, p), navic: D.porciNavic(a!, p, nal.L) };
-        N.set(q, nal);
-        return q;
-      }),
+      P = V.map(a =>
+        sDolozenym(a, () => {
+          const p = D.planCesty(G, id, a, zde, opravit);
+          if (!uvnitr(p) && !naVlaku()) return p;
+          if (p.ne || (p.pal && p.pal[2] < p.pal[1]) || (naVlaku() && !O.skladMesta())) return { ...p, navic: D.porciNavic(a!, p) };
+          // jede se uvnitř: co leží jen na nádraží nebo doma, se musí napřed naložit, a cestou se jí jen to, co se vešlo
+          const nal = D.nalozit(a!, p),
+            q = { ...p, mam: D.porciVeVlaku(a!, nal.L, p), navic: D.porciNavic(a!, p, nal.L) };
+          N.set(q, nal);
+          return q;
+        })
+      ),
       // totéž, co ukázal náhled nad mapou: loď vybraná pro jiné město do vnitrozemí neplatí
       c = P[Math.max(0, V.indexOf(tam(id).auto))],
-      /** co si hráč vybral, se sem nedostane: karta řekne proč a počítá s tím, co dojede */ jinym =
+      /** stálé zásoby, které se při odjezdu doloží */ dol = c.ne ? [] : dolozi(c.auto);
+    // karta počítá s vozem tak, jak vyjede
+    sDolozenym(c.auto, () => karta(id, m, V, N, P, c, dol));
+  };
+  const karta = (
+    id: string,
+    m: NonNullable<ReturnType<typeof misto>>,
+    V: (O.Auto | null)[],
+    N: Map<D.Cesta, ReturnType<typeof D.nalozit>>,
+    P: D.Cesta[],
+    c: D.Cesta,
+    dol: [string, number][]
+  ) => {
+    const /** co si hráč vybral, se sem nedostane: karta řekne proč a počítá s tím, co dojede */ jinym =
         vybral && auto && c.auto !== auto ? P.find(q => q.auto === auto) : undefined,
       /** plavba do vnitrozemí nemá délku ani spotřebu: jen důvod, proč nejde */ bezCesty =
         !!c.ne && !!c.auto && !c.pres && ['voda', 'koleje'].includes(AUT[c.auto.t].kudy),
@@ -848,6 +868,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       kusu = (n: number) => String(n).replace('.', ','),
       smrt = dop.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
+      /** co veze zavazadlový vůz osobního vlaku */ spolu = D.jeSpoj(c.auto) ? D.veVoze() : [],
       nal = N.get(c),
       prib = c.ne ? [] : D.pribalit(c),
       cestuji = D.zaCestujici(c),
@@ -927,6 +948,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ${jinym?.ne ? `<div class="neb jin">${ic(jinym.ic)}<span>${jinym.cs}: ${jinym.ne}</span></div>` : ''}
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
+        dol.length
+          ? `<div class="kol"><b ${T('Ze stálých zásob', 'Doma toho voze něco chybí. Naloží se to samo, až vyrazíš.')}>${ic('crate')}Doloží se</b>${dol
+              .map(([i, n]) => `<span ${T(it(i).cs, 'Naloží se při odjezdu.')}>${im(i)}${n}×</span>`)
+              .join('')}</div>`
+          : ''
+      }${
         prib.length
           ? `<div class="kol"><b ${T('Vezmeš s sebou', `Leží to doma nebo ${veVete(c.auto?.t, 'v')}. Při odjezdu se to samo přibalí.`)}>${ic('bag')}Vezmeš s sebou</b>${prib
               .map(i => `<span ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
@@ -1131,8 +1158,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         zak.length
           ? `<div class="kol">${zak
               .map(z => {
-                const veze = z.typ === 'odvoz' || z.typ === 'tajny' ? O.pojede(z, c.auto) : z.n,
-                  zbyde = veze < z.n ? O.kdeZak(z).filter(q => q.L !== S.inv && q.L !== c.auto?.nak) : [];
+                const veze = z.typ === 'odvoz' || z.typ === 'tajny' ? O.pojede(z, c.auto, spolu) : z.n,
+                  zbyde = veze < z.n ? O.kdeZak(z).filter(q => q.L !== S.inv && q.L !== c.auto?.nak && !spolu.some(a => a.nak === q.L)) : [];
                 return `<span ${veze < z.n ? 'style="color:var(--zle)"' : ''} ${T('Zakázka', O.zakJm(z) + (veze < z.n ? (veze ? '. Celý náklad s tebou teď nejede.' : '. Náklad s tebou teď nejede.') : ''), [['do dne', z.do], ...zbyde.map(q => [q.jm, q.n + '×', -1] as [string, string, number])])}>${ic('papir')}${im(z.i)}${veze < z.n ? veze + '/' : ''}${z.n}×</span>`;
               })
               .join('')}</div>`
@@ -1268,6 +1295,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   const uvnitr = (c: D.Cesta) => !naVlaku() && !!c.auto?.vag?.length && !nejdeNastoupit(c.auto) && S.uvnitr !== 0;
   const jed = (c: D.Cesta) => {
     if (G.rd) return void ui.toast('Na dvoře se bojuje', 'sirena', -1);
+    // teprve teď se do vozu doloží, co má vozit vždycky, a cesta se spočítá s tím
+    const dopl = doplnVuz(c.auto, false);
+    if (dopl) {
+      ui.toast(dopl, 'crate', 1);
+      c = D.planCesty(G, c.kam, c.auto, zde, opravit);
+    }
     if (naVlaku()) {
       // co na cestu leží jen ve skladu města, to se do vlaku přeloží při odjezdu
       const a = c.auto!,

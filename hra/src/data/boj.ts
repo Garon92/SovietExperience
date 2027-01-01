@@ -7,7 +7,7 @@ export const FX: Record<Fx, { cs: string; ic: string; t: string; col: string }> 
   omracen: { cs: 'Omráčení', ic: 'omracen', t: 'jedno kolo stojí', col: '#ffd86a' },
   panika: { cs: 'Panika', ic: 'panika', t: 'utíká, místo aby bojoval', col: '#e0b0ff' },
   oslepen: { cs: 'Oslepení', ic: 'flare', t: 'skoro netrefí', col: '#fff0b0' },
-  spi: { cs: 'Spí', ic: 'sleep', t: 'probudí ho až rána', col: '#a9d2ff' }
+  spi: { cs: 'Spí', ic: 'sleep', t: 'vynechá tah, rána ho probudí dřív', col: '#a9d2ff' }
 };
 /** Tah, který umí jen dané povolání. */
 export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: number; t: string }> = {
@@ -28,6 +28,8 @@ export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada' | 'n
 export const VODA = 3;
 /** Kam až oslní rozzářená tvář: totéž ukazuje kruh pod ní. */
 export const ZARE = 7.5;
+/** Kolik svých tahů uspaný prospí, když ho nikdo nezasáhne. */
+export const KOL_SPI = 3;
 /** Jak daleko od místa dopadu která lahev nebo granát ještě zasáhne, v metrech. Přes zeď nic z toho nejde. */
 export const DOSAH_HODU: Record<string, number> = { ohen: 1.6, vybuch: 2.4, kour: 2.6, kyselina: 1.2, zar: 4.2, plyn: 2.6 };
 export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {

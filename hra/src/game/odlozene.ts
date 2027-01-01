@@ -7,8 +7,8 @@ import type { P2 } from '../world/level';
 import { mn } from '../core/rod';
 /** Hromádka, kterou udělal hráč sám. */
 export const HROMADKA = 'Odložené věci';
-/** Hromádka u nohou, nebo o krok vedle; '' = tady nic neleží. */
-export function uNohou(G: Game): string {
+/** Hromádka u nohou, nebo o krok vedle; '' = tady nic neleží. Jde se zeptat i na místo, kam hráč teprve dojde. */
+export function uNohou(G: Game, X = G.me.x, Z = G.me.z): string {
   const id = G.floor ? G.floor.lvl.id : 'ulice';
   let nej = '',
     D = 1.5;
@@ -16,8 +16,8 @@ export function uNohou(G: Game): string {
     const q = k.split('|');
     if (q[0] !== 'pytel' || q[1] !== id || q[3] !== HROMADKA || !l.length) continue;
     const [x, z] = q[2].split(',').map(Number),
-      d = Math.hypot(x - G.me.x, z - G.me.z);
-    if (d < D && G.lvl.los([G.me.x, G.me.z], [x, z])) ((nej = k), (D = d));
+      d = Math.hypot(x - X, z - Z);
+    if (d < D && G.lvl.los([X, Z], [x, z])) ((nej = k), (D = d));
   }
   return nej;
 }
@@ -90,6 +90,7 @@ export interface Odlozeno {
   /** dům a vchod; na ulici chybí */ dum?: [number, number];
   /** po patrech toho domu: co leží na kterém */ patra?: Map<number, St[]>;
   p?: [number, number];
+  /** co přesně to na ulici je: hromádka nebo skříň, podle klíče v uložených věcech */ k?: string;
   /** skříň na ulici: kontejner, bedna, stará lokomotiva */ box?: string;
   L: St[];
 }
@@ -101,8 +102,8 @@ export function odlozeno(c: City | undefined): Odlozeno[] {
   for (const k of c.odl) {
     const q = k.split('|'),
       kde = q[0] === 'pytel' ? q[1] : k.split(':')[0];
-    if (venkovni(k)) o[k] = { box: k, L: c.boxes[k] };
-    else if (kde === 'ulice') o[k] = { p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
+    if (venkovni(k)) o[k] = { k, box: k, L: c.boxes[k] };
+    else if (kde === 'ulice') o[k] = { k, p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
     else {
       const [b, s, f] = kde.split('/').map(Number),
         q = (o[b + '/' + s] ||= { dum: [b, s], patra: new Map(), L: [] });

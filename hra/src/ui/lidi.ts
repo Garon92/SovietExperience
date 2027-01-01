@@ -1,6 +1,19 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
 import { manzel, vsichni } from '../game/vztahy';
-import { bezNacini, daleko as kdeJe, kamVeci, moznostiDruh, nadosah, naladaCs, odpovezDruh, procNejde, rozluc, splnDruhovi } from '../game/druh';
+import {
+  bezNacini,
+  daleko as kdeJe,
+  kamVeci,
+  moznostiDruh,
+  nadosah,
+  naladaCs,
+  odpovezDruh,
+  pribyloVer,
+  procNejde,
+  rozluc,
+  splnDruhovi,
+  verNavic
+} from '../game/druh';
 import { druhOkno, vernostTip } from './druh';
 import { spoluhraci } from '../game/karty';
 import { karty } from './karty';
@@ -12,7 +25,8 @@ import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
-import { ic, im, itm, por, zamek, prazdno } from './kit';
+import { ic, im, itm, por, potrva, zamek, prazdno } from './kit';
+import { prodavaci } from '../game/kram';
 import { lepsiNaDruha, proDruha, VLASTNI } from './porovnej';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
@@ -26,11 +40,10 @@ import { proud } from '../game/stanice';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
 import { kdyVstane, naCo, platny, praceTed, seProudem, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
-import { slib, slibNe, ukolOd } from '../game/ukoly';
-import { VYPRAVY, TypV, vypravy, clenove, jidloVypravy, kolikVyprav, nebezpeci, slibena, vysli } from '../game/vyprava';
+import { slib, slibNe, ukolOd, vUkolech } from '../game/ukoly';
+import { VYPRAVY, TypV, vypravy, clenove, jidloVypravy, kolikVyprav, nebezpeci, slibena, vysli, doNavratu, navratPo } from '../game/vyprava';
 import { zbyvaMist } from '../game/cestuj';
 import { dni } from './kit';
-import { dayN } from '../core/state';
 import { T } from './rozhovor';
 import { kamByt } from './kam';
 import { prepinacRozkazu } from './boj';
@@ -73,6 +86,18 @@ const PAK: Record<string, string> = {
   vari: 'vařit',
   prodava: 'prodávat'
 };
+/** „za 12 h, o půlnoci“: výpravy se vracejí o půlnoci, ať vyšly kdykoliv. */
+const kdyZpet = (min: number) => `za ${potrva(min)}, o půlnoci`;
+/** Kde prodává: u pultu hráčova krámu, jako záskok, když jsou místa obsazená, nebo na tržišti. */
+const kdeProdava = (q: Crew): [string, string] => {
+  const k = S.kram,
+    vKramu = !!k && !!S.cities[k.m]?.crew.includes(q);
+  return !vKramu
+    ? ['Nosí drobnosti na tržiště.', 'Prodává na tržišti. Až bude stát krám, půjde za pult.']
+    : prodavaci(k!).includes(q)
+      ? ['Stojí u pultu tvého krámu.', 'Vystřídat se dá v Krámu, v záložce Štít a lidé.']
+      : ['U pultu je teď plno.', 'Místo se uvolní v Krámu, v záložce Štít a lidé.'];
+};
 /** Řádek na kartě: co ten člověk dělá zrovna teď, ne jen jaké má povolání. */
 export function delaCo(G: any, q: Crew): string {
   const radek = (ikona: string, b: string, t: string, tip: string, navic = '') =>
@@ -80,15 +105,9 @@ export function delaCo(G: any, q: Crew): string {
     um = [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]] as [string, number][],
     pak = `Po návratu bude doma ${PAK[q.job] || 'pomáhat'}.`;
   if (q.vyp) {
-    const v = vypravy().find(v => v.id === q.vyp),
-      za = v && Math.max(1, v.do - dayN());
+    const v = vypravy().find(v => v.id === q.vyp);
     return v
-      ? radek(
-          VYPRAVY[v.typ].ic,
-          `${VYPRAVY[v.typ].cs}: zpátky ${za! <= 1 ? 'zítra ráno' : 'za ' + dni(za!)}`,
-          pak,
-          T('Na výpravě', 'Doma teď nepracuje a dvůr nebrání.')
-        )
+      ? radek(VYPRAVY[v.typ].ic, `${VYPRAVY[v.typ].cs}: zpátky ${kdyZpet(doNavratu(v))}`, pak, T('Na výpravě', 'Doma teď nepracuje a dvůr nebrání.'))
       : radek(
           q.vyp === 'pan' ? 'zamek' : 'kompas',
           velke(
@@ -114,12 +133,8 @@ export function delaCo(G: any, q: Crew): string {
   return radek(
     JOBS[q.job]?.[1] || 'hand',
     `Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}`,
-    JOBS[q.job]?.[2] || '',
-    T(
-      'Doma',
-      q.job === 'prodava' ? 'Stojí u pultu. Vystřídat se dá v Krámu, v záložce Štít a lidé.' : 'Doma si práci najde. Dělá to, co umí nejlíp.',
-      um
-    ),
+    q.job === 'prodava' ? kdeProdava(q)[0] : JOBS[q.job]?.[2] || '',
+    T('Doma', q.job === 'prodava' ? kdeProdava(q)[1] : 'Doma si práci najde. Dělá to, co umí nejlíp.', um),
     q.job === 'hlida' ? stanoviste(G, q) : ''
   );
 }
@@ -217,6 +232,8 @@ const lezeni = (q: Crew) => {
 /** Parta má dvě stránky: lidi po jednom a nástěnku, kdo s kým. */
 let nast = false;
 export function lideTab(ui: Ui, host0: HTMLElement, kdo = '') {
+  // slib, který už platí, jde na kartě uzavřít hned
+  vUkolech.stav(ui.G as any);
   const sam = vsichni().length < 2,
     hrat = spoluhraci(ui.G as any).length
       ? `<button class="bt sm" data-karty style="margin-left:auto" ${T('Zahrát karty', 'Durak s partou. Sblíží vás to.')}>${ic('karty')}Karty</button>`
@@ -391,7 +408,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       return `<div class="vpr"><h4>${ic('kompas')}Výprava${V.length < max && D.length ? `<small>${P.length ? mn(P.length, 'jde', 'jdou', 'jde') : 'kdo půjde?'}</small>` : ''}</h4>${V.map(
         v => {
           const Q = clenove(v);
-          return `<div class="vpv" ${T(VYPRAVY[v.typ].cs, Q.map(x => x.name).join(', '), [['vrátí se', v.do - dayN() <= 1 ? 'zítra ráno' : `za ${dni(v.do - dayN())}`]])}>${ic(VYPRAVY[v.typ].ic)}${Q.map(x => por(x.por, true)).join('')}<span>${v.do - dayN() <= 1 ? 'zítra ráno' : `za ${dni(v.do - dayN())}`}</span></div>`;
+          return `<div class="vpv" ${T(VYPRAVY[v.typ].cs, Q.map(x => x.name).join(', '), [['vrátí se', kdyZpet(doNavratu(v))]])}>${ic(VYPRAVY[v.typ].ic)}${Q.map(x => por(x.por, true)).join('')}<span>${kdyZpet(doNavratu(v))}</span></div>`;
         }
       ).join('')}${
         V.length < max && D.length
@@ -424,7 +441,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                   vse ? 'Všechna místa v okolí už znáš, nové nenajdou.' : Y.t,
                   [
                     ['přinesou', vse ? 'jen drobnosti' : Y.co],
-                    ['trvá', dni(Y.dni)],
+                    ['vrátí se', kdyZpet(navratPo(t))],
                     P.length
                       ? ((b): [string, string, number?] => [
                           DOVCS[Y.dov].toLowerCase() + ', počítá se nejlepší',
@@ -487,6 +504,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       }
       return n;
     },
+    podekuj = (q: Crew) => ui.toast(q.name.split(' ')[0] + (pribyloVer() ? ': věrnost +' + pribyloVer() : ' ti děkuje'), 'heart', 1),
     prani = (q: Crew): string => {
       const k = S.lide[q.id];
       if (!k || !k.prani || k.prani === 'prace') return '';
@@ -494,7 +512,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         p = k.prani,
         // co chce, stojí na kartě celé, ne až ve vysvětlivce tlačítka
         radek = (cs: string, tl: string) =>
-          `<div class="prn">${ic(PRN[p].ic)}<p><b>${veta(PRN[p].cs, k.f)}</b><span>${cs}</span></p><em ${T('Věrnost', 'O tolik víc ti bude věřit, až to splníš.')}>${ic('heart')}+25</em>${tl}</div>`;
+          `<div class="prn">${ic(PRN[p].ic)}<p><b>${veta(PRN[p].cs, k.f)}</b><span>${cs}</span></p><em ${verNavic(q) ? T('Věrnost', 'O tolik víc ti bude věřit, až to splníš.') : T('Věrnost je plná', 'Víc už ti věřit nemůže, ale potěší to.')}>${ic('heart')}${verNavic(q) ? '+' + verNavic(q) : 'plná'}</em>${tl}</div>`;
       if (u && !u.hot) {
         const n = u.mesto === S.city ? kamByt(ui, u.key) : null;
         return radek(
@@ -699,7 +717,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           if (daleko(q)) return draw();
           if (k.prani === 'spolecnost') {
             const r = odpovezDruh(G as any, q, 'caj');
-            if (r.ok) ui.toast(q.name.split(' ')[0] + ': věrnost +25', 'heart', 1);
+            if (r.ok) podekuj(q);
             G.save();
             ui.hud();
             return draw();
@@ -712,7 +730,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         }
         const ne = splnDruhovi(G as any, q, zas());
         if (ne) return void (ui.toast(ne.replace(/\.$/, ''), 'heart', -1), draw());
-        ui.toast(q.name.split(' ')[0] + ': věrnost +25', 'heart', 1);
+        podekuj(q);
       }
       G.save();
       ui.hud();

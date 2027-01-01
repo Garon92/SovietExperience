@@ -11,6 +11,7 @@ type Tah = { u: Unit; v: number };
 export function samNe(F: Fight): string {
   if (F.foes.some(u => u.foe?.boss)) return 'Tohohle si pohlídej ' + (S.zena ? 'sama' : 'sám');
   if (S.hp < maxHp() * 0.4) return `Jsi zraněn${S.zena ? 'á' : 'ý'}, dál to veď ty`;
+  if (F.zCizich()) return 'Zbyly jen náboje ze zakázky, dál to veď ty';
   return '';
 }
 /** Zapne nebo vypne. Dokud běží samo, je boj aspoň dvakrát rychlejší. */

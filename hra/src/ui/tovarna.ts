@@ -3,7 +3,8 @@ import { KRAJ } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
 import { mistNaPatre, rukyHal, type NaPatre } from '../game/obyvatele';
 import type { Ui } from './ui';
-import { S, has, it, add, mk, type Hala } from '../core/state';
+import { S, has, hour, it, add, mk, type Hala } from '../core/state';
+import { stojiVTme } from '../game/vliv';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
 import {
@@ -25,6 +26,7 @@ import {
   cekaVec
 } from '../game/vyzkum';
 import { trva } from './cas';
+import { STOJI_TMA } from './stroj';
 import { setri, skl, vKrabici } from '../game/yard';
 import { ic, im, por, obr, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
@@ -360,8 +362,9 @@ export function halaOkno(ui: Ui, k: string) {
       n = Y.nets[Y.halaNet.get(k) ?? -1],
       /** sloup u vchodu stojí, ale proud do něj neteče, nebo ho je málo */ chybiKw =
         h && n ? Math.round(HALA.kw * h.n * (1 - Y.halaProud(k, h))) : 0,
-      // náboje se dělají po krabičkách, hráč všude vidí kusy
-      tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n * vKrabici(R.out) : 0,
+      /** jak rychle jede celý dvůr: lidi, vyhláška, mráz; při zatemnění v noci nic */ dvur = G.yspeed(),
+      tma = !dvur && stojiVTme(G.c.id, hour()),
+      tempo = h ? Y.halaZaMin(k, h, dvur) : 0,
       st = !h
         ? ['prázdný', '']
         : !R
@@ -372,7 +375,9 @@ export function halaOkno(ui: Ui, k: string) {
               ? ['Sklad je plný', 'no']
               : stav.startsWith('ceka')
                 ? [setri(G.c, stav.slice(5)) || 'Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no']
-                : ['Jede', ''],
+                : tma
+                  ? [STOJI_TMA, 'no']
+                  : ['Jede', ''],
       ruce = rukyHal(G.c),
       ne = coChybi(i => G.count(i), c);
     const s = `<div class="du ${patra.length > 9 ? 'mal' : ''}">${patra
@@ -401,13 +406,14 @@ export function halaOkno(ui: Ui, k: string) {
             R
               ? `<div class="pp to">${R.in.map(([i, m]) => `<span class="c1 ${has(S.store, i) >= m * vKrabici(i) ? '' : 'no'}">${im(i)}${has(S.store, i)}</span>`).join('')}<b>→</b><span class="c1">${im(R.out)}${has(S.store, R.out)}</span><small ${T(
                   'Tempo',
-                  'Patra krát ruce krát proud.',
+                  'Patra krát ruce krát proud krát tempo dvora.',
                   [
                     ['pater', String(h.n)],
                     ['ruce', ruce < 1 ? `${Math.round(ruce * 100)} %, chce to víc lidí u strojů` : 'plná směna'],
-                    ['proud', n && h ? Math.round(Y.halaProud(k, h) * 100) + ' %' : 'chybí sloup u vchodu']
+                    ['proud', n && h ? Math.round(Y.halaProud(k, h) * 100) + ' %' : 'chybí sloup u vchodu'],
+                    tma ? ['dvůr', 'stojí, je zatemnění', -1] : ['tempo dvora', '×' + dvur.toFixed(2).replace('.', ',')]
                   ]
-                )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
+                )}>${tempo.toFixed(tempo && tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
               : ''
           }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div>${(kdy => (kdy ? `<div class="pp">${kdy}</div>` : ''))(htmlKdy(Y, h, roz, 'ri', blizke(h), { proud: true }))}`
         : `<div class="pp"><p class="hpo"><b>Nic nevyklízíš.</b> Dělníci zbourají příčky a věci z bytů odnesou do skladu. Tvůj byt zůstane a lidé o střechu nepřijdou.</p></div><div class="pp"><p class="hpo">Hala bere ze skladu a hotové tam vrací, bez pásů. Vyrobí:</p><div class="vy">${tov

@@ -652,6 +652,8 @@ export function dozrajiPlany(G: Hra, L = Object.keys(S.stats).flatMap(k => (k.st
     S.plany.push(...dalsi);
   }
 }
+/** Jak dlouho trvá rozebrat jeden kus, v minutách. */
+export const ROZEBER_MIN = 15;
 export function rozeber(G: Hra, s: St): [string, number][] | null {
   if (G.poSmrti() || !jdeRozebrat(s)) return null;
   const Z = zbytky(s),
@@ -669,7 +671,7 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
     s.n++;
     if (!L.includes(s)) L.push(s);
   };
-  if (!odpracuj(G, 15, { ...NIC, vrat })) return null;
+  if (!odpracuj(G, ROZEBER_MIN, { ...NIC, vrat })) return null;
   const D = Object.values(s.dil || {});
   for (const [i, n] of Z) {
     const K = D.filter(k => k.i === i);

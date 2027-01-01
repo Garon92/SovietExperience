@@ -2987,6 +2987,11 @@ export class Yard {
       (RUCNE + (1 - RUCNE) * this.halaProud(k, h))
     );
   }
+  /** Kolik kusů hala udělá za minutu, když dvůr jede rychlostí `dvur`. Náboje se dělají po krabičkách, hráč všude vidí kusy. */
+  halaZaMin(k: string, h: Hala, dvur: number) {
+    const R = this.halaRec(h);
+    return R ? (this.halaTempo(k, h) / R.t) * 60 * R.n * vKrabici(R.out) * dvur : 0;
+  }
   /** Měření dvora na dálku: haly jen berou proud a hlásí svoje tempo, dávky za ně počítá den po dni skutečný sklad. */
   oko?: { r: Record<string, number>; stoji: Set<string> };
   /** Vejde se domů celá další dávka, i když vedle dodělají ty, co už jedou? */

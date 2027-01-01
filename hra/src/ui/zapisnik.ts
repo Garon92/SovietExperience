@@ -5,7 +5,7 @@ import { rozsviceno } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
 import { ukolCs, zamceno } from '../game/adresa';
-import { hotovoZ, kdeCeka, poMrtvem } from '../game/ukoly';
+import { hotovoZ, kdeCeka, poMrtvem, vUkolech as vSlibech } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
@@ -87,8 +87,10 @@ const vUkolech = (G: Ui['G']) => {
   );
 };
 export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
-  const G = ui.G,
-    ho = ui.win('zapisnik', '<div class="zapi"></div>').firstElementChild as HTMLElement;
+  const G = ui.G;
+  // co už platí, to je v seznamu rovnou splněné
+  vSlibech.stav(G);
+  const ho = ui.win('zapisnik', '<div class="zapi"></div>').firstElementChild as HTMLElement;
   poznej();
   let hled = '',
     sel = vec;

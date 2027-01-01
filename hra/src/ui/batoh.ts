@@ -56,7 +56,7 @@ import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, stitekQ, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
-import { jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
+import { ROZEBER_MIN, jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
 import { audio } from '../audio/audio';
@@ -589,7 +589,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         const tip = (k: number) =>
           ` data-tip="Rozebrat${k > 1 ? ` ${k}×` : ''}|Zbude: ${zbytky(s)
             .map(([i, m]) => `${m * k}× ${ITEMS[i].cs.toLowerCase()}`)
-            .join(', ')}.|potrvá=${potrva(15 * k)}${kPlanu(s.i) ? `;k plánu=${kPlanu(s.i)!.join(' z ')}` : ''}"`;
+            .join(', ')}.|potrvá=${potrva(ROZEBER_MIN * k)}${kPlanu(s.i) ? `;k plánu=${kPlanu(s.i)!.join(' z ')}` : ''}"`;
         return s.n > 1
           ? `<span class="prs"><i>${ic(a[1])}${a[2]}</i>${kusy3(s.n)
               .map(([k, t]) => `<button data-x="roz" data-n="${k}"${tip(k)}>${t}</button>`)

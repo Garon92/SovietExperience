@@ -219,12 +219,14 @@ export class Zarid {
   private bod(h: number) {
     return this.G.e.screenToPlane(this.mys![0], this.mys![1], this.G.floor!.y + h);
   }
-  /** Zeď, ke které se kus sám otočí zády. */
+  /** Zeď, ke které se kus sám otočí zády. Dvířka a zásuvky přitom míří do volna, pokud to na tom místě jde. */
   private keZdi(k: PropKind, x: number, z: number): number {
     const L = this.G.lvl,
       d = PROPS[k];
     let naj = this.r,
-      nej = 9;
+      nej = 99,
+      volne: number | null = null,
+      nejV = 99;
     for (const ry of STRANY) {
       const sw = Math.abs(Math.round(Math.sin(ry))) === 1,
         [w, h] = sw ? [d.d, d.w] : [d.w, d.d],
@@ -233,10 +235,12 @@ export class Zarid {
         [dx, dz] = [Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))];
       let n = 0;
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (L.in(X + i, Z + j) && L.edge(X + i, Z + j, dx, dz) === E_WALL) n++;
-      const s = (n ? 2 - n / (sw ? h : w) : 5) + (this.G.floor!.smi(k, X, Z, ry) ? 1.5 : 0) + (ry === this.r ? -0.1 : 0);
+      const jde = !this.G.floor!.smi(k, X, Z, ry),
+        s = (n ? 2 - n / (sw ? h : w) : 5) + (jde ? 0 : 1.5) + (ry === this.r ? -0.1 : 0);
       if (s < nej) [nej, naj] = [s, ry];
+      if (jde && s < nejV && this.G.floor!.celoVolne(k, X, Z, ry)) [nejV, volne] = [s, ry];
     }
-    return naj;
+    return volne ?? naj;
   }
   /** Nejbližší místo na zdi, kam se kus vejde: natočení a střed. */
   private zed(k: PropKind, x: number, z: number): [number, number, number] | null {

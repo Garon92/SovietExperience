@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: Moskva. Tunely mezi stanicemi: co se v nich ozve, co se v nich pohne a jak se tomu dá projít.
 // Pravidla strachu: nejdřív je něco slyšet, pak vidět a teprve potom to něco udělá. Zpátky se dá vždycky a nic nezabíjí.
+import { spech } from './plizeni';
 import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Mk } from '../ui/ui';
@@ -792,7 +793,7 @@ const vlak: Udalost = {
       .filter(o => Math.hypot(o.p[0] - G.me.px, o.p[1] - G.me.pz) < (d.zpiva ? 13 : 7))
       .map(o => ({
         ...znackaD(q, 'vy' + o.i, [o.p[0], o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: d.zpiva ? 'p l' : 'l' }),
-        f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, true)
+        f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, spech(G))
       }));
   },
   konec: () => audio.napeti(0)
@@ -895,7 +896,7 @@ const hlidka: Udalost = {
       .filter(o => Math.hypot(o.p[0] - G.me.px, o.p[1] - G.me.pz) < 8)
       .map(o => ({
         ...znackaD(q, 'vy' + o.i, [o.p[0], o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: 'l' }),
-        f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, true)
+        f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, spech(G))
       }));
   },
   konec() {

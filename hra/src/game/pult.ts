@@ -123,10 +123,12 @@ const cizi = (od: number, dop: number, cat?: string, cena: (i: string) => number
 const sance = (p: number) => Math.round(p * 100) + ' %';
 /** Prodá věc z regálu za danou cenu. */
 const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n), kTomu = false): Vysledek => {
+  const nab = K.nabitoV(s);
   if (!K.prodano(c.k, s, ks, cena, kTomu)) return { t: 'Tak nic. Vždyť už to tu není.', q: 0 };
   cvic('obc', 24 + Math.min(40, cena / 6), 'pult' + (c.k.dn[1] % 9));
   c.G.xp(2 + Math.min(30, Math.round(cena / 14)));
   audio.sfx('trade');
+  if (nab) c.G.ui.toast(`Náboje ze zásobníku máš ve skladu: ${nab}×`, 'ammo', 1);
   return { t, q: 1, rub: cena, dal: { ...s, n: ks } };
 };
 const odejde = (c: Ctx, p = -0.4, t = konec('odesel', c.n)): Vysledek => {

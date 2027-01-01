@@ -4,7 +4,7 @@ import { Zarid } from './zarid';
 import { UliceE } from './ulice';
 import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
-import { prepniPlizeni } from '../game/plizeni';
+import { prepniPlizeni, spech } from '../game/plizeni';
 import { kOdneseni, prepniTelevizi } from '../game/zarid';
 import { odnestPop } from './odnest';
 import { jeLuzko } from '../game/cinnost';
@@ -102,7 +102,7 @@ import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
 import { sklon, volby } from '../core/volby';
 import { rng, hash, lerp } from '../core/rng';
-import { wait, SPD, tempo } from '../game/units';
+import { metru, wait, SPD, tempo } from '../game/units';
 import { Panels } from './panels';
 import { Stavby } from './stavba';
 import { studioOkno } from './studio';
@@ -1206,8 +1206,13 @@ export class Ui extends Panels implements UI {
         const t = sch.tiles[0] || sch.at;
         o.push({
           k: 'domu',
-          // cestou dolů je pod schody ještě „Ven“, tak sedí nad nimi
-          p: sch === F.up ? [t[0] + 1.6, y + 1.1, t[1] + 1.6] : [t[0] + 0.5, y + 2, t[1] + 0.5],
+          // cestou dolů je pod schody ještě „Ven“, tak sedí nad nimi; z očí musí viset na schodech, vedle nich už je zeď
+          p:
+            sch === F.up
+              ? Z.on
+                ? [t[0] + 0.5, y + (F.podesta?.up ? F.podesta.up.P + 0.35 : 1.7) - 0.75, t[1] + 0.5]
+                : [t[0] + 1.6, y + 1.1, t[1] + 1.6]
+              : [t[0] + 0.5, y + 2, t[1] + 0.5],
           ic: 'home',
           c: 'p l',
           l: 'Domů',
@@ -1226,7 +1231,14 @@ export class Ui extends Panels implements UI {
         });
         // z prvního patra je „Přízemí“ stejně blízko
         if (F.f > 1 || (F.f > 0 && G.mujVchod()))
-          o.push({ k: 'ven', p: [t[0] + 1.6, y + 0.3, t[1] + 1.6], ic: 'exit', c: 'l', l: 'Ven', f: r => G.ven(r) });
+          o.push({
+            k: 'ven',
+            p: Z.on ? [t[0] + 0.5, y + 0.3, t[1] + 0.5] : [t[0] + 1.6, y + 0.3, t[1] + 1.6],
+            ic: 'exit',
+            c: 'l',
+            l: 'Ven',
+            f: r => G.ven(r)
+          });
       }
       // za jízdy se nevystupuje, tak se to ani nenabízí
       if (F.exit && !jedeVlak())
@@ -1848,8 +1860,8 @@ export class Ui extends Panels implements UI {
     audio.sfx('click', { vol: 0.5 });
     const en = G.city.entries.find(e => e.out[0] === s[0] && e.out[1] === s[1]);
     if (s[2] === 'home') domuPak(G as any, () => {});
-    else if (en) G.act(en.out, false, () => {}, true);
-    else G.act(G.around1(s[0], s[1]), false, () => {}, true);
+    else if (en) G.act(en.out, false, () => {}, spech(G));
+    else G.act(G.around1(s[0], s[1]), false, () => {}, spech(G));
   }
   /** Šipky na okraji obrazovky: domů a k tipům. */
   private point() {
@@ -2175,7 +2187,7 @@ export class Ui extends Panels implements UI {
         // koho nevidí, toho aspoň slyší: ucho a vzdálenost v místě, kde je
         e.style.display = G.F.foes.includes(u) ? '' : 'none';
         e.classList.toggle('tma', !u.vis);
-        if (!u.vis) this.set(e.children[3] as HTMLElement, ic('ear') + `<b>${Math.round(u.dist(G.me))} m</b>`);
+        if (!u.vis) this.set(e.children[3] as HTMLElement, ic('ear') + `<b>${metru(u, G.me)} m</b>`);
       }
     }
   }

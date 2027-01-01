@@ -96,6 +96,10 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   G.save();
   return '';
 }
+/** Za kolik minut se výprava vrátí: dochází o půlnoci, do které jí zbývají dny. Platí i pro tu, která teprve vyrazí. */
+export const doNavratu = (v: { do: number }) => Math.max(1, (v.do - dayN()) * 1440 - (S.t % 1440));
+/** Kdy by se vrátila výprava vyslaná právě teď. */
+export const navratPo = (t: TypV) => doNavratu({ do: dayN() + VYPRAVY[t].dni });
 const vsichni = () => [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)];
 /** Kdo z výpravy ještě žije, ať je teď doma kdekoliv. */
 export const clenove = (v: Vyprava) => vsichni().filter(q => q.vyp === v.id && v.kdo.includes(q.id));

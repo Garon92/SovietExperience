@@ -7,7 +7,7 @@ import { darPodz, podMestem, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zaridDomov, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
-import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi } from './dilna';
+import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi, uroven } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
 import { DVUR_DOMA, DVUR_VCHOD, mistoProRypadlo } from './yard';
@@ -1306,6 +1306,7 @@ export class Hra extends Dvur {
     if (visi.jde()) return;
     kontrolaPrizne(this);
     if (S.ukoly?.some(u => u.hl)) srovnejSliby(this);
+    vUkolech.stav(this);
     const P = zkusPlan(this);
     if (P) {
       this.splnenPlan = P;
@@ -1521,13 +1522,14 @@ export class Hra extends Dvur {
   }
   /** Nejlepší jakost, na jakou tu jde věc zdokonalit. Ze Západu se nic nevyrobí, to se musí najít. */
   stropDilny() {
-    return Math.min(3, tady(this, 'ponk') * 2 - 2);
+    // s Pojízdnou dílnou kdekoliv, stejně jako výroba
+    return Math.min(3, uroven(this, 'ponk') * 2 - 2);
   }
   /** Na deficit a na import padne na díly ještě druhý kus, jehož díly sednou, aspoň tak dobrý jako ten první. Všechny takové, nejhorší první. */
   kNaDilum(s: St): St[] {
     const q = s.q || 0,
       sedne = dilySednou(ITEMS[s.i]);
-    return [...S.inv, ...S.store]
+    return (this.isHome() ? [...S.inv, ...S.store] : [...S.inv])
       .filter(x => x !== s && sedne(ITEMS[x.i]) && (x.q || 0) >= q && !x.jm && !x.up?.length && !x.mt?.length && !jeZam(x))
       .sort((a, b) => horsi(a, b) || val(a) - val(b));
   }
@@ -1540,7 +1542,7 @@ export class Hra extends Dvur {
     if (!q) dil = undefined;
     if (this.poSmrti() || !maHo(s) || q >= this.stropDilny() || (q > 0 && !(dil && this.kNaDilum(s).includes(dil)))) return false;
     const stul = dil ? dohromady(naStole(kdeLezi(s), s), naStole(kdeLezi(dil), dil)) : naStole(kdeLezi(s), s);
-    if (!odpracuj(this, 60, dohromady(stul, stranou([S.store, S.inv], this.upCost(s))))) return false;
+    if (!odpracuj(this, 60, dohromady(stul, stranou(this.isHome() ? [S.store, S.inv] : [S.inv], this.upCost(s))))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
     if (dil) {

@@ -37,6 +37,8 @@ export function dalekKrok(G: Game, run = G.me.run, pliz = G.me.pliz): number {
     (G.floor ? 1 : 1 - 0.45 * storm())
   );
 }
+/** Kudy jde postava sama, třeba z plánu města, tam běží. Kdo se plíží, plíží se dál: o běh si řekne pravým tlačítkem. */
+export const spech = (G: { plizi: boolean }) => !G.plizi;
 /** Přikrčit se, nebo vstát. */
 export function prepniPlizeni(G: Game, na = !G.plizi) {
   if (G.mode !== 'volno' || G.scena || !G.me || na === G.plizi) return;

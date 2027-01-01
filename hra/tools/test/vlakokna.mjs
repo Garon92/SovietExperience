@@ -417,7 +417,8 @@ function vStrance(co) {
       vlak().mit = { uhli: 600 };
       G.ui.map('zeme');
       await cekej(300);
-      ok(kolik(vlak().nak, 'uhli') === 600, 'mapa před cestou nedoplnila: ' + kolik(vlak().nak, 'uhli'));
+      // kdo se jen dívá do mapy, ten nic nenaloží: doloží se až s odjezdem
+      ok(kolik(vlak().nak, 'uhli') === 500, 'mapa naložila vlak sama: ' + kolik(vlak().nak, 'uhli'));
       G.ui.close(true);
       delete vlak().mit;
       se.T.vagony(G.ui, vlak());

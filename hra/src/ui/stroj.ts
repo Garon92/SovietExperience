@@ -1,10 +1,10 @@
 // Okénko stroje: výrobek, takt, moduly, třídění na výhybce, vozíky a ústav. Všechno na jedno klepnutí.
 import { mn } from '../core/rod';
-import { cenaStroje } from '../game/vliv';
+import { cenaStroje, stojiVTme } from '../game/vliv';
 import type { Ui } from './ui';
 import type { Mach } from '../core/state';
 import type { Stavba } from '../data/vyroba';
-import { S, JEN_RUKOU, cityS, has, spend, it, save, um } from '../core/state';
+import { S, JEN_RUKOU, cityS, has, hour, spend, it, save, um } from '../core/state';
 import {
   KULOMET,
   NABOJE,
@@ -135,6 +135,8 @@ export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   return stojiProc(ui, m, { ...r0, st: r0.us, miss: r0.um }, q);
 }
 type RtS = NonNullable<ReturnType<Ui['G']['yard']['rt']['get']>>;
+/** Zatemnění zastaví dvůr i haly stejně, tak to i stejně zní. */
+export const STOJI_TMA = 'Zatemnění: stojí do pěti ráno';
 function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']>): [string, 'ok' | 'no'] {
   const Y = ui.G.yard;
   if (m.hp <= 0) return ['Rozbité', 'no'];
@@ -154,6 +156,8 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
         : `${Y.env.obd ? 'Pod sněhem' : 'V zimě'} nic neroste. Poroste ${slovyRoste(Y.c.kraj)}`,
       'no'
     ];
+  // nic nevyrobí, i když má z čeho: celý dvůr je potmě
+  if (r.st === 'jede' && q?.out && stojiVTme(Y.c.id, hour())) return [STOJI_TMA, 'no'];
   if (r.st === 'jede' && m.k === 'rozhlas') {
     const n = [...Y.rt.values()].filter(q => q.rb.includes(m)).length;
     return n ? [`Hraje, zrychluje ${mn(n, 'stroj', 'stroje', 'strojů')}`, 'ok'] : ['Hraje, ale kolem nikdo nevyrábí', 'no'];

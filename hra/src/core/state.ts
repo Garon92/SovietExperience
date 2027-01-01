@@ -33,6 +33,7 @@ export interface St {
   /** co je v ešusu, nahrávka na kazetě… */ u?: string[];
   /** zamčená: neprodat, nerozebrat, nezahodit */ zam?: 1;
   /** výbava vyrobená jiným než základním postupem: podle něj z ní i něco zbude */ rc?: string;
+  /** vlastní cenovka kusu výbavy na regálu v krámu: násobek obvyklé ceny */ cn?: number;
 }
 /** Podoba: z těchhle voleb skládačka obličejů vyrobí fotku do pasu. */
 export interface Tvar {
@@ -1064,7 +1065,7 @@ export interface Save {
   /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
   /** dřívější volba pro všechny vozy naráz; teď ji má každý svou, viz `vyl` u vozu */ vylV?: 1;
   /** druhy věcí pod zámkem */ zamky?: string[];
-  /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
+  /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil' | 'ticho';
   /** komu hráč dluží a do kterého dne */ dluhy?: {
     kdo: string;
     kolik: number;

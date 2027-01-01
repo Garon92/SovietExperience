@@ -111,7 +111,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     const x = K.kratK(k, s),
       [sl, cl] = K.slovoCeny(x),
       d = k.d[s.i];
-    return `<div class="kxr" data-r="${i}">${itm({ ...s, n: s.n }, 'r' + i)}<b>${it(s).cs}<small>${s.n} ks · obvykle ${rub(K.obvykla(k, s))}</small>${
+    return `<div class="kxr" data-r="${i}">${itm({ ...s, n: s.n }, 'r' + i)}<b>${it(s).cs}<small>${s.n} ks · obvykle ${rub(K.obvykla(k, s))}${K.nabitoV(s) ? ` · nabito ${K.nabitoV(s)}×, náboje ti zůstanou` : ''}</small>${
       K.vlastniC(k, s)
         ? `<button class="kxvl" data-cr="${i}" ${T('Vlastní cena', 'Změny celého regálu ji nechají být. Klik: použít cenu regálu.', [['regál', '×' + K.kratR(k, s).toFixed(2).replace('.', ',')]])}>vlastní cena ${ic('zpet')}</button>`
         : ''

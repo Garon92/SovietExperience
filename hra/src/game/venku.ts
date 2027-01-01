@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: co jde dělat s věcmi venku: nabrat vodu, sklidit záhon, vylézt na věž, zvednout telefon. Každá se po čase obnoví.
+import { spech } from './plizeni';
 import type { Hra } from './base';
 import { E_NONE, E_OPEN, type P2 } from '../world/level';
 import type { Estate, Prop, Prop as Put } from '../world/estate';
@@ -1349,8 +1350,8 @@ export const VENKU_DA: Record<string, Put['k'][]> = {};
 for (const [k, d] of Object.entries(VENKU_D)) for (const i of [...(d.da || []), ...(d.mozna || [])]) (VENKU_DA[i] ||= []).push(k as Put['k']);
 export type Nejbliz = { cs: string; ic: string; kroku: number; /** jen někdy */ mozna?: boolean; jdi: () => void };
 let KR: { L: unknown; h: number; n: Int32Array } | null = null;
-/** Kolik kroků hráč opravdu udělá, než bude stát u věci na těch dlaždicích: kolem domů a přes most, ne vzdušnou čarou. -1 = nedojde tam. */
-export function krokyOdsud(G: Hra): (T: P2[]) => number {
+/** Kolik kroků je odsud na kterou dlaždici ulice; -1 = tam se nedojde. */
+function poleKroku(G: Hra): Int32Array {
   const L = G.city.lvl,
     [a, b] = naUliciBy(G),
     x = Math.floor(a),
@@ -1359,7 +1360,18 @@ export function krokyOdsud(G: Hra): (T: P2[]) => number {
   // mapa se mění stavěním i ledem na řece: počítá se znovu, jen když je opravdu jiná
   for (let i = 0; i < L.solid.length; i++) h = (h * 31 + L.solid[i] * 2 + (L.soft?.[i] || 0)) | 0;
   if (KR?.L !== L || KR.h !== h) KR = { L, h, n: L.mine(() => L.kroky(x, z)) };
-  const n = KR.n;
+  return KR.n;
+}
+/** Kolik kroků je přímo na tu dlaždici, třeba přede dveře. -1 = nedojde tam. */
+export function krokyNa(G: Hra): (p: P2) => number {
+  const L = G.city.lvl,
+    n = poleKroku(G);
+  return ([x, z]) => (L.in(Math.floor(x), Math.floor(z)) ? n[L.i(Math.floor(x), Math.floor(z))] : -1);
+}
+/** Kolik kroků hráč opravdu udělá, než bude stát u věci na těch dlaždicích: kolem domů a přes most, ne vzdušnou čarou. -1 = nedojde tam. */
+export function krokyOdsud(G: Hra): (T: P2[]) => number {
+  const L = G.city.lvl,
+    n = poleKroku(G);
   return T => {
     let m = -1;
     for (const [i, j] of T)
@@ -1402,7 +1414,7 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
     const d = (p.sez || K.includes(p.k)) && delat(p);
     if (!d || !(d.da?.includes(i) || d.mozna?.includes(i)) || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p))
       return;
-    dej(d.cs, d.ic, dlazdice(p), () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true, trvaV(d)), !!d.mozna?.includes(i));
+    dej(d.cs, d.ic, dlazdice(p), () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), spech(G), trvaV(d)), !!d.mozna?.includes(i));
   });
   return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
 }

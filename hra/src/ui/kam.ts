@@ -16,7 +16,7 @@ import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from
 import { naUliciBy } from '../game/podzemi';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
-import { krokyOdsud, nejblizVenku } from '../game/venku';
+import { krokyNa, krokyOdsud, nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
 import { brani, nepujdeDoma, nutne } from '../game/dilna';
 import { kdeCs, kdeStoji, kusStanice, tady, zatop } from '../game/stanice';
@@ -125,10 +125,18 @@ function naDvur(ui: Ui, pak: () => void) {
 }
 /** Kliknutí na „Dnes v noci“: stavět obranu. */
 export const kObrane = (ui: Ui) => naDvur(ui, () => ui.yard(null, 'obrana'));
-/** Nejbližší místo daného druhu na ulici. */
-function nejbliz<T extends { x: number; z: number }>(ui: Ui, L: T[]): T | undefined {
-  const [x, z] = naUliciBy(ui.G);
-  return [...L].sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
+/** Nejbližší místo daného druhu na ulici: tam, kam je to nejmíň kroků, ne vzdušnou čarou. `jen` = co nejde obejít, to se nenabídne. */
+function nejbliz<T extends { x: number; z: number }>(ui: Ui, L: T[], jen = false): T | undefined {
+  if (!L.length) return undefined;
+  const [x, z] = naUliciBy(ui.G),
+    na = krokyNa(ui.G),
+    u = krokyOdsud(ui.G),
+    V = L.map(p => {
+      const k = na([p.x, p.z]);
+      // ke stromu, sudu nebo nástěnce se chodí vedle
+      return { p, k: k >= 0 ? k : u([[Math.floor(p.x), Math.floor(p.z)]]), d: Math.hypot(p.x - x, p.z - z) };
+    }).sort((a, b) => +(a.k < 0) - +(b.k < 0) || a.k - b.k || a.d - b.d);
+  return jen && V[0].k < 0 ? undefined : V[0].p;
 }
 /** Stojí hráč venku u toho vchodu? Pak už se nejde ke dveřím, ale dovnitř. */
 const uVchodu = (G: Ui['G'], en: { out: [number, number] }) => !G.floor && Math.abs(G.me.x - en.out[0]) + Math.abs(G.me.z - en.out[1]) < 2;
@@ -502,7 +510,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     if (!jeDomov(G.c)) return domu;
     if (sehnat) return sehnat;
     if (id === 'kamna' && S.cities[domov()]?.stations.kamna)
-      return pesky('fire', 'Dojdeš ke kamnům a zatopíš.', () => domuPak(G, () => keKamnum(ui), true, kdeStoji(G.c, 'kamna')));
+      return pesky('fire', 'Dojdeš ke kamnům a zatopíš.', () => domuPak(G, () => keKamnum(ui), undefined, kdeStoji(G.c, 'kamna')));
     // stavět jde jen doma: kdo má všechno u sebe, toho tam tlačítko rovnou dovede
     const k = G.cenaStanice(BYT[id]);
     if (!G.isHome() && k && G.can(k)) return pesky('home', 'Všechno máš. Dojdeš domů a otevře se stavba.', () => domuPak(G, () => ui.base()));
@@ -516,7 +524,8 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
       ui,
       G.city.entries
         .filter(e => !(e.b === G.c.base.b && e.sec === G.c.base.sec) && !G.c.houses[hk(e.b, e.sec)]?.mine && !prosly(e.b, e.sec) && ciziByt(G, e))
-        .map(e => ({ e, x: e.out[0], z: e.out[1] }))
+        .map(e => ({ e, x: e.out[0], z: e.out[1] })),
+      true
     );
     if (e)
       return uVchodu(G, e.e)

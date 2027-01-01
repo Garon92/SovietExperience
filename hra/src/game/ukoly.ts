@@ -16,7 +16,7 @@ import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import { kmM, jeSpoj } from './doprava';
-import { AUT } from '../data/auta';
+import { mistV } from './sila-vlaku';
 import { jeMale, jeVlak, kMestu, odVlaku } from '../data/mista';
 import { maDomov } from './svet';
 import type { Auto } from './obchod';
@@ -28,7 +28,7 @@ const CS: Record<string, string> = {
   pomsta: 'Pomsta za: {j}',
   vzkaz: 'Dopis od: {j}',
   najit: 'Najít, koho hledá {j}',
-  svetlo: '{j} chce vidět {n} oken',
+  svetlo: '{j} chce vidět {n}',
   klid: '{j} chce klidný vchod'
 };
 /** Co se slibuje, na tlačítku. */
@@ -132,7 +132,7 @@ export function slib(G: Hra, c: Clovek): string {
       cs: (CS[k] || PRN[k]?.cs || k)
         .replace('{j}', j)
         .replace('{co}', MESTO[c.pn || '']?.cs || '')
-        .replace('{n}', String(n)),
+        .replace('{n}', mn(n, 'okno', 'okna', 'oken')),
       ic: PRN[k]?.ic || 'quest',
       n,
       h: 0,
@@ -202,10 +202,13 @@ export function svezou(kam: string, auto: Auto | null, od = tady()): { jede: str
     P = V.filter(v => vParte(v.id)),
     C = V.filter(v => !vParte(v.id)).sort((a, b) => slib(a) - slib(b)),
     T = C.filter(v => v.jede || ['', kMestu(od)].includes(kdeCeka(v))),
-    mist = auto && !jeSpoj(auto) ? Math.max(0, AUT[auto.t].mist - 1 - S.parta.length) : T.length,
+    mist = auto && !jeSpoj(auto) ? Math.max(0, mistV(auto) - 1 - S.parta.length) : T.length,
     id = (v: Vez) => v.id;
   return { jede: [...P, ...T.slice(0, mist)].map(id), ceka: T.slice(mist).map(id), jinde: C.filter(v => !T.includes(v)).map(id) };
 }
+/** Kolik slíbených pojede navíc k partě: ti už nikomu cizímu lůžko neuvolní. */
+export const slibeni = (kam: string, auto: Auto | null, od: string) =>
+  S.vezu?.length ? svezou(kam, auto, od).jede.filter(id => !vParte(id)).length : 0;
 /** Odjíždí se: kdo nastoupil, je s hráčem až do svého cíle, doma nepracuje a nejí. Kdo se tentokrát nevešel, zůstal tady. */
 export function nasedli(kam: string, auto: Auto | null, od: string) {
   const { jede } = svezou(kam, auto, od);
@@ -304,12 +307,19 @@ export const vUkolech = {
     const u = L().find(u => u.k === 'najit' && !u.hot && u.mesto === S.city && u.key?.startsWith(kde + '/') && cs === csStopy(u));
     if (u) nalezen(G, u);
   },
-  den(G: Hra) {
+  /** Světla v oknech a klid ve vchodě: splněno je ve chvíli, kdy to platí, na půlnoc se nečeká. */
+  stav(G: Hra) {
     for (const u of L()) {
       if (u.hot) continue;
       const m = S.cities[u.mesto];
       if (u.k === 'svetlo' && hotovoZ(u) >= u.n) splnen(G, u);
-      if (u.k === 'klid' && m && Object.values(m.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
+      else if (u.k === 'klid' && m && Object.values(m.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
+    }
+  },
+  den(G: Hra) {
+    vUkolech.stav(G);
+    for (const u of L()) {
+      if (u.hot) continue;
       if (u.do && dayN() > u.do) {
         S.ukoly = L().filter(x => x !== u);
         const c = u.kdo && S.lide[u.kdo];

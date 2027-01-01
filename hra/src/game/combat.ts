@@ -12,6 +12,7 @@ import { dluznik } from './dluznik';
 import { rozprchni, pridejSe } from './civil';
 import { svedci, znamyPadl, znamySeVzdal, znamyVBoji } from './osudy';
 import { cz } from './obchod';
+import { drzi } from './dvory';
 import { cilPatro } from './obsazeni';
 import { maRys } from './lide';
 import * as THREE from 'three';
@@ -94,7 +95,7 @@ import { misto } from '../data/mista';
 import { maDomov, domov } from './svet';
 import { podMestem, vMetru } from './podzemi';
 import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
-import { BODNUTI, DOSAH_HODU, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
+import { BODNUTI, DOSAH_HODU, KOL_SPI, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
 import { rozkaz } from './rozkazy';
 import { druhVeci } from '../data/dilna';
 import { vzdal, say } from './people';
@@ -127,6 +128,8 @@ export interface Tlac {
   n?: string;
 }
 /** Doklad se jen ukáže a zůstane. */
+/** Kolik nábojů v batohu je hráčových: ty svěřené na převoz ne, zamčené ano, těmi se střílet dá. */
+const mojeNaboje = (i: string) => Math.max(0, has(S.inv, i) - drzi(S.inv, i));
 const doklad = (i: string) => i === 'razitko' || i === 'propustka';
 /** Který papír se ukáže: nejdřív doklad, teprve potom to, co se tím spotřebuje. Zamčeného se to nedotkne. */
 export const papirKUkazani = (): string => (['razitko', 'propustka'].find(i => has(S.inv, i)) || PAPIRY.find(i => zRuky([S.inv], i))) ?? '';
@@ -306,6 +309,8 @@ export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5
 const poRane = () => (um('lecHoji') ? 720 : 2880);
 /** Střílí se s tím? Kosa dosáhne o pole dál, ale pořád se s ní seká. */
 export const strili = (d: Pick<Item, 'rng'>) => (d.rng || 0) > 2;
+/** Probudí výstřel z ní dům? */
+const hlucna = (s?: St) => !!s && !!it(s).ammo && (it(s).noise || 0) > 6;
 /** Kam až zbraň dosáhne. Stejně pro hráče i pro partu. */
 export const dosahZ = (d: Pick<Item, 'rng' | 'ammo'>) => ((d.rng || 0) > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5);
 /** Kolik nábojů spolkne skládací kulomet. */
@@ -316,6 +321,7 @@ export const znaSlabinu = (id: string) => um('lecSlabina') || povol('doktorka') 
 export const drziNaLedu = (s?: St | null) => !!s && !!it(s).led;
 export class Fight {
   foes: Unit[] = [];
+  /** v tomhle boji už padl hlučný výstřel, ať ho pálil kdokoliv */ hlucno = false;
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
   down: Unit[] = [];
   /** komu leží na zemi někdo blízký */ zuri = new Set<Unit>();
@@ -474,8 +480,8 @@ export class Fight {
     u.zn ||= S.a.roz >= 6;
     this.foes.push(u);
   }
-  /** Výstřel přivolá další z okolí. */
-  private hluk(n: number) {
+  /** Výstřel přivolá další z okolí toho, kdo střílel, až na `dal` metrů. */
+  private hluk(n: number, od: Unit = this.G.me, dal = n * 0.75) {
     const G = this.G;
     if (n < 12 || this.foes.length > 6) return;
     for (const u of G.units)
@@ -486,7 +492,7 @@ export class Fight {
         !najemnik(u) &&
         !podPlynem(u) &&
         (usnul(u) || !G.klidny(u)) &&
-        u.dist(G.me) < n * 0.75 &&
+        u.dist(od) < dal &&
         this.foes.length < 7
       )
         this.pridej(u);
@@ -692,7 +698,8 @@ export class Fight {
     if (w.z == null) {
       const v = weapon(),
         vRuce = v && v !== w && it(v).mag && it(v).ammo === d.ammo ? Math.max(0, it(v).mag! - this.nabito(v)) : 0,
-        n = clamp(has(S.inv, d.ammo!) - vRuce, 0, d.mag);
+        // náboje svěřené na převoz se do zbraně samy nenabijí
+        n = clamp(mojeNaboje(d.ammo!) - vRuce, 0, d.mag);
       spend([S.inv], d.ammo!, n);
       w.z = n;
     }
@@ -701,6 +708,12 @@ export class Fight {
   /** Nabije obě nové zbraně dřív, než se z lišty čte, co je v nich a co v batohu: od té chvíle už se náboje samy nestěhují. */
   nabij() {
     for (const w of [weapon(), S.eq.zbran, S.eq.zbran2]) if (w && it(w).mag) this.nabito(w);
+  }
+  /** hráč už v tomhle boji slyšel, že střílí náboje ze zakázky */ private reklCizi = false;
+  /** Zbývá na další ránu už jen munice, kterou hráč veze někomu jinému? */
+  zCizich(w: St | null = weapon()): boolean {
+    const d = w && it(w);
+    return !!d?.ammo && (d.mag ? this.nabito(w!) : 0) + mojeNaboje(d.ammo) < (d.use || 1) && this.maNaRanu(w!);
   }
   w(): St | null {
     const w = weapon();
@@ -771,7 +784,11 @@ export class Fight {
     if (!w || !d?.mag || !this.my || this.busy || this.nabito(w) >= d.mag) return;
     if (!has(S.inv, d.ammo!)) return this.G.ui.toast('Došly náboje', 'ammo', -1);
     if (this.ap < this.prebitAp()) return this.G.ui.toast('Málo akcí', 'bolt', -1);
-    const n = Math.min(d.mag - w.z!, has(S.inv, d.ammo!));
+    // napřed vlastní; do zakázky sáhne jen tehdy, když by jinak nebylo čím vystřelit
+    const cizi = this.zCizich(w),
+      n = Math.min(d.mag - w.z!, cizi ? has(S.inv, d.ammo!) : mojeNaboje(d.ammo!));
+    if (n <= 0) return this.G.ui.toast('Zbytek nábojů vezeš na zakázku', 'ammo', -1);
+    if (cizi) this.G.ui.toast('Nabito náboji ze zakázky, budou chybět', 'ammo', -1);
     spend([S.inv], d.ammo!, n);
     w.z! += n;
     this.ap -= this.prebitAp();
@@ -998,7 +1015,7 @@ export class Fight {
   maPrebit() {
     const w = weapon(),
       d = w && it(w);
-    return !!d?.mag && this.nabito(w!) < d.mag && has(S.inv, d.ammo!) > 0;
+    return !!d?.mag && this.nabito(w!) < d.mag && (mojeNaboje(d.ammo!) > 0 || this.zCizich(w));
   }
   /** Zasáhne zbraň v ruce u toho, kdo stojí na (x, z)? Dlouhá zbraň o pole dál, přes zeď žádná a mezi pruty mříže jen střela. */
   private dostane(x: number, z: number, u: Unit, d = this.d()): boolean {
@@ -1068,7 +1085,13 @@ export class Fight {
     const bodak = this.bod(u),
       rana = bodak || this.bod() ? 'bodneš' : 'udeříš';
     if (strela && w && !bodak && this.nabito(w) < (d.use || 1))
-      return this.maNaRanu(w) ? (this.ap >= this.prebitAp() ? 'Klik: nabiješ.' : 'Na nabití nemáš akce.') : 'Prázdný zásobník.';
+      return this.maNaRanu(w)
+        ? this.ap >= this.prebitAp()
+          ? this.zCizich(w)
+            ? 'Klik: nabiješ náboje ze zakázky.'
+            : 'Klik: nabiješ.'
+          : 'Na nabití nemáš akce.'
+        : 'Prázdný zásobník.';
     if (this.ap < ap) return 'Na ránu nemáš akce.';
     if (this.chance(u)) return strela && !bodak ? 'Klik: vystřelíš.' : `Klik: ${rana}.`;
     if (strili(d)) return G.lvl.los([me.x, me.z], [u.x, u.z], true) ? 'Je moc daleko.' : 'Nevidíš na něj.';
@@ -1199,26 +1222,46 @@ export class Fight {
     const G = this.G;
     if (no >= 6) G.calm(-no * 1.7, r.ammo ? 'Výstřel' : 'Rámus', r.ammo ? 'gun' : 'hammer');
     if (!r.ammo || !no) return;
+    if (no > 6) this.hlucno = true;
     this.hluk(no);
+    this.rozzuri(no);
+  }
+  /** Kdo chce mít v domě ticho, toho výstřel rozzuří, ať střílel kdokoliv. */
+  private rozzuri(no: number) {
     for (const f of this.foes)
       if (f.rad === 'ticho' && no > 6) {
         f.elite = Math.max(f.elite, 3);
         f.zn = true;
-        G.ui.float(f.head, RADY.ticho.cs, '#ff8a6a', true);
+        this.G.ui.float(f.head, RADY.ticho.cs, '#ff8a6a', true);
       }
+  }
+  /** První rána z party probudí dům zpola proti hráčově; kde už se střílelo, tam další nic nemění. */
+  private slysetPartu(u: Unit, d: Item) {
+    const no = d.noise || 0;
+    if (!d.ammo || no <= 6 || this.hlucno) return;
+    this.hlucno = true;
+    this.G.calm(-no * 0.85, 'Výstřel', 'gun');
+    this.hluk(no, u, no * 0.4);
+    this.rozzuri(no);
   }
   /** Výstřel vezme náboje ze zbraně. Šeptandě se šipky vracejí, obyčejné zůstanou ležet a po boji se seberou. */
   private vystrel(w: St, d: Item, n: number) {
     if (w.jm === 'septanda') return;
     if (d.mag) w.z = this.nabito(w) - n;
-    else spend([S.inv], d.ammo!, n);
+    else {
+      if (mojeNaboje(d.ammo!) < n && !this.reklCizi) {
+        this.reklCizi = true;
+        this.G.ui.toast('Střílíš náboje ze zakázky, budou chybět', 'ammo', -1);
+      }
+      spend([S.inv], d.ammo!, n);
+    }
     if (d.ammo === 'sipky') this.sipky++;
   }
   /** Mezi dvěma ranami doplní do zásobníku, co na druhou chybí. Vrátí, jestli je z čeho střílet. */
   private dobij(w: St, d: Item): boolean {
     const chybi = (d.use || 1) - this.nabito(w);
     if (chybi <= 0) return true;
-    if (!d.mag || has(S.inv, d.ammo!) < chybi) return false;
+    if (!d.mag || mojeNaboje(d.ammo!) < chybi) return false;
     spend([S.inv], d.ammo!, chybi);
     w.z = this.nabito(w) + chybi;
     audio.sfx('reload');
@@ -1757,7 +1800,7 @@ export class Fight {
       for (const u of vsichni(r)) {
         if (u === G.me) {
           if (S.eq.oblicej?.i !== 'gp5') this.fx(u, 'omracen', 1);
-        } else if (u.side === 'zly') this.fx(u, 'spi', 3);
+        } else if (u.side === 'zly') this.fx(u, 'spi', KOL_SPI);
         else if (!moje && u.a.look.face !== 'gp5') this.fx(u, 'omracen', 1);
       }
     }
@@ -1915,7 +1958,15 @@ export class Fight {
       jednou = (id: string) => !this.used.has(id),
       cil = this.terc();
     if (gun && it(w!).mag)
-      T('prebit', 'Přebít', 'ammo', this.prebitAp(), 'Doplní zásobník z batohu.', this.maPrebit(), `${this.nabito(w!)}/${it(w!).mag}`);
+      T(
+        'prebit',
+        'Přebít',
+        'ammo',
+        this.prebitAp(),
+        this.zCizich(w) ? 'Zbyly jen náboje, které vezeš na zakázku. Budou ti chybět.' : 'Doplní zásobník z batohu.',
+        this.maPrebit(),
+        `${this.nabito(w!)}/${it(w!).mag}`
+      );
     if (um('strJiste') && jednou('jiste'))
       T('jiste', 'Jistota', 'target', 0, 'Příští rána nemine a bude kritická.', !this.used.has('+jiste'), `${this.used.has('jiste1') ? 1 : 2}×`);
     if (um('strLampa') && gun && !this.dark && G.floor) {
@@ -2480,9 +2531,11 @@ export class Fight {
   private async mateTurn(u: Unit) {
     const G = this.G,
       q = u.crew!,
-      s = q.eq?.zbran,
+      // potichu: kdo má hlučnou pušku, nechá ji na zádech, dokud se nezačne střílet
+      ticho = rozkaz() === 'ticho' && !this.hlucno && !(u as any).kulomet && hlucna(q.eq?.zbran),
+      s = ticho ? undefined : q.eq?.zbran,
       d = s ? it(s) : ITEMS[(u as any).kulomet ? 'samopal' : 'pacidlo'],
-      jm = this.jmDruha(u),
+      jm = ticho ? '' : this.jmDruha(u),
       dal = strili(d),
       dosah = Math.min(DOHLED_DRUHA, dosahZ(d)),
       rz = rozkaz();
@@ -2595,6 +2648,7 @@ export class Fight {
             (dal ? (jm === 'oko' ? 0 : Math.max(0, r - 6) * 3) : -6),
           hit = R() * 100 < clamp(h, 8, 95);
         await this.blow(u, f, d, hit, G);
+        this.slysetPartu(u, d);
         this.bil = u;
         if (hit) {
           const prvni = 'atamanka' + q.id,
@@ -3549,7 +3603,8 @@ export class Fight {
       for (const s of [S.eq.zbran, S.eq.zbran2]) {
         const d = s && it(s);
         if (!s || !d?.mag) continue;
-        const n = Math.min(d.mag - (s.z || 0), has(S.inv, d.ammo!));
+        const n = Math.min(d.mag - (s.z || 0), mojeNaboje(d.ammo!));
+        if (n <= 0) continue;
         spend([S.inv], d.ammo!, n);
         s.z = (s.z || 0) + n;
       }

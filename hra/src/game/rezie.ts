@@ -1,4 +1,5 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
+import { naladaDolu } from './vliv';
 import { stupen } from '../data/tuning';
 import { vahaZ } from '../data/bohatstvi';
 import { zajizdi } from './nadrazi';
@@ -850,11 +851,14 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       for (const m of L.slice(1)) pozn.push(`${m.name.split(' ')[0]} ${m.f ? 'odešla' : 'odešel'} taky`);
     }
   } else if (!k.q && f.odejde && k.u) odchazi(G, k);
+  // komu náladu drží Věřící, tomu ji nezkazí ani rozhodnutí; napíše se, co se opravdu stalo
+  const nal = naladaDolu(f.nal || 0);
+  if (f.nal! < 0 && !nal) pozn.push('Nálada drží, podrželi ji Věřící');
   if (f.nal)
     for (const x of [...S.parta, ...(dom && dom !== c ? dom.crew : []), ...c.crew]) {
       // co se stalo doma, to se k zajatému ani k řidiči na trase nedostane
       if (x.vyp && !S.parta.includes(x)) continue;
-      x.mood = clamp(x.mood + f.nal, -3, 3);
+      x.mood = clamp(x.mood + nal, -3, 3);
       x.ver = clamp((x.ver ?? 50) + f.nal * 3, 0, 100);
     }
   if (f.crew || f.jde) {
@@ -948,7 +952,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.dal) (S.navaz ||= []).push({ id: f.dal[0], den: dayN() + f.dal[1], kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined) });
   if (pozn.some(x => /Máš|odešel|odešla/.test(x))) G.ui.hud();
-  return { got, pozn, boj: f.boj, f };
+  return { got, pozn, boj: f.boj, f: nal === (f.nal || 0) ? f : { ...f, nal } };
 }
 /** Zaplatí, co volba stojí. */
 /** Čepice, kterou hráč opravdu má u sebe: nejlacinější z batohu, a když tam žádná není, ta z hlavy. */

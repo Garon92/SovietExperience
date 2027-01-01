@@ -1000,6 +1000,14 @@ export class Floor {
     return null;
   }
   /** pole, odkud se k něčemu přistupuje */ private pred = new Set<number>();
+  /** Dá se k té věci, postavené rohem na x, z, zepředu? Ptá se jen u toho, co má dvířka, zásuvky nebo klávesy. */
+  celoVolne(k: PropKind, x: number, z: number, ry: number): boolean {
+    if (!ZEPREDU.has(k)) return true;
+    const d = PROPS[k],
+      [dx, dz] = [Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))],
+      [w, h] = dx ? [d.d, d.w] : [d.w, d.d];
+    return this.predek(dz < 0 ? 'N' : dz > 0 ? 'S' : dx < 0 ? 'W' : 'E', x, z, w, h).every(q => q >= 0 && !this.lvl.solid[q]);
+  }
   /** Pole před čelem věci, která stojí zády ke straně `s`; −1 je mimo nebo za zdí. */
   private predek(s: string, x: number, z: number, w: number, h: number): number[] {
     const L = this.lvl,

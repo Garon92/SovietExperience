@@ -1,4 +1,5 @@
 // Kde si hráč doma nebo ve vlaku lehne: stejné lůžko nabídne značka, pohled z očí i „Spát doma“.
+import { spech } from './plizeni';
 import type { Hra } from './base';
 import type { Put } from '../world/interior';
 import { dlazdiceVeci } from '../world/interior';
@@ -29,5 +30,5 @@ export function kdeSpat(G: Hra, pokoj?: number): Put | undefined {
 /** Dojde k volnému lůžku a tam teprve `pak`. Bez lůžka se spí, kde se stojí. */
 export function kPosteli(G: Hra, pak: () => void) {
   const p = kdeSpat(G);
-  if (!p || !G.act(dlazdiceVeci(p), true, pak, true)) pak();
+  if (!p || !G.act(dlazdiceVeci(p), true, pak, spech(G))) pak();
 }

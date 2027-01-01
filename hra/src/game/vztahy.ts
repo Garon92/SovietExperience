@@ -13,7 +13,7 @@ import { RYS } from '../data/lide';
 import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, odhal, sklon, veta, vekSk } from './lide';
-import { naladaV } from './vliv';
+import { naladaDolu, naladaV } from './vliv';
 import { domu, jakDlouho, lezi, odnesRanu, srovnejDruzinu, ulehl } from './parta';
 import { smir } from './domov';
 import { odejdeOd } from './druh';
@@ -229,7 +229,7 @@ function rozchod(a: Crew, b: Crew) {
   delete q.t;
   delete q.sv;
   q.v = Math.min(q.v, 8);
-  for (const x of [a, b]) x.mood = clamp(x.mood - 1, -3, 3);
+  for (const x of [a, b]) x.mood = clamp(x.mood + naladaDolu(-1), -3, 3);
   zapis('broken', `${jm(a)} a ${jm(b)} už nejsou spolu`);
 }
 const jm = (q: Crew) => q.name.split(' ')[0];

@@ -3,7 +3,7 @@ import { MESTO } from '../../src/data/cities';
 import { nove } from '../../src/game/cestuj';
 import { postav } from '../../src/game/svet';
 import { S } from '../../src/core/state';
-import { dumPodMysi, odzadu, vyberCil, vyskaD, type Pohled } from '../../src/ui/plan-cil';
+import { dumPodMysi, kusyD, odzadu, vyberCil, vyskaD, type Kus, type Pohled } from '../../src/ui/plan-cil';
 import { konec, nova, over } from './svet';
 
 type B = ReturnType<typeof postav>['blds'][0];
@@ -11,16 +11,14 @@ let vad = 0,
   domu = 0,
   mest = 0;
 const zle = (t: string) => void (vad++ < 12 && over(false, t));
-/** Kresba domu tak, jak ji dělá plán: dvě viditelné stěny a střecha. Počítá se tu zvlášť, ne podle hledání pod myší. */
-function steny(b: B, v: Pohled, C: { w: number; h: number }, zna: boolean) {
-  const w = b.dir ? b.D : b.L,
-    d = b.dir ? b.L : b.D,
-    h = vyskaD(b),
+/** Kresba kusu domu tak, jak ji dělá plán: dvě viditelné stěny a střecha. Počítá se tu zvlášť, ne podle hledání pod myší. */
+function steny(q: Kus, v: Pohled, C: { w: number; h: number }, zna: boolean) {
+  const { w, d, h } = q,
     Q = (a: number, z: number, y = 0): [number, number] => [
       v.W / 2 + v.ox + (a - C.w / 2 - (z - C.h / 2)) * v.k,
       v.H / 2 + 26 + v.oy + (a - C.w / 2 + (z - C.h / 2)) * v.k * v.YS - y * v.k * v.HS
     ],
-    [x, X, z, Z] = [b.x, b.x + w, b.z, b.z + d];
+    [x, X, z, Z] = [q.x, q.x + w, q.z, q.z + d];
   if (!zna) return { Q, L: [[Q(x, z), Q(X, z), Q(X, Z), Q(x, Z)]] };
   return {
     Q,
@@ -53,20 +51,22 @@ for (const id of Object.keys(MESTO)) {
     const v: Pohled = { k, ox: 37, oy: -21, W: 1400, H: 880, YS, HS },
       // co hráč ještě nezná, je jen čárkovaný půdorys
       zna = (b: number) => n !== 1 || b % 3 > 0,
-      K = P.map(b => ({ b, ...steny(b, v, C, zna(b.id)) })),
+      // pobořený dům se kreslí po vchodech, každý tak vysoký, kolik z něj zbylo
+      K = P.flatMap(b => kusyD(b).map(q => ({ b, h: q.h, sec: q.sec, ...steny(q, v, C, zna(b.id)) }))),
       nahore = (x: number, y: number) => K.findLast(q => q.L.some(p => uvnitr(p, x, y)))?.b,
       // na hraně dvou domů rozhoduje zlomek bodu, to se nezkouší
       jiste = (x: number, y: number) => {
         const b = nahore(x, y);
         return [-1.6, 1.6].every(a => [-1.6, 1.6].every(c => nahore(x + a, y + c) === b)) ? b : null;
       };
-    for (const { b, Q } of K) {
-      const h = zna(b.id) ? vyskaD(b) : 0,
+    for (const b of P) {
+      const { Q } = K.find(q => q.b === b)!,
         w = b.dir ? b.D : b.L,
         d = b.dir ? b.L : b.D;
       let U = 0;
       b.tpl.forEach((t, sec) => {
         const tw = t.rows[0].length,
+          h = !zna(b.id) ? 0 : (K.find(q => q.b === b && q.sec === sec)?.h ?? vyskaD(b)),
           [x, y] = b.dir ? Q(b.x + w / 2, b.z + d - U - tw / 2, h) : Q(b.x + U + tw / 2, b.z + d / 2, h),
           ma = jiste(x, y);
         U += tw;

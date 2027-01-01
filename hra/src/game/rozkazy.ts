@@ -1,11 +1,12 @@
 // Co mají parťáci v boji dělat. Přepne se jednou a platí v každém dalším boji, dokud to hráč nezmění; hra se na to nikdy neptá.
 import { S } from '../core/state';
-export type Rozkaz = 'sami' | 'umne' | 'kryj' | 'cil';
+export type Rozkaz = 'sami' | 'umne' | 'kryj' | 'cil' | 'ticho';
 export const ROZKAZY: { id: Rozkaz; cs: string; ic: string; t: string }[] = [
   { id: 'sami', cs: 'Po svém', ic: 'people', t: 'Každý si jde na toho nejbližšího.' },
   { id: 'umne', cs: 'Drž se u mě', ic: 'uMne', t: 'Neodejdou od tebe dál než na tři kroky. Kdo má pušku, střílí odtud.' },
   { id: 'kryj', cs: 'Kryj mě', ic: 'shield', t: 'Stoupnou si mezi tebe a soupeře a rány berou na sebe.' },
-  { id: 'cil', cs: 'Na něj', ic: 'target', t: 'Jdou po tom, koho máš v boji v rámečku.' }
+  { id: 'cil', cs: 'Na něj', ic: 'target', t: 'Jdou po tom, koho máš v boji v rámečku.' },
+  { id: 'ticho', cs: 'Potichu', ic: 'quiet', t: 'Nevystřelí dřív než ty, do té doby bijí zblízka. Jejich první výstřel jinak budí dům.' }
 ];
 export const rozkaz = (): Rozkaz => S.rozkaz || 'sami';
 export const nastavRozkaz = (r: Rozkaz) => void (S.rozkaz = r);

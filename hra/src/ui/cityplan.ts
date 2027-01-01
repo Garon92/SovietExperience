@@ -16,7 +16,7 @@ import { IC } from './icons.gen';
 import { hori } from '../world/hori';
 import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV, ucelDomu } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { bytCs, cilePodleVchodu, minutChuze, napis, radkyCilu } from '../game/adresa';
+import { cilePodleVchodu, kdeCil, minutChuze, napis, radkyCilu } from '../game/adresa';
 import { coDa } from '../game/vynosy';
 import { jmenoCasti, doCastiJak, doCasti, JakCast } from '../game/cestuj';
 import { kamMestem } from '../game/moskva';
@@ -26,7 +26,7 @@ import { maDomov } from '../game/svet';
 import { T } from './rozhovor';
 import { halaJde } from '../game/tovarna';
 import { nejblizsi, rozloz } from './rozloz';
-import { dumPodMysi, odzadu, vyberCil, vyskaD, type Obdelnik } from './plan-cil';
+import { dumPodMysi, kusyD, odzadu, vyberCil, vyskaD, type Obdelnik } from './plan-cil';
 import { shora, SKLON, VYSKA, type Shora } from './mesto-shora';
 export interface Plan {
   /** kresba, nebo skutečné město shora */ zive(on: boolean): void;
@@ -361,9 +361,14 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           L2 = base ? '#6b5631' : '#4d4836',
           T = base ? '#c4a463' : '#a0977a',
           ink = '#17120a';
-        poly([Q(X0, Z1), Q(X1, Z1), Q(X1, Z1, h), Q(X0, Z1, h)], L1, ink);
-        poly([Q(X1, Z1), Q(X1, Z0), Q(X1, Z0, h), Q(X1, Z1, h)], L2, ink);
-        poly([Q(X0, Z0, h), Q(X1, Z0, h), Q(X1, Z1, h), Q(X0, Z1, h)], T, ink, 1.1);
+        // pobořené křídlo končí tam, kde v něm končí schody
+        const kusy = kusyD(b);
+        for (const q of kusy) {
+          const [a, c, e, f] = [q.x, q.x + q.w, q.z, q.z + q.d];
+          poly([Q(a, f), Q(c, f), Q(c, f, q.h), Q(a, f, q.h)], L1, ink);
+          poly([Q(c, f), Q(c, e), Q(c, e, q.h), Q(c, f, q.h)], L2, ink);
+          poly([Q(a, e, q.h), Q(c, e, q.h), Q(c, f, q.h), Q(a, f, q.h)], q.zbor ? '#3b3325' : T, ink, 1.1);
+        }
         const flats = obytny(b),
           okna = G.view.okna();
         let U = 0;
@@ -376,10 +381,9 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
             x.lineWidth = 0.8;
             x.beginPath();
             x.moveTo(...P(U, 0));
-            x.lineTo(...P(U, h));
+            x.lineTo(...P(U, kusy.length > 1 ? 0 : h));
             x.stroke();
           }
-          if (top < b.floors) poly([P(U, top * 2.8), P(U + tw, top * 2.8), P(U + tw, h), P(U, h)], '#1a150c');
           for (let f = 0; f < top; f++)
             for (const n of [1, 2]) {
               const key = fk(b.id, s, f, n),
@@ -403,14 +407,16 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           U += tw;
         });
         const mx = X0 + w / 2,
-          mz = Z0 + d / 2;
+          mz = Z0 + d / 2,
+          // číslo leží na střeše toho křídla, které je uprostřed
+          hs = kusy.find(q => mx >= q.x && mx <= q.x + q.w && mz >= q.z && mz <= q.z + q.d)?.h ?? h;
         // jména domů až po značkách, ať jim je značka nezakryje
         if (!flats && !jeDum(b)) JD.push([jmenoDomu(b), sx(mx, mz), sy(mx, mz, h) + 4, b.id]);
         else {
           x.save();
           x.font = `${Math.max(10, k * 3.4)}px 'Russo One'`;
           x.fillStyle = base ? '#3a2606' : '#2c2718';
-          x.fillText(String(b.no), sx(mx, mz), sy(mx, mz, h) + k * 1.1);
+          x.fillText(String(b.no), sx(mx, mz), sy(mx, mz, hs) + k * 1.1);
           x.restore();
         }
       }
@@ -600,7 +606,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       proc = cileU(en)
         .map(
           q =>
-            `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:var(--zle)">${ic(q.ic)}<span><b>${bytCs(G, q.k)}</b> · ${q.cs}</span></div>`
+            `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:var(--zle)">${ic(q.ic)}<span><b>${kdeCil(G, q)}</b> · ${q.cs}</span></div>`
         )
         .join(''),
       tam = t ? `<button class="bt" data-tam="1" style="margin-top:9px;width:100%">${ic('boots')}Dojít tam</button>` : '',
@@ -659,7 +665,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     }
     if (m) {
       c.style.cursor = 'pointer';
-      return tip?.say({ ic: ic(m.ic), h: m.cs, p: m.t, d: 'Klik: dojdeš tam.' }, px * U.k, py * U.k);
+      return tip?.say(
+        { ic: ic(m.ic), h: m.cs, p: m.t, d: G.plizi ? 'Klik: připlížíš se tam. Pravým doběhneš.' : 'Klik: doběhneš tam.' },
+        px * U.k,
+        py * U.k
+      );
     }
     c.style.cursor = b ? 'pointer' : pts.size ? 'grabbing' : 'grab';
     if (b && !q) {
@@ -695,7 +705,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         ? {
             ic: ic(ikonaDomu(q)),
             h: jmenoDomu(q, b?.sec),
-            s: `${q.floors} podlaží`,
+            s: `${q.top?.[b?.sec ?? -1] ?? q.floors} podlaží`,
             p: q.id === G.c.base.b ? 'Tady bydlíš.' : 'Svítí ta okna, která vidíš i z ulice.',
             r: b ? radkyCilu(G, cileU(b)) : [],
             d: b ? 'Klik: jak je to daleko, co tam platí a cesta tam.' : ''
@@ -766,7 +776,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     if (m) {
       audio.sfx('click');
       G.ui.close();
-      return dojdi(G, m.id);
+      return dojdi(G, m.id, e.button === 2 || undefined);
     }
     if (b) audio.sfx('click');
     sel = b || null;

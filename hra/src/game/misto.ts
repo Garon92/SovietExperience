@@ -9,13 +9,13 @@ import { AUT, poKoleji } from '../data/auta';
 import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
 import { kdeStat, pohNaPlanu, uPohledu } from './pohlednice';
-import { kolikJe, odlozeno } from './odlozene';
+import { kolikJe, odlozeno, uNohou } from './odlozene';
 import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
 import { druhTady, vylez, vylezyDole } from './podzemi';
 import { txTrafa } from '../world/pridane';
-import { zautoc } from './plizeni';
+import { spech, zautoc } from './plizeni';
 import { KRAJ } from '../data/kraje';
 import { svitiPav } from './moskva-vystava';
 import { ST5 } from '../data/moc';
@@ -30,6 +30,7 @@ export interface Misto {
   ic: string;
   p: P2;
   t: string;
+  /** odložené věci na ulici: která hromádka nebo skříň se má otevřít */ vec?: string;
 }
 export function mista(G: Hra): Misto[] {
   const o: Misto[] = [],
@@ -146,6 +147,7 @@ export function mista(G: Hra): Misto[] {
         cs: 'Odložené věci',
         ic: 'crate',
         p: [p[0], p[1]],
+        vec: q.k,
         t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${kde}.` : b ? `${b.cs} na ulici.` : 'Leží na ulici.')
       });
   });
@@ -167,8 +169,8 @@ export function znamDum(G: Hra, b: { id: number; x: number; z: number; dir: numb
   return b.id === G.c.base.b;
 }
 /** Dojde na místo a otevře, co tam je. */
-export function dojdi(G: Hra, id: string) {
-  if (naVlaku()) return zVlakuPak(G, () => dojdi(G, id));
+export function dojdi(G: Hra, id: string, beh = spech(G)) {
+  if (naVlaku()) return zVlakuPak(G, () => dojdi(G, id, beh));
   const m = mista(G).find(x => x.id === id);
   if (!m) return;
   // pohlednice se nefotí ze středu budovy, ale odkudkoliv, odkud to sedí
@@ -179,17 +181,23 @@ export function dojdi(G: Hra, id: string) {
         return !!q?.tady && q.p.id === p;
       },
       hotovo = () => tady() && otevri(G, id);
-    return zvenku(G, () => (tady() ? hotovo() : G.act(kdeStat(G, p), false, hotovo, true)));
+    return zvenku(G, () => (tady() ? hotovo() : G.act(kdeStat(G, p), false, hotovo, beh)), undefined, beh);
   }
+  // ke svým věcem až na dosah, a otevřou se právě ty, na které se na plánu kliklo, i když je vedle jiná hromádka
+  if (m.vec) return zvenku(G, () => keSvemu(G, m, beh), m.p, beh);
   const voz = id.startsWith('voz') && G.vozy?.L.get(id.slice(3));
   if (voz)
-    return zvenku(G, () =>
-      G.act(
-        voz.pl.map(i => [i % G.city.lvl.w, Math.floor(i / G.city.lvl.w)] as P2),
-        true,
-        () => otevri(G, id),
-        true
-      )
+    return zvenku(
+      G,
+      () =>
+        G.act(
+          voz.pl.map(i => [i % G.city.lvl.w, Math.floor(i / G.city.lvl.w)] as P2),
+          true,
+          () => otevri(G, id),
+          beh
+        ),
+      undefined,
+      beh
     );
   zvenku(
     G,
@@ -204,17 +212,39 @@ export function dojdi(G: Hra, id: string) {
         ],
         true,
         () => otevri(G, id),
-        true
+        beh
       ),
-    m.p
+    m.p,
+    beh
   );
 }
+/** Dojde k odložené hromádce nebo skříni na ulici a otevře ji. Stoupne si tam, odkud i batoh ukáže právě ji. */
+function keSvemu(G: Hra, m: Misto, beh: boolean) {
+  const L = G.city.lvl,
+    k = m.vec!,
+    b = L.boxes.find(b => b.id === k);
+  if (!b) return void G.act(G.around1(m.p[0], m.p[1]), false, () => {}, beh);
+  const q = (
+    [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0]
+    ] as P2[]
+  )
+    .map(([x, z]): P2 => [b.x + x, b.z + z])
+    .filter(
+      ([x, z]) => L.in(x, z) && L.free(x, z) && uNohou(G as any, x, z) === k && L.path([x, z], [b.x, b.z], { near: true, max: 40 })?.length === 0
+    );
+  if (!q.length || !L.mine(() => L.path([G.me.x, G.me.z], q, { near: false, shut: true }))) return void G.search(b, beh);
+  G.act(q, false, () => void G.search(b, beh), beh);
+}
 /** Dojde k místu na ulici, a když je u něj, udělá `pak`. */
-export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, true), [x, z]);
+export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, spech(G)), [x, z]);
 /** Dojde ke dveřím vchodu a zůstane před nimi stát. */
 export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}), en.out);
 /** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. `adresa` = do kterého z vlastních bytů, když na tom záleží. */
-export function domuPak(G: Hra, pak: () => void, beh = true, adresa?: string) {
+export function domuPak(G: Hra, pak: () => void, beh = spech(G), adresa?: string) {
   const [b0, s0, f0, n0] = (adresa || '').split('/').map(Number),
     b = adresa ? { b: b0, sec: s0, floor: f0, flat: n0 } : cityS().base,
     F = G.floor;
@@ -254,21 +284,26 @@ function zVlakuPak(G: Hra, jdi: () => void) {
   if (S.vlak?.j) return;
   az(G, () => !naVlaku() && !G.lock && !G.floor, jdi);
 }
-export function zvenku(G: Hra, jdi: () => void, /** kam se venku jde: z podzemí se vyleze tím poklopem, od kterého je to blíž */ kam?: P2) {
+export function zvenku(
+  G: Hra,
+  jdi: () => void,
+  /** kam se venku jde: z podzemí se vyleze tím poklopem, od kterého je to blíž */ kam?: P2,
+  beh = spech(G)
+) {
   if (naVlaku()) return zVlakuPak(G, jdi);
   if (!G.floor) return jdi();
   const F = G.floor,
     b = cityS().base,
     v = vylezyDole(G, kam)[0];
   if (v && v.i >= 0) {
-    G.act(v.at, false, () => vylez(G, v.i), true);
+    G.act(v.at, false, () => vylez(G, v.i), beh);
     return az(G, () => !G.floor && !G.lock, jdi);
   }
   // ze sklepa i ze štoly se vyjde po schodech, z metra vede cesta jinudy
   if (F.f < 0 && (!F.up || F.b.stanic != null)) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
   // s nepřítelem na dohled se nezmizí rovnou: musí se dojít až ke dveřím
   if (!G.hrozi() && F.f >= 0 && ((F.b.id === b.b && F.sec === b.sec) || !F.f)) G.exit();
-  else G.ven(true);
+  else G.ven(beh);
   az(G, () => !G.floor, jdi);
 }
 /** Pustí se do soupeře. Kdo je moc daleko, k tomu napřed doběhne, i když se hýbe. */
@@ -277,7 +312,7 @@ export function napadni(G: Hra, u: Unit) {
   const boj = () => zautoc(G, u),
     dost = () => G.naDosah(u),
     // až těsně k němu: místo jen „poblíž“ může být za zdí ve vedlejším pokoji
-    bez = () => ((x = u.x), (z = u.z), G.act([u.x, u.z], true, () => {}, true));
+    bez = () => ((x = u.x), (z = u.z), G.act([u.x, u.z], true, () => {}, spech(G) || !!u.angry));
   let x = 0,
     z = 0;
   if (dost()) return boj();

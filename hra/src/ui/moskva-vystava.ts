@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: plán výstaviště. Čtrnáct světel cesty: co už svítí, co chybí a odkud to je.
+import { spech } from '../game/plizeni';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import type { P2 } from '../world/level';
@@ -74,6 +75,6 @@ export function vystavaOkno(ui: Ui, vyber = '') {
     ui.close();
     const x = Math.floor(P.x),
       z = Math.floor(P.z);
-    G.act([[x, z] as P2, ...G.around1(x, z)], false, () => vystavaOkno(ui, k), true);
+    G.act([[x, z] as P2, ...G.around1(x, z)], false, () => vystavaOkno(ui, k), spech(G));
   });
 }

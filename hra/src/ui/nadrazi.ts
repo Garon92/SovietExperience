@@ -110,12 +110,14 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const fakta = (L: F[]) =>
     `<div class="hrf">${L.map(f => `<span class="${f[4] ? 'z' : ''}" ${T(f[1], f[3])}>${ic(f[0])}${f[1]}<b>${f[2]}</b></span>`).join('')}</div>`;
   const umi = (t: string): F[] => {
-    const A = AUT[t];
+    const A = AUT[t],
+      // tak, jak se pojede: i s vozem, který k lokomotivě patří, a s tím, co vlaky uvezou po pětiletce
+      vag = sVozem(t);
     return [
-      ['crate', 'uveze', O.beden(A.bedny), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
+      ['crate', 'uveze', O.beden(O.kapacita({ t, up: [], vag } as unknown as Auto)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
       ['map', 'za den', O.cz(A.km) + ' km', 'Po opravené trati.'],
       ...(TAH[t] ? [['vlak', 'utáhne', mn(TAH[t], 'vagon', 'vagony', 'vagonů'), 'Ve vagonech se dá bydlet, vařit i pracovat.'] as F] : []),
-      A.pali ? (D.spotreba(t, []) as unknown as F) : ['hand', 'palivo', 'žádné', 'Šlapeš sám.'],
+      A.pali ? (D.spotreba(t, [], vag) as unknown as F) : ['hand', 'palivo', 'žádné', 'Šlapeš sám.'],
       ...(A.lidi && A.lidi > 1 ? [['people', 'posádka', String(A.lidi), 'Když je vás míň, pojede pomaleji.'] as F] : [])
     ];
   };
@@ -176,7 +178,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         ? B('okno="vybava"', 'wrench', 'Výbava', `${n} z ${z} dílů`, 'Kola, kotel, pluh, plát a další. Uvidíš je rovnou na vlaku.') +
           B('okno="nater"', 'barva', 'Nátěr', 'barvy a znaky', 'Přemaluješ celou soupravu.')
         : ''
-    }${st < 100 ? B('okno="oprava"', 'hammer', 'Opravit', `stav ${st} %`, 'Co na to je potřeba, uvidíš předem.') : ''}</div>`;
+    }${st < 100 ? B('okno="oprava"', 'hammer', 'Opravit', `stav ${st} %`, 'Co na to je potřeba, uvidíš předem.', D.procNeopravis(a)) : ''}</div>`;
   };
   // ——— druh stroje a jak k němu přijít ———
   const cesty = (t: string): string => {

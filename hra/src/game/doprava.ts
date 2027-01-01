@@ -58,7 +58,8 @@ import { domov } from './svet';
 import { AUT, AUTA, AutoD, NEJEDE, NEKAZI_SE, VYL, VylD, naSkluz, poKoleji } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { nocNaCeste } from './nebe';
-import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV, teploVoze } from './sila-vlaku';
+import { slibeni } from './ukoly';
+import { jePancir, kolejeV, mistV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV, teploVoze } from './sila-vlaku';
 import { cenaUprav, jeStroj, projede } from './tuning';
 import { uklidZatar } from './zastavky';
 import {
@@ -352,6 +353,7 @@ export {
   vlakyTed,
   jizdniRad,
   SPOJ,
+  veVoze,
   jeSpoj
 } from './koleje';
 /** Vezme věci odkudkoliv z místa: sklad, batoh, auta. */
@@ -954,7 +956,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     km = Math.round(km * 0.75);
     rych.push(['Severka', '−25 % km']);
   }
-  if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
+  if (d && !bezTebe && !jeSpoj(auto) && mistV(auto) < lidi) ne ||= `Místo je pro ${mistV(auto)}, je vás ${lidi}`;
   if (auto) ne ||= vozNe(auto, d!.kudy === 'koleje' && !bezTebe);
   const listek = jeSpoj(auto) && !ne ? jizdne(km, jeExpres(auto)) : undefined;
   if (listek && listek > S.rub) ne = 'Nemáš na jízdenku';
@@ -1166,7 +1168,10 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     sucho,
     prub,
     ceka: ex ? ex.za : prvni && !prvni.stoji ? prvni.za : undefined,
-    cest: d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne ? cestujici(auto.vag, od, kam, km, lidi, auto.up) : undefined,
+    cest:
+      d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne
+        ? cestujici(auto.vag, od, kam, km, lidi + slibeni(kam, auto, od), auto.up)
+        : undefined,
     vlek
   };
 }
@@ -1430,10 +1435,10 @@ export const zeZasoby = (c: Cesta, L?: [string, number][]): [string, number][] =
 /** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
 export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV() * naftaV() * usporaU(a.up) * palivoVl(a);
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */
-export const spotreba = (t: string, up: string[] = []): [string, string, string, string] => {
+export const spotreba = (t: string, up: string[] = [], vag: string[] = []): [string, string, string, string] => {
   const p = AUT[t].pali;
   if (!p) return ['fuel', 'palivo', 'žádné', t === 'sobi' ? 'Sobi si potravu vyhrabou pod sněhem.' : 'Šlapeš, jak ti síly stačí.'];
-  const n = p[1] * palivoV() * naftaV() * usporaU(up);
+  const n = spalNaKm({ t, up, vag } as unknown as Auto) * 100;
   return p[0] === 'kanystr'
     ? // dolů: kdo si vezme tolik kanystrů, kolik mu z toho vyjde, ten opravdu dojede
       ['fuel', 'na kanystr', Math.floor(100 / n) + ' km', 'Jezdí na benzín. Co nedohoří, zůstane v nádrži.']
@@ -1909,6 +1914,9 @@ export const poOprave = (a: Auto, mam: number) =>
 const keOprave = (a: Auto) => [a, ...((a.lok || []) as { t: string; st: number }[])].filter(s => s.st <= 97 && s.st < stropOpravy() - 0.5) as Auto[];
 /** Kolik součástek vezme oprava všech strojů ve vlaku; 0 = není co opravovat, nebo to mechanik líp neumí. */
 export const cenaOprav = (a: Auto) => keOprave(a).reduce((n, s) => n + cenaOpravy(s), 0);
+/** Proč se na vlaku teď nic víc nespraví; prázdné = spravit jde. */
+export const procNeopravis = (a: Auto): string =>
+  cenaOprav(a) ? '' : stropOpravy() < 99.5 ? `Umíš opravit na ${Math.round(stropOpravy())} %, na víc chceš lepší mechaniku` : 'Líp už to nejde';
 /** Nejhorší stroj soupravy: podle něj je vidět, jestli je na co sahat. */
 export const nejhorsiSt = (a: Auto) => Math.min(a.st, ...(a.lok || []).map(l => l.st));
 /** Kam přijde kolik součástek: napřed stroje, které samy nejedou, a pak ostatní od čela. */

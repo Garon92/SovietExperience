@@ -91,5 +91,7 @@ export const pratelsky = (fr: string | undefined, druh: string | undefined, h: n
 // ——— domy a lidé ———
 export const pravidelNavic = () => (hacek('rady') ? 1 : 0);
 export const ucniV = () => (dar('ucni') ? 2 : 1);
+/** O kolik se nálada pohne po něčem, co se stalo naráz. Věřící ji podrží i tady; háček zrychluje jen to, co klesá pořád. */
+export const naladaDolu = (n: number) => (n < 0 ? n * Math.min(1, naladaV()) : n);
 /** Jak moc klesá nálada: věřící ji podrží, háček ji zdvojnásobí. */
 export const naladaV = () => (prizen('verici') >= 3 ? 0 : hacek('nalada') ? 2 : 1) * (spojenecM(6) ? 0.5 : 1);

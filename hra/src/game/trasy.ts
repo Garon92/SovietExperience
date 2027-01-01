@@ -181,8 +181,8 @@ interface Kus {
   vynos: number;
   /** vlastní věc do vlastního skladu: nejde o zisk, ale o to, aby tam byla */ sve?: boolean;
 }
-/** Stálý zákazník: na trase je přirážka pětinová proti tržišti. */
-const PR = () => prirazka() * 0.2;
+/** Stálý zákazník: na trase je přirážka pětinová proti tržišti. Kde hráč zrovna stojí, na tom řidiči nezáleží. */
+const PR = () => prirazka(domov()) * 0.2;
 /** Kolik z tvých peněz si řidič smí vzít na jeden náklad. */
 const KASA = 0.5;
 /** Kolik smí padnout na zboží: vždycky zbyde na palivo do cíle. */
