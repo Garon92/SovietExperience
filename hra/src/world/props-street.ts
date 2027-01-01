@@ -221,7 +221,8 @@ export function patch(g: GB, nu: number, nv: number, f: (u: number, v: number) =
           y = P[B],
           w = P[D];
         if (splyva(x, y) || splyva(y, w) || splyva(x, w)) continue;
-        const n = o.flat ? nrm(crs(sub(y, x), sub(w, x))) : null;
+        // kde se plocha láme do nuly (ulomený okraj), tam směr dá sám trojúhelník: bez směru by svítil bíle
+        const n = o.flat || !len(N[A]) || !len(N[B]) || !len(N[D]) ? nrm(crs(sub(y, x), sub(w, x))) : null;
         put(g, x, n ?? N[A], Q[A], q, E((A % W) / nu, Math.floor(A / W) / nv));
         put(g, y, n ?? N[B], Q[B], q, E((B % W) / nu, Math.floor(B / W) / nv));
         put(g, w, n ?? N[D], Q[D], q, E((D % W) / nu, Math.floor(D / W) / nv));

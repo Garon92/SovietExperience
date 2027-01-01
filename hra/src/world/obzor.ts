@@ -775,7 +775,9 @@ export function obzor(s: Estate, q = 2, povrch: THREE.Texture = s.splat.tex()): 
       G.add(m);
     },
     mesto() {
-      G.add(okrajMesta(s));
+      const M = okrajMesta(s);
+      G.userData.zada = M.userData.zada;
+      G.add(M);
       sada('trava', 200, { do: 24, mezi: true });
       // kopce, step nebo les kraje jsou vidět až za posledními domy
       if (O[1]) udelej[O[1]](ST.length < 4);

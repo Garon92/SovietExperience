@@ -393,7 +393,7 @@ export const lampaVeze = (c: number): [number, number, number] => {
   return [VEZ_L / 2, y + k + 1.8, VEZ_D / 2];
 };
 /** Celá věž; počátek je levý zadní roh políčka 26×16. */
-function veze(g: GB, c: number, r: Rng, okna?: Okno3[]) {
+function veze(g: GB, c: number, r: Rng, okna?: Okno3[], /** jen ozdoby zadních stran, které jsou vidět, když se věž obchází */ zezadu = false) {
   const V = TVARY[c],
     SK = '#1a232c',
     CX = VEZ_L / 2,
@@ -404,12 +404,14 @@ function veze(g: GB, c: number, r: Rng, okna?: Okno3[]) {
       z0 = CZ + dz,
       Y = h - y0;
     g.at(x0, y0, z0, g => {
-      g.box(w, Y, d, V.k, { j: 0.04, ao: y0 ? 0.12 : 0.3, top: '#5f5a50' });
-      g.at(0, Y - 0.8, 0, g => g.box(w + 0.9, 0.9, d + 0.9, V.k2, { j: 0.04 }));
-      g.at(0, Y + 0.1, 0, g => g.box(w - 0.9, 0.7, d - 0.9, V.k2, { j: 0.04, top: '#6d675a' }));
-      for (const bok of [0, 1] as const) {
-        const L = bok ? d : w,
-          D = bok ? w : d,
+      if (!zezadu) {
+        g.box(w, Y, d, V.k, { j: 0.04, ao: y0 ? 0.12 : 0.3, top: '#5f5a50' });
+        g.at(0, Y - 0.8, 0, g => g.box(w + 0.9, 0.9, d + 0.9, V.k2, { j: 0.04 }));
+        g.at(0, Y + 0.1, 0, g => g.box(w - 0.9, 0.7, d - 0.9, V.k2, { j: 0.04, top: '#6d675a' }));
+      }
+      for (const bok of (zezadu ? [2, 3] : [0, 1]) as (0 | 1)[]) {
+        const L = bok & 1 ? d : w,
+          D = bok & 1 ? w : d,
           n = Math.max(1, Math.floor((L - 0.8) / V.zebra)),
           s = (L - 0.6) / n;
         g.at(
@@ -436,13 +438,19 @@ function veze(g: GB, c: number, r: Rng, okna?: Okno3[]) {
                 );
               }
           },
-          bok ? PI / 2 : 0
+          (bok * PI) / 2
         );
       }
     });
   };
   const [pw, ph, pd] = V.pod;
   telo(0, (VEZ_D - pd) / 2, pw, 0, ph, pd, 0.6);
+  if (zezadu) {
+    if (V.kr) for (const a of [-1, 1]) telo(a * V.kr[3], -2, V.kr[0], 0, V.kr[1], V.kr[2]);
+    let y = 0;
+    for (const [w, h, d] of V.s) (telo(0, 0, w, y, h, d), (y = h));
+    return;
+  }
   // vížky a atika na rozích podnože
   for (const a of [-1, 1])
     for (const b of [-1, 1]) vizka(g, CX + (a * (pw - 2)) / 2, ph, CZ + (VEZ_D - pd) / 2 + (b * (pd - 2)) / 2, 1.5, 2, V.k2, V.st);
@@ -482,6 +490,12 @@ export function skorapkaVeze(b: Bld): Skorapka {
   const g = new GB(b.seed);
   veze(g, b.vez || 0, rng(b.seed));
   return { g, wins: [], doors: [{ sec: 0, u: VEZ_L / 2 }] };
+}
+/** Okna a pilastry na stranách, které shora vidět nejsou. */
+export function zadVeze(b: Bld): GB {
+  const g = new GB(b.seed + 1);
+  veze(g, b.vez || 0, rng(b.seed), undefined, true);
+  return g;
 }
 /** Celá věž pro pohled z jiné věže. `okna` dostane každé okno od levého zadního rohu. */
 export const modelVeze = (g: GB, c: number, r: Rng, okna: Okno3[]) => veze(g, c, r, okna);

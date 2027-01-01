@@ -55,7 +55,7 @@ import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { delat, delatUvnitr, dlazdice, trvaV } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
-import { volby } from '../core/volby';
+import { sklon, volby } from '../core/volby';
 import { krajS, obdobi, OBDOBI, dayN } from '../core/state';
 import type { Unit } from '../game/units';
 import { hk } from '../game/game';
@@ -1304,14 +1304,21 @@ const RULE: [string, Say][] = [
   ],
   [
     '[data-a=shora]',
-    () => ({
-      ic: ic('druzice'),
-      h: volby.shora ? 'Díváš se shora' : 'Pohled shora',
-      p: volby.shora
-        ? 'Domy nic nezakrývají, zato jsou vidět hlavně střechy.'
-        : 'Kamera se skloní nad hlavu: dvůr, pásy i dveře za domem uvidíš celé.',
-      d: `${key('E')}: ${volby.shora ? 'zpátky šikmo' : 'podívat se shora'}.`
-    })
+    (_e, t) => {
+      // v boji a při stavění se jen sklání kamera, z očí se dívá ten, kdo chodí
+      const jde = t.ui.jdouOci,
+        k = jde ? volby.shora || 0 : sklon();
+      return {
+        ic: ic(k === 2 ? 'eye' : 'druzice'),
+        h: ['Díváš se šikmo', 'Díváš se shora', 'Díváš se vlastníma očima'][k],
+        p: [
+          'Takhle je vidět nejvíc.',
+          'Domy nic nezakrývají, zato jsou vidět hlavně střechy.',
+          'Hlavou točí myš a používá se to, na co míří tečka. V boji a při stavění se kamera zvedne a pak se vrátí.'
+        ][k],
+        d: `${key('E')}: ${k === 1 ? (jde ? 'podívat se vlastníma očima' : 'zpátky šikmo') : k === 2 ? 'zpátky šikmo' : 'podívat se shora'}.`
+      };
+    }
   ],
   ['[data-a=menu]', () => ({ h: 'Nastavení', p: 'Hlasitost, kvalita obrazu, obtížnost.', d: key('Esc') })],
   // dole

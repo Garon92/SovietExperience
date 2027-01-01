@@ -286,6 +286,7 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+ /* z očí je zeď na dosah: zrno, které shora splyne, by zblízka trčelo jako hrubá omítka */ if(uKam.w<-.5) gH*=mix(.16,1.,smoothstep(.6,16.,length(vViewPosition)));
  { vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 g=sign(dt)*(dFdx(gH)*r1+dFdy(gH)*r2); if(dt!=0.) normal=normalize(abs(dt)*normal-g); }
  gCl=1.-uCloud*smoothstep(.40,.60,texture2D(uNoise,vWp.xz*.0036+vec2(uTime*.0011,uTime*.0005)).r);`
       )
@@ -304,7 +305,7 @@ export function wmat(o: WO = {}): WMat {
             ? /* krajina za hranou mapy: tma neuvidaného místa v ní doznívá, nekončí ostrou čarou */ `{ vec2 uvM=(vWp.xz-uMaskInfo.xy)*uMaskInfo.zw, uvC=clamp(uvM,vec2(.004),vec2(.996)); float dO=length((uvM-uvC)/uMaskInfo.zw); if(uMaskInfo.z>.001){ vec4 mk=texture2D(uMask,uvC); float vis=max(max(mk.r,mk.g*.45),smoothstep(0.,26.,dO+6.*(texture2D(uNoise,vWp.xz*.011).r-.5))); outgoingLight=mix(uFogCol+outgoingLight*.12,outgoingLight,vis); } }`
             : ''
       }
-      { vec3 em=totalEmissiveRadiance, dl=max(outgoingLight-em,0.); float m=max(dl.r,max(dl.g,dl.b)); /* víc lamp u sebe povrch nespálí do bíla */ if(m>.62) outgoingLight=em+dl*((.62+.62*(1.-exp(-(m-.62)/.62)))/m); }
+      { vec3 em=totalEmissiveRadiance, dl=clamp(outgoingLight-em,0.,1e4); float m=max(dl.r,max(dl.g,dl.b)); /* víc lamp u sebe povrch nespálí do bíla */ if(m>.62) outgoingLight=em+dl*((.62+.62*(1.-exp(-(m-.62)/.62)))/m); }
       outgoingLight*=uDim; ${o.zaver || ''}
       #include <opaque_fragment>`
       );

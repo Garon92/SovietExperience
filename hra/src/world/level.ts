@@ -316,6 +316,45 @@ export class Level {
   zaMrizi(a: P2, b: P2): boolean {
     return this.mrize && !this.los(a, b) && this.los(a, b, true);
   }
+  private vidSkrz(X: number, Z: number, p: number, q: number, skrz: boolean) {
+    const v = this.edge(X, Z, p, q);
+    if (v === E_NONE || v === E_OPEN || v === E_WIN) return true;
+    return skrz && this.mrize && (v === E_MRIZ || (v !== E_WALL && !!this.doorAt(X, Z, p, q)?.mriz));
+  }
+  private vysoke(X: number, Z: number) {
+    return this.in(X, Z) && !!this.solid[this.i(X, Z)] && !this.low[this.i(X, Z)];
+  }
+  /**
+   * Přímý pohled z očí na přesné místo, ne jen na dlaždici: nestojí v něm zeď ani nic vyššího než člověk?
+   * Kousek před cílem (`zed`, `vec` metrů) se nepočítá: tam je dveřní křídlo nebo ta věc sama.
+   */
+  volnyPohled(ax: number, az: number, bx: number, bz: number, zed = 0.35, vec = 1.6): boolean {
+    const D = Math.hypot(bx - ax, bz - az),
+      dx = (bx - ax) / (D || 1),
+      dz = (bz - az) / (D || 1),
+      sx = dx > 0 ? 1 : -1,
+      sz = dz > 0 ? 1 : -1;
+    let x = Math.floor(ax),
+      z = Math.floor(az),
+      tx = dx ? (dx > 0 ? x + 1 - ax : ax - x) / Math.abs(dx) : Infinity,
+      tz = dz ? (dz > 0 ? z + 1 - az : az - z) / Math.abs(dz) : Infinity;
+    for (let n = 0; n < 200; n++) {
+      const t = Math.min(tx, tz);
+      if (t >= D - zed) return true;
+      if (tx < tz) {
+        if (!this.vidSkrz(x, z, sx, 0, true)) return false;
+        x += sx;
+        tx += 1 / Math.abs(dx);
+      } else {
+        if (!this.vidSkrz(x, z, 0, sz, true)) return false;
+        z += sz;
+        tz += 1 / Math.abs(dz);
+      }
+      if (!this.in(x, z)) return false;
+      if (D - t > vec && this.vysoke(x, z)) return false;
+    }
+    return false;
+  }
   private paprsek(a: P2, b: P2, skrz: boolean): boolean {
     let [x, z] = a;
     const dx = Math.abs(b[0] - x),
@@ -323,12 +362,8 @@ export class Level {
       sx = b[0] > x ? 1 : -1,
       sz = b[1] > z ? 1 : -1;
     let e = dx - dz;
-    const see = (X: number, Z: number, p: number, q: number) => {
-        const v = this.edge(X, Z, p, q);
-        if (v === E_NONE || v === E_OPEN || v === E_WIN) return true;
-        return skrz && this.mrize && (v === E_MRIZ || (v !== E_WALL && !!this.doorAt(X, Z, p, q)?.mriz));
-      },
-      tall = (X: number, Z: number) => this.in(X, Z) && this.solid[this.i(X, Z)] && !this.low[this.i(X, Z)];
+    const see = (X: number, Z: number, p: number, q: number) => this.vidSkrz(X, Z, p, q, skrz),
+      tall = (X: number, Z: number) => this.vysoke(X, Z);
     // krok navíc by znamenal, že cíl neleží na dlaždici, a čára by ho nikdy netrefila
     for (let n = dx + dz + 2; x !== b[0] || z !== b[1];) {
       if (--n < 0) return false;

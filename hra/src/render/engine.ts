@@ -57,6 +57,7 @@ export interface Oko {
   /** nebe: hvězdy, kolik je v něm denního světla, mraky (vše 0–1) */ hvezdy?: number;
   den?: number;
   mraky?: number;
+  /** světlo venku, když se hráč dívá zevnitř: nebe za oknem má barvu podle něj */ venku?: Mood;
   /** jak velké jsou vločky a z jakého prostoru kolem oka se berou */ vlocky?: number;
   box?: number;
 }
@@ -71,6 +72,8 @@ export interface Kuzel {
   dal: number;
   /** jak silně je kužel vidět v mlze */ mlha: number;
 }
+/** Jak daleko z očí ještě dosáhne kliknutí na zem. */
+const DOHLED_OCI = 60;
 /** Ruční baterka hráče. */
 const BATERKA = { barva: 0xffe0b0, uhel: 0.62, okraj: 0.6, utlum: 0.6 };
 const mraky = (m: Mood) => m.mraky ?? (m.snow > 0 ? 0.32 : 0);
@@ -449,8 +452,8 @@ export class Engine {
         return s; }
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       /* kouř z očí: v alfě obrazu je, kolik toho za ním ještě prosvítá; nebe a opar se tak dostanou jen za něj, ne přes něj */
-      void main(){ vec4 c4=texture2D(t,v); vec3 c=c4.rgb; float za=per>1.5?clamp(c4.a,0.,1.):1., o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
-        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>1.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5)))*za; l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; float hk=clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.); c=c*(1.-hk)+hk*(haze*za+dymC*(1.-za)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
+      void main(){ vec4 c4=texture2D(t,v); /* těsně u žárovky je světla nekonečno: bez stropu by z něj vyšla černá */ vec3 c=min(c4.rgb,vec3(200.)); float za=per>1.5?clamp(c4.a,0.,1.):1., o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
+        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>1.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5)))*za; l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; float hk=clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.); c=c*(1.-hk)+hk*(haze*za+dymC*(1.-za)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*(per>1.5?.44:.62); c+=flash*vec3(1.,.8,.55)*.35;
         c=aces(c*expo*.92); float l=dot(c,vec3(.27,.6,.13)); c=mix(vec3(l),c,sat); c+=vec3(-.018,.006,.03)*cold*(1.-l)*2.4*smoothstep(0.,.2,l+.06); c*=mix(vec3(1.),vec3(1.09,1.0,.84),warm*4.*smoothstep(.12,.85,l)); c=mix(c,smoothstep(vec3(-.015),vec3(1.02),c),.42);
         gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`,
       {
@@ -698,10 +701,17 @@ export class Engine {
     this.U.dymC.value.copy(c);
   }
   worldToScreen(x: number, y: number, z: number) {
+    if (this.hraOci) return this.naObraz(x, y, z);
     const p = new THREE.Vector3(x, y, z).project(this.kamera);
     return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h };
   }
   screenToPlane(sx: number, sy: number, y = 0) {
+    if (this.hraOci) {
+      // paprsek nad obzor zem nikdy nepotká: bere se místo daleko před očima
+      const { o, d: s } = this.paprsekOka(sx, sy),
+        t = (y - o.y) / (Math.abs(s.y) < 1e-4 ? 1e-4 : s.y);
+      return t > 0 && t < DOHLED_OCI ? s.multiplyScalar(t).add(o) : s.setY(0).normalize().multiplyScalar(DOHLED_OCI).add(o).setY(y);
+    }
     const p = new THREE.Vector3((sx / this.w) * 2 - 1, -((sy / this.h) * 2 - 1), -1).unproject(this.kamera),
       d = this.zVysky ? this.vysCam.position.clone().sub(p).normalize() : DIR;
     return p.addScaledVector(d, -(p.y - y) / d.y);
@@ -709,15 +719,32 @@ export class Engine {
   private get zVysky() {
     return this.U.per.value === 1;
   }
+  /** Hráč se dívá vlastníma očima: kamera je u něj v hlavě, ale jinak platí všechno jako shora: lampy, baterka i myš. */ zOci = false;
+  private get hraOci() {
+    return this.zOci && !!this.oko;
+  }
+  /** Přenastaví kameru z očí hned, ať se podle ní srovnají i značky ještě před kreslením. */
+  srovnejOko() {
+    this.kameraOci(0, 0);
+  }
+  /** Paprsek z očí bodem na obrazovce. */
+  paprsekOka(sx: number, sy: number): { o: THREE.Vector3; d: THREE.Vector3 } {
+    const o = this.okoCam.position;
+    return { o, d: new THREE.Vector3((sx / this.w) * 2 - 1, -((sy / this.h) * 2 - 1), 0.5).unproject(this.okoCam).sub(o).normalize() };
+  }
+  /** Kam se hráč dívá: směr pohledu z očí. */
+  get smerOka(): THREE.Vector3 {
+    return this.U.vF.value;
+  }
   /** Kamera, kterou se hra zrovna kreslí, když to není pohled z očí. */
   private get kamera() {
     return this.zVysky ? this.vysCam : this.cam;
   }
   /** Směr z místa ke kameře: šikmo je všude stejný, shora v každém místě jiný. */
   keKamere(x: number, y: number, z: number, o = new THREE.Vector3()): THREE.Vector3 {
-    return this.zVysky
+    return this.zVysky || this.hraOci
       ? o
-          .copy(this.vysCam.position)
+          .copy(this.zVysky ? this.vysCam.position : this.okoCam.position)
           .sub(v3.set(x, y, z))
           .normalize()
       : o.copy(DIR);
@@ -746,7 +773,7 @@ export class Engine {
   get klidna() {
     return (
       !this.film &&
-      !this.oko &&
+      (!this.oko || this.zOci) &&
       !this.reziser &&
       this.shake <= 0 &&
       this.sklonK === this.shora &&
@@ -840,11 +867,15 @@ export class Engine {
     S.shadow.radius = 2.2;
     // nejbližší lampy dostanou skutečné světlo
     this.ztlum();
-    const L = this.lamps
-      .filter(l => l.on !== false)
-      .map(l => ({ l, d: Math.hypot(l.x - this.target.x, l.z - this.target.z) + Math.abs(l.y - this.target.y) * 1.5 - (l.prio || 0) }))
-      .filter(e => e.d < Math.max(hw, hh * 1.7) + e.l.dist)
-      .sort((a, b) => a.d - b.d);
+    // z očí je důležité, co svítí kolem hráče a kus před ním
+    const zo = this.hraOci ? this.okoCam.position : null,
+      lx = zo ? zo.x + this.U.vF.value.x * 4 : this.target.x,
+      lz = zo ? zo.z + this.U.vF.value.z * 4 : this.target.z,
+      L = this.lamps
+        .filter(l => l.on !== false)
+        .map(l => ({ l, d: Math.hypot(l.x - lx, l.z - lz) + Math.abs(l.y - this.target.y) * 1.5 - (l.prio || 0) }))
+        .filter(e => e.d < (zo ? 42 : Math.max(hw, hh * 1.7)) + e.l.dist)
+        .sort((a, b) => a.d - b.d);
     this.lights(L.map(e => e.l));
     this.plamen(L);
     const F = L.filter(e => !this.slot.includes(e.l) && e.l !== this.ohL);
@@ -945,9 +976,10 @@ export class Engine {
     U.vU.value.setFromMatrixColumn(q.matrixWorld, 1).multiplyScalar(2 * f);
     WU.uViewDir.value.copy(U.vF.value).negate();
     if (o.niz) U.vF.value.addScaledVector(U.vU.value, o.niz);
-    const den = o.den ?? 0;
-    U.nebe.value.setHex(m.haze).multiplyScalar(0.1).lerp(cB.setHex(m.sky).multiplyScalar(0.62), den);
-    U.svit.value.setHex(m.sun).multiplyScalar((1 - (o.mraky ?? 0) * 0.55) * (den > 0.5 ? 1.5 : 0.55));
+    const den = o.den ?? 0,
+      n = o.venku || m;
+    U.nebe.value.setHex(n.haze).multiplyScalar(0.1).lerp(cB.setHex(n.sky).multiplyScalar(0.62), den);
+    U.svit.value.setHex(n.sun).multiplyScalar((1 - (o.mraky ?? 0) * 0.55) * (den > 0.5 ? 1.5 : 0.55));
     U.neb.value.set(o.hvezdy ?? 0, o.mraky ?? 0, WU.uAur.value.x, this.t);
   }
   /** Čím víc se kamera sklání nad hlavu, tím je blíž: z rovnoběžného pohledu se plynule stane pohled z výšky. Měřítko u země zůstává stejné. */
@@ -960,7 +992,7 @@ export class Engine {
     this.vyskaK = k < 0.03 || Math.abs(this.vyskaK - this.vyska) > 90 ? this.vyska : lerp(this.vyskaK, this.vyska, 1 - Math.exp(-dt * 1.6));
     if (k < 0.02) {
       if (this.zVysky) U.per.value = 0;
-      K.w = 0;
+      K.w = this.hraOci ? -1 : 0;
       return;
     }
     const q = this.vysCam,
@@ -986,7 +1018,13 @@ export class Engine {
   }
   /** Bod světa na obrazu při pohledu z očí. */
   private naObraz(x: number, y: number, z: number) {
-    v3.set(x, y, z).project(this.okoCam);
+    v3.set(x, y, z);
+    if (this.zOci) {
+      // co je za zády, to se promítne daleko na tu stranu, na kterou se k tomu otočí
+      const q = v3.clone().applyMatrix4(this.okoCam.matrixWorldInverse);
+      if (q.z > -0.05) return { x: this.w / 2 + (q.x < 0 ? -1 : 1) * this.w * 4, y: this.h * 0.55 };
+    }
+    v3.project(this.okoCam);
     return { x: (v3.x * 0.5 + 0.5) * this.w, y: (-v3.y * 0.5 + 0.5) * this.h };
   }
   private tl = new Map<Lamp, number>();
@@ -1014,7 +1052,7 @@ export class Engine {
     let n = 0;
     if (this.kuzely.length || this.meliKuzel) {
       // při pohledu z očí patří všechna stínová světla baterkám; shora si světlomet vlaku vezme jen svoje a zbytek zůstane lampám
-      if (this.oko) return this.svetlomety();
+      if (this.oko && !this.zOci) return this.svetlomety();
       this.svetlomety((n = Math.min(this.kuzely.length, Math.max(0, this.spots.length - 1))));
     }
     const S = n ? this.spots.slice(n) : this.spots;
@@ -1116,6 +1154,7 @@ export class Engine {
   private ohL: Lamp | null = null;
   /** Záře lampy mezi kamerou a hráčem se stáhne, ať ho nepřekryje. */
   private clona(l: THREE.Vector3) {
+    if (this.zOci) return 1;
     const o = WU.uP.value as THREE.Vector3,
       a = this.worldToScreen(l.x, l.y, l.z),
       ax = a.x,
@@ -1165,14 +1204,15 @@ export class Engine {
     u.rng.value.set(c.near, c.far - c.near);
     u.fogCol.value.setHex(m.haze).multiplyScalar(1.15);
     u.dens.value = m.fog * (1 + this.wn);
-    u.vol.value = m.vol;
+    // z očí se kouká skrz celou délku světla, ne napříč: stejná mlha by z žárovky udělala bílou stěnu
+    u.vol.value = m.vol * (this.zOci ? 0.42 : 1);
     u.floorY.value = this.floorY;
     u.drift.value.set(this.t * 0.55 + this.wT * 2, this.t * 0.2 + this.wT);
     u.seed.value = (this.fno * 0.618) % 1;
     u.eye.value.copy(this.target);
     u.tP.value.copy(T.position);
     u.tN.value.copy(T.target.position).sub(T.position).normalize();
-    u.tC.value.set(T.color.r, T.color.g, T.color.b).multiplyScalar(T.visible && !this.oko ? T.intensity : 0);
+    u.tC.value.set(T.color.r, T.color.g, T.color.b).multiplyScalar(T.visible && (!this.oko || this.zOci) ? T.intensity : 0);
     u.tR.value = T.distance || 17;
     u.tS.value = this.torchStop;
     u.tA.value.set(Math.cos(T.angle), Math.cos(T.angle * (1 - T.penumbra)));
@@ -1196,7 +1236,7 @@ export class Engine {
       c = this.cam;
     const nove = (this.nove ||= new Nove(r, this.scene));
     // ve tmě se připravuje všechno najednou a záběr z očí musí být celý hned od začátku
-    if (cela || this.fade.value > 0.99 || this.oko || this.reziser) nove.zapomen();
+    if (cela || this.fade.value > 0.99 || (this.oko && !this.zOci) || this.reziser) nove.zapomen();
     else nove.tik(this.oko ? this.okoCam : this.kamera, performance.now());
     r.setRenderTarget(this.rt);
     r.clear();

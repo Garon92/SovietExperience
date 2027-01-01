@@ -168,10 +168,18 @@ export class GB {
       wx = d[0] - a[0],
       wy = d[1] - a[1],
       wz = d[2] - a[2];
-    const nx = uy * wz - uz * wy,
+    let nx = uy * wz - uz * wy,
       ny = uz * wx - ux * wz,
-      nz = ux * wy - uy * wx,
-      q = 1 + (this.r() - 0.5) * 2 * (o.j ?? 0.05);
+      nz = ux * wy - uy * wx;
+    if (!nx && !ny && !nz) {
+      // dva rohy splývají: směr dají úhlopříčky, bez směru by plocha svítila bíle
+      const [p, q, r] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        [k, l, m] = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+      nx = q * m - r * l;
+      ny = r * k - p * m;
+      nz = p * l - q * k;
+    }
+    const q = 1 + (this.r() - 0.5) * 2 * (o.j ?? 0.05);
     cc.set(col as any);
     const { r, g, b: B } = cc,
       e = o.e ?? 0;

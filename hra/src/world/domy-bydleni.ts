@@ -122,7 +122,7 @@ function oblouk(w: number, h: number, q = 0, n = 6): V2[] {
   if (q < 0) {
     const s = -q * w,
       R = (w * w * 0.25 + s * s) / (2 * s),
-      a = Math.asin(w / 2 / R);
+      a = Math.asin(Math.min(1, w / 2 / R));
     for (let i = 0; i <= n; i++) {
       const t = lp(-a, a, i / n);
       P.push([Math.sin(t) * R, h - R + Math.cos(t) * R]);
@@ -130,7 +130,7 @@ function oblouk(w: number, h: number, q = 0, n = 6): V2[] {
     return P;
   }
   const R = w * (0.5 + q),
-    a1 = Math.acos((R - w / 2) / R),
+    a1 = Math.acos(Math.max(-1, (R - w / 2) / R)),
     y0 = h - R * Math.sin(a1),
     m = Math.ceil(n / 2);
   for (let i = 0; i <= m; i++) P.push([-(w / 2 - R + R * Math.cos((a1 * i) / m)), y0 + R * Math.sin((a1 * i) / m)]);
@@ -4995,6 +4995,20 @@ function rez(d: Dum, s: number) {
     }
   }
 }
+/** Kreslí se právě zadní průčelí (zady.ts): jen stěny s okny, bez vchodů, střechy a všeho kolem. */
+let zadkem: { c: Cl; H: number; /** dům má zadek už sám */ hotovo?: boolean } | null = null;
+/** Odvrácená strana domu stejným slohem jako líc. `b` už je dům otočený o půl kruhu; `c` a `H` = barva a výška zdi, když druh nemá svoji. */
+export function zadekBydleni(b: Bld, cold: boolean, c: string, H: number): Skorapka | null {
+  const f = BYDLENI[b.kind];
+  if (!f || b.kind === 'jurta') return null;
+  zadkem = { c, H };
+  try {
+    const S = f(b, cold);
+    return zadkem.hotovo ? null : S;
+  } finally {
+    zadkem = null;
+  }
+}
 /** Zadní stěna a odvrácený štít: jen kvůli stínům. */
 function zada(d: Dum, c: Cl) {
   const { b, top, U, W } = d,
@@ -5021,21 +5035,22 @@ function kuly(d: Dum, c: Cl = '#6d6a60') {
     y = b.y0 ?? 0;
   if (!y) return;
   const od0 = g.nor.length;
-  q4(
-    g,
-    [0, -y + 0.03, b.D - 0.1],
-    [b.L, -y + 0.03, b.D - 0.1],
-    [b.L, -y + 0.03, 0],
-    [0, -y + 0.03, 0],
-    '#15171a',
-    undefined,
-    undefined,
-    undefined,
-    0,
-    0
-  );
+  if (!zadkem)
+    q4(
+      g,
+      [0, -y + 0.03, b.D - 0.1],
+      [b.L, -y + 0.03, b.D - 0.1],
+      [b.L, -y + 0.03, 0],
+      [0, -y + 0.03, 0],
+      '#15171a',
+      undefined,
+      undefined,
+      undefined,
+      0,
+      0
+    );
   for (let i = od0; i < g.nor.length; i += 3) ((g.nor[i] = 0.64), (g.nor[i + 1] = 0.42), (g.nor[i + 2] = 0.64));
-  q4(g, [0, 0, 0], [b.L, 0, 0], [b.L, 0, b.D], [0, 0, b.D], '#1a1a1a');
+  if (!zadkem) q4(g, [0, 0, 0], [b.L, 0, 0], [b.L, 0, b.D], [0, 0, b.D], '#1a1a1a');
   const rada = (L: number) => {
     pl(0, -y, L, 0, -2.2, '#0c0d0f', 1, 1, 0);
     kb(0, -0.32, L, 0, -0.3, 0.06, c, { s: vs > 0, k: 0.8 });
@@ -6086,10 +6101,10 @@ function panelovy(d: Dum, P: Pod) {
       potom.forEach(q => q());
       g.pop();
     }
-    if (top[s] < b.floors) sut(U[s], tw, top[s] * FH, b.D, P.zed(s, 1, 0));
+    if (top[s] < b.floors && !zadkem) sut(U[s], tw, top[s] * FH, b.D, P.zed(s, 1, 0));
     rez(d, s);
-    if (os && os.s === s && (stT < 2 || os.d === 'porost') && !(stT && os.d === 'zavej')) osudVen(d, os);
-    if (stT > 3 && PLOCHE.has(b.kind) && top[s] === b.floors) naStrese(U[s], U[s] + tw, b.floors * FH + 0.1, b.D, b.seed >>> 5);
+    if (os && !zadkem && os.s === s && (stT < 2 || os.d === 'porost') && !(stT && os.d === 'zavej')) osudVen(d, os);
+    if (stT > 3 && !zadkem && PLOCHE.has(b.kind) && top[s] === b.floors) naStrese(U[s], U[s] + tw, b.floors * FH + 0.1, b.D, b.seed >>> 5);
   });
   // štít a střecha patří krajnímu vchodu
   stT = b.stav?.k[vs > 0 ? W.length - 1 : 0] ?? 0;
@@ -6097,6 +6112,11 @@ function panelovy(d: Dum, P: Pod) {
   const kon = vs > 0 ? W.length - 1 : 0,
     vH = top[kon] * FH;
   if (d.clen !== 'uvnitr') naStit(vs > 0 ? b.L : 0, 0, b.D, () => P.stit(b.D, vH, top[kon]));
+  if (zadkem) {
+    stT = 0;
+    if (!d.clen) kuly(d);
+    return;
+  }
   zada(d, P.zad ?? P.zed(0, 1, 0));
   for (const [x0, x1, s0, s1] of useky(d)) P.strecha(x0, x1, b.floors * FH, [s0 > 0, s1 < W.length - 1], s0, s1);
   if (P.navic) na(0, 0, b.D, P.navic);
@@ -7695,8 +7715,9 @@ Object.assign(PAN, {
         if (v === 0 && (f === 1 || f === b.floors - 1 || (b.floors > 6 && f % 3 === 1))) pas(-0.42, 1.08, VZOR.pas, 0.12);
         if (v === 1) {
           // svislé rušníky po stranách schodiště
-          const q = Q.find(q => q.type === 'schody')!;
-          for (const x of [q.a + 0.02, q.b - 0.86]) {
+          // zezadu schodiště není: výšivka běží jen vepředu
+          const q = Q.find(q => q.type === 'schody');
+          for (const x of q ? [q.a + 0.02, q.b - 0.86] : []) {
             pl(x, 0, x + 0.84, FH, 0.012, pt);
             vysivka(x + 0.06, 0, 0.72, FH, V, R, 0.018, { px: 0.12, chyby: b.ruin * 0.1 });
           }
@@ -14922,15 +14943,14 @@ function barak(d: Dum, o: { plech: Cl; pas: Cl; celo: Cl; li: Cl; dv: Cl }): Tva
           mx(o.plech, '#6b3a20', nz2(u * 9 + 3, v * 11 + b.no) > 0.68 ? 0.5 : 0.04),
           (Math.round(v * nz2_) % 2 ? 0.94 : 1.06) * lp(0.85, 1.05, Math.sin(u * PI))
         ),
-      { j: 0.05 }
+      { j: 0.05, flip: true }
     );
     patch(
       g,
       8,
       1,
       (u, v) => B(PI * u, lp(D, 0, v), 0.96),
-      () => dk('#1c1a18', 1),
-      { flip: true }
+      () => dk('#1c1a18', 1)
     );
     for (let i = 0; i <= nz2_; i++) {
       const z = Math.min(D - 0.02, Math.max(0.14, lp(D, 0, i / nz2_)));
@@ -14973,6 +14993,21 @@ function barak(d: Dum, o: { plech: Cl; pas: Cl; celo: Cl; li: Cl; dv: Cl }): Tva
       pl(R - 0.47, yb + hh * 0.56 - 0.04, R + 0.47, yb + hh * 0.56 + 0.04, 0.05, o.li);
       VCHOD.tambur(cx, { c: '#7a5a3a', c2: '#c3b48e', dv: o.dv, no: b.no, s: 0 });
     });
+    // zadní čelo: shora z něj není nic, z očí by bez něj byl barák tunel; zevnitř tma, ať není dveřmi vidět ven
+    pl(0.25, 0, L - 0.25, 2.5, 0.06, '#131110');
+    na(
+      L,
+      0,
+      0.02,
+      () => {
+        const W: Otvor[] = [L * 0.3, L * 0.7].map(x => [x - 0.45, 1, x + 0.45, 1.95]);
+        zedObrys(R, s, 0, yb + hh, 0.27, W, k => (k < 3 ? o.pas : od(o.celo, 0.07)));
+        for (const w of W) (okno(...w, stavOkna(b.ruin), '#d0ccc0', TAB.kriz, { klid: true }), SAMB.pruh(o.li, 0.14)(...w));
+        const A: V2[] = Array.from({ length: 17 }, (_, i) => [-Math.cos((PI * i) / 16) * (R - 0.12), yb + Math.sin((PI * i) / 16) * (hh - 0.12)]);
+        lemO(R, 0, A, 0.26, 0.08, o.li, 0.3);
+      },
+      PI
+    );
     // kamna: kouřovod a anténa
     const X = R + vs * R * 0.42,
       Y = yb + hh * 0.86;
@@ -15005,11 +15040,14 @@ function chalupa(d: Dum) {
   };
   const ruin = stT > 1 ? 0 : b.ruin;
   if (typeof Q === 'function') {
+    // barák a sudy jsou dokola celé už samy
+    if (zadkem) return void (zadkem.hotovo = true);
     Q(cx, S.a, S.b, ok);
     if (stT) na(0, -(b.y0 ?? 0), D, () => uVchodu(cx, stT, 0, L, 2.7));
     kuly(d);
     return;
   }
+  if (zadkem) return zadChalupy(d, Q, R);
   const P = Q,
     H = P.H ?? 2.95,
     [oy0, oy1] = P.okno ?? [0.84, 2.04],
@@ -15090,6 +15128,40 @@ function chalupa(d: Dum) {
   vs > 0 ? q4(g, [0, 0, 0], [0, 0, D], [0, H, D], [0, H, 0], zc) : q4(g, [L, 0, D], [L, 0, 0], [L, H, 0], [L, H, D], zc);
   P.strecha(H, cx);
   na(0, 0, D, () => na(0, -(b.y0 ?? 0), 0, () => P.dvur?.(cx, S.a, S.b)));
+  kuly(d);
+}
+/** Chalupa zezadu: holá zeď s obyčejnými okny a štít. */
+function zadChalupy(d: Dum, P: Cha, R: Run[]) {
+  const { b } = d,
+    { L, D } = b,
+    H = P.H ?? 2.95,
+    [y0, y1] = P.okno ?? [0.84, 2.04],
+    stena = (W: number, O: Otvor[]) => {
+      const p = P.podez;
+      if (p) zdivo(p[0], 0, W, 0, p[2], O, p[1], P.m ?? 1);
+      zdivo(P.mat, 0, W, p?.[2] ?? 0, H, O, P.c, P.m ?? 1);
+      for (const q of O) {
+        okno(q[0], q[1], q[2], q[3], stavOkna(b.ruin), P.ram, TAB[P.tab], { zed: P.c, par: P.par, klid: true });
+        P.samb?.(...q);
+      }
+    };
+  na(0, 0, D, () => {
+    const O: Otvor[] = [];
+    for (const q of R) {
+      if (!hasWindow(q.type)) continue;
+      const w = q.b - q.a,
+        n = w >= 5 ? 2 : 1,
+        ww = Math.min(P.roz?.[1] ?? 1.1, w - 0.8) / 2;
+      for (let i = 0; i < n; i++) {
+        const x = q.a + ((i + 0.5) * w) / n,
+          o: Otvor = [x - ww, y0, x + ww, y1];
+        O.push(o);
+        sviti(d, 0, 0, q, ...o, 0, false, 'dark');
+      }
+    }
+    stena(L, O);
+  });
+  naStit(vs > 0 ? L : 0, 0, D, () => stena(D, [[D * 0.5 - 0.48, y0, D * 0.5 + 0.48, y1]]));
   kuly(d);
 }
 const CHA: Record<string, (d: Dum) => Cha | Tvarna> = {
@@ -15575,6 +15647,18 @@ const CHA: Record<string, (d: Dum) => Cha | Tvarna> = {
             pl(R - 0.035, yc - 0.2, R + 0.035, yc + 0.7, 0.06, bi);
             for (const y of [yc - R * 0.62, yc + R * 0.66]) pl(R - 0.9, y - 0.09, R + 0.9, y + 0.09, 0.03, c2);
           });
+          // odvrácené dno, vidět je jen z očí
+          na(
+            vs > 0 ? 0 : L,
+            0,
+            zc,
+            () => {
+              kruh(0, yc, R, 0.01, bi, n);
+              kruh(0, yc, R * 0.86, 0.02, c, n, R * 0.86, dk(c, 1.1));
+              for (const y of [yc - R * 0.62, yc + R * 0.66]) pl(-0.9, y - 0.09, 0.9, y + 0.09, 0.03, c2);
+            },
+            vs > 0 ? -PI / 2 : PI / 2
+          );
           for (const x of [0.9, L / 2, L - 0.9])
             for (const s of [-1, 1]) kr(x - 0.2, 0, x + 0.2, 0.95, zc + s * 0.95 - 0.22, zc + s * 0.95 + 0.22, '#5d574c');
           q4(g, [0, 0.4, zc - 1.2], [L, 0.4, zc - 1.2], [L, 0.4, zc + 1.2], [0, 0.4, zc + 1.2], '#1a1a1a');

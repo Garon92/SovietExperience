@@ -8,7 +8,7 @@ import { ROZKAZY, dalsiRozkaz, nastavRozkaz, rozkaz, type Rozkaz } from '../game
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
 import { el, ic, im, por, small, porFoe, imK } from './kit';
 import { audio } from '../audio/audio';
-import { volby } from '../core/volby';
+import { sklon, volby } from '../core/volby';
 export const BOJCSS = `
 .fo{gap:7px}.fc{position:relative;padding:5px 7px 5px 9px;border-radius:5px;background:linear-gradient(90deg,#0b0b0800,#0b0b08d8 40%);text-align:right}.fc:hover{background:linear-gradient(90deg,#1d1b1400,#2a261be8 40%)}.fc.cil{box-shadow:inset 0 0 0 1px #ffcf7a99}
 .fc .fi{width:186px}.fc .fn{font:14px 'Russo One';color:var(--t1);text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc.elt .fn{color:#e0a0ff}.fc.sef .fn{color:var(--zar);font-size:16px}.fc .hp{width:100%;height:15px;margin-top:3px}.fc .hp span{font-size:11px;line-height:13px}
@@ -167,7 +167,7 @@ export function boj(ui: Ui, on: boolean) {
   };
   ui.setHtml(
     ui.cb,
-    `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small><button class="ib shr ${volby.shora ? 'on' : ''}" data-a="shora">${ic('druzice')}</button></div>
+    `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small><button class="ib shr ${sklon() ? 'on' : ''}" data-a="shora">${ic('druzice')}</button></div>
     <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
     <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? ${F.dosahHodu(it(F.hazi)) > 10 ? 'Zasáhne celou místnost' : `Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m`}` : ''}</div>
     <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(

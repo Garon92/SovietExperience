@@ -28,6 +28,9 @@ import { TAHY } from '../data/najezdy';
 import { drziVse, jmenoPana } from '../game/pani';
 import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
+import { ociFrame, zaZdi, znackyZOci, type MysZOci } from './zoci';
+import { Z } from '../game/zoci';
+import type { Cil } from './ukazatel';
 import { POR } from '../data/poruchy';
 import { setri, ZABRANY } from '../game/yard';
 import { sance, stesti } from '../core/stesti';
@@ -96,7 +99,7 @@ import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
-import { pis, volby } from '../core/volby';
+import { pis, sklon, volby } from '../core/volby';
 import { rng, hash, lerp } from '../core/rng';
 import { wait, SPD, tempo } from '../game/units';
 import { Panels } from './panels';
@@ -156,6 +159,8 @@ export interface Mk {
   l?: string;
   f: (run: boolean) => void;
 }
+/** Odkud se hráč dívá: šikmo, shora, vlastníma očima. */
+const IKONY_POHLEDU = ['druzice', 'druzice', 'eye'];
 const NEED: [keyof typeof S & string, string, string][] = [
   ['food', 'food', 'Jídlo'],
   ['water', 'water', 'Voda'],
@@ -175,8 +180,19 @@ export class Ui extends Panels implements UI {
   R: Record<string, HTMLElement> = {};
   /** w = půl šířky popisku, u = kam naposledy značka uhnula */ marks = new Map<
     string,
-    { e: HTMLElement; m: Mk; x: number; y: number; w: number; u: number }
+    {
+      e: HTMLElement;
+      m: Mk;
+      x: number;
+      y: number;
+      w: number;
+      u: number;
+      /** z očí: není za zdí */ vi?: boolean;
+      /** z očí: jak je velká */ k?: number;
+    }
   >();
+  /** co má hráč pod myší, z očí uprostřed obrazu */ namireno: Cil | null = null;
+  mysOci?: MysZOci;
   /** w = půl šířky bubliny řeči, u nápisů 0 */ fls: { e: HTMLElement; p: [number, number, number]; t: number; d: number; y: number; w: number }[] =
     [];
   dirty = true;
@@ -1626,6 +1642,8 @@ export class Ui extends Panels implements UI {
   }
   /** Mezerník: napřed neprohledané krabice, pak lidé a dveře. Schody nebo postel, jen když u nich hráč stojí. */
   nejblizsi(): Mk | undefined {
+    // z očí má přednost to, na co se hráč dívá
+    if (Z.on && this.namireno?.zn) return this.namireno.zn;
     const me = this.G.me;
     let o: Mk | undefined,
       min = 12;
@@ -1676,7 +1694,7 @@ export class Ui extends Panels implements UI {
         }
         r.m = m;
         const cls = 'mk ' + m.c;
-        if (r.e.className.replace(/ (pod|pres|dal)/g, '') !== cls) r.e.className = cls;
+        if (r.e.className.replace(/ (pod|pres|dal|mir)/g, '') !== cls) r.e.className = cls;
         this.set(
           r.e.children[0] as HTMLElement,
           m.ic === 'up' || m.ic === 'dolu' ? `<b style="font:17px 'Russo One'">${m.ic === 'up' ? '▲' : '▼'}</b>` : ic(m.ic)
@@ -1699,7 +1717,9 @@ export class Ui extends Panels implements UI {
       ]
         .map(obr)
         .filter(b => b.width > 4);
+      if (Z.on) zaZdi(this);
     }
+    if (Z.on) return znackyZOci(this);
     // každá značka drží místo i se svým popiskem
     const P: { l: number; r: number; t: number; b: number }[] = [],
       me = this.G.me,
@@ -1958,15 +1978,28 @@ export class Ui extends Panels implements UI {
     }
     return c;
   }
-  /** Šikmo, nebo shora: místo pod kamerou, vybraný stroj i přiblížení zůstanou, jen se kamera skloní. */
+  /** Chodí se právě volně, takže se dá dívat i vlastníma očima? V boji, při stavění a zařizování ne. */
+  get jdouOci() {
+    return this.G.mode !== 'boj' && !this.st.on && !this.zar.on;
+  }
+  /** Šikmo, shora, z očí a zase šikmo. Místo pod kamerou, vybraný stroj i přiblížení zůstanou. V boji a při stavění se jen sklání kamera. */
   prepniShora() {
-    volby.shora = volby.shora ? 0 : 1;
+    if (this.jdouOci) {
+      volby.shora = (((volby.shora || 0) + 1) % 3) as 0 | 1 | 2;
+      // boj a stavění začnou šikmo, dokud si hráč neřekne jinak
+      if (volby.shora === 2) ((volby.naklon = 0), this.mysOci?.vezmi());
+    } else if (volby.shora === 2) volby.naklon = volby.naklon ? 0 : 1;
+    else volby.shora = volby.shora ? 0 : 1;
     pis();
     this.znackaShora();
     audio.sfx('click', { vol: 0.5 });
   }
   znackaShora() {
-    for (const b of this.root.querySelectorAll('.shr')) b.classList.toggle('on', !!volby.shora);
+    const k = this.G?.me && this.jdouOci ? volby.shora || 0 : sklon();
+    for (const b of this.root.querySelectorAll<HTMLElement>('.shr')) {
+      b.classList.toggle('on', !!k);
+      this.set(b, ic(IKONY_POHLEDU[k]));
+    }
   }
   private drawMini() {
     const G = this.G,
@@ -2044,6 +2077,7 @@ export class Ui extends Panels implements UI {
     this.tip?.frame(dt);
     this.st.frame(dt);
     this.zar.frame(dt);
+    ociFrame(this, dt, this.mysOci);
     uchoFrame(this, dt);
     plizObraz(this, dt);
     // mapa zakryje celou obrazovku, značky ani plánek pod ní nikdo nevidí

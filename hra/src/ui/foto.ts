@@ -6,6 +6,7 @@ import { FILMY, POZY, RAMY, SVETLA, type FilmD, type Vrstva } from '../data/film
 import { misto } from '../data/mista';
 import { azbuka } from '../data/tuning';
 import type { Game } from '../game/game';
+import { zavriOci } from '../game/zoci';
 import type { Unit } from '../game/units';
 import { MOODS, type Mood, type Oko } from '../render/engine';
 import { WU } from '../render/materials';
@@ -324,7 +325,7 @@ export function smiFotit(ui: Ui): boolean {
     !G.scena &&
     !G.e.film &&
     !G.e.reziser &&
-    !G.e.oko &&
+    (!G.e.oko || G.e.zOci) &&
     !ui.st.on &&
     !ui.zar.on &&
     (G.mode === 'volno' || G.mode === 'okno') &&
@@ -336,6 +337,11 @@ export function fotorezim(ui: Ui) {
   const G = ui.G as unknown as Game;
   if (ui.cur) ui.close();
   if (!smiFotit(ui)) return;
+  // fotka má kameru vlastní a hráč na ní smí být
+  if (G.e.zOci) {
+    zavriOci(G);
+    G.me.a.root.visible = true;
+  }
   const e = G.e,
     F = G.floor,
     cv = e.r.domElement,

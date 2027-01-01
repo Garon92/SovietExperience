@@ -103,7 +103,7 @@ function oblouk(w: number, h: number, q = 0, n = 6): V2[] {
   if (q < 0) {
     const s = -q * w,
       R = (w * w * 0.25 + s * s) / (2 * s),
-      a = Math.asin(w / 2 / R);
+      a = Math.asin(Math.min(1, w / 2 / R));
     for (let i = 0; i <= n; i++) {
       const t = lp(-a, a, i / n);
       P.push([Math.sin(t) * R, h - R + Math.cos(t) * R]);
@@ -111,7 +111,7 @@ function oblouk(w: number, h: number, q = 0, n = 6): V2[] {
     return P;
   }
   const R = w * (0.5 + q),
-    a1 = Math.acos((R - w / 2) / R),
+    a1 = Math.acos(Math.max(-1, (R - w / 2) / R)),
     y0 = h - R * Math.sin(a1),
     m = Math.ceil(n / 2);
   for (let i = 0; i <= m; i++) P.push([-(w / 2 - R + R * Math.cos((a1 * i) / m)), y0 + R * Math.sin((a1 * i) / m)]);
@@ -5426,8 +5426,45 @@ interface BL {
   /** kreslí na hotový štít */ stit?: (W: number, H: number) => void;
   sokl?: boolean | number;
 }
+/** Kreslí se právě zadní průčelí (zady.ts). `od` = kolikátým vrcholem začíná. */
+let zadkem: { od: number } | null = null;
+class Dost extends Error {}
+/** Odvrácená strana veřejné budovy stejným slohem jako líc: jen zdi a okna. `b` už je dům otočený o půl kruhu; null = tenhle druh zezadu stavět neumí. */
+export function zadekVerejne(b: Bld, cold: boolean): (Skorapka & { od: number }) | null {
+  const d = zacni(b, cold),
+    Z = (zadkem = { od: 0 });
+  try {
+    (KDO[b.kind] ?? obecna)(d, sloh(b));
+  } catch (e) {
+    // dům, který v zadní řadě nenašel, co ke stavbě potřebuje, zůstane zezadu hladký
+    return e instanceof Dost ? { g, wins: d.wins, doors: [], od: Z.od } : null;
+  } finally {
+    zadkem = null;
+  }
+  return null;
+}
+/** Zezadu nemá budova výklady, portály ani nápisy, jen obyčejná okna. */
+const bezParady = (o: BL): BL => ({
+  ...o,
+  riz: undefined,
+  vchod: null,
+  mimo: undefined,
+  navic: undefined,
+  patro: undefined,
+  stit: undefined,
+  kde:
+    o.kde &&
+    ((q, f, w) => {
+      const v = o.kde!(q, f, w);
+      return v && (v.t === 'okno' || v.t === 'male' || v.t === 'tov') ? v : ({ t: hasWindow(q.type) ? 'okno' : 'nic' } as Vyp);
+    })
+});
 /** Postaví zdi, okna a vchod; střechu si dělá každá budova sama. */
 function blok(d: Dum, S: Sloh, o: BL = {}) {
+  if (zadkem) {
+    zadkem.od = g.nor.length / 3;
+    o = bezParady(o);
+  }
   const { b } = d,
     D = b.D,
     L = b.L,
@@ -5463,10 +5500,10 @@ function blok(d: Dum, S: Sloh, o: BL = {}) {
         ),
       C1 = R.map((q, i) => (o.rizC !== undefined && z((q.a + q.b) / 2) ? o.rizC : (o.zed?.(f, i, q) ?? c0))),
       vrch = f === N - 1 ? H - f * FH : FH;
-    if (!f) K.ot.push([cx - 1.05, 0, cx + 1.05, 2.3]);
+    if (!f && !zadkem) K.ot.push([cx - 1.05, 0, cx + 1.05, 2.3]);
     R.forEach((q, i) => {
       const v = (w: number) => o.kde?.(q, f, w) ?? ({ t: hasWindow(q.type) ? 'okno' : 'male' } as Vyp);
-      if (!f && cx > q.a && cx < q.b) {
+      if (!f && !zadkem && cx > q.a && cx < q.b) {
         if (hasWindow(q.type) || o.kde)
           for (const [a, e] of [
             [q.a, cx - okraj],
@@ -5533,7 +5570,7 @@ function blok(d: Dum, S: Sloh, o: BL = {}) {
     K.potom.forEach(q => q());
     if (!f) {
       if (hS) {
-        const vol = [[cx - 1.05, cx + 1.05]];
+        const vol = [zadkem ? [L + 0.3, L] : [cx - 1.05, cx + 1.05]];
         for (const [a, e] of [
           [0, vol[0][0] - 0.3],
           [vol[0][1] + 0.3, L]
@@ -5545,7 +5582,7 @@ function blok(d: Dum, S: Sloh, o: BL = {}) {
           }
         }
       }
-      if (b.y0) schody(cx, 1.25, b.y0, 1.75, '#8b8778');
+      if (b.y0 && !zadkem) schody(cx, 1.25, b.y0, 1.75, '#8b8778');
       if (o.vchod !== null) na(0, 0, z(cx), () => (o.vchod ? o.vchod(cx) : VCHOD[S.vchod](cx, { ...S.vo, no: b.no, s: 0 })));
     }
     g.pop();
@@ -5580,6 +5617,7 @@ function blok(d: Dum, S: Sloh, o: BL = {}) {
     if (b.ruin > 0.25 && r.ch(b.ruin)) oprys(D * r.f(0.2, 0.8), r.f(0.8, H - 1), r.f(0.9, 2), r.f(0.5, 1.3));
     if (b.ruin > 0.3) strely(D * r.f(0.3, 0.7), r.f(1.2, H * 0.7), 2.4, 1.2, 7);
   });
+  if (zadkem) throw new Dost();
   // zadní strany jen kvůli stínům
   const cz = dk(c0, 0.75);
   q4(g, [L, 0, 0], [0, 0, 0], [0, H, 0], [L, H, 0], cz);
@@ -11634,9 +11672,25 @@ KDO.hangar = (d, S) => {
         dk(S.c2, 0.75)
       );
   }
-  // zadní čelo kvůli stínu
-  mn(Array.from({ length: 9 }, (_, i): V2 => O((i / 8) * PI)).reverse(), 0, dk(S.c, 0.6));
-  q4(g, [qh.b, 0, 0], [qh.a, 0, 0], [qh.a, hp, 0], [qh.b, hp, 0], dk(S.c, 0.6));
+  // zadní čelo: shora z něj bývá jen stín, z očí se dá obejít
+  for (let i = 0; i < 28; i++) {
+    const x0 = lp(qh.a, qh.b, i / 28),
+      x1 = lp(qh.a, qh.b, (i + 1) / 28),
+      Y = (x: number) => hp + vz * 1.05 * Math.sqrt(Math.max(0, 1 - ((x - xm) / (w / 2)) ** 2)),
+      cc = dk(S.c, i % 2 ? 0.74 : 0.68);
+    q4(g, [x1, 0, 0], [x0, 0, 0], [x0, Y(x0), 0], [x1, Y(x1), 0], dk(cc, 0.86), undefined, cc);
+  }
+  for (const y of [0.5, hp + 0.1])
+    q4(g, [qh.b - 0.9, y - 0.1, -0.04], [qh.a + 0.9, y - 0.1, -0.04], [qh.a + 0.9, y + 0.1, -0.04], [qh.b - 0.9, y + 0.1, -0.04], dk(S.tm, 0.8));
+  for (let i = -2; i <= 2; i++)
+    q4(
+      g,
+      [xm + i * 2 + 0.75, 3.2, -0.05],
+      [xm + i * 2 - 0.75, 3.2, -0.05],
+      [xm + i * 2 - 0.75, 4.3, -0.05],
+      [xm + i * 2 + 0.75, 4.3, -0.05],
+      '#1c262c'
+    );
   for (const k of [0.3, 0.65]) {
     const y = hp + vz * 1.05;
     g.at(xm, y - 0.1, D * k, g => {

@@ -453,6 +453,31 @@ export function kvartal(r: Rng, x0: number, z0: number, x1: number, z1: number, 
   return K;
 }
 /** Postaví domy bloku do `g`. `okna` dostane každé okno ve skutečných souřadnicích. */
+/** Okna na severních a západních stěnách: shora vidět nejsou, z očí za jižní a východní hranou města ano. */
+export function zadKvartalu(g: GB, r: Rng, K: Kvartal, sever: boolean, zapad: boolean) {
+  for (const q of K.domy) {
+    if (q.co === 'kostel') continue;
+    const o = q.co === 'tovarna' ? null : q.co,
+      { w, d } = o ?? q;
+    for (const [jde, ry, sir, hl] of [
+      [sever, PI, w, d],
+      [zapad, -PI / 2, d, w]
+    ] as const)
+      if (jde)
+        g.at(
+          q.x,
+          0,
+          q.z,
+          g =>
+            g.at(0, 0, hl / 2, g => {
+              if (o) return void strana(g, r, o, sir, () => {});
+              for (let x = -sir / 2 + 3; x < sir / 2 - 2; x += 4.4)
+                g.quad([x - 1.4, 2.2, 0.05], [x + 1.4, 2.2, 0.05], [x + 1.4, 6.6, 0.05], [x - 1.4, 6.6, 0.05], SKLO, JEN);
+            }),
+          ry
+        );
+  }
+}
 export function postavKvartal(g: GB, r: Rng, K: Kvartal, okna?: (q: Okenko, dum: number) => void) {
   K.domy.forEach((q, i) =>
     g.at(q.x, 0, q.z, g => {

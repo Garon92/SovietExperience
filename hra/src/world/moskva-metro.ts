@@ -970,7 +970,8 @@ function odstavna(g: GB, r: Rng, i: number, c: string, m: [string, string, strin
   if (r.ch(0.6)) kv(g, dv - 1.7, 0, 3.08, dv - 1.4, 0.12, 3.34, '#2c2622', { j: 0.1 });
   if (on) g.at(dv, 2.62, -0.06, g => g.sph(0.09, '#ffd08a', { e: 1, seg: 7 }));
 }
-function sloup(g: GB, sloh: number, m: [string, string, string], h: number, rez: boolean) {
+function sloup(g: GB, sloh: number, m: [string, string, string], h: number, rez: boolean, sir = 1) {
+  if (sir !== 1) return void (g.push().s(sir, 1, sir), sloup(g, sloh, m, h, rez), g.pop());
   const [m0, m1, kov] = m;
   if (sloh === 2) {
     kv(g, -0.42, 0, -0.42, 0.42, 0.22, 0.42, tm(m0, 0.7), { j: 0.06 });
@@ -987,7 +988,10 @@ function sloup(g: GB, sloh: number, m: [string, string, string], h: number, rez:
     g.at(0, 0.2, 0, g => g.cyl(0.42, 0.48, 0.16, kov, { seg: 12 }));
     g.at(0, 0.36, 0, g => g.cyl(0.34, 0.39, h - 0.36, m1, { seg: 12, j: 0.06, ao: 0.2 }));
   }
-  if (rez) return void g.at(0, h, 0, g => g.box(sloh === 1 ? 0.8 : 0.66, 0.02, sloh === 1 ? 0.8 : 0.66, '#1d1a17'));
+  if (rez)
+    return void g.at(0, h, 0, g =>
+      sloh ? g.box(sloh === 1 ? 0.8 : 0.64, 0.02, sloh === 1 ? 0.8 : 0.52, '#1d1a17') : g.cyl(0.335, 0.335, 0.02, '#1d1a17', { seg: 12 })
+    );
   // hlavice
   g.at(0, h, 0, g => {
     if (sloh === 1) {
@@ -1000,11 +1004,11 @@ function sloup(g: GB, sloh: number, m: [string, string, string], h: number, rez:
     }
   });
 }
-function arkada(g: GB, sloh: number, m: [string, string, string]) {
+function arkada(g: GB, sloh: number, m: [string, string, string], sir = 1) {
   const [m0, m1, kov] = m,
     z = 5.5,
     H = 5.75;
-  for (const x of SLOUPY) g.at(x + 0.5, 0, z, g => sloup(g, sloh, m, 4, false));
+  for (const x of SLOUPY) g.at(x + 0.5, 0, z, g => sloup(g, sloh, m, 4, false, sir));
   const x0 = SLOUPY[0] + 0.5,
     x1 = SLOUPY[10] + 0.5;
   if (sloh === 2) {
@@ -1514,6 +1518,202 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   return G;
 }
 
+/** Zbytek stanice, který je vidět jen z očí: přední řada sloupů s oblouky, zeď za přední kolejí, pravé čelo a klenba. */
+export function klenbaStanice(s: number): THREE.Group {
+  const S = STANICE_M[s],
+    g = new GB(740 + s),
+    m = S.m,
+    [m0, m1, kov] = m,
+    sloh = SLOH[s],
+    G = new THREE.Group();
+  // přední polovina je zadní polovina otočená o půl kruhu: stanice je souměrná
+  g.push()
+    .t(MH_L + 1, 0, MH_D)
+    .ry(PI);
+  arkada(g, sloh, m, 1.02);
+  g.pop();
+  g.push().t(MH_L, 0, MH_D).ry(PI);
+  stenaStanice(g, false, 0, MH_L, m);
+  for (const x of [0.4, 5.6, 15.4, 24.1, 33.9, 42.6, 52.4, 57.6]) {
+    kv(g, x - 0.36, 0, 0, x + 0.36, 6.1, 0.2, tm(m0, 0.92), { j: 0.05 });
+    kv(g, x - 0.46, 5.7, 0, x + 0.46, 5.9, 0.3, kov);
+    kv(g, x - 0.46, 3.1, 0, x + 0.46, 3.3, 0.28, kov);
+  }
+  const N = S.ru.length * 0.55 + 1.5;
+  kv(g, 29 - N / 2, 2.6, 0, 29 + N / 2, 3.5, 0.18, tm(m0, 0.55), { j: 0.03 });
+  g.at(29, NAPIS_Y, 0.2, g => napis(g, S.ru, 0.64, '#8a8270', { hl: 0.07, t: 0.13 }));
+  // čelo stanice: slepá zeď mezi dvěma ústími
+  stenaStanice(g, true, 3, 15, m, 0);
+  kv(g, 0, 6.1, 0, 0.28, 6.5, MH_D, m0);
+  for (const z0 of [0, 15]) usti(g, z0, m);
+  g.pop();
+  // klenby: nad kolejemi nižší, uprostřed vysoká. Žebra jdou od sloupu ke sloupu
+  const svetla = tm(m1, 1.12),
+    lod = (z0: number, z1: number, y0: number, y1: number, H: number, n: number) => {
+      const bod = (q: number): [number, number] => {
+        const u = q / n;
+        return [z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(u * PI)), y0 + (y1 - y0) * u + H * Math.sin(u * PI)];
+      };
+      for (let x = 0; x < MH_L; x += 1) {
+        // sloupy stojí na 4,5 + 5k: nad nimi je pas, mezi nimi kazety
+        const zebro = (x + 1) % 5 === 0;
+        for (let q = 0; q < n; q++) {
+          const [a, c] = bod(q),
+            [b, d] = bod(q + 1),
+            v = zebro ? 0.1 : 0;
+          g.quad([x, c - v, a], [x + 1, c - v, a], [x + 1, d - v, b], [x, d - v, b], zebro ? tm(m0, 0.95) : q & 1 ? svetla : tm(svetla, 0.9), {
+            j: 0.03
+          });
+          if (!zebro && q & 1) {
+            // kazeta: o kousek hlubší pole
+            const k = 0.16,
+              L = (p: number, t: number) => p + (t - p) * k;
+            g.quad(
+              [x + k, L(c, d) - 0.012, L(a, b)],
+              [x + 1 - k, L(c, d) - 0.012, L(a, b)],
+              [x + 1 - k, L(d, c) - 0.012, L(b, a)],
+              [x + k, L(d, c) - 0.012, L(b, a)],
+              tm(svetla, 0.74),
+              { j: 0.03 }
+            );
+          }
+        }
+      }
+    };
+  lod(0.02, 5.55, 6.55, 5.9, 0.85, 8);
+  lod(5.45, 12.55, 5.9, 5.9, 2.7, 13);
+  lod(12.45, MH_D - 0.02, 5.9, 6.55, 0.85, 8);
+  // čela kleneb a závěsy lustrů až nahoru
+  for (const x of [0, MH_L]) g.quad([x, 5.8, 0], [x, 5.8, MH_D], [x, 8.8, MH_D], [x, 8.8, 0], tm(m1, 0.7), { j: 0.03 });
+  for (const x of LUSTRY) {
+    g.at(x, 6.7, 9, g => g.cyl(0.03, 0.03, 1.9, tm(kov, 0.6), { seg: 5 }));
+    g.at(x, 8.42, 9, g => g.cyl(0.55, 0.34, 0.14, kov, { seg: 12 }));
+  }
+  const T = new THREE.Mesh(g.build(), wmat({ grunge: 0.55, snow: 0, double: true, key: 'mstan' }));
+  T.receiveShadow = true;
+  G.add(T);
+  return G;
+}
+/** Strop tunelu a stěna, která shora chybí, aby bylo dovnitř vidět. */
+export function klenbaTunelu(t: number): THREE.Group {
+  const T = tvarTunelu(t),
+    k = TUNELY[t].k,
+    g = new GB(940 + t),
+    G = new THREE.Group(),
+    barva = BARVA_T[k] || BARVA_T.jiny;
+  if (k === 'most') {
+    // most má stejné oblouky z obou stran
+    const z = T.dr[0].b[0][1];
+    for (let i = 0; i < 4; i++)
+      for (let q = 0; q < 14; q++) {
+        const X = (p: number) => i * 16 + (p / 14) * 16,
+          Y = (p: number) => 5.2 * Math.sin((p / 14) * PI) - 0.3;
+        lano(g, [X(q), Y(q), z + 3.2], [X(q + 1), Y(q + 1), z + 3.2], 0, 0.2, '#4d5c58', 1, 5);
+        if (q) lano(g, [X(q), Y(q), z + 3.2], [X(q), -0.3, z + 3.2], 0, 0.05, '#5a6a66', 1);
+      }
+  } else
+    T.dr.forEach((d, ktera) => {
+      const jina = (q: number) =>
+          T.dr.some((e, j) => j !== ktera && e.b.some(([x, z], w) => Math.hypot(x - d.b[q][0], z - d.b[q][1]) < e.w[w] * 0.8)),
+        n = d.b.length,
+        N = normaly(d),
+        at = (i: number, q: number, y: number): V3 => [d.b[i][0] + N[i][0] * q, y, d.b[i][1] + N[i][1] * q],
+        vyk = ktera ? [] : T.vyk,
+        vedle = (i: number, s: number) => vyk.some(v => Math.abs(v.i - i) < 3 && N[v.i][0] * s * v.nx + N[v.i][1] * s * v.nz > 0);
+      for (let i = 0; i + 1 < n; i++) {
+        const zebro = i % 2 === 0,
+          v = zebro ? -0.07 : 0,
+          c = zebro ? barva[1] : barva[0],
+          kriz = T.dr.length > 1 && jina(i);
+        for (const s of [-1, 1]) {
+          // stěna nahrazuje tu, kterou shora vidět není; nad výklenkem je jen její vršek
+          const H = vyskaZdi(N[i], s),
+            od = H < 3.4 ? 0 : vedle(i, s) ? 2.4 : 9;
+          if (!kriz)
+            for (let q = 0; q + 1 < PROFIL.length; q++) {
+              const [a0, y0] = PROFIL[q],
+                [a1, y1] = PROFIL[q + 1];
+              if (y0 < od) continue;
+              const o = 0.004,
+                sh = 1 - q * 0.09;
+              g.quad(
+                at(i, s * (d.w[i] + 0.35 + a0 + v - o), y0),
+                at(i + 1, s * (d.w[i + 1] + 0.35 + a0 + v - o), y0),
+                at(i + 1, s * (d.w[i + 1] + 0.35 + a1 + v - o), y1),
+                at(i, s * (d.w[i] + 0.35 + a1 + v - o), y1),
+                c,
+                { j: 0.09 },
+                [sh, sh, sh - 0.08, sh - 0.08]
+              );
+            }
+          // vrchol klenby
+          const P: [number, number][] = [
+            [1, 3.4],
+            [0.62, 3.86],
+            [0.3, 4.06],
+            [0, 4.12]
+          ];
+          for (let q = 0; q < 3; q++) {
+            const X = (j: number, u: number) => s * (d.w[j] + 0.35 - 0.85 + v) * u;
+            g.quad(
+              at(i, X(i, P[q][0]), P[q][1] + v),
+              at(i + 1, X(i + 1, P[q][0]), P[q][1] + v),
+              at(i + 1, X(i + 1, P[q + 1][0]), P[q + 1][1] + v),
+              at(i, X(i, P[q + 1][0]), P[q + 1][1] + v),
+              c,
+              { j: 0.09 },
+              [0.55, 0.55, 0.45, 0.45]
+            );
+          }
+        }
+      }
+      // konce vedou do tmy: trouba běží ještě kus za poslední dlaždici, ať se hráč nepostaví za černou plochu
+      for (const [i, j] of [
+        [0, 1],
+        [n - 1, n - 2]
+      ]) {
+        const l = Math.hypot(d.b[i][0] - d.b[j][0], d.b[i][1] - d.b[j][1]) || 1,
+          e = [(d.b[i][0] - d.b[j][0]) / l, (d.b[i][1] - d.b[j][1]) / l],
+          ven = (p: V3, k: number): V3 => [p[0] + e[0] * k, p[1], p[2] + e[1] * k],
+          q = d.w[i] + 0.9;
+        g.quad(ven(at(i, -q, -0.2), 2.6), ven(at(i, q, -0.2), 2.6), ven(at(i, q, 4.3), 2.6), ven(at(i, -q, 4.3), 2.6), '#050505', { j: 0 });
+        g.quad(at(i, -q, 0), at(i, q, 0), ven(at(i, q, 0), 2.6), ven(at(i, -q, 0), 2.6), '#26241f', { j: 0.05 }, [0.9, 0.9, 0.1, 0.1]);
+        for (const s of [-1, 1]) {
+          const R: [number, number][] = [
+            ...PROFIL.map(([a, y]) => [d.w[i] + 0.35 + a, y] as [number, number]),
+            [(d.w[i] - 0.5) * 0.3, 4.06],
+            [0, 4.12]
+          ];
+          for (let k = 0; k + 1 < R.length; k++)
+            g.quad(
+              at(i, s * R[k][0], R[k][1]),
+              ven(at(i, s * R[k][0], R[k][1]), 2.6),
+              ven(at(i, s * R[k + 1][0], R[k + 1][1]), 2.6),
+              at(i, s * R[k + 1][0], R[k + 1][1]),
+              barva[0],
+              { j: 0.05 },
+              [0.9, 0.1, 0.1, 0.9]
+            );
+        }
+      }
+      for (const q of vyk) {
+        // strop výklenku
+        const w = d.w[q.i];
+        g.at(
+          d.b[q.i][0],
+          0,
+          d.b[q.i][1],
+          g => g.quad([-1.2, 2.5, w + 0.1], [1.2, 2.5, w + 0.1], [1.2, 2.5, w + 2.1], [-1.2, 2.5, w + 2.1], '#4f4a42', { j: 0.05 }),
+          Math.atan2(q.nx, q.nz)
+        );
+      }
+    });
+  const M = new THREE.Mesh(g.build(), wmat({ grunge: 0.9, snow: 0, double: true, key: 'mtun' }));
+  M.receiveShadow = true;
+  G.add(M);
+  return G;
+}
+
 // ═════════════ jak vypadá tunel ═════════════
 export interface StavTunelu {
   /** už se tudy chodí: svítí tu nouzové lampy */ on: boolean;
@@ -1527,6 +1727,16 @@ const PROFIL: P2[] = [
   [-0.25, 3.05],
   [-0.85, 3.4]
 ];
+/** Kolmice k ose dráhy. */
+const normaly = (d: Draha): P2[] =>
+  d.b.map((_, i) => {
+    const a = d.b[Math.max(0, i - 1)],
+      b = d.b[Math.min(d.b.length - 1, i + 1)],
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+  });
+/** Zeď vzadu je celá, vpředu z ní zbývá jen obruba. */
+const vyskaZdi = (N: P2, s: number) => lerp(0.3, 3.4, Math.max(0, Math.min(1, (-(N[0] + N[1]) * s * Math.SQRT1_2 - 0.02) / 0.22)));
 /** Podlaha, koleje, žebrovaná zeď a výklenky podél osy. */
 function draha(
   g: GB,
@@ -1536,12 +1746,7 @@ function draha(
   o: { bez?: boolean; barva: [string, string]; koleje?: boolean; pristup?: (i: number) => boolean }
 ) {
   const n = d.b.length,
-    N: P2[] = d.b.map((_, i) => {
-      const a = d.b[Math.max(0, i - 1)],
-        b = d.b[Math.min(n - 1, i + 1)],
-        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
-    }),
+    N = normaly(d),
     at = (i: number, q: number, y: number): V3 => [d.b[i][0] + N[i][0] * q, y, d.b[i][1] + N[i][1] * q];
   for (let i = 0; i + 2 < n + 1; i += 2) {
     const j = Math.min(n - 1, i + 2),
@@ -1574,8 +1779,7 @@ function draha(
   for (const s of [-1, 1]) {
     for (let i = 0; i + 1 < n; i++) {
       if (o.pristup?.(i)) continue;
-      const zad = -(N[i][0] + N[i][1]) * s * Math.SQRT1_2,
-        H = lerp(0.3, 3.4, Math.max(0, Math.min(1, (zad - 0.02) / 0.22)));
+      const H = vyskaZdi(N[i], s);
       if (H > 0.4 && vedle(i, s)) continue;
       const zebro = i % 2 === 0,
         c = zebro ? o.barva[1] : o.barva[0];
@@ -1634,6 +1838,15 @@ function vyklenek(g: GB, v: TvarTunelu['vyk'][0], d: Draha, i: number) {
     a
   );
 }
+const BARVA_T: Record<string, [string, string]> = {
+  voda: ['#3f4a48', '#4c5a56'],
+  krysy: ['#4a4038', '#584c42'],
+  zaval: ['#51473c', '#615446'],
+  tma: ['#3a3838', '#474444'],
+  hudba: ['#3e3a4a', '#4b4658'],
+  ticho: ['#4a4a48', '#575653'],
+  jiny: ['#48443e', '#57524a']
+};
 /** Celý tunel; co se v něm hýbe, to dodá hra. */
 export function teloTunelu(t: number, o: StavTunelu): THREE.Group {
   const T = tvarTunelu(t),
@@ -1641,16 +1854,7 @@ export function teloTunelu(t: number, o: StavTunelu): THREE.Group {
     g = new GB(900 + t),
     r = rng(hash('telo' + t)),
     G = new THREE.Group(),
-    barva: [string, string] = (
-      {
-        voda: ['#3f4a48', '#4c5a56'],
-        krysy: ['#4a4038', '#584c42'],
-        zaval: ['#51473c', '#615446'],
-        tma: ['#3a3838', '#474444'],
-        hudba: ['#3e3a4a', '#4b4658'],
-        ticho: ['#4a4a48', '#575653']
-      } as Record<string, [string, string]>
-    )[k] || ['#48443e', '#57524a'];
+    barva = BARVA_T[k] || BARVA_T.jiny;
   if (k === 'most') {
     // mostovka nad řekou: trámy, plech a po stranách zábradlí
     const z = T.dr[0].b[0][1];

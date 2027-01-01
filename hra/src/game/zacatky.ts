@@ -781,7 +781,7 @@ function reflektorSviti(G: G, dt: number) {
   const u = kuzel.t * 0.34;
   kuzel.L.x = 48 + Math.sin(u) * 30;
   kuzel.L.z = 48 + Math.sin(u * 2 + 0.6) * 12;
-  if (paprsek && !G.e.oko && !G.e.reziser)
+  if (paprsek && (!G.e.oko || G.e.zOci) && !G.e.reziser)
     G.e.kuzely = [{ p: [52, 21, 19], l: [kuzel.L.x, 0, kuzel.L.z], barva: 0xe6eeff, int: 300, uhel: 0.125, dal: 90, mlha: 0.55 }];
 }
 function reflektor(G: G) {
@@ -798,7 +798,7 @@ function reflektor(G: G) {
 /** Kdo je uvnitř nebo pryč, toho už paprsek nehledá. */
 function zhasniReflektor(G: G) {
   if (!kuzel) return;
-  if (!G.e.oko && !G.e.reziser) G.e.kuzely = [];
+  if ((!G.e.oko || G.e.zOci) && !G.e.reziser) G.e.kuzely = [];
   if (kuzel.E !== G.city) kuzel = null;
 }
 /** Našli ho: zdraví, teplo, čas. Volá se i po načtení: hra zavřená během omdlení neznamená smrt. */

@@ -125,6 +125,7 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
       focus: e.focus,
       mood: e.mood,
       oko: e.oko,
+      zOci: e.zOci,
       reziser: e.reziser,
       sikmo: e.sikmo,
       film: e.film,
@@ -139,6 +140,7 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
   e.fade.value = e.flash = e.shake = e.focus = 0;
   // fotí se shora a svým záběrem, i kdyby se hráč zrovna díval z očí nebo jel krajinou
   e.oko = e.reziser = e.film = null;
+  e.zOci = false;
   if (o.lamps) e.lamps = o.lamps;
   if (o.mood) {
     e.mood = o.mood;
@@ -168,6 +170,7 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
     focus: pred.focus,
     mood: pred.mood,
     oko: pred.oko,
+    zOci: pred.zOci,
     reziser: pred.reziser,
     sikmo: pred.sikmo,
     film: pred.film

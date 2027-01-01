@@ -34,7 +34,7 @@ void main(){
   if(uCutR*uCutD>.05){ vec3 d=V-uCutP,kC=smK(uCutP); float t=dot(d,kC),r=length(d-kC*t); if(t>1.2&&r<uCutR*uCutD&&dot(d.xz,kC.xz)>.55&&smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   if(uRez.z>uRez.x&&V.y>uRezY+.06){ ${rezM('V')} if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   float s=abs(W2.x), warm=W2.y, w=W1.x, h=W1.y;
-  vec3 D_=isOrthographic?D:normalize(V-cameraPosition), d=W1.z<.5?D_:vec3(-D_.z,D_.y,D_.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
+  vec3 D_=isOrthographic?D:normalize(V-cameraPosition), d=W1.z<.5?D_:W1.z<1.5?vec3(-D_.z,D_.y,D_.x):W1.z<2.5?vec3(-D_.x,D_.y,-D_.z):vec3(D_.z,D_.y,-D_.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
   float fl=-h*.5-.86, ce=h*.5+.36, dp=3.1+h1(s+1.)*.9, xl=-w*.5-.35-h1(s+2.)*.9, xr=w*.5+.35+h1(s+5.)*.9;
 
   // stěny
@@ -95,12 +95,12 @@ void main(){
   gl_FragColor=vec4(col*uK,1.);
 }`;
 
-/** Popis jednoho okna: střed, natočení (0 = ke kameře vlevo, 1 = vpravo), rozměr, barva a semínko. */
+/** Popis jednoho okna: střed, natočení (0 = ke kameře vlevo, 1 = vpravo, 2 a 3 = zezadu), rozměr, barva a semínko. */
 export interface Pokoj {
   x: number;
   y: number;
   z: number;
-  n: 0 | 1;
+  n: 0 | 1 | 2 | 3;
   w: number;
   h: number;
   color: number;
@@ -142,8 +142,8 @@ export function pokoje(list: Pokoj[], depth = 0.1): THREE.BufferGeometry {
   list.forEach((o, i) => {
     const a = o.w / 2 - 0.05,
       b = o.h / 2 - 0.05,
-      cs = o.n ? 0 : 1,
-      sn = o.n ? 1 : 0,
+      cs = [1, 0, -1, 0][o.n],
+      sn = [0, 1, 0, -1][o.n],
       r = (k: number) => {
         const x = Math.sin((o.seed + k) * 12.9898) * 43758.5453;
         return x - Math.floor(x);

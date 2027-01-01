@@ -1,5 +1,7 @@
 // Opice: v bohatém rozehraném světě náhodně kliká do všeho. Hledá pády, zaseknutí a nesmysly v textech.
 //   node tools/build.mjs --robot && node tools/test/opice.mjs
+import { Z as zoci } from '../../src/game/zoci';
+import { volby as volbyHry } from '../../src/core/volby';
 import { TAHY, Tah } from '../../src/data/najezdy';
 import { nastavTah } from '../../src/game/pani';
 import { prijeli } from '../../src/game/tahy';
@@ -758,3 +760,6 @@ w.opice = opice;
 w.bohaty = bohaty;
 void Z;
 void klid;
+// pohled z očí: zkoušky otáčejí hlavou a přepínají pohled přímo
+(window as any).zoci = zoci;
+(window as any).volbyHry = volbyHry;

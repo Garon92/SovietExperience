@@ -7,7 +7,7 @@ import { rng, Rng } from '../core/rng';
 import type { Estate } from './estate';
 import { SEZ } from './sezona';
 import { addProp, PropKind } from './props';
-import { auticko, BARVY_AUT, DruhBloku, jehlican, Kvartal, kvartal, listnac, postavKvartal } from './mesto-dole';
+import { auticko, BARVY_AUT, DruhBloku, jehlican, Kvartal, kvartal, listnac, postavKvartal, zadKvartalu } from './mesto-dole';
 type Q4 = [number, number, number, number];
 const PI = Math.PI,
   /** kde začíná první a druhá řada bloků za plotem a jak jsou hluboké */ PASY: [number, number][] = [
@@ -151,6 +151,26 @@ export function okrajMesta(E: Estate): THREE.Group {
       o.castShadow = o.receiveShadow = true;
       G.add(o);
     };
+  const Q: Kvartal[] = [];
+  // pohled z očí vidí i strany, které jsou ke kameře shora zády: dostaví se, až se tak hráč poprvé podívá
+  G.userData.zada = () => {
+    const g = new GB(E.seed ^ 0x77),
+      R = rng(E.seed ^ 0x51),
+      o = new THREE.Group();
+    for (const K of Q) {
+      const n = K.domy.length || 1,
+        x = K.domy.reduce((a, q) => a + q.x, 0) / n,
+        z = K.domy.reduce((a, q) => a + q.z, 0) / n;
+      zadKvartalu(g, R, K, z > E.h / 2, x > E.w / 2);
+    }
+    const q = g.build();
+    if (q.attributes.position?.count) {
+      const M = new THREE.Mesh(q, m);
+      M.receiveShadow = true;
+      o.add(M);
+    }
+    return o;
+  };
   let i = 0;
   for (const b of rozvrhOkraje(E)) {
     const g = new GB(E.seed + ++i),
@@ -158,6 +178,7 @@ export function okrajMesta(E: Estate): THREE.Group {
       t = new GB(E.seed + i),
       R = rng(E.seed * 7 + i * 131),
       K = domyOkraje(E, b, R);
+    Q.push(K);
     // pár oken svítí: někdo tam žije, jen k němu odsud nevede cesta
     postavKvartal(g, R, K, ([x, y, z, w, h, bok]) => {
       if (!R.ch(0.022)) return;

@@ -6,6 +6,7 @@ import { WU } from '../render/materials';
 import { storm, pocasi } from '../core/state';
 import { clamp } from '../core/rng';
 import { tma } from '../game/nebe';
+import { zavriOci } from '../game/zoci';
 import { uklid } from './pohled-ramy';
 import type { Zaber } from './oci';
 
@@ -20,6 +21,8 @@ export interface Jeviste {
   /** Uklidí, co si záběr vyrobil; samo i při návratu. */ skonci(): void;
 }
 export function jeviste(G: Game, z: Zaber): Jeviste {
+  // kdo se zrovna díval vlastníma očima, vrátí světu, co si půjčil: jinak by si to pohled zapamatoval jako obyčejný stav
+  if (G.e.zOci) zavriOci(G);
   const e = G.e,
     F = G.floor,
     V = z.jeviste ? null : G.view,

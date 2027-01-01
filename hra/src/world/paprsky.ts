@@ -83,7 +83,8 @@ class Sit {
 }
 /** Světlo kouřového otvoru ve stropě: slunce kreslí na zemi kruh s loukotěmi, obloha jen měkkou skvrnu pod ním. */
 function otvorem(S: Sit, N: Sit, x: number, z: number, y: number, uvnitr: (x: number, z: number) => boolean) {
-  const H = 3.1,
+  // tak vysoko je otvor nad zemí (`jurta` ve stropy.ts)
+  const H = 3.92,
     R = 0.62,
     [a, b] = [0.42, -0.36],
     M = 24,
@@ -101,10 +102,10 @@ function otvorem(S: Sit, N: Sit, x: number, z: number, y: number, uvnitr: (x: nu
     N.q(bod(i, 0, 0.013, 0), bod(i, 1.7, 0.013, 0), bod(i + 1, 1.7, 0.013, 0), bod(i + 1, 0, 0.013, 0), [0.3, 0, 0, 0.3]);
   }
   // sloup prachu a kouře od otvoru k zemi
-  for (let k = 0; k < 6; k++) {
-    const h0 = 0.02 + (k / 6) * 2.4,
-      h1 = 0.02 + ((k + 1) / 6) * 2.4,
-      w = (h: number) => 0.02 + 0.045 * (h / 2.4);
+  for (let k = 0; k < 9; k++) {
+    const h0 = 0.02 + (k / 9) * (H - 0.04),
+      h1 = 0.02 + ((k + 1) / 9) * (H - 0.04),
+      w = (h: number) => 0.02 + 0.04 * Math.min(1, h / 2.4);
     for (const i of [0, 3, 6, 9]) {
       const A = bod(i, R, h0),
         B = bod(i + 12, R, h0),

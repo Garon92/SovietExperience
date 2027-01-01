@@ -1,7 +1,8 @@
 // Myš nad světem: co pod ní je, rohy na zemi kolem toho, správný kurzor a cedulka. V boji ukáže i cenu kroku.
 import { jmeno } from '../game/people';
 import * as THREE from 'three';
-import type { Ui } from './ui';
+import type { Mk, Ui } from './ui';
+import { ciloZOci } from './zoci';
 import type { Unit } from '../game/units';
 import type { Box } from '../world/level';
 import type { Mach } from '../core/state';
@@ -33,8 +34,11 @@ export interface Cil {
   m: Mach | null;
   b: Box | null;
   h: { x: number; z: number } | null;
+  /** z očí: značka věci na mušce */ zn?: Mk | null;
+  /** z očí: na tohle místo na zemi není vidět */ mimo?: boolean;
 }
 export function naCo(ui: Ui, sx: number, sy: number): Cil {
+  if (ui.G.e.zOci) return ciloZOci(ui, sx, sy);
   const G = ui.G,
     e = G.e,
     y = G.lvl.y,
@@ -138,13 +142,14 @@ export class Ukazatel {
   kde(): [number, number] | null {
     if (!this.p) return null;
     const c = naCo(this.ui, ...this.p);
-    return [c.x, c.z];
+    return c.mimo ? null : [c.x, c.z];
   }
   pryc() {
     this.p = null;
     this.zhasni();
   }
   private zhasni() {
+    this.ui.namireno = null;
     this.o.visible = false;
     this.klic = '';
     clearTimeout(this.ceka);
@@ -170,7 +175,7 @@ export class Ukazatel {
       return;
     }
     if (this.o.parent !== G.e.scene) G.e.scene.add(this.o);
-    const c = naCo(ui, ...this.p),
+    const c = (ui.namireno = naCo(ui, ...this.p)),
       Y = G.lvl.y + 0.06,
       F = G.F;
     let k = '',
@@ -224,6 +229,10 @@ export class Ukazatel {
         p: vetaPameti(p.k, p),
         r: p.den ? [['od dne', String(p.den)] as [string, string]] : []
       });
+    } else if (c.zn) {
+      // věc drží značka: ta se sama rozsvítí i s popiskem
+      k = 'n' + c.zn.k;
+      cur = 'pointer';
     } else if (c.b) {
       const b = c.b;
       k = 'b' + b.id;
@@ -241,6 +250,8 @@ export class Ukazatel {
         r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
         d: 'Klik: ' + (naHalde(h)?.l || 'kopat').toLowerCase() + '.'
       });
+    } else if (c.mimo) {
+      // za zdí nebo v nebi není nač mířit
     } else if (!G.floor && (dar = darPod(G.city, c.x, c.z)) && vidiKus(G, dar)) {
       const D = dar;
       k = 'd' + D.id;
@@ -255,7 +266,7 @@ export class Ukazatel {
       if (this.klic) this.zhasni();
       return;
     }
-    this.o.visible = true;
+    this.o.visible = k[0] !== 'n' && !(G.e.zOci && k[0] === 'z' && Math.hypot(c.px - G.me.px, c.pz - G.me.pz) > 9);
     if (k[0] !== 'z') (this.o.material as THREE.LineBasicMaterial).opacity = 0.7 + 0.25 * Math.sin(G.e.t * 5);
     if (k === this.klic) return;
     this.klic = k;
@@ -266,7 +277,7 @@ export class Ukazatel {
       const f = say;
       this.ceka = window.setTimeout(
         () => {
-          if (this.klic === k && this.p && !ui.cur) ui.tip?.say(f(), this.p[0], this.p[1], !!F && k[0] === 'u', f);
+          if (this.klic === k && this.p && !ui.cur) ui.tip?.say(f(), this.p[0], this.p[1], (!!F && k[0] === 'u') || !!ui.mysOci?.drzi, f);
         },
         F ? 120 : 320
       );

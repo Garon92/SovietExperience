@@ -68,6 +68,8 @@ import { PHCSS, panHlas } from './ui/panhlas';
 import { ZARCSS } from './game/daleko';
 import { NEKCSS } from './game/neklid';
 import { NHCSS } from './ui/nochud';
+import { MysZOci, OCICSS } from './ui/zoci';
+import { Z, krokZOci, otoc, smerZOci, stujZOci } from './game/zoci';
 import { zkusJev } from './game/nevysvetlene';
 import { denPanu, nastavTah, pamet } from './game/pani';
 import { prijeli } from './game/tahy';
@@ -214,6 +216,7 @@ st.textContent =
       ZARCSS +
       NEKCSS +
       NHCSS +
+      OCICSS +
       LIDCSS +
       OBYCSS +
       SILCSS +
@@ -879,19 +882,30 @@ let down: { x: number; y: number; t: number; ox: number; oy: number; m: boolean;
 const pts = new Map<number, [number, number]>();
 let pinch = 0;
 const cv = e.r.domElement,
-  mys = new Ukazatel(ui, cv);
+  mys = new Ukazatel(ui, cv),
+  hlava = (ui.mysOci = new MysZOci(ui, cv));
+/** Tah drží plátno, i když ukazatel vyjede z okna. Než se myš chytí nebo pustí, prohlížeč to odmítne: klik kvůli tomu nepropadne. */
+function chyt(ev: PointerEvent) {
+  try {
+    cv.setPointerCapture?.(ev.pointerId);
+  } catch {
+    // bez držení se dá klikat dál
+  }
+}
 cv.addEventListener('pointerdown', ev => {
   if (!title && ui.zar.on) {
-    cv.setPointerCapture?.(ev.pointerId);
+    chyt(ev);
     return ui.zar.down(ev);
   }
   if (!title && ui.st.on) {
-    cv.setPointerCapture?.(ev.pointerId);
+    chyt(ev);
     ui.st.down(ev);
     return;
   }
+  // myš drží hlava: míří se středem obrazu a stisk sám patří až puštění
+  if (!title && hlava.drzi) return void (down = { x: 0, y: 0, t: performance.now(), ox: 0, oy: 0, m: false, p: ev.button === 2 });
   pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
-  cv.setPointerCapture?.(ev.pointerId);
+  chyt(ev);
   if (pts.size === 2) {
     const [a, b] = [...pts.values()];
     pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -901,19 +915,28 @@ cv.addEventListener('pointerdown', ev => {
 cv.addEventListener('pointermove', ev => {
   if (!title && ui.zar.on) return ui.zar.move(ev);
   if (!title && ui.st.on) return ui.st.move(ev);
+  if (!title && hlava.drzi) return hlava.pohyb(ev);
   if (ev.pointerType === 'mouse' && !title) down?.m ? mys.pryc() : mys.pohyb(ev.clientX, ev.clientY);
   if (!pts.has(ev.pointerId)) return;
   pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
   if (pts.size === 2 && pinch) {
     const [a, b] = [...pts.values()],
       d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    G.zoom = clamp((G.zoom * d) / pinch, 0.55, 2.2);
+    if (Z.on) Z.f = clamp((Z.f * pinch) / d, 30, 72);
+    else G.zoom = clamp((G.zoom * d) / pinch, 0.55, 2.2);
     pinch = d;
   } else if (down) {
     const dx = ev.clientX - down.x,
       dy = ev.clientY - down.y;
-    if (Math.hypot(dx, dy) > 9) down.m = true;
-    if (down.m) {
+    if (!down.m && Math.hypot(dx, dy) > 9) {
+      down.m = true;
+      if (Z.on) [lastX, lastY] = [ev.clientX, ev.clientY];
+    }
+    if (down.m && Z.on) {
+      // tažením se točí hlavou: prstem na dotyku, myší, když ji prohlížeč nepůjčí
+      otoc(ev.clientX - lastX, ev.clientY - lastY, 0.0052);
+      [lastX, lastY] = [ev.clientX, ev.clientY];
+    } else if (down.m) {
       e.offset.set(clamp(down.ox - dx, -innerWidth * 0.6, innerWidth * 0.6), clamp(down.oy + dy, -innerHeight * 0.6, innerHeight * 0.6));
     }
   }
@@ -934,12 +957,16 @@ const up = (ev: PointerEvent) => {
   const d = down;
   down = null;
   if (d.m || ev.type === 'pointercancel') return;
+  const zOci = hlava.drzi;
+  // první kliknutí do pohledu z očí jen vezme myš, nikam se kvůli němu nejde
+  if (!zOci && hlava.smi && !hlava.nejde && ev.pointerType === 'mouse') return hlava.vezmi();
   const now = performance.now(),
     dbl = now - lastT < 320 && Math.hypot(ev.clientX - lastX, ev.clientY - lastY) < 30;
   lastT = now;
   lastX = ev.clientX;
   lastY = ev.clientY;
   if (d.p && G.mode === 'boj') return pravyBoj(ev.clientX, ev.clientY);
+  if (zOci) return tap(innerWidth / 2, innerHeight / 2, dbl || ev.shiftKey || d.p, ev.shiftKey || d.p);
   tap(ev.clientX, ev.clientY, dbl || ev.shiftKey || d.p, ev.shiftKey || d.p);
 };
 /** Pravé tlačítko v boji: vybere soupeře, podruhé přehodí, kam se míří. Jinde zruší hod. */
@@ -956,6 +983,27 @@ function pravyBoj(sx: number, sy: number) {
 }
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
+// z očí jsou značky přes půl obrazu: kdo na nějaké začne táhnout prstem, chce se rozhlédnout, ne na ni klepnout
+let tah: { id: number; x: number; y: number; m: boolean } | null = null;
+uiEl.addEventListener('pointerdown', ev => {
+  tah = Z.on && !title && (ev.target as HTMLElement).closest('.mk') ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, m: false } : null;
+});
+uiEl.addEventListener('pointermove', ev => {
+  if (!tah || tah.id !== ev.pointerId || !Z.on || !ev.buttons) return;
+  const dx = ev.clientX - tah.x,
+    dy = ev.clientY - tah.y;
+  if (!tah.m && Math.hypot(dx, dy) < 9) return;
+  if (tah.m) otoc(dx, dy, 0.0052);
+  Object.assign(tah, { x: ev.clientX, y: ev.clientY, m: true });
+});
+uiEl.addEventListener(
+  'click',
+  ev => {
+    if (tah?.m) ev.stopPropagation();
+    tah = null;
+  },
+  true
+);
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
 // v oknech: pravé tlačítko vedle okna ho zavře, nabídka prohlížeče se objeví jen u textu
 uiEl.addEventListener('contextmenu', ev => {
@@ -974,7 +1022,8 @@ cv.addEventListener(
   'wheel',
   ev => {
     ev.preventDefault();
-    if (!title) G.zoom = clamp(G.zoom * Math.exp(-ev.deltaY * 0.0012), ui.st.on ? 0.45 : 0.55, 2.2);
+    if (!title && Z.on) Z.f = clamp(Z.f * Math.exp(ev.deltaY * 0.0009), 30, 72);
+    else if (!title) G.zoom = clamp(G.zoom * Math.exp(-ev.deltaY * 0.0012), ui.st.on ? 0.45 : 0.55, 2.2);
   },
   { passive: false }
 );
@@ -982,7 +1031,7 @@ cv.addEventListener(
 function tap(sx: number, sy: number, run: boolean, prave = false) {
   if (!G.me || G.mode === 'konec' || G.mode === 'okno') return;
   if (performance.now() - ui.busyOd > 400) ui.cancel = true;
-  const { u: bu, m, h, b: box, x, z } = naCo(ui, sx, sy);
+  const { u: bu, m, h, b: box, x, z, zn, mimo } = naCo(ui, sx, sy);
   if (G.mode === 'boj') {
     if (G.F?.sam) return prepniSam(G.F, false);
     if (bu && G.F?.foes.includes(bu)) G.F.attack(bu);
@@ -990,6 +1039,11 @@ function tap(sx: number, sy: number, run: boolean, prave = false) {
     else if (bu && !G.F?.hazi && G.F?.mimo(bu)) ui.toast('Do boje se zatím neplete', 'eye');
     else G.F?.click(x, z);
     return;
+  }
+  // z očí: co má značku, to se použije stejně, jako když se klikne na ni
+  if (zn && !(bu && prave)) {
+    audio.sfx('click', { vol: 0.5 });
+    return zn.f(run);
   }
   if (bu) {
     // pravé tlačítko na vlastního člověka znamená běžet k němu, ne ho zdržovat
@@ -1013,6 +1067,8 @@ function tap(sx: number, sy: number, run: boolean, prave = false) {
     );
   if (h) return G.dig(h as any);
   if (box) return void G.search(box, run);
+  // do nebe ani za zeď se nejde
+  if (mimo) return;
   ui.close();
   G.walk(x, z, run);
 }
@@ -1130,7 +1186,7 @@ addEventListener('keydown', ev => {
 addEventListener('keyup', ev => keys.delete(klavesa(ev)));
 addEventListener('blur', () => keys.clear());
 /** tímhle stiskem už se do dveří nebo na schody vešlo: dál se jde až po novém */ let prosel = false;
-function wasd() {
+function wasd(dt: number) {
   if (ui.st.on || ui.zar.on) {
     const q = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
     (ui.st.on ? ui.st : ui.zar).pan =
@@ -1143,12 +1199,32 @@ function wasd() {
   if (keys.has('s') || keys.has('arrowdown')) u--;
   if (keys.has('d') || keys.has('arrowright')) r++;
   if (keys.has('a') || keys.has('arrowleft')) r--;
-  if (!u && !r) return void (prosel = false);
-  if (G.mode !== 'volno' || G.lock || G.me.path.length || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
+  // z očí šipky do stran otáčejí hlavu, ukročí se písmeny
+  const zoc = Z.on;
+  if (zoc) {
+    const t = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0);
+    r = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
+    if (t && !ui.cur) otoc(t * dt * 2.3, 0, 1);
+  }
+  // i poslední krok po puštění klávesy patří ještě rukám
+  Z.rucne = zoc && (!!(u || r) || (Z.rucne && G.me.path.length > 0));
+  if (!u && !r) {
+    if (zoc) stujZOci();
+    return void (prosel = false);
+  }
+  if (G.mode !== 'volno' || G.lock || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
+  if (G.me.path.length) {
+    // kdo vezme nohy do svých rukou, ten cestu za kliknutím nedojde: poslechne hned, jak dokončí krok
+    if (zoc && G.me.path.length > 1) ((G.me.path.length = 1), (G.goalAct = null));
+    return;
+  }
   const run = keys.has('shift'),
-    k = kamKlavesami(G, smerKlaves(u, r), (x, z) => !G.occu(x, z), !prosel);
+    volno = (x: number, z: number) => !G.occu(x, z),
+    kam = zoc ? smerZOci(u, r) : [smerKlaves(u, r), null],
+    k = kamKlavesami(G, kam[0]!, volno, !prosel) || (kam[1] && kamKlavesami(G, kam[1], volno, false));
   if (!k) return;
   if (k.co === 'krok') {
+    if (zoc) krokZOci([k.kam[0] - G.me.x, k.kam[1] - G.me.z], u, r);
     ui.close();
     G.goalAct = null;
     G.rozbehni(run);
@@ -1164,7 +1240,8 @@ function wasd() {
 // ——— smyčka ———
 const hlidac = new Hlidac(e);
 let last = performance.now(),
-  /** vteřiny od posledního nakresleného snímku */ odKresby = 0;
+  /** vteřiny od posledního nakresleného snímku */ odKresby = 0,
+  /** naposled se mířilo středem obrazu */ mireno = false;
 function loop(now: number) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000,
@@ -1181,9 +1258,14 @@ function loop(now: number) {
     tikTitulu(dt);
   } else if (G.me && fotiSe()) {
     // fotí se: svět stojí, hýbe se jen kamera, sníh a světla
+    hlava.tik();
     ui.frame(0);
   } else if (G.me) {
-    wasd();
+    wasd(dt);
+    hlava.tik();
+    // z očí se míří středem obrazu
+    if (hlava.drzi) ((mireno = true), mys.pohyb(innerWidth / 2, innerHeight / 2));
+    else if (mireno) ((mireno = false), mys.pryc());
     // ani na zasekaném počítači se nechodí pomaleji: až do deseti snímků za vteřinu dojde každý stejně daleko
     G.update(Math.min(0.1, raw));
     // za chůze a při tahu soupeře se pohled vrátí k postavě

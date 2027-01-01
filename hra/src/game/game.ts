@@ -141,7 +141,7 @@ import { MISTNI, pojmenovana } from './nalezy';
 import { BEH_NRG, KROK_BEH, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
-import { volby } from '../core/volby';
+import { sklon, volby } from '../core/volby';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, ulozRance } from './people';
@@ -189,6 +189,7 @@ import { rozestav, smena } from './ulice';
 import { darPryc } from './kulisy';
 import { uHlasuZiji } from './hlasy';
 import { usad, hlidejHlas } from './uhlasu';
+import { tikZOci } from './zoci';
 import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from './nebe';
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
@@ -2349,7 +2350,7 @@ export class Game {
       const F = this.floor,
         cnt = new Map<number, number>();
       for (let i = 0; i < n; i++) if (V[i]) cnt.set(F.map[i], (cnt.get(F.map[i]) || 0) + 1);
-      this.visRooms = new Set([...cnt].filter(([r, c]) => c / F.rooms[r].cells.length > 0.22 || c > 5).map(e => e[0]));
+      this.visRooms = new Set([...cnt].filter(([r, c]) => this.e.zOci || c / F.rooms[r].cells.length > 0.22 || c > 5).map(e => e[0]));
       this.curRoom = F.map[L.i(mx, mz)];
       this.visRooms.add(this.curRoom);
       const d = this.isHome();
@@ -4498,7 +4499,7 @@ export class Game {
         gz += s1.z - s0.z;
       }
     }
-    e.shora = volby.shora && !this.scena ? 1 : 0;
+    e.shora = this.scena ? 0 : sklon();
     e.nadhled = this.floor ? 5 : 9;
     e.vyska = this.floor ? y + 3 : this.nejvyssi(e.target.x, e.target.z);
     if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);
@@ -4515,6 +4516,7 @@ export class Game {
     const m = this.mark.material as any;
     m.opacity = Math.max(0, m.opacity - dt * 1.1);
     this.mark.scale.setScalar(1 + (1 - m.opacity) * 0.5);
+    tikZOci(this, dt);
     this.sit -= dt;
     if (this.sit < 0) {
       this.sit = 4;
@@ -4553,7 +4555,8 @@ export class Game {
           z = this.me.pz - u.pz;
         return b && x + z > 0.6 && x + z < 5 && Math.abs(x - z) < 0.9;
       },
-      schova = (u: Unit) => !this.floor || this.zaNabytkem(u) || zaTelem(u);
+      // z očí se skrz zeď nevidí
+      schova = (u: Unit) => !this.e.zOci && (!this.floor || this.zaNabytkem(u) || zaTelem(u));
     this.me.a.setObrys(this.scena || !schova(this.me) ? null : 0xd8b566, true);
     this.me.a.setRim(1.6 - (this.floor ? 0.9 : this.night() * 0.75));
     this.me.a.setLinka(this.scena ? 0 : 1.3 / this.e.ppm);

@@ -132,7 +132,7 @@ function uklid(G: Game) {
   if (!N) return;
   uvolni(N);
   N.s?.dispose();
-  if (N.s && !G.e.oko && !G.e.reziser) G.e.kuzely = [];
+  if (N.s && (!G.e.oko || G.e.zOci) && !G.e.reziser) G.e.kuzely = [];
   N = null;
   G.outLamps();
 }
@@ -529,13 +529,13 @@ function jed(G: Game, n: Stanice, dt: number) {
       s.dispose();
       n.s = null;
       n.st = 'nic';
-      if (!e.oko && !e.reziser) e.kuzely = [];
+      if ((!e.oko || e.zOci) && !e.reziser) e.kuzely = [];
       G.outLamps();
       return planuj(n);
     }
   }
   s.tik(dt, tma, n.st === 'stoji' ? 0.45 : 1);
-  if (!e.oko && !e.reziser) e.kuzely = n.st === 'stoji' || G.floor ? [] : [s.kuzel(tma)];
+  if ((!e.oko || e.zOci) && !e.reziser) e.kuzely = n.st === 'stoji' || G.floor ? [] : [s.kuzel(tma)];
 }
 /** Kdo došel ke dveřím, ten zašel dovnitř. Kdo mezitím změnil stranu nebo se přidal k hráči, ten zůstane. */
 function odesli(G: Game, L: Stanice['lide']) {

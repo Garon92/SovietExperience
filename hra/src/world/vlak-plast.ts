@@ -208,26 +208,9 @@ function klec(g: GB, x: number, y: number, z: number, sviti: boolean) {
   for (const k of [-0.06, 0, 0.06]) lat(g, [x + k, y - 0.03, z + 0.075, x + k, y + 0.13, z + 0.075], 0.01, 0.01, '#2b2a26', { cap: false });
   lat(g, [x - 0.07, y + 0.03, z + 0.075, x + 0.07, y + 0.03, z + 0.075], 0.01, 0.01, '#2b2a26', { cap: false });
 }
-/** Krytý přechod zevnitř: dva rýhované plechy přes sebe, měch a žárovka. Souřadnice patra: x0, zadní stěna z0, šířka w. g = podlaha, zed = zadní stěna. */
-export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: number, w: number, y: number, k: number, otevreny = false): LampaP {
-  const x1 = x0 + delka,
-    m = (x0 + x1) / 2,
-    z1 = z0 + w;
-  // pod plechy je tma, škvírou po stranách táhne
-  q4(g, [x0, y - 0.05, z1], [x1, y - 0.05, z1], [x1, y - 0.05, z0], [x0, y - 0.05, z0], '#0b0a09');
-  ryhovany(g, x0, m + 0.18, z0 + 0.2, z1 - 0.16, y + 0.004);
-  ryhovany(g, m - 0.1, x1, z0 + 0.24, z1 - 0.2, y + 0.024);
-  lat(g, [m - 0.1, y + 0.018, z0 + 0.24, m - 0.1, y + 0.018, z1 - 0.2], 0.02, 0.022, '#8a8372', { e: KOV * 0.7 });
-  // panty u obou vozů
-  for (const X of [x0 + 0.05, x1 - 0.05]) tyc(g, [X, y + 0.03, z0 + 0.22, X, y + 0.03, z1 - 0.18], 0.026, '#5d584c', { seg: 6, e: KOV * 0.5 });
-  zavej(g, x0 + 0.1, x1 - 0.12, z0 + 0.17, z0 + 0.62, y + 0.02, 0.13, k * 3 + 1);
-  zavej(g, x0 + 0.5, x1 - 0.3, z1 - 0.42, z1 - 0.12, y + 0.02, 0.07, k * 3 + 2);
-  if (otevreny) {
-    // pod širým nebem: vzadu jen řetězy, svítí sem lampa ze sousedního vozu
-    retezy(zed, x0, x1, y, z0 + 0.14);
-    return { x: m, y: y + 1.6, z: z0 + 0.8, color: 0xffa858, int: 1.1, dist: 3.4, flicker: 0.12 };
-  }
-  // zadní stěna: měch v záhybech, na okrajích ocelový rám
+/** Stěna krytého přechodu zevnitř: měch v záhybech, na okrajích ocelový rám a podél něj madlo. Z očí je stejná i vpředu. */
+export function mechUvnitr(zed: GB, x0: number, x1: number, z0: number, y: number) {
+  const m = (x0 + x1) / 2;
   const H = 2.3;
   latka(zed, PLACHTA, () => {
     for (const [a, b, ven] of zahyby(x0 + 0.1, x1 - 0.1, 13)) {
@@ -249,6 +232,27 @@ export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: num
   lat(zed, [x0, y + H + 0.05, z0 + 0.12, x1, y + H + 0.05, z0 + 0.12], 0.1, 0.1, '#3a3933');
   // madlo podél měchu
   had(zed, [x0 + 0.12, y + 1.05, z0 + 0.3, m, y + 0.99, z0 + 0.32, x1 - 0.12, y + 1.05, z0 + 0.3], 8, 0.02, '#8a7f66', { seg: 5 });
+}
+/** Krytý přechod zevnitř: dva rýhované plechy přes sebe, měch a žárovka. Souřadnice patra: x0, zadní stěna z0, šířka w. g = podlaha, zed = zadní stěna. */
+export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: number, w: number, y: number, k: number, otevreny = false): LampaP {
+  const x1 = x0 + delka,
+    m = (x0 + x1) / 2,
+    z1 = z0 + w;
+  // pod plechy je tma, škvírou po stranách táhne
+  q4(g, [x0, y - 0.05, z1], [x1, y - 0.05, z1], [x1, y - 0.05, z0], [x0, y - 0.05, z0], '#0b0a09');
+  ryhovany(g, x0, m + 0.18, z0 + 0.2, z1 - 0.16, y + 0.004);
+  ryhovany(g, m - 0.1, x1, z0 + 0.24, z1 - 0.2, y + 0.024);
+  lat(g, [m - 0.1, y + 0.018, z0 + 0.24, m - 0.1, y + 0.018, z1 - 0.2], 0.02, 0.022, '#8a8372', { e: KOV * 0.7 });
+  // panty u obou vozů
+  for (const X of [x0 + 0.05, x1 - 0.05]) tyc(g, [X, y + 0.03, z0 + 0.22, X, y + 0.03, z1 - 0.18], 0.026, '#5d584c', { seg: 6, e: KOV * 0.5 });
+  zavej(g, x0 + 0.1, x1 - 0.12, z0 + 0.17, z0 + 0.62, y + 0.02, 0.13, k * 3 + 1);
+  zavej(g, x0 + 0.5, x1 - 0.3, z1 - 0.42, z1 - 0.12, y + 0.02, 0.07, k * 3 + 2);
+  if (otevreny) {
+    // pod širým nebem: vzadu jen řetězy, svítí sem lampa ze sousedního vozu
+    retezy(zed, x0, x1, y, z0 + 0.14);
+    return { x: m, y: y + 1.6, z: z0 + 0.8, color: 0xffa858, int: 1.1, dist: 3.4, flicker: 0.12 };
+  }
+  mechUvnitr(zed, x0, x1, z0, y);
   klec(zed, m, y + 1.92, z0 + 0.22, true);
   return { x: m, y: y + 1.8, z: z0 + 0.6, color: 0xffa858, int: 2.6, dist: 4.2, flicker: 0.12 };
 }
