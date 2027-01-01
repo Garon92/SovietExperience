@@ -1,4 +1,5 @@
 // Tahový boj přímo ve světě: akce, procenta zásahu, části těla, účinky, morálka, parťáci, prostředí a domovní řády silných soupeřů.
+import { naSvuj } from './chuze';
 import { LEDOVKA_OD } from '../data/pojmenovane';
 import { blahoM } from '../data/bohatstvi';
 import { poBojiV, vedle, vykrik, vztah, zuri } from './vztahy';
@@ -392,7 +393,7 @@ export class Fight {
     }
     G.me.fx = {};
     G.mode = 'boj';
-    G.me.path = [];
+    naSvuj(G);
     G.goalAct = null;
     G.me.run = false;
     if (maJm('hrda') || this.mates.some(m => this.maDruh(m, 'hrda'))) for (const u of this.foes) u.mor -= 28;

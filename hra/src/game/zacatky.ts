@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: jiné začátky. Jedna noc jinde, než hráč dorazí domů: pár kroků, dvě volby a co si odnese.
+import { sipka } from '../core/strana';
 import { PES } from './zver';
 import type { Game } from './game';
 import type { City, St } from '../core/state';
@@ -257,15 +258,13 @@ export function mluvZac(G: G, u: Unit): boolean {
   return true;
 }
 // ——— co hráč vidí ———
-const SIPKY = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-/** Kudy k cíli na obrazovce: kamera kouká šikmo, vpravo dolů je osa x. */
+/** Kudy k cíli na obrazovce a jak je to daleko. */
 function smer(G: G, p: P2): string | undefined {
   const dx = p[0] - G.me.px,
     dz = p[1] - G.me.pz,
     d = Math.hypot(dx, dz);
   if (d < 9) return;
-  const a = Math.atan2((dx + dz) * 0.5, dx - dz);
-  return SIPKY[(Math.round((a / Math.PI) * 4) + 8) % 8] + ' ' + Math.round(d) + ' m';
+  return sipka(dx, dz) + ' ' + Math.round(d) + ' m';
 }
 export function zacVeta(G: G): Napoveda | null {
   if (G.lock || G.scena || G.mode !== 'volno') return null;

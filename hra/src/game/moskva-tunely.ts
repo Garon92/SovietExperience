@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: Moskva. Tunely mezi stanicemi: co se v nich ozve, co se v nich pohne a jak se tomu dá projít.
 // Pravidla strachu: nejdřív je něco slyšet, pak vidět a teprve potom to něco udělá. Zpátky se dá vždycky a nic nezabíjí.
+import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
@@ -58,7 +59,7 @@ function zv(q: Dole, n: Sfx, p: P2, vol: number, o: { rate?: number; tlum?: numb
     dx = p[0] - me.px,
     dz = p[1] - me.pz,
     d = Math.hypot(dx, dz);
-  audio.sfx(n, { vol: vol * clamp(1.05 - d / 30, 0.05, 1), pan: clamp((dx - dz) / 13, -0.85, 0.85), tlum: clamp(d / 45, 0, 0.6), ...o });
+  audio.sfx(n, { vol: vol * clamp(1.05 - d / 30, 0.05, 1), pan: clamp(strana(dx, dz) / 13, -0.85, 0.85), tlum: clamp(d / 45, 0, 0.6), ...o });
 }
 const cekej = (ms: number) => new Promise<void>(r => setTimeout(r, SPD.sim ? 0 : ms));
 /** Je hráč pořád v tomhle tunelu a nic ho nezaměstnává? */

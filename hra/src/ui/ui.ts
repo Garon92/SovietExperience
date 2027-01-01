@@ -99,7 +99,7 @@ import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
-import { pis, sklon, volby } from '../core/volby';
+import { sklon, volby } from '../core/volby';
 import { rng, hash, lerp } from '../core/rng';
 import { wait, SPD, tempo } from '../game/units';
 import { Panels } from './panels';
@@ -159,8 +159,6 @@ export interface Mk {
   l?: string;
   f: (run: boolean) => void;
 }
-/** Odkud se hráč dívá: šikmo, shora, vlastníma očima. */
-const IKONY_POHLEDU = ['druzice', 'druzice', 'eye'];
 const NEED: [keyof typeof S & string, string, string][] = [
   ['food', 'food', 'Jídlo'],
   ['water', 'water', 'Voda'],
@@ -218,7 +216,7 @@ export class Ui extends Panels implements UI {
     super();
     this.root = root;
     stesti.rekni = jiste => this.toast(jiste ? 'Štěstí: povedlo se i tohle' : 'Štěstí: vyšlo to napodruhé', 'luck', 1);
-    root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib shr" data-a="shora" style="width:32px;height:32px;font-size:18px">${ic('druzice')}</button><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
+    root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib shr" data-a="shora" style="width:32px;height:32px;font-size:18px">${ic('druzice')}</button><button class="ib vlo" data-a="oci" style="width:32px;height:32px;font-size:18px">${ic('eye')}</button><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
     <div id="pth"></div><div id="bar"><div class="wp"></div><div class="nav pl">${[
       ['bag', 'bag', 'Batoh', 'I'],
       ['postava', 'body', 'Postava', 'K'],
@@ -333,7 +331,7 @@ export class Ui extends Panels implements UI {
       return this.menu();
     }
     // sklonit kameru jde vždycky, stejně jako klávesou: v boji, při stavění i při zařizování
-    if (a === 'shora') return this.prepniShora();
+    if (a === 'shora' || a === 'oci') return this.prepniShora(a === 'oci');
     if (G.mode === 'boj') return a.startsWith('n:') ? undefined : bojCmd(this, a);
     if (a.startsWith('n:')) return G.lock || G.mode === 'konec' ? undefined : doplnOkno(this, a.slice(2));
     if (G.mode === 'konec' || G.lock) return;
@@ -534,7 +532,7 @@ export class Ui extends Panels implements UI {
         .join('')
     );
   }
-  private set(e: HTMLElement, v: string) {
+  set(e: HTMLElement, v: string) {
     if (e.innerHTML !== v && (e as any)._v !== v) {
       e.innerHTML = v;
       (e as any)._v = v;
@@ -1982,23 +1980,26 @@ export class Ui extends Panels implements UI {
   get jdouOci() {
     return this.G.mode !== 'boj' && !this.st.on && !this.zar.on;
   }
-  /** Šikmo, shora, z očí a zase šikmo. Místo pod kamerou, vybraný stroj i přiblížení zůstanou. V boji a při stavění se jen sklání kamera. */
-  prepniShora() {
+  /** Shora, nebo vlastníma očima; druhý stisk vrátí pohled šikmo. Místo pod kamerou, vybraný stroj i přiblížení zůstanou. V boji a při stavění se jen sklání kamera. */
+  prepniShora(oci = false) {
     if (this.jdouOci) {
-      volby.shora = (((volby.shora || 0) + 1) % 3) as 0 | 1 | 2;
+      const cil = oci ? 2 : 1;
+      volby.shora = volby.shora === cil ? 0 : cil;
       // boj a stavění začnou šikmo, dokud si hráč neřekne jinak
       if (volby.shora === 2) ((volby.naklon = 0), this.mysOci?.vezmi());
-    } else if (volby.shora === 2) volby.naklon = volby.naklon ? 0 : 1;
+    } else if (oci) return;
+    else if (volby.shora === 2) volby.naklon = volby.naklon ? 0 : 1;
     else volby.shora = volby.shora ? 0 : 1;
-    pis();
     this.znackaShora();
     audio.sfx('click', { vol: 0.5 });
   }
   znackaShora() {
-    const k = this.G?.me && this.jdouOci ? volby.shora || 0 : sklon();
-    for (const b of this.root.querySelectorAll<HTMLElement>('.shr')) {
-      b.classList.toggle('on', !!k);
-      this.set(b, ic(IKONY_POHLEDU[k]));
+    const jde = !!this.G?.me && this.jdouOci,
+      k = jde ? volby.shora || 0 : sklon();
+    for (const b of this.root.querySelectorAll<HTMLElement>('.shr')) b.classList.toggle('on', k === 1);
+    for (const b of this.root.querySelectorAll<HTMLElement>('.vlo')) {
+      b.classList.toggle('on', k === 2);
+      b.style.display = jde ? '' : 'none';
     }
   }
   private drawMini() {
@@ -2387,9 +2388,11 @@ export class Ui extends Panels implements UI {
   /** Zabydlet se: první místo je domov, každé další osada. */
   settle(n: number) {
     const G = this.G,
-      F = G.floor!,
-      r = F.rooms.filter(q => q.flat === n).sort((a, b) => b.cells.length - a.cells.length)[0],
-      c = G.flatCost(),
+      F = G.floor,
+      r = F?.rooms.filter(q => q.flat === n).sort((a, b) => b.cells.length - a.cells.length)[0];
+    // klik na značku bytu, ze kterého hráč mezitím odešel
+    if (!r) return;
+    const c = G.flatCost(),
       osada = !!domov(),
       e = this.pop(
         [(r.x0 + r.x1) / 2, G.lvl.y + 1.5, (r.z0 + r.z1) / 2],

@@ -86,6 +86,22 @@ const zavriVse = () => {
 // ani po pádu zkoušky nebo přerušení zvenku nesmí zůstat viset
 process.on('exit', zavriVse);
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', ...(process.platform === 'win32' ? [] : ['SIGALRM'])]) process.on(s, () => process.exit(130));
+/**
+ * Zamčení myši se ve zkouškách jen hraje. I skrytý Chrome totiž při odemčení posune opravdový kurzor tam, kde byl při
+ * zamčení, a tomu, kdo zrovna u počítače sedí, by myš skákala po obrazovce.
+ */
+const ZAMEK = `(() => {
+  let kdo = null;
+  const ted = e => { kdo = e; document.dispatchEvent(new Event('pointerlockchange')); };
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => (kdo && kdo.isConnected ? kdo : null) });
+  Element.prototype.requestPointerLock = function () {
+    return new Promise((ok, ne) => setTimeout(() => {
+      if (!document.hasFocus()) return ne(new DOMException('okno není v popředí', 'WrongDocumentError'));
+      ted(this); ok();
+    }, 30));
+  };
+  Document.prototype.exitPointerLock = () => void setTimeout(() => kdo && ted(null), 10);
+})()`;
 export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, args = [], limit = 100000, init = '', jenTohle = false } = {}) {
   const drzene = await misto(),
     dir = profil();
@@ -186,6 +202,7 @@ export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, arg
   await cmd('Page.enable');
   await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: touch });
   if (touch) await cmd('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await cmd('Page.addScriptToEvaluateOnNewDocument', { source: ZAMEK });
   if (init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: init });
   const load = new Promise(r => (ev['Page.loadEventFired'] = r));
   await cmd('Page.navigate', { url });

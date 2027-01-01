@@ -1,4 +1,5 @@
 // Pohled z očí v okně hry: tečka uprostřed a víčka, myš, která točí hlavou, co je zrovna na mušce, a značky rozmístěné v prostoru.
+import { uvodSmer } from './uvod';
 import { clamp } from '../core/rng';
 import { ic, el, vh, vw, U } from './kit';
 import { Z, otoc } from '../game/zoci';
@@ -13,6 +14,7 @@ export const OCICSS = `
 #zmus{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#f4ead0;opacity:.62;box-shadow:0 0 3px #000,0 0 0 1px #0007;pointer-events:none;display:none;transition:width .12s,height .12s,margin .12s,background .12s,opacity .12s}
 #zmus.cil{width:13px;height:13px;margin:-6.5px;background:#0000;opacity:1;box-shadow:0 0 0 2px var(--zar2),0 0 9px #000c,inset 0 0 3px #0009}#zmus.zly{box-shadow:0 0 0 2px #f0694a,0 0 9px #000c,inset 0 0 3px #0009}
 #zrad{position:fixed;left:50%;bottom:17%;transform:translateX(-50%);padding:5px 13px;border-radius:3px;background:#0e0d0ad0;color:var(--t1);font:15px 'PT Sans Narrow';white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s;display:flex;gap:7px;align-items:center}#zrad.on{opacity:1}#zrad svg{font-size:18px}
+body.ocik,body.ocik canvas,body.ocik .mk{cursor:none!important}
 #ui.zoci #zvic{display:block}#ui.zoci #zmus{display:block}
 #ui.zoci .mk{touch-action:none}#ui.zoci .mk>span{opacity:.74;box-shadow:0 0 0 1px #2d281999,0 1px 6px #0009}#ui.zoci .mk.e>span{opacity:.34;transform:scale(.72)}#ui.zoci .mk em{opacity:0;transition:opacity .12s}
 #ui.zoci .mk.mir{z-index:3}#ui.zoci .mk.mir>span{opacity:1;transform:scale(1.22);background:var(--p4);box-shadow:0 0 0 2px var(--zar2),0 2px 10px #000a}#ui.zoci .mk.mir.x>span{background:#8a2416;box-shadow:0 0 0 2px #f0694a,0 2px 10px #000a}#ui.zoci .mk.mir em{opacity:1}
@@ -155,31 +157,33 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
 
 /** Myš patří hlavě: hráč si ji nechá vzít kliknutím nebo klávesou, okna si ji samy vrátí a pak ji zase pustí zpátky. */
 export class MysZOci {
-  /** hráč chce točit hlavou bez držení tlačítka */ private chce = false;
-  private sami = false;
+  /** hráč si myš nepustil sám: hra si ji bere, kdykoliv se dívá z očí */ private chce = false;
   private dalsi = 0;
-  private chyb = 0;
-  /** prohlížeč myš nepůjčí (dotyk, rám bez svolení): hlava se točí tažením */ nejde = false;
+  /** měla ji hra naposledy? Událost chodí i dvakrát za sebou a podruhé už nic neznamená */ private mela = false;
+  /** pustila ji hra sama, kvůli oknu nebo boji */ private sami = false;
+  /** prohlížeč myš vůbec půjčovat neumí (dotyk, rám bez svolení): hlava se točí tažením */ nejde = false;
   constructor(
     private ui: Ui,
     private cv: HTMLElement
   ) {
     document.addEventListener('pointerlockchange', () => {
-      // pustil ji hráč sám (Esc, jiné okno): vezme si ji zase, až klikne
-      if (!this.drzi && !this.sami) this.chce = false;
-      if (this.drzi) this.chyb = 0;
+      const ma = this.drzi;
+      if (ma === this.mela) return;
+      this.mela = ma;
+      // pustil ji hráč sám (Esc): dokud neklikne nebo nevykročí, má kurzor volný
+      if (!ma && !this.sami) this.chce = false;
       this.sami = false;
     });
     // po návratu do okna to zkusí znovu
-    addEventListener('focus', () => ((this.chyb = 0), (this.nejde = !this.cv.requestPointerLock)));
+    addEventListener('focus', () => (this.nejde = !this.cv.requestPointerLock));
   }
   get drzi() {
     return document.pointerLockElement === this.cv;
   }
   private chyba(x?: Error) {
-    this.chce = false;
-    // hned po Esc ji prohlížeč chvíli nepůjčí, to není natrvalo; když ji nepůjčí ani podruhé, točí se tažením
-    if (x?.name !== 'SecurityError' && ++this.chyb > 1) this.nejde = true;
+    // hned po Esc ji prohlížeč vteřinu nepůjčí a bez okna v popředí taky ne: zkusí se to za chvíli znovu
+    this.dalsi = performance.now() + 700;
+    if (x?.name === 'NotSupportedError') this.nejde = true;
   }
   /** Okno, nabídka nad hlavou, stavění ani boj si myš neberou. */
   get smi() {
@@ -187,9 +191,18 @@ export class MysZOci {
     return Z.on && ui.G.mode === 'volno' && !ui.cur && !ui.G.scena && !ui.root.querySelector('.pop2');
   }
   vezmi() {
-    if (this.nejde || !this.cv.requestPointerLock) return void (this.nejde = true);
+    if (this.nejde || !this.cv.requestPointerLock || !matchMedia('(any-pointer:fine)').matches) return void (this.nejde = true);
     this.chce = true;
-    this.zkus();
+    // než se oči otevřou, není ještě co brát: vezme si ji první snímek potom
+    if (this.smi) this.zkus();
+  }
+  /** Hlava poslouchá myš a míří se středem obrazu. */
+  get vede() {
+    return this.drzi || this.volna;
+  }
+  /** Hráč o myš stojí, ale prohlížeč ji ještě nepůjčil: hlava se za ní točí i tak. */
+  get volna() {
+    return this.chce && !this.nejde && !this.drzi && this.smi;
   }
   private zkus() {
     const ted = performance.now();
@@ -219,7 +232,7 @@ let vic: HTMLElement | null = null,
   mus: HTMLElement,
   rad: HTMLElement,
   cekaRady = 0,
-  sel = true;
+  /** co naposled ukazovalo tlačítko; po načtení zatím nic */ sel: boolean | undefined;
 /** Tečka, víčka a rada: jednou za snímek. */
 export function ociFrame(ui: Ui, dt: number, mys: MysZOci | undefined) {
   if (!vic?.isConnected) {
@@ -230,20 +243,25 @@ export function ociFrame(ui: Ui, dt: number, mys: MysZOci | undefined) {
     ui.mk.after(mus, rad);
   }
   const on = Z.on || Z.vicka > 0;
+  if (!on) document.body.classList.remove('ocik');
   if (ui.root.classList.contains('zoci') !== on) ui.root.classList.toggle('zoci', on);
-  if (ui.jdouOci !== sel) {
+  if (ui.G.me && ui.jdouOci !== sel) {
     // tlačítko ukazuje pohled, který platí právě teď
     sel = ui.jdouOci;
     ui.znackaShora();
   }
   if (!on) return;
+  uvodSmer(ui, dt);
   vic.style.setProperty('--v', Z.vicka.toFixed(3));
   const volno = !!mys?.smi && Z.vicka === 0 && !ui.G.lock,
-    c = volno && mys!.drzi ? ui.namireno : null;
-  mus.style.opacity = volno && mys!.drzi ? '' : '0';
+    vede = volno && mys!.vede,
+    c = vede ? ui.namireno : null;
+  mus.style.opacity = vede ? '' : '0';
+  // kurzor by se tloukl s tečkou uprostřed
+  document.body.classList.toggle('ocik', vede);
   const co = !!c && (!!c.zn || !!c.u || !!c.m || !!c.b || !!c.h);
   mus.className = co ? (c!.u?.side === 'zly' ? 'cil zly' : 'cil') : '';
-  cekaRady = volno && !mys!.drzi && !mys!.nejde && !dotyk() ? cekaRady + dt : 0;
+  cekaRady = volno && !vede && !mys!.nejde && !dotyk() ? cekaRady + dt : 0;
   rad.classList.toggle('on', cekaRady > 0.7);
 }
 

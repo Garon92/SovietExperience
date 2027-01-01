@@ -38,6 +38,7 @@ import { mn } from '../core/rod';
 import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { hledaSe, uziti } from '../data/uziti';
+import { adresaDopisu } from '../game/posta';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
@@ -544,9 +545,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       d = it(s),
       U = nahravka(s)
         ? ['nahrávka: ' + s.u!.map(k => KRAJ[k]?.cs || k).join(', '), 'vzácná, sama se nikam neuklidí']
-        : s.i === 'esus' && s.u
-          ? ucinkyJidla(jidloZ(s)).map(([a, b]) => a.toLowerCase() + ' ' + b)
-          : uziti(s.i).slice(0, 5),
+        : s.i === 'dopis'
+          ? adresaDopisu(s)
+            ? ['vezmi ho tam, dům i byt se ukážou na mapě']
+            : ['přečti ho a uvidíš, kdo na něj čeká', 'za doručení je odměna']
+          : s.i === 'esus' && s.u
+            ? ucinkyJidla(jidloZ(s)).map(([a, b]) => a.toLowerCase() + ' ' + b)
+            : uziti(s.i).slice(0, 5),
       n = nosit(s.i),
       z = jeZam(s),
       P = presuny(s);

@@ -1,5 +1,6 @@
 // Co lidé dělají, když je nikdo neruší. Venku se hřejí u sudu, hrají, odhazují sníh, štípou dříví, myjí okna a povídají si;
 // doma sedí, kutí u stolu a v noci spí. Pózy a věci k nim kreslí render/konani.ts.
+import { strana } from '../core/strana';
 import { CAJ_MISTA, CAJ_Y } from '../world/stroje';
 import { nalevaSe } from './krajove';
 import type { Game } from './game';
@@ -396,7 +397,7 @@ let hudT = 0;
 export function zvukPrace(G: Game, u: Unit) {
   if (!u.cin || u.vsiml) return;
   const d = Math.hypot(u.px - G.me.px, u.pz - G.me.pz),
-    pan = clamp((u.px - G.me.px - (u.pz - G.me.pz)) / 22, -0.85, 0.85);
+    pan = clamp(strana(u.px - G.me.px, u.pz - G.me.pz) / 22, -0.85, 0.85);
   if (u.cin === 'hraje') {
     if (d > 22 || performance.now() < hudT) return;
     const h = u.a.look.hudba;

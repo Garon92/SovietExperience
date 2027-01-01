@@ -6,6 +6,7 @@ export interface Volby {
   /** řazení věcí v batohu */ raz: number;
   /** tempo boje */ boj: number;
   /** pohledy z očí ve vzácných chvílích */ oci: number;
+  /** jak rychle se hlava otáčí za myší */ mys: number;
   /** mapa města naživo místo kresby */ zive?: 0 | 1;
   /** odkud se hráč dívá: 0 šikmo, 1 skoro kolmo shora, 2 vlastníma očima */ shora?: 0 | 1 | 2;
   /** kdo chodí z očí, tomu boj a stavění ukazuje kamera šikmo (0), nebo shora (1) */ naklon?: 0 | 1;
@@ -19,11 +20,12 @@ function cti(k: string) {
     return null;
   }
 }
-export const volby: Volby = { jas: 1, vel: 1, hlasy: 1, raz: 0, boj: 1, oci: 1, ...JSON.parse(cti('se.volby') || '{}') };
+// pohled se neukládá: po načtení se hra vždycky dívá šikmo
+export const volby: Volby = { jas: 1, vel: 1, hlasy: 1, raz: 0, boj: 1, oci: 1, mys: 1, ...JSON.parse(cti('se.volby') || '{}'), shora: 0, naklon: 0 };
 /** Sklon kamery, když se hráč zrovna nedívá vlastníma očima: 0 šikmo, 1 shora. */
 export const sklon = (): 0 | 1 => (volby.shora === 2 ? volby.naklon || 0 : volby.shora || 0);
 export const pis = () => {
   try {
-    localStorage.setItem('se.volby', JSON.stringify(volby));
+    localStorage.setItem('se.volby', JSON.stringify({ ...volby, shora: undefined, naklon: undefined }));
   } catch {}
 };

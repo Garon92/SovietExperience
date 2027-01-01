@@ -1672,7 +1672,8 @@ export const take = (L: St[], s: St, n = 1) => {
 /** Kazeta, na které je určitá nahrávka. S obyčejnou si ji nikdo splést nesmí. */
 export const nahravka = (s: St) => s.i === 'kazeta' && !!s.u?.length;
 /** Pojmenovaná, upravená ani zamčená výbava se nikdy nespotřebuje jako obyčejná surovina. Ani vzácná nahrávka. */
-export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot) || nahravka(s);
+export const svoje = (s: St) =>
+  !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot) || nahravka(s) || (s.i === 'dopis' && !!s.u?.length);
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
@@ -1780,7 +1781,17 @@ export const proNedam = (Ls: St[][], i: string): string =>
 export const proDrzi = (Ls: St[][], i: string): string => {
   if (Ls.some(L => volne(L, i) > 0)) return '';
   const s = Ls.flat().find(s => s.i === i && svoje(s));
-  return !s ? '' : s.zam ? 'máš jen zamčené' : s.jm ? 'máš jen pojmenované' : nahravka(s) ? 'máš jen vzácnou nahrávku' : 'máš jen vylepšené';
+  return !s
+    ? ''
+    : s.zam
+      ? 'máš jen zamčené'
+      : s.jm
+        ? 'máš jen pojmenované'
+        : s.i === 'dopis'
+          ? 'máš jen s adresou'
+          : nahravka(s)
+            ? 'máš jen vzácnou nahrávku'
+            : 'máš jen vylepšené';
 };
 export const kgOf = (L: St[]) => L.reduce((a, s) => a + it(s).kg * s.n, 0);
 /** Cena věci: kvalita ji zvedá, opotřebení sráží až o půlku. */

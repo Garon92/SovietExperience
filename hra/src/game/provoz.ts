@@ -1,5 +1,6 @@
 // Živo v domech, které lidé hráči postavili: kdo v nich pracuje, kdo přijde a co se tam dá udělat. Večer se v kině promítá.
 // Nejsou to postavy ze hry: nebojují, nedají se okrást a nic neutratí. Obchodníci u pultu jsou skuteční.
+import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Hra } from './base';
 import type { Game } from './game';
@@ -427,14 +428,14 @@ function zvukKina(G: Hra, dt: number) {
     if (!film) return;
     const d = Math.hypot(film.x - G.me.px, film.z - G.me.pz);
     vol = G.visRooms.has(film.room) ? clamp(0.42 - d * 0.012, 0.14, 0.4) : 0.13;
-    pan = clamp((film.x - G.me.px) / 14, -0.6, 0.6);
+    pan = clamp(strana(film.x - G.me.px, film.z - G.me.pz) / 14, -0.6, 0.6);
   } else {
     const e = G.city.entries.find(e => promitaSe(G.c, G.city.blds[e.b]));
     if (!e) return;
     const d = Math.hypot(e.out[0] - G.me.px, e.out[1] - G.me.pz);
     if (d > 46) return;
     vol = 0.24 * (1 - d / 46) ** 1.2;
-    pan = clamp((e.out[0] - G.me.px) / 22, -0.8, 0.8);
+    pan = clamp(strana(e.out[0] - G.me.px, e.out[1] - G.me.pz) / 22, -0.8, 0.8);
   }
   if (vol < 0.012) return;
   hudba = R.f(8.5, 11);

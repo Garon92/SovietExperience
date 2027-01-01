@@ -19,7 +19,7 @@ import { hloubkaV, jeByty, jeDum, patro, podVchodem } from './domy';
 import { kusSkaly, podlaha, povrchDomu, stena, TAPETY } from './povrchy';
 import { zaridVez } from './moskva-vez';
 import { zaridMetro } from './moskva-metro';
-import { eskalatoryDolu, jeVestibul, kresliVestibul } from './metro-vestibul';
+import { eskalatoryDolu, jeVestibul, kresliVestibul, sachtaZOci } from './metro-vestibul';
 import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
@@ -1795,6 +1795,7 @@ export class Floor {
     const L = this.lvl,
       y = this.y,
       g0 = (id: number) => this.geo[id];
+    /** výhled obloukem ve vestibulu metra, zvlášť: z očí ho nahradí opravdová šachta */ let za: { g: GB; R: number } | undefined;
     // stěny pro pohled z očí se staví až později a mají vlastní náhodu, ať se tahle nehne
     let r = this.r,
       oci = false;
@@ -2344,8 +2345,9 @@ export class Floor {
       else {
         const { g } = g0(V.id),
           on = this.metroSviti();
+        za = { g: new GB(hash(L.id + 'za')), R: V.id };
         g.push().t(L.ox, 0, L.oz);
-        for (const [x, h, z] of kresliVestibul(g, on, hash(L.id + 'vest')))
+        for (const [x, h, z] of kresliVestibul(g, on, hash(L.id + 'vest'), za.g))
           this.lamps.push({ x: L.ox + x, y: y + h, z: L.oz + z, color: 0xffd9a0, int: 7, dist: 9, room: V.id });
         g.pop();
       }
@@ -2389,6 +2391,10 @@ export class Floor {
       m.u.uCutY.value = y + 0.62;
       this.mz[+id] = { m, ch: q.ch };
       add(q.g, m);
+    }
+    if (za) {
+      this.zaObloukem = add(za.g, this.mr[za.R], false);
+      this.zaObloukem?.position.set(L.ox, y, L.oz);
     }
     if (this.hala) dilyHaly(this, this.hala, id => this.mr[id]);
     const mo = wmat({
@@ -2539,6 +2545,7 @@ export class Floor {
     kusSkaly(g, x, z, ja === 2 ? 2.4 : 0.47, this.r, jih, vychod, B);
     g.pop();
   }
+  /** co je vidět obloukem dolů k metru, malované pro pohled shora */ private zaObloukem?: THREE.Mesh;
   /** líc zdi z druhé strany a strop, které jsou vidět jen z očí */ private licOci!: (
     g: GB,
     R: Room,
@@ -2566,6 +2573,11 @@ export class Floor {
     this.ociOn = on;
     if (on && !this.oci) {
       this.root.add((this.oci = postavOci(this.proOci())));
+      if (this.zaObloukem) {
+        const s = sachtaZOci(this.metroSviti());
+        s.position.copy(this.zaObloukem.position);
+        this.oci.add(s);
+      }
       this.bezRubu = this.geo.map(q => {
         const N = this.prebytek.get(q.w);
         if (!N) return null;
@@ -2579,6 +2591,7 @@ export class Floor {
       });
     }
     if (this.oci) this.oci.visible = on;
+    if (this.zaObloukem) this.zaObloukem.visible = !on;
     this.zdi.forEach((m, i) => m && this.bezRubu[i] && m.geometry.setIndex(on ? this.bezRubu[i] : null));
     if (this.rub) this.rub.visible = !on;
   }

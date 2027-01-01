@@ -9,6 +9,7 @@ import type { Hra } from './base';
 import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic, kapsa } from '../core/state';
 import { R } from '../core/rng';
 import { CITIES, dLon } from '../data/cities';
+import { prisla, vezmiPostu } from './posta';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
 import {
@@ -132,6 +133,7 @@ export function prestup(G: Hra, id: string, od: number) {
   zapisTok(G);
   // i kolik proudu odtud může do města: nesmí záležet na tom, kdy se hráč naposled díval do přehledu
   zmer(G);
+  vezmiPostu(id);
   c.left = od;
   c.sklad = S.store;
   const nov = !S.cities[id],
@@ -151,6 +153,8 @@ export function prestup(G: Hra, id: string, od: number) {
   G.load();
   G.prijel = false;
   vrakyTu();
+  const posta = prisla(G);
+  if (posta) G.vzkazy.push(posta);
   // stroj vykoupený na dálku čekal u vrat
   for (const t of vratCekajici(G)) G.vzkazy.push(t);
   return nov;

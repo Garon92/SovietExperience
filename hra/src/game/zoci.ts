@@ -1,8 +1,10 @@
 /** Pohled z očí: hráč chodí a rozhlíží se vlastníma očima. Boj, stavění a scény se dívají dál shora a pak se pohled sám vrátí. */
 import { clamp, lerp } from '../core/rng';
+import { koukaSe } from '../core/strana';
 import { volby } from '../core/volby';
 import type { Mood, Oko } from '../render/engine';
 import { WU } from '../render/materials';
+import { pryc, tikRuce } from '../render/ruce';
 import type { P2 } from '../world/level';
 import { nebe } from '../world/jeviste';
 import { naladaVenku } from './nebe';
@@ -30,6 +32,7 @@ let p: [number, number] = [0, 0],
   vyska = OCI,
   krok = 0,
   sila = 0,
+  /** 0 = chůze, 1 = běh */ rychle = 0,
   lvl: unknown = null,
   /** kam se postava natočila naposledy a kam se za ní otáčí hlava */ tr = 0,
   mir: number | null = null,
@@ -55,50 +58,19 @@ export function smiZOci(G: Game): boolean {
   );
 }
 /** Hlava se otočí. Kladné dx = doprava, kladné dy = dolů (jak se hýbe myš). */
-export function otoc(dx: number, dy: number, k = 0.0023) {
+export function otoc(dx: number, dy: number, k = 0.0023 * volby.mys) {
   Z.yaw = uhel(Z.yaw - dx * k);
   Z.pit = clamp(Z.pit - dy * k, -SKLON, SKLON);
   Z.klid = 0;
 }
 const uhel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-/** o kolik metrů je hráč stranou přímky, po které chce jít */
-let chyba = 0;
-const SMERY: P2[] = [
-  [0, 1],
-  [1, 1],
-  [1, 0],
-  [1, -1],
-  [0, -1],
-  [-1, -1],
-  [-1, 0],
-  [-1, 1]
-];
 /** Kam klávesy míří: dopředu je tam, kam se hráč dívá. */
-function kamMiri(u: number, r: number): [number, number] {
+export function kamMiri(u: number, r: number): [number, number] {
   const s = Math.sin(Z.yaw),
     c = Math.cos(Z.yaw),
     l = Math.hypot(u, r) || 1;
   return [(u * s - r * c) / l, (u * c + r * s) / l];
 }
-/**
- * Klávesy na kroky v mřížce. Mřížka umí osm směrů, tak se hlídá, o kolik je hráč stranou, a příští krok ho vrátí:
- * celá cesta pak vede po přímce. Vrací i náhradní směr podél zdi.
- */
-export function smerZOci(u: number, r: number): [P2, P2 | null] {
-  const [x, z] = kamMiri(u, r),
-    // zpátky ani kolmo se kvůli dorovnání nejde
-    L = SMERY.map(q => ({ q, cos: (q[0] * x + q[1] * z) / Math.hypot(...q), bok: Math.abs(chyba + q[0] * z - q[1] * x) }))
-      .filter(o => o.cos > 0.68)
-      .sort((a, b) => a.bok - a.cos * 0.2 - (b.bok - b.cos * 0.2));
-  return [L[0].q, L[1]?.q || null];
-}
-/** Krok se povedl: o kolik je teď hráč stranou. Kdo klouzal podél zdi, ten se už nevrací. */
-export function krokZOci([a, b]: P2, u: number, r: number) {
-  const [x, z] = kamMiri(u, r);
-  chyba = clamp(chyba + a * z - b * x, -0.8, 0.8);
-}
-/** Hráč přestal jít: příště se začíná od nuly. */
-export const stujZOci = () => void (chyba = 0);
 
 /** Vrátí světu, co si pohled z očí půjčil. Volá se sám; ručně jen před fotkou, která má kameru vlastní. */
 export function zavriOci(G: Game) {
@@ -106,6 +78,8 @@ export function zavriOci(G: Game) {
   G.e.zOci = false;
   if (!Z.on && WU.uMask.value !== BILA) return;
   Z.on = false;
+  koukaSe();
+  pryc(G.me?.a);
   if (G.view && WU.uMask.value === BILA) G.view.maska();
   const F = G.floor;
   WU.uRez.value.set(...(!F || F.f < 0 ? ([0, 0, -1, -1] as [number, number, number, number]) : F.pudorys()));
@@ -150,7 +124,6 @@ function naMisto(G: Game) {
   p = [me.px, me.pz];
   q = [me.px, me.pz];
   lvl = G.lvl;
-  stujZOci();
 }
 /** Jednou za snímek, až když hra srovnala kameru po svém. */
 export function tikZOci(G: Game, dt: number) {
@@ -188,13 +161,14 @@ function drz(G: Game, dt: number) {
     me = G.me,
     F = G.floor;
   Z.klid += dt;
-  // hlava jde plynule, i když nohy šlapou po mřížce
-  const k = 1 - Math.exp(-dt * 15);
+  // hlava jde plynule, i když nohy za kliknutím šlapou po mřížce; klávesy vedou nohy plynule samy
+  const k = 1 - Math.exp(-dt * (me.volne ? 60 : 15));
   q = [lerp(q[0], me.px, k), lerp(q[1], me.pz, k)];
   p = [lerp(p[0], q[0], k), lerp(p[1], q[1], k)];
   vyska = lerp(vyska, me.pliz ? OCI_DREP : OCI, 1 - Math.exp(-dt * 8));
-  const jde = me.path.length > 0;
-  sila = lerp(sila, jde ? (me.run ? 1.5 : 1) : 0, 1 - Math.exp(-dt * 7));
+  const jde = me.path.length > 0 && !me.stoji;
+  sila = lerp(sila, jde ? (me.run ? 2.1 : 1) : 0, 1 - Math.exp(-dt * 7));
+  rychle = lerp(rychle, jde && me.run ? 1 : 0, 1 - Math.exp(-dt * 6));
   if (jde) krok += dt * (me.run ? 11.5 : 8.2);
   // za kliknutím se jde samo: hlava se točí po cestě a na místě k tomu, kvůli čemu se přišlo. Kdo se sám rozhlíží, tomu se do toho nemluví
   if (me.tr !== tr) {
@@ -211,6 +185,7 @@ function drz(G: Game, dt: number) {
   }
   // postava se dívá tam, kam hráč: šipka na mapce, hozený kámen i to, kam stojí po návratu kamery
   me.ry = Z.yaw;
+  koukaSe(Z.yaw);
   if (!jde && mir === null) me.tr = tr = Z.yaw;
   const cp = Math.cos(Z.pit),
     fx = Math.sin(Z.yaw) * cp,
@@ -225,7 +200,8 @@ function drz(G: Game, dt: number) {
   o.l[1] = o.p[1] + fy * 5;
   o.l[2] = o.p[2] + fz * 5;
   // na výšku by z pokoje byl vidět jen proužek
-  o.f = e.w < e.h ? 78 : Z.f;
+  // v běhu se záběr kousek otevře: je poznat, že hráč běží
+  o.f = (e.w < e.h ? 78 : Z.f) + rychle * 7;
   o.opar = F ? 400 : 30;
   o.dal = F ? 500 : 230;
   Object.assign(o, nebe());
@@ -252,7 +228,7 @@ function drz(G: Game, dt: number) {
   e.goal.set(o.p[0] + Math.sin(Z.yaw) * (F ? 2 : 12), me.y + 0.6, o.p[2] + Math.cos(Z.yaw) * (F ? 2 : 12));
   e.target.copy(e.goal);
   e.ppm = e.ppmGoal = e.h / (F ? 26 : 42);
-  me.a.root.visible = false;
+  me.a.root.visible = true;
   G.ring.visible = false;
   baterka(G, fx, fy, fz);
   // světlo, které shora drželo postavu viditelnou, drží z očí viditelné to, co je na dosah
@@ -262,6 +238,7 @@ function drz(G: Game, dt: number) {
   G.aura.z = o.p[2] - Math.cos(Z.yaw) * 1.1;
   G.aura.int *= !F ? 0.4 : F.f < 0 ? 1 : 0.6;
   e.srovnejOko();
+  tikRuce(me.a, { scena: e.scene, kamera: e.okoCam, yaw: Z.yaw, krok, sila, beh: jde && me.run }, dt);
 }
 /** Baterka v ruce svítí tam, kam se hráč dívá. */
 function baterka(G: Game, fx: number, fy: number, fz: number) {

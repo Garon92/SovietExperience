@@ -13,7 +13,7 @@ const jde = (L: Level, x: number, z: number, a: number, b: number) => (a || b) !
 /** Vedou z dlaždice tímhle směrem dveře, kterými se dá projít? */
 const dvermi = (L: Level, x: number, z: number, a: number, b: number) => !!L.doorAt(x, z, a, b) && jde(L, x, z, a, b);
 /** Co je hned vedle a nedá se do toho jen tak vkročit: cizí dveře, vchod, schody, cesta ven. */
-function uprahu(G: Game, x: number, z: number, a: number, b: number): KamKrok | null {
+export function uprahu(G: Game, x: number, z: number, a: number, b: number): KamKrok | null {
   const L = G.lvl,
     F = G.floor;
   if (!F) {

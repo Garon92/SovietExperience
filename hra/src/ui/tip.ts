@@ -1309,16 +1309,21 @@ const RULE: [string, Say][] = [
       const jde = t.ui.jdouOci,
         k = jde ? volby.shora || 0 : sklon();
       return {
-        ic: ic(k === 2 ? 'eye' : 'druzice'),
-        h: ['Díváš se šikmo', 'Díváš se shora', 'Díváš se vlastníma očima'][k],
-        p: [
-          'Takhle je vidět nejvíc.',
-          'Domy nic nezakrývají, zato jsou vidět hlavně střechy.',
-          'Hlavou točí myš a používá se to, na co míří tečka. V boji a při stavění se kamera zvedne a pak se vrátí.'
-        ][k],
-        d: `${key('E')}: ${k === 1 ? (jde ? 'podívat se vlastníma očima' : 'zpátky šikmo') : k === 2 ? 'zpátky šikmo' : 'podívat se shora'}.`
+        ic: ic('druzice'),
+        h: 'Pohled shora',
+        p: 'Domy nic nezakrývají, zato jsou vidět hlavně střechy.',
+        d: `${key('E')}: ${k === 1 ? 'zpátky šikmo' : 'podívat se shora'}.`
       };
     }
+  ],
+  [
+    '[data-a=oci]',
+    () => ({
+      ic: ic('eye'),
+      h: 'Vlastníma očima',
+      p: 'Hlavou točí myš a používá se to, na co míří tečka. V boji a při stavění se kamera zvedne a pak se vrátí.',
+      d: `${key('Q')}: ${volby.shora === 2 ? 'zpátky šikmo' : 'podívat se vlastníma očima'}.`
+    })
   ],
   ['[data-a=menu]', () => ({ h: 'Nastavení', p: 'Hlasitost, kvalita obrazu, obtížnost.', d: key('Esc') })],
   // dole

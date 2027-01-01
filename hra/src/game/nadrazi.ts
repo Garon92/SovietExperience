@@ -1,5 +1,6 @@
 // Nádraží: po opravené trati vlaky opravdu přijíždějí. Vlak zahouká, dojede ke kraji nástupiště, vystoupí lidé a po půlhodině zase odjede.
 // Odkud a kdy, určuje jízdní řád (koleje.ts) a hodiny hry; kdo se přijde podívat, tomu do hodiny něco přijede vždycky.
+import { strana } from '../core/strana';
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { Estate, Trat } from '../world/estate';
@@ -120,7 +121,7 @@ function vystrahy(n: Stanice) {
 function zvuk(G: Game, jm: Parameters<typeof audio.sfx>[0], x: number, z: number, vol: number, R0 = 110, rate = 1) {
   const d = Math.hypot(x - G.me.px, z - G.me.pz),
     v = vol * Math.pow(clamp(1 - d / R0), 1.5) * (G.floor ? 0.35 : 1);
-  if (v > 0.015) audio.sfx(jm, { vol: v, pan: clamp((x - G.me.px - (z - G.me.pz)) / 40, -0.8, 0.8), rate });
+  if (v > 0.015) audio.sfx(jm, { vol: v, pan: clamp(strana(x - G.me.px, z - G.me.pz) / 40, -0.8, 0.8), rate });
 }
 /** Bod na trati jako místo ve městě. */
 const naMape = (T: Trat, a: number, s = T.hl): P2 => (T.svisle ? [s, a] : [a, s]);

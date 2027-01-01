@@ -10,7 +10,7 @@ import { addProp, PROPS, PropKind } from '../../src/world/props';
 import { skorapka } from '../../src/world/domy3d';
 import { Floor } from '../../src/world/interior';
 import { zada } from '../../src/world/zady';
-import { kamKoukat, krokZOci, otoc, smerZOci, stujZOci, Z } from '../../src/game/zoci';
+import { kamKoukat, kamMiri, otoc, Z } from '../../src/game/zoci';
 import { sklon, volby } from '../../src/core/volby';
 import type { Bld } from '../../src/world/panelak';
 
@@ -142,7 +142,7 @@ const rozbite = (g: THREE.BufferGeometry) => {
     nahoru > 1.1 && nahoru < Math.PI / 2 && Z.pit < -1.1 && Z.pit > -Math.PI / 2,
     `hlava se nepřetočí: ${Z.pit.toFixed(2)} až ${nahoru.toFixed(2)}`
   );
-  // klávesy po mřížce musí i v lichém směru vést rovně tam, kam se hráč dívá
+  // klávesy vedou přesně tam, kam se hráč dívá
   const zle: string[] = [];
   for (let i = 0; i < 48; i++)
     for (const [u, r, kam] of [
@@ -153,22 +153,9 @@ const rozbite = (g: THREE.BufferGeometry) => {
       [1, 1, -Math.PI / 4]
     ]) {
       Z.yaw = (i * Math.PI) / 24 - Math.PI + 0.03;
-      stujZOci();
-      let x = 0,
-        z = 0,
-        bok = 0;
-      const a = Z.yaw + kam,
-        sx = Math.sin(a),
-        sz = Math.cos(a);
-      for (let k = 0; k < 24; k++) {
-        const [q] = smerZOci(u, r);
-        krokZOci(q, u, r);
-        x += q[0];
-        z += q[1];
-        bok = Math.max(bok, Math.abs(x * sz - z * sx));
-      }
-      if (bok > 1 || x * sx + z * sz < 20)
-        zle.push(`${Z.yaw.toFixed(2)}/${u},${r}: stranou ${bok.toFixed(1)}, dopředu ${(x * sx + z * sz).toFixed(1)}`);
+      const [x, z] = kamMiri(u, r),
+        a = Z.yaw + kam;
+      if (Math.hypot(x - Math.sin(a), z - Math.cos(a)) > 0.001) zle.push(`${Z.yaw.toFixed(2)}/${u},${r}: ${x.toFixed(2)},${z.toFixed(2)}`);
     }
   over(!zle.length, 'chodí se rovně za nosem ' + zle.slice(0, 4).join(' | '));
   Z.yaw = y0;

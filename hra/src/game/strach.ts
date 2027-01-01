@@ -1,4 +1,5 @@
 // Strach dřív, než se něco stane: lampy pohasnou, na kraji světla někdo stojí, zazvoní telefon. Samo o sobě to nikomu neublíží.
+import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Game } from './game';
 import type { Lamp } from '../render/engine';
@@ -57,7 +58,7 @@ export function zhasinej(G: Game, x: number, z: number, r = 28, zpet = 6): numbe
       audio.sfx(i % 3 === 2 ? 'lek_zarovka' : 'pojistky', {
         vol: 0.1 + (0.35 * (i + 1)) / L.length,
         rate: 0.8,
-        pan: clamp((l.x - l.z - x + z) / 30, -0.7, 0.7)
+        pan: clamp(strana(l.x - x, l.z - z) / 30, -0.7, 0.7)
       });
     }, i * d)
   );
@@ -73,7 +74,7 @@ export function rozsvit(G: Game, x: number, z: number, r = 36, za = 0) {
     setTimeout(
       () => {
         sila(l, 1, 600, true);
-        if (i < 9) audio.sfx('light_on', { vol: 0.35, rate: 0.9 + i * 0.03, pan: clamp((l.x - l.z - x + z) / 30, -0.7, 0.7) });
+        if (i < 9) audio.sfx('light_on', { vol: 0.35, rate: 0.9 + i * 0.03, pan: clamp(strana(l.x - x, l.z - z) / 30, -0.7, 0.7) });
       },
       za + 60 + i * Math.min(320, 2600 / Math.max(1, L.length))
     )
@@ -111,7 +112,7 @@ export function stin(G: Game, o: { d?: number; ms?: number } = {}): boolean {
   u.place();
   u.tick(0.016);
   G.e.scene.add(u.a.root);
-  audio.sfx('lek_stin', { vol: 0.5, pan: clamp((u.px - u.pz - me.px + me.pz) / 20, -0.7, 0.7) });
+  audio.sfx('lek_stin', { vol: 0.5, pan: clamp(strana(u.px - me.px, u.pz - me.pz) / 20, -0.7, 0.7) });
   const t0 = performance.now(),
     T = setInterval(() => {
       const d = Math.hypot(me.px - u.px, me.pz - u.pz),
@@ -120,7 +121,7 @@ export function stin(G: Game, o: { d?: number; ms?: number } = {}): boolean {
       clearInterval(T);
       G.e.scene.remove(u.a.root);
       if (!pryc && d <= D * 0.62) {
-        audio.sfx('breath', { vol: 0.5, rate: 0.7, pan: clamp((u.px - u.pz - me.px + me.pz) / 20, -0.8, 0.8) });
+        audio.sfx('breath', { vol: 0.5, rate: 0.7, pan: clamp(strana(u.px - me.px, u.pz - me.pz) / 20, -0.8, 0.8) });
         audio.srdce(0.8, 5);
       }
       u.dispose();

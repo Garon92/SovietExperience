@@ -1,5 +1,6 @@
 // Domov je vidět a slyšet: každá oprava a každý nový člověk po sobě na ulici něco nechá. Lampa u dveří, kouř, prádlo,
 // lavička, děti na houpačce, stánek. Čím víc lidí, tím živější dvůr, a nikde u toho nestojí číslo.
+import { strana } from '../core/strana';
 import { cestyKDobru } from './oziveni';
 import type { Game } from './game';
 import { Unit, SPD } from './units';
@@ -720,7 +721,7 @@ function zvukDomu(G: Game) {
       noc = hour() > 22 || hour() < 6;
     audio.sfx(noc ? 'chrapani' : R.pick(['hlasy_dvere', 'hlasy_dvere', 'radio_dvere', 'nadobi']), {
       vol: clamp(0.42 - q * 0.03, 0.06, 0.4),
-      pan: clamp((d.x - G.me.x) / 9, -0.8, 0.8)
+      pan: clamp(strana(d.x - G.me.x, d.z - G.me.z) / 9, -0.8, 0.8)
     });
     return;
   }
@@ -733,12 +734,12 @@ function zvukDomu(G: Game) {
     const q = Math.hypot(en.out[0] - G.me.px, en.out[1] - G.me.pz);
     return void audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', {
       vol: clamp(0.34 - q * 0.009, 0, 0.26),
-      pan: clamp((en.out[0] - G.me.px) / 18, -0.8, 0.8)
+      pan: clamp(strana(en.out[0] - G.me.px, en.out[1] - G.me.pz) / 18, -0.8, 0.8)
     });
   }
   if (deti.length) {
     const u = R.pick(deti).u,
       q = Math.hypot(u.px - G.me.px, u.pz - G.me.pz);
-    audio.sfx('deti', { vol: clamp(0.4 - q * 0.014, 0.03, 0.34), pan: clamp((u.px - G.me.px) / 16, -0.9, 0.9) });
+    audio.sfx('deti', { vol: clamp(0.4 - q * 0.014, 0.03, 0.34), pan: clamp(strana(u.px - G.me.px, u.pz - G.me.pz) / 16, -0.9, 0.9) });
   } else if (s >= 4 && R.ch(0.4)) audio.sfx('tramvaj_zvonek', { vol: 0.45, pan: R.f(-0.8, 0.8) });
 }

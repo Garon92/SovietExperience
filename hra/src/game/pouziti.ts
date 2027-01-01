@@ -8,6 +8,8 @@ import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
 import { nechyta, vHledacku, vodaU } from './drobnosti';
+import { adresaDopisu, roztrid } from './posta';
+import { MESTO } from '../data/cities';
 import type { DruhVody } from '../data/mista';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
@@ -278,8 +280,11 @@ const POUZIJ: Record<string, Fn> = {
   },
   dopis: (G, s) => {
     // adresa se hledá jednou: dopis zmizí z batohu, jen když je komu ho donést
+    const jinam = adresaDopisu(s);
+    if (jinam && jinam !== S.city) return chyba(G, 'Patří do města: ' + MESTO[jinam].cs, 'dopis');
     const k = G.volnyByt();
-    if (!k) return chyba(G, 'Tuhle adresu tu nikdo nezná', 'dopis');
+    // nikdo cizí tu nebydlí: pošta patří do okolních měst
+    if (!k) return roztrid(G);
     take(S.inv, s);
     audio.sfx('paper');
     return G.dopis(k);
@@ -509,6 +514,8 @@ export function jdePouzit(s: St): [string, string] | null {
   if (s.i === 'esus') return s.jm ? null : ['food', 'Sníst'];
   if (jidlo(s))
     return [d.hp ? 'plus' : d.food ? 'food' : d.water ? 'water' : 'check', d.hp ? 'Ošetřit' : d.food ? 'Sníst' : d.water ? 'Vypít' : 'Použít'];
+  // dopis s adresou jinde: tady s ním není co dělat
+  if (s.i === 'dopis' && s.u?.[0] && s.u[0] !== S.city) return null;
   if (['cesnek', 'adrenalin'].includes(s.i)) return ['plus', 'Vzít si'];
   const P: Record<string, [string, string]> = {
     kniha: ['book', 'Přečíst'],

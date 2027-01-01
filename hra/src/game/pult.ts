@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: co se děje u pultu, když za ním stojí hráč, a lidé, kteří ke krámu doopravdy chodí.
+import { strana } from '../core/strana';
 import type { Hra } from './base';
 import { Unit, SPD } from './units';
 import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, zKrabic, type St, kapsa } from '../core/state';
@@ -892,7 +893,10 @@ export function kramTick(G: Hra, dt: number) {
       zprava = 2.5;
       K.prekresliKram(G);
       if ((k.hud || 0) > S.t && blizko && K.otevreno(k) && R.ch(0.25))
-        audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', { vol: clamp(0.4 - d * 0.012, 0, 0.32), pan: clamp((k.p[0] - G.me.px) / 18, -0.8, 0.8) });
+        audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', {
+          vol: clamp(0.4 - d * 0.012, 0, 0.32),
+          pan: clamp(strana(k.p[0] - G.me.px, k.p[1] - G.me.pz) / 18, -0.8, 0.8)
+        });
     }
   } else k.t = Math.max(k.t, S.t);
   // prodavači stojí za pultem, dokud je otevřeno, a stěhují se s ním: jinam, jinak natočeni i do většího krámu

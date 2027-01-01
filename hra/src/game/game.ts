@@ -19,6 +19,7 @@ import { odkryto, obytne, verejnaStavba } from './pristav';
 import { obchodVDome, stojiTu, tikProvoz } from './provoz';
 import { tikZver } from './zver';
 import { hloucekStoji } from './hloucek';
+import { odMista } from './chuze';
 import { vratZCesty } from './doprava';
 import { vratVklady } from './karty';
 import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
@@ -2947,7 +2948,7 @@ export class Game {
     this.left = null;
     if (d?.open && this.floor && this.rule('dvere')) this.calm(-12, 'Nezavřeno', 'door');
   }
-  private step = (u: Unit) => {
+  krokHrace = (u: Unit) => {
     const F = this.floor,
       run = u.run,
       hm = !!F && this.isHome();
@@ -3268,7 +3269,7 @@ export class Game {
     this.goalKam = p[p.length - 1] || null;
     this.zbytek = null;
     this.rozbehni(run);
-    this.me.goto(p);
+    this.me.goto(odMista(this, p));
     // kdo od rozdělané práce odejde, ten ji na dálku nedodělá
     if (p.length) this.ui.cancel = true;
     else {
@@ -3292,7 +3293,7 @@ export class Game {
     };
   }
   /** Kdo stojí v cestě, ustoupí stranou, aby nikdo nezablokoval úzkou chodbu. */
-  private aside(p: P2[]) {
+  aside(p: P2[]) {
     const on = new Set(p.map(q => q.join()));
     for (const u of this.units) {
       if (u.st === 'mrtvy' || !on.has(u.x + ',' + u.z)) continue;
@@ -3316,6 +3317,16 @@ export class Game {
   mine(d: Door) {
     const F = this.floor;
     return !!F && d.kind === 'byt' && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
+  }
+  /** Vnitřní dveře a dveře vlastního bytu se před hráčem otevřou samy. */
+  otevriPred(x: number, z: number, a: number, b: number) {
+    const F = this.floor,
+      d = F && this.lvl.doorAt(x, z, a, b);
+    if (!d || d.open || (d.kind !== 'vnitrni' && !this.mine(d))) return;
+    F.setDoor(d, true);
+    this.c.doors[d.id] = 1;
+    dvereZvuk(d.mriz ? 'veznice' : F.b.kind, { vol: 0.35, dovnitr: d.kind === 'byt', f: F.f });
+    this.look2();
   }
   /** Chce hráč běžet? S velkým nákladem mu běh nepřidá, tak jde krokem, ať klikl, nebo drží klávesu. */
   private chceBeh = false;
@@ -4313,7 +4324,7 @@ export class Game {
     SPD.vb = this.mode === 'boj';
     const cte = this.mode === 'okno' && !!this.ui.cur && this.ui.cur !== 'pohled';
     this.pocka(cte);
-    me.tick(dt, this.mode === 'boj' ? this.fstep : this.step);
+    me.tick(dt, this.mode === 'boj' ? this.fstep : this.krokHrace);
     // kdo doběhl, ten stojí; mezi dvěma kroky s drženou klávesou se to ještě nepočítá
     if (me.path.length) this.stojiT = 0;
     else if (me.run && (this.stojiT += dt) > 0.12) me.run = false;
@@ -4330,15 +4341,9 @@ export class Game {
       // zastavilo ho něco cestou: na dálku nic neotevře
       if (!k || (k[0] === me.x && k[1] === me.z)) f();
     }
-    if (this.mode === 'volno' && me.path.length && this.floor) {
-      const [x, z] = me.path[0],
-        d = this.lvl.doorAt(me.x, me.z, Math.sign(x - me.x), Math.sign(z - me.z));
-      if (d && !d.open && (d.kind === 'vnitrni' || this.mine(d))) {
-        this.floor.setDoor(d, true);
-        this.c.doors[d.id] = 1;
-        dvereZvuk(d.mriz ? 'veznice' : this.floor.b.kind, { vol: 0.35, dovnitr: d.kind === 'byt', f: this.floor.f });
-        this.look2();
-      }
+    if (this.mode === 'volno' && me.path.length && !me.volne) {
+      const [x, z] = me.path[0];
+      this.otevriPred(me.x, me.z, Math.sign(x - me.x), Math.sign(z - me.z));
     }
     this.tAI -= dt;
     const ai = this.tAI <= 0;

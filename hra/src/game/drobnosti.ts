@@ -51,16 +51,20 @@ export function kazeta(G: Hra, s: St): boolean {
   return true;
 }
 /** Cizí dopis: má adresu. Kdo ho donese, dostane víc než poštovné. */
-export function dopis(G: Hra, k = G.volnyByt()): boolean {
+export function dopis(
+  G: Hra,
+  k = G.volnyByt(),
+  /** přivezl ho odjinud: platí se víc a zprávu napíše ten, kdo ho doručuje */ zdaleka = false
+): boolean {
   if (!k) return false;
-  const r = odmena(R.f(18, 34), '', 0);
+  const r = odmena(zdaleka ? R.f(32, 56) : R.f(18, 34), '', 0);
   // k tomu někdy něco na památku
-  if (R.ch(0.35)) add(r, mk(R.pick(['hodinky', 'kazeta', 'medaile', 'mapa', 'deska', 'kompas']), 1));
+  if (R.ch(zdaleka ? 0.55 : 0.35)) add(r, mk(R.pick(['hodinky', 'kazeta', 'medaile', 'mapa', 'deska', 'kompas']), 1));
   const j: Job = { id: 'd' + Math.floor(R() * 1e9), k: 'byt', i: 'dopis', n: 1, h: 0, r, on: true, key: k };
   (G.c.board ||= []).push(j);
   G.adresat(k);
   popisJob(G, j);
-  G.ui.toast(`Dopis pro: ${j.kdo || 'neznámé jméno'} · ${j.kde}`, 'dopis', 1);
+  if (!zdaleka) G.ui.toast(`Dopis pro: ${j.kdo || 'neznámé jméno'} · ${j.kde}`, 'dopis', 1);
   G.ui.hud();
   return true;
 }

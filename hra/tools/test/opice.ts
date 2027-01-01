@@ -2,6 +2,7 @@
 //   node tools/build.mjs --robot && node tools/test/opice.mjs
 import { Z as zoci } from '../../src/game/zoci';
 import { volby as volbyHry } from '../../src/core/volby';
+import { strana } from '../../src/core/strana';
 import { TAHY, Tah } from '../../src/data/najezdy';
 import { nastavTah } from '../../src/game/pani';
 import { prijeli } from '../../src/game/tahy';
@@ -763,3 +764,4 @@ void klid;
 // pohled z očí: zkoušky otáčejí hlavou a přepínají pohled přímo
 (window as any).zoci = zoci;
 (window as any).volbyHry = volbyHry;
+(window as any).strana = strana;

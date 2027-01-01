@@ -1,5 +1,6 @@
 // Co hráč slyší kolem sebe: věci, které samy zní, kroky podle toho, po čem se jde, dveře podle toho, z čeho jsou, a zvuky zdálky, které patří k hodině, roční době a kraji.
 // Tma je tišší než světlo: bez proudu nehučí trafo, lampy ani ledničky, a tak je slyšet to ostatní.
+import { strana as vedle } from '../core/strana';
 import { naSoli } from '../world/solna';
 import type { Game } from './game';
 import type { Unit } from './units';
@@ -184,7 +185,7 @@ function majak(G: Game, q: { k: string; x: number; z: number }): Parameters<type
   return [{ id: 'div ' + S.city, k: `div_${q.k}`, v, pan: strana(G, q.x, q.z), tlum: 0.35 * (d / DOSAH) + (vid ? 0 : 0.18) }];
 }
 /** Na které straně obrazu to je (kamera se dívá šikmo). */
-const strana = (G: Game, x: number, z: number) => clamp((x - z + G.me.pz - G.me.px) / 18, -0.85, 0.85);
+const strana = (G: Game, x: number, z: number) => clamp(vedle(x - G.me.px, z - G.me.pz) / 18, -0.85, 0.85);
 
 // ——— kroky ———
 type Povrch = 'snih' | 'zaves' | 'asfalt' | 'mokro' | 'voda' | 'beton' | 'drevo' | 'kov' | 'sterk' | 'trava' | 'blato' | 'led' | 'koberec';

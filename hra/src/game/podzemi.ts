@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: podzemí velkých měst. Kudy se dolů leze, co se tam dá spravit, kdo tam žije a co z toho má hráč napořád.
+import { strana } from '../core/strana';
 import { mn } from '../core/rod';
 import { mista } from './misto';
 import * as THREE from 'three';
@@ -457,7 +458,7 @@ export async function nahod(G: Hra, rucne: boolean) {
         () => {
           if (G.floor !== F) return;
           l.int = i;
-          if (n < 9) audio.sfx('light_on', { vol: 0.55 - n * 0.05, pan: clamp((l.x - G.me.px) / 16, -0.8, 0.8) });
+          if (n < 9) audio.sfx('light_on', { vol: 0.55 - n * 0.05, pan: clamp(strana(l.x - G.me.px, l.z - G.me.pz) / 16, -0.8, 0.8) });
         },
         260 + n * 170
       );
@@ -713,7 +714,7 @@ export function tikPodz(G: Hra, dt: number) {
       hluk(G, b[0], b[1]);
       audio.sfx('motor', {
         vol: 0.5 * clamp(1.2 - Math.hypot(G.me.px - b[0], G.me.pz - b[1]) / 34, 0.15, 1),
-        pan: clamp((b[0] - G.me.px) / 18, -0.8, 0.8),
+        pan: clamp(strana(b[0] - G.me.px, b[1] - G.me.pz) / 18, -0.8, 0.8),
         rate: 0.8
       });
       castice(G).dej('para', b[0] - 0.9, q.F.y + 1.5, b[1] - 0.3, { n: 3, roz: 0.2, rv: 0.3, d: 1.6 });

@@ -1,32 +1,74 @@
 /** Chůze klávesami: do každých dveří, vchodu, na schody i ven se dá dojít ze všech stran, aniž by se hráč musel strefit na dlaždici. */
+import { koukaSe, sipka, strana } from '../../src/core/strana';
 import { over, nova, konec } from './svet';
 import { kamKlavesami, type KamKrok } from '../../src/game/klavesami';
 import { Floor } from '../../src/world/interior';
 import { nove } from '../../src/game/cestuj';
 import { postav } from '../../src/game/svet';
-import type { Door, P2 } from '../../src/world/level';
+import { E_OPEN, E_SHUT, type Door, type P2 } from '../../src/world/level';
+import { jdiVolne, telesa, TELO } from '../../src/game/chuze';
 
 let prosel = 0,
   ven = 0,
   sch = 0,
   vch = 0;
 const zle: string[] = [];
+/** Hráč se vším, co od hry chůze potřebuje. Dveře otvírá stejně jako hra: vnitřní a svoje. */
+function hrac(co: object): any {
+  const G: any = {
+    mode: 'volno',
+    units: [],
+    look2() {},
+    krokHrace() {},
+    aside() {},
+    mine: () => false,
+    occu: () => false,
+    rozbehni() {},
+    otevriPred(x: number, z: number, a: number, b: number) {
+      const d = G.lvl.doorAt(x, z, a, b) as Door | undefined;
+      if (!d || d.brick || d.open || (d.kind !== 'vnitrni' && !G.mine(d))) return;
+      d.open = true;
+      G.lvl.setEdge(d.x, d.z, d.side, E_OPEN);
+      otevrene.push(d);
+    },
+    me: {
+      spd: 3.1,
+      y: 0,
+      path: [],
+      goto(p: P2[]) {
+        this.path = p;
+        this.volne = this.stoji = false;
+      }
+    },
+    ...co
+  };
+  return G;
+}
+let otevrene: Door[] = [],
+  vZdi = 0;
 /** Drží směr, dokud se něco nestane, a vrátí, čím to skončilo. */
 function drz(G: any, z: P2, s: P2, kroku = 7): { k: KamKrok | null; pres: Door[]; kde: P2 } {
-  const pres: Door[] = [];
-  [G.me.x, G.me.z] = z;
-  for (let i = 0; i < kroku; i++) {
-    const k = kamKlavesami(G, s, () => true);
-    if (!k || k.co !== 'krok') return { k, pres, kde: [G.me.x, G.me.z] };
-    const [a, b] = [k.kam[0] - G.me.x, k.kam[1] - G.me.z];
-    if (!a || !b) {
-      const d = G.lvl.doorAt(G.me.x, G.me.z, a, b);
-      if (d) pres.push(d);
-    }
-    [G.me.x, G.me.z] = k.kam;
-    if (pres.length) return { k, pres, kde: k.kam };
+  const pres: Door[] = [],
+    me = G.me,
+    l = Math.hypot(...s);
+  [me.x, me.z] = z;
+  [me.px, me.pz] = [z[0] + 0.5, z[1] + 0.5];
+  me.goto([]);
+  let k: KamKrok | null = null,
+    stal = 0;
+  for (let i = 0; i < kroku * 14 && !k && stal < 12 && !pres.length; i++) {
+    const [x, y, a, b] = [me.x, me.z, me.px, me.pz];
+    k = jdiVolne(G, { v: [s[0] / l, s[1] / l], run: false, mriz: s, novy: true }, 1 / 30);
+    stal = Math.hypot(me.px - a, me.pz - b) < 0.01 ? stal + 1 : 0;
+    // ani kousek těla nesmí být ve zdi nebo v nábytku
+    if (!telesa(G).volno(me.px, me.pz, TELO - 0.03)) vZdi++;
+    const d = (me.x === x) !== (me.z === y) && G.lvl.doorAt(x, y, me.x - x, me.z - y);
+    if (d) pres.push(d);
   }
-  return { k: null, pres, kde: [G.me.x, G.me.z] };
+  me.goto([]);
+  for (const d of otevrene) ((d.open = false), G.lvl.setEdge(d.x, d.z, d.side, E_SHUT));
+  otevrene = [];
+  return { k, pres, kde: [me.x, me.z] };
 }
 function patro(G: any, kde: string) {
   const L = G.lvl,
@@ -119,12 +161,12 @@ for (const [mesto, seed] of [
       if (f >= (b.top?.[en.sec] ?? b.floors)) continue;
       const F = new Floor(b, en.sec, f, H.c.seed, { kraj: H.c.kraj, own: new Set([1]) } as any);
       patro(
-        { city: E, floor: F, lvl: F.lvl, me: { x: 0, z: 0 }, mine: (d: Door) => d.kind === 'byt' && d.flat === 1 },
+        hrac({ city: E, floor: F, lvl: F.lvl, mine: (d: Door) => d.kind === 'byt' && d.flat === 1 }),
         `${mesto} ${b.kind} ${en.b}/${en.sec}/${f}`
       );
     }
   }
-  const G = { city: E, lvl: E.lvl, me: { x: 0, z: 0 } };
+  const G = hrac({ city: E, lvl: E.lvl });
   for (const en of E.entries) {
     const s: P2 = en.side === 'N' ? [0, -1] : [-1, 0];
     for (const o of [0, 1, -1]) {
@@ -143,5 +185,18 @@ for (const [mesto, seed] of [
   over(!kamKlavesami(G as any, s, () => true, false), mesto + ': držená klávesa z minulých dveří dovnitř nevede');
 }
 over(!zle.length, `do dveří se dojde klávesami ze všech stran (${zle.length} špatně: ${zle.slice(0, 6).join(' · ')})`);
+over(!vZdi, `tělo nikde nevleze do zdi ani do nábytku: ${vZdi}`);
 over(prosel > 300 && vch > 40 && sch > 20 && ven > 20, `zkoušek je dost: dveře ${prosel}, vchody ${vch}, schody ${sch}, východy ${ven}`);
+// šipka k cíli a strana zvuku: šikmo podle kamery, z očí podle toho, kam se hráč dívá
+over([sipka(9, 0), sipka(0, 9), sipka(-9, 0), sipka(0, -9), sipka(9, 9), sipka(9, -9)].join('') === '↘↙↖↗↓→', 'šikmo vede osa x doprava dolů');
+let vedle = '';
+for (const yaw of [0, 0.7, 2.2, -1.4, 3.1]) {
+  koukaSe(yaw);
+  const s = Math.sin(yaw) * 20,
+    c = Math.cos(yaw) * 20;
+  if ([sipka(s, c), sipka(-c, s), sipka(-s, -c), sipka(c, -s)].join('') !== '↑→↓←' || strana(-c, s) < 20 || Math.abs(strana(s, c)) > 0.01)
+    vedle += ' ' + yaw;
+}
+koukaSe();
+over(!vedle && strana(1, 0) === 1, `z očí je nahoru rovně před hráčem, ať se dívá kamkoliv${vedle}`);
 konec();

@@ -1,4 +1,5 @@
 // Velká vánice: několik dní, kdy je dům sám. Předem se ví, že přijde, a na každém kroku je vidět, na co je kdo připravený.
+import { strana } from '../core/strana';
 import type { Hra } from './base';
 import type { City, St } from '../core/state';
 import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne } from '../core/state';
@@ -243,7 +244,7 @@ function poryv(G: Hra) {
   const F = G.floor!,
     O = (F.okna || []).filter(o => F.rooms[o.id]?.seen !== false && Math.hypot(o.x - G.me.px, o.z - G.me.pz) < 9),
     o = O.length ? R.pick(O) : null;
-  audio.sfx('wind', { vol: R.f(0.25, 0.6), rate: R.f(0.75, 1.15), pan: o ? clamp((o.x - o.z - G.me.px + G.me.pz) / 9, -0.8, 0.8) : 0 });
+  audio.sfx('wind', { vol: R.f(0.25, 0.6), rate: R.f(0.75, 1.15), pan: o ? clamp(strana(o.x - G.me.px, o.z - G.me.pz) / 9, -0.8, 0.8) : 0 });
   if (R.ch(0.45)) setTimeout(() => audio.sfx('squeak', { vol: 0.14, rate: R.f(0.5, 0.8), tlum: 0.5 }), 500);
   zachvej(G, G.me.px, G.me.pz, 8, R.int(180, 520));
   if (!o || maU('ut', G.c.id)) return;

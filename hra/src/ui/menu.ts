@@ -89,7 +89,7 @@ export function menuOkno(ui: Ui) {
         ],
         G.e.userQ ? G.e.q : -1
       )}</div>
-      <div class="ra" data-tip="Pohled z očí|Ve vzácných chvílích se kamera snese až k tobě a chvíli se díváš vlastníma očima. Klik ji vrátí nahoru.">${ic('okno2')}Pohled z očí${vyb(
+      <div class="ra" data-tip="Záběry z očí|Ve vzácných chvílích se kamera snese až k tobě a chvíli se díváš vlastníma očima. Klik ji vrátí nahoru.">${ic('okno2')}Záběry z očí${vyb(
         'oc',
         [
           ['ano', 1],
@@ -97,6 +97,7 @@ export function menuOkno(ui: Ui) {
         ],
         volby.oci
       )}</div>
+      <label class="ra" data-tip="Myš z očí|Jak rychle se otáčí hlava, když chodíš z vlastních očí. Zapíná to Q.">${ic('eye')}Myš z očí<input type="range" min=".3" max="2.5" step=".1" value="${volby.mys}" data-r="mys"></label>
       <div class="ra">${ic('lupa')}Písmo${vyb(
         'u',
         [
@@ -147,6 +148,7 @@ export function menuOkno(ui: Ui) {
       k = t.dataset.r;
     if (k === 'm') audio.setMusic((ui.vol.m = +t.value));
     else if (k === 's') audio.setSfx((ui.vol.s = +t.value));
+    else if (k === 'mys') volby.mys = +t.value;
     else if (k === 'jas') G.e.jas = volby.jas = +t.value;
     pis();
     try {
@@ -316,7 +318,7 @@ export function klavesyOkno(ui: Ui) {
   ui.win(
     'klavesy',
     `<div class="kla"><h2>KLÁVESY A MYŠ</h2>
-    <section class="dk"><h3>${ic('boots')}Pohyb</h3>${K('W A S D', 'chůze, i do dveří')}${K('Shift', 'běh: rychlý, ale unaví a je slyšet')}${K('C', 'plížit se')}${K('G', 'hodit kamínek k myši')}${K('E', 'pohled šikmo, shora, z očí')}${K('klik', 'dojít, vzít, promluvit')}${K('pravé', 'doběhnout')}${K('tažení', 'posunout obraz')}${K('kolečko', 'přiblížit')}${K('mezera', 'nejbližší věc')}${K('F', 'baterka')}${K('X', 'boty dolů, tichý krok')}<h3>${ic('crate')}Věci</h3>${K('pravé', 'použít, obléct')}${K('Shift klik', 'přendat všechny')}${K('Shift pravé', 'přendat jeden kus')}</section>
+    <section class="dk"><h3>${ic('boots')}Pohyb</h3>${K('W A S D', 'chůze, i do dveří')}${K('Shift', 'běh: rychlý, ale unaví a je slyšet')}${K('C', 'plížit se')}${K('G', 'hodit kamínek k myši')}${K('Q', 'dívat se vlastníma očima')}${K('E', 'dívat se shora')}${K('klik', 'dojít, vzít, promluvit')}${K('pravé', 'doběhnout')}${K('tažení', 'posunout obraz')}${K('kolečko', 'přiblížit')}${K('mezera', 'nejbližší věc')}${K('F', 'baterka')}${K('X', 'boty dolů, tichý krok')}<h3>${ic('crate')}Věci</h3>${K('pravé', 'použít, obléct')}${K('Shift klik', 'přendat všechny')}${K('Shift pravé', 'přendat jeden kus')}</section>
     <section class="dk"><h3>${ic('bag')}Okna</h3>${K('I', 'batoh')}${K('K', 'postava')}${K('H', 'domov')}${K('B', 'stavět')}${K('M', 'mapa')}${K('L', 'moc')}${K('U', 'fotorežim')}${K('N', 'čas, spánek')}${K('J', 'zápisník')}${K('O', 'na tržiště')}${K('Z', 'zařídit byt, venku ulici')}${K('P', 'rádio')}${K('V', 'pohlednice, na místě vyfotit')}${K('1 2', 'zbraň v ruce')}${K('F1', 'tenhle seznam')}${K('Esc', 'zavřít, nastavení')}<h3>${ic('quest')}Lístky v rohu</h3>${K('klik', 'všechny úkoly')}${K('pravé', 'rovnou na to')}<h3>${ic('radio')}Rádio a mapa</h3>${K('← →', 'ladit')}${K('↑ ↓', 'další hlas')}${K('Enter', 'cesta k němu')}${K('mezera', 'kde jsem, kde bydlím')}</section>
     <section class="dk"><h3>${ic('swords')}Boj</h3>${K('klik', 'udeřit, přejít')}${K('pravé', 'vybrat cíl, kam mířit')}${K('Q', 'kam mířit')}${K('Tab', 'další soupeř')}${K('Enter', 'udeřit')}${K('3 – 9', 'schopnosti')}${K('R', 'nabít')}${K('mezera', 'konec tahu')}${K('U', 'utéct')}${K('T', 'rozkaz parťákům')}${K('B', 'bojovat samo')}<h3>${ic('gears')}Stroje</h3>${K('Shift pravé', 'zkopírovat nastavení')}${K('Shift klik', 'vložit nastavení')}${K('Alt', 'cedulky nad stroji')}</section>
     <section class="dk"><h3>${ic('stavba')}Stavění</h3>${K('1 – 9', 'co stavět')}${K('Tab', 'další záložka')}${K('R', 'otočit')}${K('Q', 'kapátko: postavit totéž')}${K('X', 'zbourat, s Shiftem plochu')}${K('U', 'vylepšit plochu')}${K('mezera', 'pauza')}${K('Ctrl Z Y', 'krok zpět, vpřed')}${K('Ctrl C', 'kopírovat kus dvora')}${K('Ctrl X', 'přestěhovat ho')}${K('Ctrl V', 'postavit znovu')}${K('P', 'přehled a plánovač')}${K('V', 'výzkum')}${K('B', 'hotovo')}</section></div>`

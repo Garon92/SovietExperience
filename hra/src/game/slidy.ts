@@ -1,4 +1,5 @@
 // Stopy ve sněhu. Občas někudy někdo prošel: hráč z otisků vyčte kdo a může jít za ním. A občas jde někdo po těch jeho.
+import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Hra } from './base';
 import type { Unit } from './units';
@@ -409,7 +410,7 @@ export function zacniStin(G: Hra, id?: string): boolean {
   S.stats.stin = S.t;
   zrusUc('stopa');
   const k = P[0],
-    pan = clamp((k[0] - k[1] - G.me.px + G.me.pz) / 14, -0.9, 0.9);
+    pan = clamp(strana(k[0] - G.me.px, k[1] - G.me.pz) / 14, -0.9, 0.9);
   for (let i = 0; i < 4; i++) setTimeout(() => ST?.q === q && audio.sfx('step_snow', { vol: 0.22 + i * 0.12, pan }), i * 620);
   setTimeout(() => {
     if (ST?.q !== q) return;

@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: Moskva. Výstup na věž: deset pater a na každém jedna překážka.
 // Pravidla výstupu: nic nezabije bez varování, dolů se dá vždycky, hotové patro zůstane hotové a u schodů je napsané, co chybí.
+import { strana } from '../core/strana';
 import * as THREE from 'three';
 import type { Hra } from './base';
 import type { Floor } from '../world/interior';
@@ -284,7 +285,7 @@ function pasyTik(q: Vez, dt: number, zasah: (i: number) => void) {
     const blizko = P.reduce((a, [x, zz]) => Math.min(a, Math.hypot(x - me.x, zz - me.z)), 99);
     if (zmena && f === 1 && blizko < 9) {
       const s = VAR_ZVUK[q.k]!;
-      audio.sfx(s[0], { vol: 0.3 * (1 - blizko / 12), rate: s[1], pan: clamp((P[0][0] - P[0][1] - me.x + me.z) / 12, -0.8, 0.8) });
+      audio.sfx(s[0], { vol: 0.3 * (1 - blizko / 12), rate: s[1], pan: clamp(strana(P[0][0] - me.x, P[0][1] - me.z) / 12, -0.8, 0.8) });
     }
     if (zmena && f === 2 && blizko < 12)
       audio.sfx(q.k === 'voda' ? 'zapalka' : q.k === 'para' ? 'steam' : q.k === 'vitr' ? 'wind' : 'breath', {
@@ -556,7 +557,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       q.d.b = (q.d.b || 0) - dt;
       if (q.d.b < 0) {
         q.d.b = 0.5 + d * 0.16;
-        audio.sfx('pojistky', { vol: clamp(0.5 - d * 0.024, 0.06, 0.5), rate: 0.6, pan: clamp((p[0] - p[1] - me.px + me.pz) / 14, -0.9, 0.9) });
+        audio.sfx('pojistky', { vol: clamp(0.5 - d * 0.024, 0.06, 0.5), rate: 0.6, pan: clamp(strana(p[0] - me.px, p[1] - me.pz) / 14, -0.9, 0.9) });
         if (d < 7) q.cast.dej(p[0], q.F.y + 1.4, p[1] + 0.3, { v: [R.f(-0.6, 0.6), 0.8, 0.5], s: [0.5, 0.1], a: 1, d: 0.3, c: 0xffc060, svit: true });
       }
       // jeden dech za zády, nejvýš jednou za noc a jen tomu, kdo tu chvíli bloudí
@@ -929,7 +930,10 @@ const MOD: Partial<Record<Patro, Modul>> = {
       u.ry = u.tr = Math.atan2(me.px - u.px, me.pz - u.pz);
       u.place();
       [0, 160, 340].forEach(ms =>
-        setTimeout(() => V === q && audio.sfx('step_floor', { vol: 0.5, rate: 1.3, pan: clamp((u.px - u.pz - me.px + me.pz) / 14, -0.8, 0.8) }), ms)
+        setTimeout(
+          () => V === q && audio.sfx('step_floor', { vol: 0.5, rate: 1.3, pan: clamp(strana(u.px - me.px, u.pz - me.pz) / 14, -0.8, 0.8) }),
+          ms
+        )
       );
     },
     zn(q) {

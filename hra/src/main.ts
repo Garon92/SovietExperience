@@ -69,7 +69,8 @@ import { ZARCSS } from './game/daleko';
 import { NEKCSS } from './game/neklid';
 import { NHCSS } from './ui/nochud';
 import { MysZOci, OCICSS } from './ui/zoci';
-import { Z, krokZOci, otoc, smerZOci, stujZOci } from './game/zoci';
+import { Z, kamMiri, otoc } from './game/zoci';
+import { jdiVolne, stujVolne } from './game/chuze';
 import { zkusJev } from './game/nevysvetlene';
 import { denPanu, nastavTah, pamet } from './game/pani';
 import { prijeli } from './game/tahy';
@@ -186,7 +187,7 @@ import { bezHry, loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra,
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
-import { kamKlavesami, smerKlaves } from './game/klavesami';
+import { smerKlaves } from './game/klavesami';
 import { lerp, clamp, hash } from './core/rng';
 import { VEL } from './data/hlasy';
 import { wait, SPD } from './game/units';
@@ -903,7 +904,7 @@ cv.addEventListener('pointerdown', ev => {
     return;
   }
   // myš drží hlava: míří se středem obrazu a stisk sám patří až puštění
-  if (!title && hlava.drzi) return void (down = { x: 0, y: 0, t: performance.now(), ox: 0, oy: 0, m: false, p: ev.button === 2 });
+  if (!title && hlava.vede) return void (down = { x: 0, y: 0, t: performance.now(), ox: 0, oy: 0, m: false, p: ev.button === 2 });
   pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
   chyt(ev);
   if (pts.size === 2) {
@@ -915,7 +916,7 @@ cv.addEventListener('pointerdown', ev => {
 cv.addEventListener('pointermove', ev => {
   if (!title && ui.zar.on) return ui.zar.move(ev);
   if (!title && ui.st.on) return ui.st.move(ev);
-  if (!title && hlava.drzi) return hlava.pohyb(ev);
+  if (!title && (hlava.drzi || (hlava.volna && ev.pointerType === 'mouse'))) return hlava.pohyb(ev);
   if (ev.pointerType === 'mouse' && !title) down?.m ? mys.pryc() : mys.pohyb(ev.clientX, ev.clientY);
   if (!pts.has(ev.pointerId)) return;
   pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
@@ -957,9 +958,12 @@ const up = (ev: PointerEvent) => {
   const d = down;
   down = null;
   if (d.m || ev.type === 'pointercancel') return;
-  const zOci = hlava.drzi;
+  const zOci = hlava.vede;
   // první kliknutí do pohledu z očí jen vezme myš, nikam se kvůli němu nejde
-  if (!zOci && hlava.smi && !hlava.nejde && ev.pointerType === 'mouse') return hlava.vezmi();
+  if (!hlava.drzi && hlava.smi && !hlava.nejde && ev.pointerType === 'mouse') {
+    hlava.vezmi();
+    if (!zOci) return;
+  }
   const now = performance.now(),
     dbl = now - lastT < 320 && Math.hypot(ev.clientX - lastX, ev.clientY - lastY) < 30;
   lastT = now;
@@ -1083,6 +1087,8 @@ addEventListener('keydown', ev => {
   if (title || !G.me || fotiSe() || (pise(ev) && ev.key !== 'Escape')) return;
   const k = klavesa(ev);
   keys.add(k);
+  // Shift zmáčknutý dřív, než hra dostala klávesnici, platí taky
+  if (ev.shiftKey) keys.add('shift');
   if (ev.repeat) return;
   if (k === 'f1' || k === '?') {
     ev.preventDefault();
@@ -1092,6 +1098,8 @@ addEventListener('keydown', ev => {
   }
   // okno, které má vlastní klávesy (ladění přijímače, mapa), si je bere první; Esc zůstává všem stejný
   if (ui.cur && k !== 'escape' && ui.klav?.(k, ev)) return void ev.preventDefault();
+  // pohled z očí a zpátky: jen když se chodí, jinde patří Q něčemu jinému
+  if (k === 'q' && !ui.cur && !ev.ctrlKey && !ev.metaKey && ui.jdouOci) return ui.prepniShora(true);
   // pohled shora a zpátky: při chůzi, v boji i při stavění
   if (k === 'e' && !ui.cur && !ev.ctrlKey && !ev.metaKey) return ui.prepniShora();
   // příhoda nebo zprávy nad stavěním se ovládají stejně jako jindy
@@ -1205,33 +1213,26 @@ function wasd(dt: number) {
     const t = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0);
     r = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
     if (t && !ui.cur) otoc(t * dt * 2.3, 0, 1);
+    // kdo po Esc zase vykročí, ten se chce i rozhlížet
+    if ((u || r) && !hlava.vede && hlava.smi && !hlava.nejde) hlava.vezmi();
   }
-  // i poslední krok po puštění klávesy patří ještě rukám
-  Z.rucne = zoc && (!!(u || r) || (Z.rucne && G.me.path.length > 0));
-  if (!u && !r) {
-    if (zoc) stujZOci();
-    return void (prosel = false);
-  }
-  if (G.mode !== 'volno' || G.lock || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
-  if (G.me.path.length) {
-    // kdo vezme nohy do svých rukou, ten cestu za kliknutím nedojde: poslechne hned, jak dokončí krok
-    if (zoc && G.me.path.length > 1) ((G.me.path.length = 1), (G.goalAct = null));
-    return;
-  }
+  if (!u && !r) prosel = false;
+  // u dveří, do kterých se právě opřel, se hráč zastaví a okno mu zůstane
+  const smi = (u || r) && G.mode === 'volno' && !G.lock && (!ui.cur || ((ui.cur === 'loot' || ui.cur === 'door') && !prosel));
+  Z.rucne = zoc && !!smi;
+  if (!smi) return stujVolne(G);
+  // do vchodu a ke dveřím dojde sám, i když klávesu pořád drží
+  if (prosel && !G.me.volne && G.me.path.length) return;
+  if (ui.cur) ui.close();
   const run = keys.has('shift'),
-    volno = (x: number, z: number) => !G.occu(x, z),
-    kam = zoc ? smerZOci(u, r) : [smerKlaves(u, r), null],
-    k = kamKlavesami(G, kam[0]!, volno, !prosel) || (kam[1] && kamKlavesami(G, kam[1], volno, false));
+    s = zoc ? null : smerKlaves(u, r),
+    v = s || kamMiri(u, r),
+    l = Math.hypot(v[0], v[1]) || 1,
+    k = jdiVolne(G, { v: [v[0] / l, v[1] / l], run, mriz: s || undefined, novy: !prosel }, dt);
   if (!k) return;
-  if (k.co === 'krok') {
-    if (zoc) krokZOci([k.kam[0] - G.me.x, k.kam[1] - G.me.z], u, r);
-    ui.close();
-    G.goalAct = null;
-    G.rozbehni(run);
-    return G.me.goto([k.kam]);
-  }
   // do dveří, na schody a ven se vejde stejně, jako když se na ně klikne
   prosel = true;
+  stujVolne(G);
   if (k.co === 'dvere') G.atDoor(k.d, run);
   else if (k.co === 'vchod') ui.vejdi(k.en, run);
   else if (k.co === 'schody') G.stairs(k.nahoru);
@@ -1261,10 +1262,10 @@ function loop(now: number) {
     hlava.tik();
     ui.frame(0);
   } else if (G.me) {
-    wasd(dt);
+    wasd(Math.min(0.1, raw));
     hlava.tik();
     // z očí se míří středem obrazu
-    if (hlava.drzi) ((mireno = true), mys.pohyb(innerWidth / 2, innerHeight / 2));
+    if (hlava.vede) ((mireno = true), mys.pohyb(innerWidth / 2, innerHeight / 2));
     else if (mireno) ((mireno = false), mys.pryc());
     // ani na zasekaném počítači se nechodí pomaleji: až do deseti snímků za vteřinu dojde každý stejně daleko
     G.update(Math.min(0.1, raw));

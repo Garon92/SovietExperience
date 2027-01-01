@@ -59,33 +59,47 @@ const K = path.join(import.meta.dirname, '../..'),
   hra = (co, w = 1512, h = 860) => open(`file://${K}/.tmp/robot.html?auto=hornik&${co}&q=0`, { w, h, limit: 100000, jenTohle: true });
 let spatne = 0;
 /**
- * Tlačítko musí být vidět a přepínat musí pokaždé, myší i klávesou: na procházce šikmo, shora a z očí,
- * v boji, při stavění a zařizování jen šikmo a shora.
+ * Obě tlačítka musí být vidět a přepínat musí pokaždé, myší i klávesou: E shora, Q vlastníma očima, druhý stisk vrátí pohled šikmo.
+ * V boji, při stavění a zařizování jen šikmo a shora.
  */
 async function prepni(p, n) {
   const jak = () => p.eval('[se.G.e.strmost, zoci.on ? 1 : 0]'),
-    b = await p.eval(
-      `(() => { for (const e of document.querySelectorAll('.shr')) { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width && e.contains(document.elementFromPoint(x, y))) return { x, y, vidi: true }; } return { x: 0, y: 0, vidi: false }; })()`
-    ),
+    kde = co =>
+      p.eval(
+        `(() => { for (const e of document.querySelectorAll('${co}')) { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width && e.contains(document.elementFromPoint(x, y))) return { x, y }; } return null; })()`
+      ),
     chuze = await p.eval('se.ui.jdouOci'),
     POHLED = ['šikmo', 'shora', 'z očí'],
-    [s0] = await jak();
-  let k = 0;
-  for (let i = 0; i < (chuze ? 6 : 4); i++) {
-    const mysi = !(i & 1),
-      cim = mysi ? 'tlačítko' : 'klávesa E';
+    [s0] = await jak(),
+    KROKY = [
+      ['.shr', 1],
+      ['e', 0],
+      ['e', 1],
+      ...(chuze
+        ? [
+            ['.vlo', 2],
+            ['q', 0],
+            ['q', 2],
+            ['.vlo', 0],
+            ['.shr', 1]
+          ]
+        : []),
+      ['.shr', 0]
+    ];
+  for (const [cim, k] of KROKY) {
     // kdo se dívá z očí, má myš na rozhlížení: pustí ji stejně jako hráč klávesou Esc
-    if (mysi) await p.eval('document.exitPointerLock?.(); 1');
+    if (cim[0] === '.') (await p.eval('document.exitPointerLock?.(); 1'), await p.wait(60));
     // dole v metru hráče někdo osloví: okno se odloží, jinak by se čekalo na ně
     if (chuze) await p.eval('se.ui.cur && se.ui.close(true); 1');
-    if (b.vidi || !mysi) await (mysi ? p.click(b.x, b.y) : p.key('e'));
-    k = (k + 1) % (chuze ? 3 : 2);
+    const b = cim[0] === '.' ? await kde(cim) : null;
+    if (cim[0] !== '.') await p.key(cim);
+    else if (b) await p.click(b.x, b.y);
     await p.wait(1000);
     const [s, oci] = await jak(),
-      ok = b.vidi && (k === 2 ? oci === 1 : !oci && (k === 1 ? s - s0 > 3 : Math.abs(s - s0) < 0.5));
+      ok = (cim[0] !== '.' || b) && (k === 2 ? oci === 1 : !oci && (k === 1 ? s - s0 > 3 : Math.abs(s - s0) < 0.5));
     if (!ok) spatne++;
     console.log(
-      `${ok ? 'ok   ' : 'CHYBA'} ${n}: ${cim} → ${POHLED[k]} (sklon ${s.toFixed(1)}${oci ? ', z očí' : ''})${b.vidi ? '' : ', tlačítko není vidět'}`
+      `${ok ? 'ok   ' : 'CHYBA'} ${n}: ${cim} → ${POHLED[k]} (sklon ${s.toFixed(1)}${oci ? ', z očí' : ''})${cim[0] === '.' && !b ? ', tlačítko není vidět' : ''}`
     );
   }
 }

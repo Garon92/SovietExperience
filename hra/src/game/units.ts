@@ -15,6 +15,9 @@ export class Unit {
   ry = 0;
   tr = 0;
   path: P2[] = [];
+  /** hráč jde klávesami volně, ne po dlaždicích; `path` pak drží jen místo, kde je */ volne = false;
+  /** … a tlačí do něčeho, kudy to nejde */ stoji = false;
+  /** dojde doprostřed své dlaždice: v boji stojí každý na svém */ stred = false;
   spd = 3.2;
   hp = 1;
   max = 1;
@@ -140,6 +143,7 @@ export class Unit {
     this.pz = z + 0.5;
     this.y = y;
     this.path = [];
+    this.volne = this.stoji = this.stred = false;
     this.moving = false;
     this.dy = 0;
     this.place();
@@ -158,7 +162,16 @@ export class Unit {
       return;
     }
     let left = this.spd * dt * tempo();
-    while (left > 0 && this.path.length) {
+    if (this.stred && !this.path.length) {
+      const dx = this.x + 0.5 - this.px,
+        dz = this.z + 0.5 - this.pz,
+        d = Math.hypot(dx, dz),
+        k = d > left ? left / d : 1;
+      this.px += dx * k;
+      this.pz += dz * k;
+      if (k === 1) this.stred = false;
+    }
+    while (left > 0 && this.path.length && !this.volne) {
       const [x, z] = this.path[0],
         dx = x + 0.5 - this.px,
         dz = z + 0.5 - this.pz,
@@ -178,7 +191,7 @@ export class Unit {
         left = 0;
       }
     }
-    const mv = this.path.length > 0;
+    const mv = this.path.length > 0 && !this.stoji;
     if (mv !== this.moving) {
       this.moving = mv;
       if (mv) this.play(this.run ? 'run' : 'walk');
@@ -221,6 +234,7 @@ export class Unit {
   goto(p: P2[]) {
     if (SPD.sim && p.length === 1) return this.at(p[0][0], p[0][1]);
     this.path = p;
+    this.volne = this.stoji = this.stred = false;
     if (p.length && (this.cin === 'sit' || this.cin === 'spi' || sedne(this.cin))) {
       this.cin = undefined;
       this.dy = 0;

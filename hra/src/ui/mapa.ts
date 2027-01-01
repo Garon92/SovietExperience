@@ -20,6 +20,7 @@ import type { Vrstvy } from '../map/kresba';
 import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, sviti, kdeSviti } from '../core/state';
 import { zijeProblem, hodnost, svitiSvaz } from '../game/moc';
 import { CITIES, MEST_SVAZU } from '../data/cities';
+import { adresaDopisu, postaDo } from '../game/posta';
 import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
 import { naVlaku, jedeVlak, nejdeNastoupit } from '../game/souprava';
 import { nastup, rozjed } from '../game/jizda-vlaku';
@@ -383,6 +384,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ...zijeProblem().map(q => q.m),
         ...S.moc.st.map(q => q.m),
         ...(S.ukoly || []).filter(u => u.hl).map(u => u.mesto),
+        ...[...S.inv, ...S.store].map(adresaDopisu).filter(Boolean),
         ...TR.trasy().flatMap(t => [t.a, t.b]),
         ...hl()
           .L.map(h => mistoH(h.id))
@@ -491,6 +493,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ...(S.ukoly || [])
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
+        ...(postaDo(id) ? [['dopisy', postaDo(id) + '× sem, po příjezdu uvidíš adresy', 1] as [string, string, number]] : []),
         ...(odlozeno(S.cities[id]).length ? [['odložené věci', kolikJe(odlozeno(S.cities[id]).flatMap(q => q.L))] as [string, string]] : []),
         ...(S.studny?.includes(id) ? [['studna', 'voda zadarmo, opravil' + (S.zena ? 'a' : '') + ' jsi ji', 1] as [string, string, number]] : []),
         ...(nalezV(id, 'shoz') ? [['viděno z letadla', 'bedna na padáku', 1] as [string, string, number]] : []),

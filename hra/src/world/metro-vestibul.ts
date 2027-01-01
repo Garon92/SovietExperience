@@ -1,5 +1,7 @@
 // Vestibul metra: mramorová hala, turnikety v řadě a za nimi oblouk, do kterého sjíždějí tři eskalátory.
+import * as THREE from 'three';
 import { GB } from '../render/geo';
+import { wmat } from '../render/materials';
 import { lerp, rng } from '../core/rng';
 import type { P2 } from './level';
 import type { RT } from './plan';
@@ -95,8 +97,11 @@ function tunel(u: number, v: number, on: boolean): [string, number] {
   }
   return ['#050505', 0];
 }
-/** Nakreslí šachtu, eskalátory, oblouk a výzdobu. `g` má počátek v rohu haly na podlaze. Vrací místa světel. */
-export function kresliVestibul(g: GB, on: boolean, seed: number): V3[] {
+/**
+ * Nakreslí šachtu, eskalátory, oblouk a výzdobu. `g` má počátek v rohu haly na podlaze. Vrací místa světel.
+ * Do `dal` přijde výhled za oblouk: je spočítaný pro pohled shora, z očí ho vystřídá opravdová šachta (sachtaZOci).
+ */
+export function kresliVestibul(g: GB, on: boolean, seed: number, dal = g): V3[] {
   const r = rng(seed),
     S = (X0 + X1) / 2,
     A = (X1 - X0) / 2,
@@ -120,7 +125,7 @@ export function kresliVestibul(g: GB, on: boolean, seed: number): V3[] {
       const p = j / NY,
         q = (j + 1) / NY,
         [c, e] = tunel((a + b) / 2, lerp(yz, (h0 + h1) / 2, (p + q) / 2), on);
-      g.quad([a, lerp(yz, h0, p), ZZ], [b, lerp(yz, h1, p), ZZ], [b, lerp(yz, h1, q), ZZ], [a, lerp(yz, h0, q), ZZ], c, { e, j: 0 });
+      dal.quad([a, lerp(yz, h0, p), ZZ], [b, lerp(yz, h1, p), ZZ], [b, lerp(yz, h1, q), ZZ], [a, lerp(yz, h0, q), ZZ], c, { e, j: 0 });
     }
   }
   // ——— šachta v hale: boky, schody, madla ———
@@ -299,4 +304,99 @@ export function kresliVestibul(g: GB, on: boolean, seed: number): V3[] {
         [S, 0.2, 0.7]
       ]
     : [];
+}
+
+/** Kam až šachta z očí vede. Dál už je jen tma. */
+const KON = -12.5;
+/**
+ * Šachta pro pohled z očí: pokračuje opravdu dolů, i za zdí haly. Kreslí se jako první a přes ni neviditelný otvor:
+ * zeď za obloukem ani zem pod halou už ho pak nepřekreslí.
+ */
+export function sachtaZOci(on: boolean): THREE.Group {
+  const G = new THREE.Group(),
+    S = (X0 + X1) / 2,
+    A = (X1 - X0) / 2,
+    yz = yS(ZZ),
+    B = VRCH - yz - PATA,
+    /** čím hlouběji, tím méně světla */ sv = (z: number) => Math.exp((z - ZZ) * 0.16) * (on ? 0.2 : 0.02),
+    barva = (k: string, z: number) => '#' + new THREE.Color(k).multiplyScalar(Math.max(0.06, Math.exp((z - ZZ) * 0.2))).getHexString(),
+    // ——— otvor ———
+    P = [
+      [X0, yz, ZZ - 0.004],
+      [X1, yz, ZZ - 0.004]
+    ] as V3[],
+    /** hrana podlahy kolem šachty */ YP = 0.004;
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI;
+    P.push([S + Math.cos(a) * A, yz + PATA + Math.sin(a) * B, ZZ - 0.004]);
+  }
+  const n = P.length;
+  P.push([X0, YP, Z], [X1, YP, Z], [X1, YP, ZZ], [X0, YP, ZZ]);
+  const d = new THREE.BufferGeometry(),
+    otvor = new THREE.Mesh(d, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+  d.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3));
+  d.setIndex([...Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat(), n, n + 1, n + 2, n, n + 2, n + 3]);
+  otvor.renderOrder = -11;
+  G.add(otvor);
+  // ——— za obloukem: schody, madla, klenba ———
+  const g = new GB(7),
+    /** řez šachtou: kde je zeď a v jaké výšce nad schody */ rez: [number, number][] = [
+      [X0, 0],
+      [X0, 0.95],
+      ...Array.from({ length: 15 }, (_, i): [number, number] => [S - Math.cos((i / 14) * Math.PI) * A, PATA + Math.sin((i / 14) * Math.PI) * B]),
+      [X1, 0.95],
+      [X1, 0]
+    ],
+    /** kus stěny mezi dvěma místy šachty */ pas = (z1: number, z0: number, k: (j: number) => string, o = 0) => {
+      for (let j = 0; j + 1 < rez.length; j++) {
+        const [a, b] = rez[j],
+          [c, e] = rez[j + 1],
+          q = (x: number, h: number, z: number): V3 => [x + (S - x) * o, yS(z) + h - (h > PATA ? o * 1.4 : 0), z];
+        g.quad(q(a, b, z1), q(c, e, z1), q(c, e, z0), q(a, b, z0), barva(k(j), z0), { e: sv(z0), j: 0.03 });
+      }
+    };
+  for (let z = ZZ; z > KON; z -= 1.1) {
+    const z0 = Math.max(KON, z - 0.96);
+    pas(z, z0, j => (j === 0 || j === rez.length - 2 ? '#7a6050' : '#d8ceb8'));
+    pas(z0, Math.max(KON, z - 1.1), () => '#b29250', 0.012);
+  }
+  for (let q = 0; q < 3; q++) {
+    const a = MADLA[q] + MS / 2,
+      b = MADLA[q + 1] - MS / 2;
+    for (let z1 = Z; z1 > KON; z1 -= STUP) {
+      const z0 = z1 - STUP,
+        y = yS(z1) - 0.05;
+      g.quad([a, y, z1], [b, y, z1], [b, y, z0], [a, y, z0], barva('#645e55', z0), { e: sv(z0) * 0.3, j: 0.03 });
+      g.quad([a, y + 0.005, z0 + 0.05], [b, y + 0.005, z0 + 0.05], [b, y + 0.005, z0], [a, y + 0.005, z0], barva('#b0923f', z0), { e: sv(z0) * 0.3 });
+    }
+  }
+  for (const m of MADLA) {
+    // o chlup užší než madla v hale, ať se s nimi nahoře nepere
+    const a = m - MS / 2 + 0.004,
+      b = m + MS / 2 - 0.004,
+      T = (z: number) => yS(z) + 0.856;
+    for (let z1 = Z; z1 > KON; z1 -= 1.1) {
+      const z0 = Math.max(KON, z1 - 1.1),
+        o = { e: sv(z0) * 0.7, j: 0.03 };
+      for (const x of [a, b]) g.quad([x, yS(z1) - 0.1, z1], [x, yS(z0) - 0.1, z0], [x, T(z0), z0], [x, T(z1), z1], barva('#7f5435', z0), o);
+      g.quad([a, T(z1), z1], [b, T(z1), z1], [b, T(z0), z0], [a, T(z0), z0], barva('#94653f', z0), o);
+      for (const s of [a + 0.02, b - 0.1])
+        g.quad([s, T(z1) + 0.03, z1], [s + 0.08, T(z1) + 0.03, z1], [s + 0.08, T(z0) + 0.03, z0], [s, T(z0) + 0.03, z0], '#1f1b19', { e: -0.3 });
+    }
+    // bok madla, na který shora není vidět
+    g.quad([a, yS(Z) - 0.1, Z], [a, yS(ZZ) - 0.1, ZZ], [a, T(ZZ), ZZ], [a, T(Z), Z], '#7f5435', { j: 0.03 }, [0.7, 0.55, 0.85, 1]);
+  }
+  // boky šachty pod podlahou haly
+  for (const x of [X0, X1]) g.tri([x, 0, Z], [x, 0, ZZ], [x, yS(ZZ) - 0.1, ZZ], '#7a6656', { e: sv(ZZ) * 0.6, j: 0.03 });
+  for (const m of [MADLA[1], MADLA[2]])
+    for (let z = KOULE[0]; z > KON + 1; z -= 1.6)
+      g.at(m, yS(z) + 0.86, z, g => {
+        g.cyl(0.029, 0.039, KV - 0.86, barva('#c9a04a', z), { seg: 7, e: sv(z) });
+        if (z < ZZ) g.at(0, KV - 0.73, 0, g => g.sph(0.185, on ? '#ffdca0' : barva('#b9b3a2', z), { e: on ? 0.42 : 0, seg: 12 }));
+      });
+  g.quad([X0, yS(KON) - 0.3, KON], [X1, yS(KON) - 0.3, KON], [X1, yS(KON) + 4, KON], [X0, yS(KON) + 4, KON], '#050505');
+  const o = new THREE.Mesh(g.build(), wmat({ grunge: 0.6, double: true }));
+  o.renderOrder = -12;
+  G.add(o);
+  return G;
 }

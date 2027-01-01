@@ -4710,6 +4710,9 @@ const pal = V3(),
   qd = new THREE.Quaternion(),
   UPV = V3(0, 1, 0);
 
+/** Jak se věc drží: střelná před sebou v obou rukou, dlouhá za násadu oběma, ostatní jednou rukou. */
+export const drzeni = (h: Hand): 'strelna' | 'obe' | 'jedna' | null =>
+  !h || h === 'klice' ? null : /gun|pis/.test(TOOL[h].cls) ? 'strelna' : /dlo|kos/.test(TOOL[h].cls) ? 'obe' : 'jedna';
 export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}): Actor {
   const det = o.detail ?? 1,
     root = new THREE.Group(),

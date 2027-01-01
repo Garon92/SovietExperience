@@ -1,4 +1,5 @@
 // Plížení: přikrčený hráč jde pomalu a potichu. Každý krok je slyšet jen do určité dálky a kdo hráče zahlédne přikrčeného, potřebuje chvíli, než mu dojde, co vidí.
+import { strana } from '../core/strana';
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { P2 } from '../world/level';
@@ -130,7 +131,7 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
     // v okně se nic nehýbe: ťukne, až ho hráč zavře
     if (G.mode === 'okno') return void setTimeout(dopad, 80);
     if (G.mode !== 'volno') return;
-    audio.sfx('clank', { vol: 0.3, pan: clamp((x - z + me.pz - me.px) / 18, -0.85, 0.85) });
+    audio.sfx('clank', { vol: 0.3, pan: clamp(strana(x - me.px, z - me.pz) / 18, -0.85, 0.85) });
     let n = 0;
     for (const u of G.units) {
       if (!nevi(G, u)) continue;

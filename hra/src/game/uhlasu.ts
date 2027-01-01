@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: setkání u hlasu. Kdo tam čeká, kdo se skrývá, kdo přijel dřív a co se stane, když hráč dojde až k němu.
+import { strana } from '../core/strana';
 import { uvodTicho, krokU } from './uvod';
 import type { Goal, Hra } from './base';
 import type { Fx, Vol } from '../data/events';
@@ -241,7 +242,7 @@ export function hlidejHlas(G: Hra, dt: number) {
   } else {
     audio.vlna(vlnaD(v), {
       v: Math.pow(blizko, 1.5) * (G.floor ? 0.55 : 1),
-      pan: clamp((sp.x - sp.z - me.px + me.pz) / 30, -0.85, 0.85),
+      pan: clamp(strana(sp.x - me.px, sp.z - me.pz) / 30, -0.85, 0.85),
       tlum: G.floor ? 0.7 : clamp((d - 14) / 60, 0, 0.45),
       sig: 1
     });
@@ -302,7 +303,7 @@ const LEKNI: Record<Lek, (G: Hra, v: V, sp: { x: number; z: number }) => number>
   dvere: (G, _v, sp) => {
     const B = G.city.entries.filter(e => Math.hypot(e.out[0] - sp.x, e.out[1] - sp.z) < 40),
       e = B[Math.floor(Math.random() * B.length)]?.out || [sp.x - 8, sp.z],
-      pan = clamp((e[0] - e[1] - G.me.x + G.me.z) / 24, -0.9, 0.9);
+      pan = clamp(strana(e[0] - G.me.x, e[1] - G.me.z) / 24, -0.9, 0.9);
     audio.ztis(0, 5);
     audio.sfx('skrip', { vol: 0.5, rate: 0.7, pan });
     setTimeout(() => {
@@ -337,7 +338,7 @@ const LEKNI: Record<Lek, (G: Hra, v: V, sp: { x: number; z: number }) => number>
           S.city === m &&
           !G.ui.cur &&
           G.mode === 'volno' &&
-          audio.sfx('telefon', { vol: 0.75, pan: clamp((sp.x - sp.z - G.me.px + G.me.pz) / 30, -0.8, 0.8) }),
+          audio.sfx('telefon', { vol: 0.75, pan: clamp(strana(sp.x - G.me.px, sp.z - G.me.pz) / 30, -0.8, 0.8) }),
         400 + i * 2300
       );
     return 9500;
@@ -430,7 +431,7 @@ async function zaklapni(G: Hra, v: V) {
     audio.sfx(zvire ? 'growl' : 'step_snow', {
       vol: 0.55 + i * 0.12,
       rate: 0.8 + (i % 2) * 0.1,
-      pan: clamp((u.px - u.pz - G.me.px + G.me.pz) / 12, -0.9, 0.9)
+      pan: clamp(strana(u.px - G.me.px, u.pz - G.me.pz) / 12, -0.9, 0.9)
     });
     await cekej(210);
   }

@@ -8,6 +8,7 @@ import { mn } from '../core/rod';
 import { bonusT } from '../game/bonusy';
 import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
+import { MESTO } from '../data/cities';
 import { S, St, Crew, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
 import { akceDruha, dostrelDruha } from '../game/parta';
 import { prebitAp, zasekne } from '../game/vystroj';
@@ -250,7 +251,8 @@ export const facts = (s: St, q?: Crew): string[] => {
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
   for (const [, t, v] of coUdela(s)) o.push(`${t} ${sg(v)}`);
   for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])]) if (!q || (m === 'arm' && !d.dmg)) o.push(bonusT(m, v));
-  if (d.hint) o.push(d.hint);
+  if (s.i === 'dopis' && s.u?.[0]) o.push('adresa: ' + MESTO[s.u[0]].cs);
+  else if (d.hint) o.push(d.hint);
   o.push(`${String(Math.round(d.kg * s.n * 100) / 100).replace('.', ',')} kg`);
   return o;
 };
