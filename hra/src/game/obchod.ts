@@ -1003,7 +1003,7 @@ export const tuSverene = (i: string): number => {
   const n = sverene(i);
   if (!n) return 0;
   const tu = new Set(kamy().map(nakladK));
-  return Math.max(0, n - hromady(i).reduce((a, l) => a + (tu.has(l) ? 0 : volne(l, i)), 0));
+  return Math.max(0, n - [...hromady(i)].reduce((a, l) => a + (tu.has(l) ? 0 : volne(l, i)), 0));
 };
 /** Kolik ze svěřeného nákladu by odešlo, kdyby hráč dal pryč `n` kusů. */
 export const zeZasilky = (i: string, n: number) => clamp(tuSverene(i) - (poRuce(i) - n), 0, Math.min(tuSverene(i), n));

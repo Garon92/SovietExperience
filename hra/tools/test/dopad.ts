@@ -161,7 +161,7 @@ for (const i of ['drevo', 'uhli', 'ryba', 'obili', 'naboje762', 'ropa']) {
       over(S.store === v[0].nak, `rozložení ${k}: ve vlaku je sklad jeho náklad`);
     }
     S.zak = [zak('uhli', n, r.ch(0.5) ? { sk: r.pick(['vorkuta', 'inta']) } : {})] as any;
-    const H = DV.hromady('uhli'),
+    const H = [...DV.hromady('uhli')],
       drzi = H.map(l => DV.drzi(l, 'uhli')),
       vse = H.reduce((a, l) => a + volne(l, 'uhli'), 0),
       soucet = drzi.reduce((a, b) => a + b, 0);

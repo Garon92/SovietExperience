@@ -7,7 +7,7 @@ import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { CITIES } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
-import { misto, obecM } from '../data/mista';
+import { misto, obecM, kMestu } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { STANICE } from '../data/radio';
 import { SEFOVE } from '../data/nepratele';
@@ -275,11 +275,13 @@ const DNES = ['Dnes. Nezhasínej, ať trefím.', 'Odvážná slova. Dnes v noci 
 const dnesJde = (c?: City) => !!c && pamet(panDomova(c)).noc === nocT();
 /** Úplně první odpověď, kterou kdy hráč dostane. */
 const PRVNI = 'Tady {m}. My mysleli, že jsme zbyli sami.';
+/** Odkud se vysílá: z domova, a kdo ho ještě nemá, odtamtud, kde právě je. */
+const odsud = () => domov() || kMestu(S.city);
 /** Vzdálenost, jak se říká do rádia. */
-const kousek = (id: string) => `${Math.round(kmM(domov(), id) / 10) * 10} km`;
+const kousek = (id: string) => `${Math.round(kmM(odsud(), id) / 10) * 10} km`;
 /** Města, odkud se dá k hráčovu domovu dojít za tři dny. */
 const blizko = () =>
-  CITIES.filter(q => q.pop > 1 && q.id !== obecM(S.city) && q.id !== obecM(domov()) && STANICE[q.kraj] && kmM(domov(), q.id) <= DOJDE);
+  CITIES.filter(q => q.pop > 1 && q.id !== obecM(S.city) && q.id !== obecM(odsud()) && STANICE[q.kraj] && kmM(odsud(), q.id) <= DOJDE);
 /** Odpoví lidé odjinud, pokaždé z jiných krajů. Kdo slibuje, že přijde, ten to má kousek. */
 function ozvou(id: Exclude<Rec, 'kdo'>, n: number, jde?: Clovek): Odpoved[] {
   const r = rng(hash(S.seed + '/vys/' + S.vys!.n)),

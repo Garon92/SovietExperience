@@ -1479,6 +1479,8 @@ export function odlozNaCestu(c: Cesta) {
   if (c.jizdne) kapsa(-Math.min(S.rub, c.jizdne));
   zaplatUseky((c.oprava?.U || []).filter(([a, b]) => !opraveno(a, b) && !naPraci(a, b)));
   if (c.pal) spalPalivo(c.pal[0], c.pal[1], c.auto);
+  // dovolení přitopit zásilkou platilo jen pro tuhle cestu
+  delete S.topSv;
   jidloNaCestu(c);
   const L: [string, St][] = [];
   Z.forEach(([k, l], i) => {

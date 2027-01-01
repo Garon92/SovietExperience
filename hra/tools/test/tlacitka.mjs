@@ -43,7 +43,9 @@ const K = path.join(import.meta.dirname, '../..'),
 /** Běží ve stránce: seznam živých tlačítek okna a otisk toho, co je vidět i uložené. */
 const POMOC = `
 window.TL = () => [...document.querySelectorAll('#wn .w button, #wn .mp button, #wn .w [data-t], #wn .w [data-a], #wn .w [data-x], #st button')].filter(b => {
-  if (b.disabled || b.closest('[disabled]') || !b.offsetWidth || /\\bon\\b/.test(b.className)) return false;
+  if (b.disabled || b.closest('[disabled]') || !b.offsetWidth || /\\b(on|off)\\b/.test(b.className)) return false;
+  // lišta stavění pod otevřeným oknem: na tu se kliknout nedá
+  if (b.closest('#st') && document.querySelector('#wn .w')) return false;
   // data-x nese i pojmenovaná věc: její obrázek není tlačítko
   if (/^{/.test(b.dataset.dal || '') && !b.dataset.k) return false;
   const c = getComputedStyle(b);

@@ -957,7 +957,11 @@ export const cepiceZRuky = (): St | undefined =>
   (S.eq.hlava && !jeZam(S.eq.hlava) && !S.eq.hlava.jm ? S.eq.hlava : undefined);
 export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   const cep = v.cepice && cepiceZRuky();
-  if (cep) S.eq.hlava === cep ? delete S.eq.hlava : take(S.inv, cep, 1);
+  if (cep && S.eq.hlava === cep) {
+    // z hlavy zmizí i na postavě
+    delete S.eq.hlava;
+    G?.dress?.();
+  } else if (cep) take(S.inv, cep, 1);
   for (const [i, n] of v.da || []) spend(dosah(kde, G), i, n);
   if (v.rub) {
     if (k?.n) k.n.rub += Math.min(S.rub, v.rub);

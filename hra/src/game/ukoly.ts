@@ -76,11 +76,19 @@ export function slibChce(c: Clovek): string {
   }
   return '';
 }
+/** Jak se jmenuje hromádka, která po hledaném zbyla. */
+const csStopy = (u: Ukol) => `${u.osud === 'mrtvy' ? 'Věci' : 'Vzkaz'}: ${u.jm}`;
+/** Hledá se v jiném bytě: stopa z toho starého zmizí, ať neleží na dvou místech. */
+export function odnesStopu(G: Hra, u: Ukol) {
+  if (u.k !== 'najit' || !u.key || !u.jm || u.osud === 'zije') return;
+  const patro = `pytel|${u.key.split('/').slice(0, 3).join('/')}|`;
+  for (const k of Object.keys(G.c.boxes)) if (k.startsWith(patro) && k.split('|')[3] === csStopy(u)) delete G.c.boxes[k];
+}
 /** Po hledaném zůstaly v bytě jeho věci, nebo vzkaz. Kdo žije, ten tam prostě je. */
 function stopa(G: Hra, u: Ukol) {
   const [b, s, f, n] = u.key!.split('/');
   if (u.osud === 'zije') return;
-  const cs = `${u.osud === 'mrtvy' ? 'Věci' : 'Vzkaz'}: ${u.jm}`,
+  const cs = csStopy(u),
     patro = `pytel|${b}/${s}/${f}|`;
   if (Object.keys(G.c.boxes).some(k => k.startsWith(patro) && k.split('|')[3] === cs)) return;
   G.c.boxes[`${patro}?${n}|${cs}`] = u.osud === 'mrtvy' ? [mk('hodinky', 1), mk('zapalky', 1)] : [mk('tusonka', 1)];
@@ -280,7 +288,8 @@ export const vUkolech = {
         // o život mohl přijít i mezitím: potom po něm zůstanou jen věci
         if (!u.osud || (u.osud === 'zije' && odstehovany(G, key))) u.osud = 'mrtvy';
         if (u.osud === 'zije') {
-          const q = G.units.find(q => q.npc?.id === G.c.adr?.[key] && q.st !== 'mrtvy');
+          const id = G.c.adr?.[key],
+            q = id && G.units.find(q => q.npc?.id === id && q.st !== 'mrtvy');
           if (q) G.ui.float(q.head, 'Kdo je tam?', '#ffd9a0');
         } else {
           stopa(G, u);
@@ -292,10 +301,7 @@ export const vUkolech = {
   hromadka(G: Hra, id: string) {
     const [p, kde, , cs] = id.split('|');
     if (p !== 'pytel') return;
-    const u = L().find(
-      u =>
-        u.k === 'najit' && !u.hot && u.mesto === S.city && u.key?.startsWith(kde + '/') && cs === `${u.osud === 'mrtvy' ? 'Věci' : 'Vzkaz'}: ${u.jm}`
-    );
+    const u = L().find(u => u.k === 'najit' && !u.hot && u.mesto === S.city && u.key?.startsWith(kde + '/') && cs === csStopy(u));
     if (u) nalezen(G, u);
   },
   den(G: Hra) {

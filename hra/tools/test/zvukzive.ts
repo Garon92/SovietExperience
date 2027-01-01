@@ -205,11 +205,15 @@ const CASTI: Record<string, () => Promise<unknown>> = {
     // stejně jí patří ustoupit, když někdo mluví přímo na hráče
     audio.hlas('zkouška', { n: 6 });
     ma(await az(() => peek().ustup < 0.7, 900), 'řeči hudba neuhnula');
-    ma(await az(() => peek().ustup === 1, 9000), 'po řeči se hudba nevrátila');
+    // volající je z dálky pořád trochu slyšet, a tak k plné hlasitosti kousek chybí
+    ma(await az(() => peek().ustup > 0.9, 9000), 'po řeči se hudba nevrátila');
     popis.push(`hudba u hlasu na ${Math.round(u * 100)} %`);
   },
   /** Přijímač: mezi stanicemi jen éter, naladěná stanice hraje, po zavření se vrátí hudba místa. */
   async prijimac() {
+    // první večer má rádio svoji chvíli: tady už je po něm; a robot nesmí okno hned zavřít
+    delete S.uvod;
+    w.bezOken = 1;
     await doma();
     naHodinu(21);
     w.radioNastav(['stred1'], true);

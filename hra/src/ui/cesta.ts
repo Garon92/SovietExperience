@@ -81,6 +81,14 @@ export function naSouS(U: [number, Povrch][], k: number): number {
   if (!L.length || L.some(q => k >= q.a && k <= q.b)) return k;
   return L.map(q => clamp(k, q.a, q.b)).sort((a, b) => Math.abs(a - k) - Math.abs(b - k))[0];
 }
+/** Poslední chvíle, kdy se cestou ještě něco stane: potom už se jen dojíždí. */
+export const KONEC = 0.96;
+/** Seřadí zastávky a rozestoupí je, aby nešly hned po sobě. Žádná se přitom nesmí dostat za konec, tam by se už nestala. */
+export function rozestup(L: { k: number }[]) {
+  L.sort((a, b) => a.k - b.k);
+  for (let i = 1; i < L.length; i++) L[i].k = Math.max(L[i].k, L[i - 1].k + 0.07);
+  L.forEach((q, i) => (q.k = Math.min(q.k, KONEC - 0.07 * (L.length - 1 - i))));
+}
 /** Co se cestou stane a kdy; ví se to předem jen ve hře. Co patří na silnici, nestane se na přívozu. */
 export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>, bude: () => boolean): Zastavka[] {
   const [max, n] = kolik(c),
@@ -102,7 +110,7 @@ export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null)
   R.shuf(F);
   const L: Zastavka[] = F.map((f, i) => {
     const k =
-      pristani && f === lupici ? 0.97 : c.noc && f === lupici ? nocNaCeste(c.den, c.ceka) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
+      pristani && f === lupici ? KONEC : c.noc && f === lupici ? nocNaCeste(c.den, c.ceka) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9);
     return { k: zem.has(f) ? naSouS(U, k) : k, f, zem: zem.has(f) };
   });
   return L;
@@ -301,8 +309,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         await zatmi(false);
       }
     });
-  L.sort((a, b) => a.k - b.k);
-  for (let i = 1; i < L.length; i++) L[i].k = Math.max(L[i].k, L[i - 1].k + 0.07);
+  rozestup(L);
   for (const q of L) if (q.zem) q.k = naSouS(U, q.k);
   // na nábřeží se setmí a kolem je voda; na druhém břehu zase země
   U.slice(1).forEach(([kdy], i) =>
@@ -327,7 +334,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     await wm.travel(
       c.kam,
       s * 1000,
-      L.filter(q => q.k < 0.97),
+      L.filter(q => q.k <= KONEC),
       (q, stoji) => {
         k = q;
         ujeto(q);

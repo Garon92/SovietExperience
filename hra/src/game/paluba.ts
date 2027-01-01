@@ -183,11 +183,16 @@ export const uroda = (a?: Auto): [string, number][] => {
   const z = soucetV(a?.vag, 'zel');
   return ([['okurky', Math.ceil(z / 2)], ['brambory', Math.floor(z / 2)]] as [string, number][]).filter(q => q[1] > 0); // prettier-ignore
 };
+/** Kde hráč není, tam na něj jedna zralá přepravka počká; víc jich se do skleníku nevejde. */
+export function zrajeBezHrace(jede?: Auto | null) {
+  for (const a of (S.auta || []) as Auto[]) if (a !== jede && !a.trasa && uroda(a).length) a.zral = 1;
+}
 /** Ráno ve vlaku před snídaní: co ve skleníku dozrálo, to se sní nebo naloží. Do plného vlaku se nevejde nic navíc. */
 export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void): number[] {
-  // kde hráč není, tam na něj jedna zralá přepravka počká; víc jich se do skleníku nevejde
   const tady = vlakJa();
-  for (const a of (S.auta || []) as Auto[]) if (a !== tady && !a.trasa && uroda(a).length) a.zral = 1;
+  zrajeBezHrace(tady);
+  // co na palubě nemělo kam, to ráno vystřídá čerstvé
+  if (tady) delete tady.zral;
   let zbylo = 0;
   const c: [string, number, number][] = [];
   for (const [i, n] of uroda(vlakJa())) {
@@ -201,10 +206,9 @@ export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void
   // kolik je v nákladu po naložení: po snídani se pozná, co se z toho snědlo
   return c.map(([i]) => has(S.store, i));
 }
-/** Hráč se vrátil do vlaku: co ve skleníku mezitím dozrálo, to se naloží. Vrátí, co to bylo. */
+/** Hráč se vrátil do vlaku: co ve skleníku mezitím dozrálo, to se naloží. Vrátí, co z toho se opravdu vešlo. */
 export function prevezmiUrodu(a: Auto): string {
   if (!a.zral) return '';
-  delete a.zral;
   let zbylo = 0;
   const c: [string, number, number][] = [];
   for (const [i, n] of uroda(a)) {
@@ -212,10 +216,11 @@ export function prevezmiUrodu(a: Auto): string {
     if (v) (pribude(S.store, i, v, 10), c.push([i, 0, v]));
     zbylo += n - v;
   }
+  // do plného vlaku se nevejde nic: přepravka počká, až v něm bude místo
+  if (!c.length) return 'není ji kam dát, počká';
+  delete a.zral;
   if (S.vlak) S.vlak.uroda = { d: dayN(), c, zbylo: zbylo || undefined, do: S.t + 180 };
-  return uroda(a)
-    .map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`)
-    .join(', ');
+  return [...c.map(([i, , n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`), ...(zbylo ? [`nevešlo se ${zbylo}×`] : [])].join(', ');
 }
 /** Po snídani: co z ranní sklizně skončilo na talíři a co jede dál. */
 export function poSnidani(bylo: number[]) {

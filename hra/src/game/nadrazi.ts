@@ -566,7 +566,9 @@ export function vystupTady(G: Game, z: string, expres = false): { p: P2; ry: num
   N.navic = true;
   // odjede, kdy má v jízdním řádu
   const x = expres ? expresV(uTrati()).sort((a, b) => a.za - b.za)[0] : undefined;
-  if (x) poslat(G, z, false, true, S.t + (x.za ? 12 : x.odj), { kam: x.kam, jen: false, odj: S.t + x.odj });
+  // když se trať mezitím zasypala, jízdní řád je prázdný, ale přijelo se pořád expresem
+  const odj = x ? (x.za ? 12 : x.odj) : 14;
+  if (expres) poslat(G, z, false, true, S.t + odj, { kam: x?.kam || kMestu(S.city), jen: false, odj: S.t + (x?.odj ?? odj) });
   else poslat(G, z, false, true, S.t + (jizdniRad(uTrati()).find(q => q.stoji && !q.nakl && q.z === z)?.stoji || 14));
   const L = G.city.lvl,
     a = dvereTu(N)[0],

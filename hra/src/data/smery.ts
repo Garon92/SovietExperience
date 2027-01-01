@@ -92,7 +92,7 @@ export const SMERY: Smer[] = [
 export const SMER = Object.fromEntries(SMERY.map(s => [s.id, s])) as Record<SmerId, Smer>;
 /** Který úkol patří do kterého směru, v pořadí, v jakém na něj přijde řada. */
 export const UKOLY: Record<SmerId, string[]> = {
-  zakl: 'krabice sud vchod kamna okno topeni dilna clovek domovnik kulomet najezd domy radio mesto osada o5 o10 o20 pristav lidi50 o35 o60 ctvrt lidi200 o100 o200 o500'.split(
+  zakl: 'krabice sud vchod kamna okno topeni dilna clovek domovnik kulomet najezd domy radio mesto o5 o10 o20 pristav lidi50 o35 o60 ctvrt lidi200 o100 o200 o500'.split(
     ' '
   ),
   svet: 'poslech hlasem soused trafo svetlo problem frakce hlasy5 mesta3 vysilac pan zatrat soused5 kraj stavba5 hlasy25 kraje5 soused13 petiletka svaz mest343'.split(

@@ -36,7 +36,7 @@ try {
   await sp(1500);
   console.log('zpátky', await p.eval(pol));
   const pred = JSON.parse(await p.eval(pol));
-  await p.eval('(()=>{const F=se.G.F;F.ap=12;const f=F.foes[0];window.HP=f.hp;F.attack(f)})()');
+  await p.eval('(()=>{const F=se.G.F;F.ap=12;/* na krajní krysy se otevřenými dveřmi dosáhne i přes parťáka, zkouší se ty za ním */const f=F.foes.find(f=>/protáhneš/.test(F.coKlik(f)))||F.foes[0];window.HP=f.hp;F.attack(f)})()');
   await sp(2600);
   const utok = JSON.parse(await p.eval(pol));
   console.log('útok přes něj', JSON.stringify(utok), await p.eval('JSON.stringify([HP,se.G.F?.foes.map(f=>Math.round(f.hp))])'));

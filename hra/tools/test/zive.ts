@@ -299,6 +299,23 @@ async function drobnosti() {
 }
 // ——— osady ———
 /** Zabydlí se v prvním bytě města, kde to jde: poprvé je to domov, dál už jen osady. */
+/** Kolik políček hráč opravdu obejde: i šikmo a škvírami mezi stroji. */
+const krokem = (L: any, od: [number, number]) => {
+  const D = new Set<number>([L.i(...od)]),
+    Q = [od];
+  while (Q.length) {
+    const [x, z] = Q.pop()!;
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++) {
+        const X = x + i,
+          Z = z + j;
+        if ((!i && !j) || !L.in(X, Z) || D.has(L.i(X, Z)) || !L.free(X, Z) || !L.step(x, z, i, j, false)) continue;
+        D.add(L.i(X, Z));
+        Q.push([X, Z]);
+      }
+  }
+  return D.size;
+};
 async function domaTady(): Promise<boolean> {
   await venku();
   for (const [i, n] of [
@@ -309,7 +326,7 @@ async function domaTady(): Promise<boolean> {
   ] as [string, number][])
     add(S.inv, mk(i, n));
   const B = G.city.blds.map((b: any, i: number) => ({ b, i })).filter((q: any) => obytny(q.b) || jeDum(q.b));
-  for (const { b, i } of B.slice(0, 14)) {
+  for (const { b, i } of B.slice(0, 40)) {
     await pokus('domov ' + S.city, () => G.enterFloor(i, 0, b.floors > 1 ? 1 : 0, b.floors > 1 ? 'nahoru' : 'vchod'));
     await spi(3);
     if (!G.floor) continue;
@@ -520,7 +537,7 @@ async function adresy() {
       const [b, sec, f, n] = k.split('/').map(Number);
       await pokus('adresa', () => G.enterFloor(b, sec, f, f > 0 ? 'nahoru' : 'vchod'));
       const fl = G.floor.flats.find((q: any) => q.n === n),
-        u = G.units.find((q: any) => q.npc?.dluzi === 'zk' + i);
+        u = G.units.find((q: any) => q.npc?.dluzi === id + '/zk' + i);
       if (!fl) vada(`adresa ${id} ${k} (${G.city.blds[b].kind}): byt není`);
       else if (fl.brick) vada(`adresa ${id} ${k}: zazděno`);
       else if (!u) vada(`adresa ${id} ${k}: nikdo doma`);
@@ -530,10 +547,12 @@ async function adresy() {
       if (u && i % 5 === 0) {
         // vymáhání, které skončilo rvačkou: kdo prohraje, zaplatí
         G.naNoze(u);
-        if (S.smenky!.some((q: any) => q.id === 'zk' + i)) vada('dluh po rvačce visí dál');
+        // dokud se perou, směnka platí: když hráč uteče, dlužník bydlí dál tam, kde bydlel
+        if (!S.smenky!.some((q: any) => q.id === 'zk' + i)) vada('směnka zmizela dřív, než bylo po rvačce');
         const w = G.units.find((q: any) => q.dluh > 0);
         if (!w) vada('dluh se po rvačce ztratil');
         else if ((G.kapsy(w), S.rub !== d + 100)) vada(`dluh po výhře ${S.rub - d}`);
+        else if (S.smenky!.some((q: any) => q.id === 'zk' + i)) vada('dluh po rvačce visí dál');
         else ano('dluh po rvačce');
         await klid();
       }
@@ -654,7 +673,7 @@ async function patra() {
             const vz = [b.kind, f < 0 ? f : f === 0 ? 0 : f === hor ? 2 : 1, patro(b, s, f).rows.join('/')].join('|');
             if ((videl.get(vz) || 0) >= 8) continue;
             videl.set(vz, (videl.get(vz) || 0) + 1);
-            const F = new Floor(b, s, f, c.seed, {} as any),
+            const /* zatopená komora se napřed odčerpá, teprve pak se dá jít dál */ F = new Floor(b, s, f, c.seed, { pz: { vo: 1 } } as any),
               L = F.lvl,
               od = (F.exit?.[0] || F.up?.at || F.down?.at) as [number, number] | undefined,
               kde = `${b.kind} ${id} ${[b.id, s, f].join('/')} [${patro(b, s, f).rows[0]}]`,
@@ -672,7 +691,7 @@ async function patra() {
             for (const d of L.doors) if (d.brick) L.setEdge(d.x, d.z, d.side, 2);
             const D = L.dosah(od[0], od[1], 2);
             for (const R of F.rooms)
-              if ((R.type as string) !== 'skala' && !R.cells.some(([x, z]: [number, number]) => D[L.i(x, z)]))
+              if (!['skala', 'p_zem'].includes(R.type) && !R.cells.some(([x, z]: [number, number]) => D[L.i(x, z)]))
                 hlas(`místnost ${R.type} (byt ${R.flat}) nemá dveře`);
             // volné je jen to, kam se dá dojít: jinak by tam stál někdo, na koho nejde dosáhnout
             for (const R of F.rooms)
@@ -811,7 +830,10 @@ async function zacatky() {
           n++;
         }
         for (const m of Y.y.m) for (const [x, z] of Y.cells(m)) L.solid[L.i(x, z)] = 1;
-        const kam = L.dosah(...en.out).reduce((a, q) => a + q, 0);
+        // mezi stroji se dá protáhnout šikmo, stejně jako ve hře
+        L.stroje = Y.skviry();
+        const kam = krokem(L, en.out);
+        L.stroje = undefined;
         L.solid.set(pevne);
         ano('zastavěný dvůr ' + (ne ? 'hlídal' : 'volný'));
         if (n < 12) Z.pozn.push(`začátek ${kr.start} seed ${c.seed}: na dvůr se vešlo jen ${n} strojů`);

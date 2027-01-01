@@ -155,7 +155,11 @@ async function otevri(prvni = false) {
 }
 /** Doma leží, co potřebují: karta cesty to řekne, jedním klikem se to vezme a karta hlasu to hned ví. */
 async function vzit(id: string, chce: [string, number][]) {
-  const st = (kde: string) => QA(kde + ' .chc').map(q => q.querySelector('b')!.textContent + (q.classList.contains('d') ? '+' : '-')),
+  // za tím, co chtějí, může ještě stát, co přivézt na lepší odměnu: to se tu nezkouší
+  const st = (kde: string) =>
+      QA(kde + ' .chc')
+        .slice(0, chce.length)
+        .map(q => q.querySelector('b')!.textContent + (q.classList.contains('d') ? '+' : '-')),
     plno = chce.map(([, n]) => `${n}/${n}+`).join(),
     nic = chce.map(([, n]) => `0/${n}-`).join(),
     puv = { inv: S.inv, store: S.store, auta: S.auta, h: hl().L.find(h => h.id === id)!.s };
@@ -563,9 +567,11 @@ async function bezRadia() {
   await spi(500);
   if (zvuk.eter) vada('bez přijímače to šumí');
   if (!Q('.nsl')!.innerText.trim()) vada('bez přijímače neřekne proč');
-  if (QA('.nkc').length !== hl().L.length)
+  // co se na stupnici teprve ozvalo a nikdo to ještě nenaladil, to svoji kartu mít nemá
+  const zname = hl().L.filter(h => h.st).length;
+  if (QA('.nkc').length !== zname)
     vada(
-      `bez přijímače zmizely karty: ${QA('.nkc').length} z ${hl().L.length} ${hl()
+      `bez přijímače zmizely karty: ${QA('.nkc').length} z ${zname} ${hl()
         .L.map(h => h.id + h.st)
         .join()} ${ui.cur}`
     );

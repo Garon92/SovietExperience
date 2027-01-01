@@ -162,6 +162,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     /** vraky, na které hráč díly teď vézt nechce */ vynech = new Set<string>(),
     card: HTMLElement | null = null,
     jede = false,
+    /** nastupuje se do vlaku: mapa se zavřela, ale cesta teprve začne */ odjizdi = false,
+    /** cíl, jehož karta je otevřená */ naKarte = '',
     radio: Naslouch | null = null;
   /** místo, u kterého hráč je: i když sedí ve vlaku */ const zde = odVlaku(S.city),
     tu = obecM(S.city),
@@ -786,6 +788,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ? tratCesty(c, c.oprava || (opravit ? undefined : D.planCesty(G, id, c.auto, zde, true).oprava), opravit)
       : '';
   const pick = (id: string, znova = true) => {
+    // dovolení přitopit zásilkou patří k jedné cestě: u jiného cíle se rozhoduje znovu
+    if (id !== naKarte) (delete S.topSv, (naKarte = id));
     card?.remove();
     card = null;
     sel = null;
@@ -1233,6 +1237,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       const a = c.auto!,
         nal = D.nalozit(a, c);
       if (nal.ne) return void ui.toast(nal.ne, 'crate', -1);
+      odjizdi = true;
       ui.close();
       // co na cestu chybí ve voze, to se z nádraží přeloží dřív, než se nastoupí
       D.naloz(a, nal.L);
@@ -1240,6 +1245,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       D.pribal(c);
       return void nastup(G as any, a, () => {
         const r = rozjed(G as any, D.planCesty(G, c.kam, a, zde, opravit));
+        delete S.topSv;
         if (r !== 'ok') ui.toast(r, 'train', -1);
         else if (nal.L.length) ui.toast('Naloženo: ' + nal.L.map(([i, n]) => `${it(i).cs.toLowerCase()} ${n}×`).join(', '), 'crate', 1);
       });
@@ -1318,6 +1324,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   };
   ui.po = () => {
     clearTimeout(uvod);
+    if (!jede && !odjizdi) delete S.topSv;
     if (radio) M.prijimac(false);
     if (ui.mapaS === M) ui.mapaS = null;
   };

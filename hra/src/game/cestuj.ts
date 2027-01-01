@@ -37,6 +37,7 @@ import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
+import { zrajeBezHrace } from './paluba';
 import { sledujDruzinu } from './pamet';
 import { nasedli, vUkolech } from './ukoly';
 import { zapis } from './denik';
@@ -194,6 +195,7 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     denVyprav(G, V);
     denHlasu(V);
     zamrzne(V, jede || null);
+    zrajeBezHrace(jede);
   }
   S.t = ted;
   if (um('cheZareni') && n > 0) S.rad = 0;

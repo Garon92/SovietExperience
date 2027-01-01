@@ -39,12 +39,22 @@ export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i ==
  * Kde všude může svěřená věc ležet a v jakém pořadí se jí tam přičítá: napřed vozy, ať stojí kdekoli, pak batoh, pak sklad, kam ji
  * hráč složil, a nakonec ostatní sklady. Každá hromada je tu jednou: ve vlaku je sklad totéž co jeho náklad.
  */
-export function hromady(i: string): St[][] {
-  const sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad),
-    slozil = (S.zak || []).flatMap(z => (z.i === i && z.sk ? [z.sk] : []));
-  return [
-    ...new Set([...(S.auta || []).filter(a => !a.trasa).map(a => a.nak), S.inv, ...[...slozil, S.city, ...Object.keys(S.cities)].map(sklad)])
-  ].filter((l): l is St[] => !!l);
+export function* hromady(i: string): Generator<St[]> {
+  const bylo = new Set<St[]>(),
+    nova = (l?: St[]): l is St[] => !!l && !bylo.has(l) && !!bylo.add(l),
+    sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad);
+  for (const a of S.auta || []) if (!a.trasa && nova(a.nak)) yield a.nak;
+  if (nova(S.inv)) yield S.inv;
+  for (const z of S.zak || []) {
+    const l = z.i === i && z.sk ? sklad(z.sk) : undefined;
+    if (nova(l)) yield l;
+  }
+  // dál se jde, jen dokud se hledá: měst může být několik set a dvůr se ptá pořád
+  if (nova(S.store)) yield S.store;
+  for (const m in S.cities) {
+    const l = sklad(m);
+    if (nova(l)) yield l;
+  }
 }
 /** Kolik svěřených kusů leží právě v téhle hromadě. Dohromady jich všechny hromady drží přesně tolik, kolik je svěřeno. */
 export function drzi(L: St[], i: string): number {

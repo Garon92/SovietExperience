@@ -121,10 +121,12 @@ export function tadyUdela(G: Hra, s: St): [string, string, (0 | 1 | -1)?][] {
   if (s.jm === 'sirena')
     return dnes('sirena')
       ? [['dnes', 'už hrála', -1]]
-      : [
-          ['tady uspí', G.floor ? 'celé patro' : 'všechny venku', 1],
-          ['až dohraješ, zbude', `${SIRENA - HRANI} min`]
-        ];
+      : uzZnaji(G)
+        ? [['tady', 'tuhle už znají', -1]]
+        : [
+            ['tady uspí', G.floor ? 'celé patro' : 'všechny venku', 1],
+            ['až dohraješ, zbude', `${SIRENA - HRANI} min`]
+          ];
   if (s.i === 'deska') return [['pustíš ji na', naCemHraje(G) || 'není na čem', naCemHraje(G) ? 1 : -1]];
   return [];
 }

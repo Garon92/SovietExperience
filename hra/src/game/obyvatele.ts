@@ -538,6 +538,8 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
   if (!L) return D;
   // ve starších hrách se uměl nastěhovat i zlomek člověka
   if (c.lidi) c.lidi = Math.floor(c.lidi + 1e-6);
+  // dětí nemůže zbýt víc než lidí
+  if (c.deti) c.deti = Math.min(c.deti, c.lidi || 0);
   const n0 = c.lidi || 0,
     zle = (c.zle ||= {});
   if (n0) {

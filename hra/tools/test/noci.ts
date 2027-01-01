@@ -64,8 +64,10 @@ let byl = false,
 /** Jedna vteřina hry a pár minut na hodinách. */
 async function krok(min: number) {
   if (min && G.mode === 'volno' && !G.lock && !ui.cur && !G.rd) G.pass(min, { flow: true });
-  const ticho = !!G.rd || jeNapeti();
+  const pred = !!G.rd || jeNapeti();
   for (let i = 0; i < 22; i++) G.update(0.046);
+  // skončil-li nájezd právě teď, vlak, který čekal za městem, už smí
+  const ticho = pred && (!!G.rd || jeNapeti());
   // vlak smí stát u nástupiště, ale do ticha před nájezdem a do nájezdu nesmí přijet
   const je = lampyVlaku(G.city).length > 0;
   if (je && !byl) {

@@ -75,7 +75,7 @@ import { denTras } from './trasy';
 import { denPraci } from './cestuj';
 import { srovnej } from './noviny';
 import { vyber, povest } from './rezie';
-import { vUkolech, diky } from './ukoly';
+import { vUkolech, diky, odnesStopu } from './ukoly';
 import { snezEsus } from './hrnec';
 import { podobaParty } from './podoba';
 import { druzinaSem, kamNovy, mujClovek, zdravy } from './parta';
@@ -694,7 +694,12 @@ export class Hra extends Dvur {
       if (u.mesto !== S.city || !u.key || u.hot || u.hl) continue;
       if (u.k === 'vzkaz') {
         if (adresatPryc(this, u.key) && !this.jinam(u)) continue;
-      } else if (muj(u.key) || !maVchod(this, u.key)) u.key = this.volnyByt() || u.key;
+      } else if (muj(u.key) || !maVchod(this, u.key)) {
+        const k = this.volnyByt();
+        if (k) (odnesStopu(this, u), (u.key = k));
+      }
+      // koho hráč hledá živého, ten v tom bytě opravdu je, i když se hledání muselo přestěhovat
+      if (u.k === 'najit' && u.osud === 'zije') this.adresat(u.key);
       popisUkol(this, u);
     }
     // vybraný pytel už nikam nevede

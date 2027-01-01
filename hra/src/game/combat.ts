@@ -1655,7 +1655,8 @@ export class Fight {
       me = this.G.me;
     if (!d || !this.dopadneNa(x, z, me, this.dosahHodu(d))) return '';
     if (d.hod === 'plyn') return S.eq.oblicej?.i === 'gp5' ? '' : 'příští tah −4 akce';
-    if (d.hod === 'zar') return this.bryle(me) || um('cheSvetlo') ? '' : 'do konce tahu nevidíš';
+    // jen se ptá: hláška o brýlích patří až k opravdovému záblesku
+    if (d.hod === 'zar') return S.eq.oblicej?.i === 'svarbryle' || um('cheSvetlo') ? '' : 'do konce tahu nevidíš';
     return d.hod === 'ohen' || d.hod === 'vybuch' ? 'raní i tebe' : '';
   }
   /** Dopad házené věci. Stejná pravidla pro hráče i soupeře, schopnosti se počítají jen tomu, kdo hází. */
