@@ -58,7 +58,7 @@ import { denTvare } from './tvar';
 import { propustZaj, ranoChemika, vynosUmeni } from './umeni';
 import { denHlasu, hl, odjelH, prijelH, zmlkliCestou } from './hlasy';
 import { prilet } from './uhlasu';
-import { zapisTok, denDvoru } from './dvory';
+import { zapisTok, denDvoru, zapisZasilky } from './dvory';
 import { denKram, jsemU } from './kram';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
@@ -134,6 +134,7 @@ export function prestup(G: Hra, id: string, od: number) {
   // i kolik proudu odtud může do města: nesmí záležet na tom, kdy se hráč naposled díval do přehledu
   zmer(G);
   vezmiPostu(id);
+  zapisZasilky();
   c.left = od;
   c.sklad = S.store;
   const nov = !S.cities[id],

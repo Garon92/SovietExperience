@@ -7,7 +7,7 @@ import { podMestem, vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
-import { nechyta, vHledacku, vodaU } from './drobnosti';
+import { dopis, nechyta, vHledacku, vodaU } from './drobnosti';
 import { adresaDopisu, roztrid } from './posta';
 import { MESTO } from '../data/cities';
 import type { DruhVody } from '../data/mista';
@@ -287,7 +287,7 @@ const POUZIJ: Record<string, Fn> = {
     if (!k) return roztrid(G);
     take(S.inv, s);
     audio.sfx('paper');
-    return G.dopis(k);
+    return dopis(G, k, !!jinam, false);
   },
   mapa: (G, s) => {
     take(S.inv, s);

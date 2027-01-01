@@ -251,7 +251,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         nesv: Record<string, number> = {};
       return L.map(v => {
         const i = v.k + '|' + v.s.i;
-        zb[i] ??= O.naProdej(v.k, v.s.i);
+        zb[i] ??= O.sverene(v.s.i) ? Math.min(O.naProdej(v.k, v.s.i), O.svychK(v.k, v.s.i)) : O.naProdej(v.k, v.s.i);
         nesv[v.s.i] ??= O.sverene(v.s.i) ? O.bezSverenych(v.s.i) : 1e9;
         const n = svoje(v.s) ? v.s.n : Math.min(v.s.n, zb[i], nesv[v.s.i]);
         zb[i] -= n;
@@ -348,9 +348,12 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       vse = O.poRuce(z.i),
       zb = z.do - dayN(),
       ne = moje ? '' : O.procZak(z, kam),
+      // u převozu platí, co je naložené: co zůstalo ve skladu, to hráč tam nedoveze
+      leziZ = moje && !tu && (z.typ === 'odvoz' || z.typ === 'tajny') ? O.kdeZak(z) : null,
+      nalozeno = leziZ?.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) ?? 0,
       popis =
         z.typ === 'odvoz' || z.typ === 'tajny'
-          ? `${kde(z.kam)} · ${moje ? `${Math.min(ma, z.n)}/${z.n} · ` : ''}${zb < 0 ? 'pozdě' : doDni(zb)}`
+          ? `${kde(z.kam)} · ${leziZ ? (nalozeno < z.n ? `<span style="color:var(--zle)">naloženo ${nalozeno}/${z.n}</span> · ` : `naloženo ${z.n} · `) : moje ? `${Math.min(ma, z.n)}/${z.n} · ` : ''}${zb < 0 ? 'pozdě' : doDni(zb)}`
           : `${moje ? (tu ? '' : kde(z.kam) + ' · ') + `${Math.min(ma, z.n)}/${z.n}` : 'sežeň ' + (S.zena ? 'sama' : 'sám')} · ${doDni(zb)}${z.typ === 'staly' ? ` · ${(z.x || 0) + 1}. ze ${z.kolik}` : ''}`;
     return `<div class="zak" ${T(
       { dovoz: 'Shání se tu', odvoz: 'Převoz', staly: 'Stálý odběr', tajny: 'Tajný náklad' }[z.typ],
@@ -360,10 +363,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         staly: 'Vždycky po pěti dnech znovu, o kousek dráž.',
         tajny: 'Hlídky by to neměly vidět.'
       }[z.typ],
-      [
-        ['zadal', z.kdo],
-        ['pokuta', cz(z.pok) + ' ₽', -1]
-      ] as any
+      [['zadal', z.kdo], ...(leziZ || []).map(q => [q.jm, q.n + '×', q.nalozeno ? 1 : -1]), ['pokuta', cz(z.pok) + ' ₽', -1]] as any
     )}><div class="it">${im(z.i)}<i class="n">${z.n}</i></div><b>${ITEMS[z.i].cs}${z.typ === 'tajny' ? ' ' + ic('secret') : ''}</b><small>${popis}</small>${
       moje
         ? tu

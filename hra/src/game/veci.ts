@@ -1,7 +1,8 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { S, it, add, kg, maxKg, take, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
+import { preloz } from './dvory';
+import { S, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
@@ -49,9 +50,7 @@ export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: numb
         plno += n - m;
         n = m;
       }
-      const x = n > 0 && take(z, s, n);
-      if (x) add(kam, x);
-      return x ? x.n : 0;
+      return (n > 0 && preloz(z, kam, s, n)?.n) || 0;
     };
   // horší kusy jdou pryč první, lepší se první berou
   const uklid = () => {
@@ -85,8 +84,8 @@ export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: numbe
   if (Z === nakladK(kam)) return { dal, plno };
   for (const s of z === 'batoh' ? kVylozeni([...L]) : [...L]) {
     const n = s.n,
-      x = take(Z, s, Math.min(n, vejde(kam, s.i, s)));
-    if (x) add(nakladK(kam), x);
+      // co si hráč naloží ze skladu sám, to je napřed náklad, který má odvézt
+      x = preloz(Z, nakladK(kam), s, Math.min(n, vejde(kam, s.i, s)), true);
     dal += x ? x.n : 0;
     plno += n - (x ? x.n : 0);
   }

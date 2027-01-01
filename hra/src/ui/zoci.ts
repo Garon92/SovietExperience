@@ -69,7 +69,7 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const ber = (t: number, x: Partial<Cil>, /** že je na to vidět, se už ví */ jiste = false) => {
     if (t >= min || t > 60 || (!jiste && !vidno(ui, o.x + d.x * t, o.z + d.z * t))) return;
     min = t;
-    Object.assign(c, { u: null, m: null, b: null, h: null, zn: null }, x);
+    Object.assign(c, { u: null, m: null, b: null, h: null, zn: null, dv: false }, x);
   };
   // zem pod paprskem: jen kam je opravdu vidět
   const p = G.e.screenToPlane(sx, sy, y),
@@ -94,17 +94,17 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     ber(t, { b: m ? null : b, zn: m });
   };
   for (const b of L.boxes) if (Math.abs(b.x - G.me.x) < 16 && Math.abs(b.z - G.me.z) < 16) skrin(b);
-  const dvere = (q: Door) => {
-    const m = zn('d' + q.id);
-    if (!m) return;
+  const dvere = (q: Door, mriz = false) => {
+    const m = zn('d' + q.id),
+      N = q.side === 'N';
+    // vnitřní dveře značku nemají: kdo na ně klikne, jde na krok za práh a otevřou se mu samy
+    if (!m && (q.kind !== 'vnitrni' || q.open || q.brick || !!q.mriz !== mriz)) return;
     ber(
-      q.side === 'N'
-        ? kvadr(o, d, [q.x, y, q.z - 0.12], [q.x + 1, y + 2.15, q.z + 0.12])
-        : kvadr(o, d, [q.x - 0.12, y, q.z], [q.x + 0.12, y + 2.15, q.z + 1]),
-      { zn: m }
+      N ? kvadr(o, d, [q.x, y, q.z - 0.12], [q.x + 1, y + 2.15, q.z + 0.12]) : kvadr(o, d, [q.x - 0.12, y, q.z], [q.x + 0.12, y + 2.15, q.z + 1]),
+      m ? { zn: m } : { x: q.x - (!N && o.x > q.x ? 1 : 0), z: q.z - (N && o.z > q.z ? 1 : 0), mimo: false, dv: true }
     );
   };
-  L.doors.forEach(dvere);
+  L.doors.forEach(q => dvere(q));
   // schody jsou celé schodiště, ne jen místo pod šipkou
   const F = G.floor;
   for (const [s, k] of [
@@ -143,6 +143,8 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
       q = Math.hypot(o.x + d.x * t - x, o.y + d.y * t - a, o.z + d.z * t - z);
     if (q < 0.5 + t * 0.012 && r.vi !== false) ber(t + q * 1.6 + 0.2, { zn: r.m }, true);
   }
+  // skrz mříž je vidět: bere se, jen když za ní nic není
+  if (min === 1e9 && c.mimo) for (const q of L.doors) if (q.mriz) dvere(q, true);
   // kdo míří rovnou na ikonu, chce právě ji, i když je za ní něco jiného
   let blizko = 1;
   for (const r of ui.marks.values()) {
@@ -150,7 +152,7 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     const q = Math.hypot(r.x - sx / U.k, r.y - sy / U.k) / (r.k ? 17 * r.k : 17);
     if (q >= blizko) continue;
     blizko = q;
-    Object.assign(c, { u: null, m: null, b: null, h: null }, { zn: r.m });
+    Object.assign(c, { u: null, m: null, b: null, h: null, dv: false }, { zn: r.m });
   }
   return c;
 }
@@ -259,7 +261,7 @@ export function ociFrame(ui: Ui, dt: number, mys: MysZOci | undefined) {
   mus.style.opacity = vede ? '' : '0';
   // kurzor by se tloukl s tečkou uprostřed
   document.body.classList.toggle('ocik', vede);
-  const co = !!c && (!!c.zn || !!c.u || !!c.m || !!c.b || !!c.h);
+  const co = !!c && (!!c.zn || !!c.u || !!c.m || !!c.b || !!c.h || !!c.dv);
   mus.className = co ? (c!.u?.side === 'zly' ? 'cil zly' : 'cil') : '';
   cekaRady = volno && !vede && !mys!.nejde && !dotyk() ? cekaRady + dt : 0;
   rad.classList.toggle('on', cekaRady > 0.7);

@@ -488,7 +488,7 @@ export async function pultOkno(ui: Ui) {
       fronta.shift();
       P.odesel(G);
     }
-    while (fronta.length < 3) {
+    while (fronta.length < P.doRady(G)) {
       const n = P.dalsi(G);
       fronta.push(n);
       P.doFronty(G, n, fronta.length - 1);

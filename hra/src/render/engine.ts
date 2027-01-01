@@ -250,6 +250,8 @@ const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
 const SIKMO = new THREE.Vector3(1, 0.92, 1).normalize(),
   SHORA = new THREE.Vector3(1, 6.4, 1).normalize(),
   DIR = SIKMO.clone(),
+  VPRAVO = new THREE.Vector3(1, 0, -1).normalize(),
+  SVISLE = new THREE.Vector3(0, 1, 0),
   v3 = new THREE.Vector3();
 /** Kolik z jemnosti plátna má scéna pod malbou. Štětec stejně rozmaže všechno menší než dva body, takže se scéna kreslí
  *  hrubší a plnou jemnost dostane až malba: na obrazu to není znát a grafika má skoro o polovinu míň práce. */
@@ -264,6 +266,12 @@ export class Engine {
   /** Pohled shora: kam se kamera sklání (0 šikmo, 1 kolmo). */ shora = 0;
   /** Na chvíli se kreslí vždycky šikmo (pohlednice). */ sikmo = false;
   private sklonK = 0;
+  /** Jak rychle ubývá výška zakrytého s každým krokem od kamery: šikmo 0,92 na pole, shora mnohem víc. Měří se podle ní sklon. */
+  get strmost() {
+    return DIR.y / DIR.x;
+  }
+  /** O kolik se scéna natočí kolem svislé osy, v radiánech: krám se obsluhuje zepředu, ať stojí kterýmkoli směrem. */ natoc = 0;
+  private natocK = 0;
   /** Pohled z očí; null = díváme se shora. */ oko: Oko | null = null;
   /** Kdo pohled z očí zrovna režíruje: zavolá se těsně před každým snímkem, až když hra nastavila svoje. */ reziser: ((dt: number) => void) | null =
     null;
@@ -353,7 +361,7 @@ export class Engine {
   private pTahy;
   private pPaint;
   offset = new THREE.Vector2();
-  right = new THREE.Vector3(1, 0, -1).normalize();
+  right = VPRAVO.clone();
   up = new THREE.Vector3();
   mobile = false;
   shadowSize = 0;
@@ -753,19 +761,20 @@ export class Engine {
   private sklon(dt: number, cela: boolean) {
     // `sikmo` platí jen pro ten jeden snímek na fotku: i kdyby ho někdo zapomněl vrátit, hráčův pohled tím nezamkne
     const hned = (this.sikmo && cela) || !!this.reziser || !!this.oko,
-      cil = hned ? 0 : this.shora;
-    if (this.sklonK === cil && !hned) return;
+      cil = hned ? 0 : this.shora,
+      uhel = hned ? 0 : this.natoc;
+    if (this.sklonK === cil && this.natocK === uhel && !hned) return;
     let k = hned ? 0 : this.sklonK + (cil - this.sklonK) * (1 - Math.exp(-dt * 7));
     if (Math.abs(k - cil) < 0.002) k = cil;
-    if (hned && DIR.equals(SIKMO)) return void (this.sklonK = 0);
+    let n = hned ? 0 : this.natocK + (uhel - this.natocK) * (1 - Math.exp(-dt * 6));
+    if (Math.abs(n - uhel) < 0.004) n = uhel;
+    if (hned && DIR.equals(SIKMO)) return void (this.sklonK = this.natocK = 0);
     this.sklonK = k;
-    DIR.lerpVectors(SIKMO, SHORA, k).normalize();
+    this.natocK = n;
+    DIR.lerpVectors(SIKMO, SHORA, k).normalize().applyAxisAngle(SVISLE, n);
+    this.right.copy(VPRAVO).applyAxisAngle(SVISLE, n);
     this.up.crossVectors(DIR, this.right).normalize();
     if (!this.oko) WU.uViewDir.value.copy(DIR);
-  }
-  /** Jak rychle ubývá výška zakrytého s každým krokem od kamery: šikmo 0,92 na pole, shora mnohem víc. */
-  get strmost() {
-    return DIR.y / DIR.x;
   }
   /** Posunutí záběru při posledním nakresleném snímku. */
   private bylo = new THREE.Vector2();
@@ -777,6 +786,7 @@ export class Engine {
       !this.reziser &&
       this.shake <= 0 &&
       this.sklonK === this.shora &&
+      this.natocK === this.natoc &&
       this.blT > 1.2 &&
       Math.abs(this.ppm - this.ppmGoal) < this.ppmGoal * 0.004 &&
       this.target.distanceToSquared(this.goal) < 1e-4 &&

@@ -57,6 +57,50 @@ for (const [ve, sklad, chce] of [
   over((r.chybi[0]?.[1] || 0) === Math.max(0, chce - ma), jak + `hlásí, že chybí ${JSON.stringify(r.chybi)}`);
   over(!N.doplnMit(a).L.length, jak + 'podruhé se nakládá znovu');
 }
+// ═════════ plán řekne předem přesně to, co se pak naloží; palivo jde napřed, ať ho má hráč v seznamu kdekoli ═════════
+for (const [t, pal] of [
+  ['kamaz', 'ropa'],
+  ['ziguli', 'kanystr'],
+  ['ural', 'kanystr'],
+  ['motorova', 'kanystr'],
+  ['parni', 'uhli']
+])
+  for (const volno of [0, 0.4, 2, 3, 200])
+    for (const obracene of [0, 1]) {
+      if (!AUT[t]) {
+        over(false, 'neznámé vozidlo ' + t);
+        continue;
+      }
+      nova('vorkuta', 171995);
+      const a = vuz(t, []);
+      S.auta = [a] as any;
+      // náklad, po kterém zbude jen tolik beden, kolik zkouška chce
+      const plnych = Math.max(0, Math.floor((O.kapacita(a) - volno) / O.objem('cihly')));
+      if (plnych) a.nak = [kusy('cihly', plnych)];
+      S.store = [kusy('drevo', 60), kusy(pal, 60), kusy('tusonka', 30), kusy('hrebiky', 500)];
+      const L: [string, number][] = [
+        ['drevo', 30],
+        ['hrebiky', 200],
+        ['tusonka', 12],
+        [pal, 30],
+        ['ocel', 5]
+      ];
+      if (obracene) L.reverse();
+      for (const [i, n] of L) N.nastavMit(a, i, n);
+      const jak = `${t}, volno ${volno}, ${obracene ? 'pozpátku' : 'popořadě'}: `,
+        P = N.planMit(a),
+        bylo = Object.fromEntries(P.map(q => [q.i, has(a.nak, q.i)])),
+        // kolik by se vešlo samotného paliva
+        sam = Math.min(30, O.vejde(a.id, pal)),
+        nic = L.every(([i]) => !O.vejde(a.id, i));
+      over(JSON.stringify(N.planMit(a)) === JSON.stringify(P) && a.nak.every(s => s.i === 'cihly'), jak + 'plán něco přeložil');
+      const r = N.doplnMit(a);
+      for (const q of P) over(has(a.nak, q.i) - bylo[q.i] === q.jde, jak + `${q.i}: slíbil ${q.jde}, naložil ${has(a.nak, q.i) - bylo[q.i]}`);
+      over(has(a.nak, pal) === sam, jak + `paliva ${has(a.nak, pal)}, vešlo by se ${sam}`);
+      over(P.find(q => q.i === 'ocel')!.doma === 0 && r.chybi.some(q => q[0] === 'ocel'), jak + 'ocel doma není a neřekne se to');
+      over(O.zabira(a) <= O.kapacita(a) + 1e-6 || !r.L.length, jak + 'vůz je přeplněný');
+      if (nic) over(!r.L.length && P.every(q => !q.jde), jak + `do plného naložil ${JSON.stringify(r.L)}`);
+    }
 // ═════════ co si hráč doma nechává, to tam zůstane ═════════
 {
   const { a } = vlak([], [kusy('prkna', 100)]);

@@ -1,12 +1,31 @@
 // Náklad: odkud se dá do vlaku nebo auta nakládat, na jak dlouho mu stačí zásoby a co se doma vyloží jedním klikem.
-import { HLAD_ZA_MIN, JEN_RUKOU, S, cityS, has, hladK, hladV, it, jeZam, mod, radsiNe, skafV, svoje, um, volne, type St } from '../core/state';
+import {
+  HLAD_ZA_MIN,
+  JEN_RUKOU,
+  S,
+  add,
+  cityS,
+  has,
+  hladK,
+  hladV,
+  it,
+  jeZam,
+  mod,
+  kusy,
+  radsiNe,
+  skafV,
+  svoje,
+  um,
+  volne,
+  type St
+} from '../core/state';
 import { mn } from '../core/rod';
 import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
-import { SYROVE, sytiSyrove, sytiVarene } from '../data/items';
+import { ITEMS, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { odVlaku } from '../data/mista';
 import { lahvi, naKm, POLEN, REZERVA } from './doprava';
-import { autoJm, kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
+import { autoJm, kamy, nakladK, objem, presunVec, skladMesta, volnoNa, type Auto, type Kam } from './obchod';
 import { drzi, kPrevozu, svych } from './dvory';
 import { porceLidi } from './domov';
 import { maDomov } from './svet';
@@ -94,16 +113,31 @@ export const chybiMit = (a: Auto): [string, number][] =>
   Object.entries(a.mit || {}).flatMap(([i, n]): [string, number][] => (svych(a.nak, i) < n ? [[i, n - svych(a.nak, i)]] : []));
 /** Kolik kusů by se teď z domova dalo vzít. Na to, co si tam hráč nechává, se nesahá. */
 export const domaNaMit = (a: Auto, i: string) => (skladTu(a) ? kPrevozu(odVlaku(S.city), i) : 0);
+/**
+ * Co by doplnění teď udělalo: kolik čeho chybí, kolik je doma a kolik se toho opravdu naloží. Místo ubývá, jak se nakládá,
+ * proto jde napřed palivo, pak jídlo a potom ostatní tak, jak je má hráč v seznamu.
+ */
+export function planMit(a: Auto): { i: string; chybi: number; doma: number; jde: number }[] {
+  const poradi = (i: string) => (palivaV(a)[0]?.[0] === i ? 0 : ITEMS[i]?.food ? 1 : 2),
+    zkus = { ...a, nak: a.nak.map(s => ({ ...s })) } as Auto;
+  return chybiMit(a)
+    .sort((x, y) => poradi(x[0]) - poradi(y[0]))
+    .map(([i, chybi]) => {
+      const doma = domaNaMit(a, i),
+        jde = Math.max(0, Math.min(chybi, doma, Math.floor(volnoNa(zkus, i) / objem(i) + 1e-6)));
+      if (jde) add(zkus.nak, kusy(i, jde));
+      return { i, chybi, doma, jde };
+    });
+}
 /** Doplní stálé zásoby ze skladu. Vrátí, co přibylo, co doma není a co by doma bylo, ale nevejde se to. */
 export function doplnMit(a: Auto): { L: [string, number][]; chybi: [string, number][]; plno: [string, number][] } {
   const kam = skladTu(a),
     L: [string, number][] = [];
   if (kam && !S.vlak?.j)
-    for (const [i, n] of chybiMit(a)) {
-      let zb = Math.min(n, domaNaMit(a, i));
-      const chce = zb;
+    for (const { i, jde } of planMit(a)) {
+      let zb = jde;
       for (const s of [...nakladK(kam)]) if (zb > 0 && s.i === i && !svoje(s)) zb -= presunVec(kam, nakK(a), s, zb);
-      if (chce > zb) L.push([i, chce - zb]);
+      if (jde > zb) L.push([i, jde - zb]);
     }
   const zbylo = chybiMit(a),
     jeDoma = ([i]: [string, number]) => domaNaMit(a, i) > 0;

@@ -36,6 +36,7 @@ export interface Cil {
   h: { x: number; z: number } | null;
   /** z očí: značka věci na mušce */ zn?: Mk | null;
   /** z očí: na tohle místo na zemi není vidět */ mimo?: boolean;
+  /** z očí: zavřené vnitřní dveře, `x` a `z` je krok za prahem */ dv?: boolean;
 }
 export function naCo(ui: Ui, sx: number, sy: number): Cil {
   if (ui.G.e.zOci) return ciloZOci(ui, sx, sy);

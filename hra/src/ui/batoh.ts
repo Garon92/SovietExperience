@@ -39,6 +39,7 @@ import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { hledaSe, uziti } from '../data/uziti';
 import { adresaDopisu } from '../game/posta';
+import { preloz } from '../game/dvory';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
@@ -665,9 +666,10 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       if (a === 'put' && drziZamek(s)) return;
       if (m < 1) return plno();
       if (m < n) ui.toast(`Vešlo se jen ${m} z ${n}`, icK(kam), -1);
-      const x = take(z, s, m);
-      if (x && a === 'put' && kam === TADY) odloz(x);
-      else if (x) add(a === 'put' ? sada('store') : S.inv, x);
+      if (a === 'put' && kam === TADY) {
+        const x = take(z, s, m);
+        if (x) odloz(x);
+      } else preloz(z, a === 'put' ? sada('store') : S.inv, s, m, true);
       // z vybrané hromádky na zemi nic nezbude
       if (a === 'take' && kam === TADY && !z.length && !skrin) ((zem = ''), G.bags());
       if (a === 'take') doDna();
@@ -852,10 +854,10 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         if (odjelo() || !sada(k).includes(s) || (d === 'store' && drziZamek(s))) return 0;
         const m = Math.min(n, s.n, d === 'store' && kam !== TADY ? vejde(kam!, s.i) : n);
         if (m < 1) return (plno(), 0);
-        const x = take(sada(k), s, m);
+        const naZem = d === 'store' && kam === TADY,
+          x = naZem ? take(sada(k), s, m) : preloz(sada(k), sada(d), s, m, true);
         if (!x) return 0;
-        if (d === 'store' && kam === TADY) odloz(x);
-        else add(sada(d), x);
+        if (naZem) odloz(x);
         audio.sfx('click', { vol: 0.5 });
         if (sel && !jeste(sel)) sel = null;
         kresli();
@@ -943,8 +945,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     if (t.closest('[data-vyl]')) {
       for (const s of [...sada('store')]) {
-        const x = take(sada('store'), s, s.n);
-        if (x) add(S.store, x);
+        preloz(sada('store'), S.store, s);
       }
       if (sel && !jeste(sel)) sel = null;
       audio.sfx('loot', { vol: 0.6 });
@@ -962,8 +963,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       const Z = sada('store');
       let n = 0;
       for (const [s, k] of uneseZ(L.store || [])) {
-        const x = k > 0 && take(Z, s, k);
-        if (x) ((n += x.n), add(S.inv, x));
+        if (k > 0) n += preloz(Z, S.inv, s, k, true)?.n || 0;
       }
       if (kam === TADY && !Z.length && !skrin) ((zem = ''), G.bags());
       if (n) doDna();

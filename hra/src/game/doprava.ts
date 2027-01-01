@@ -88,7 +88,7 @@ import {
   zeZasilky,
   tuSverene
 } from './obchod';
-import { sverene } from './dvory';
+import { preloz, sverene, zapisZasilky } from './dvory';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
@@ -1287,9 +1287,8 @@ export function naloz(a: Auto, L: [string, number][]) {
         if (m <= 0) return;
         // z ešusů jen ty, ze kterých se cestou opravdu bude jíst
         if (s.i !== i || svoje(s) || (i === 'esus' && !sniSe(a, s))) continue;
-        const x = take(l, s, m);
+        const x = preloz(l, a.nak, s, m);
         if (!x) continue;
-        add(a.nak, x);
         zb -= x.n;
         max -= x.n;
       }

@@ -218,6 +218,43 @@ export const predPult = (k: Kram, i = 0): [number, number] => {
     bok = [0, 1.35, 0][k.l - 1] + (i ? Math.sin(i * 2.1) * 0.3 : 0);
   return [k.p[0] + dx * q + dz * bok, k.p[1] + dz * q - dx * bok];
 };
+/**
+ * Kudy stojí fronta, `n` míst od pultu. Vede rovně; kde stojí dům, stroj nebo suť, tam se stočí podél nich.
+ * Kratší seznam = víc lidí se před krám nevejde.
+ */
+export function rada(E: Estate, k: Pick<Kram, 'p' | 'l'>, n = 4): P2[] {
+  const K = k as Kram,
+    L = E.lvl,
+    o = propBox({ k: DK(K).k, x: k.p[0], z: k.p[1], ry: k.p[2] } as Prop),
+    uPultu = (x: number, z: number) => x >= o.x && x < o.x + o.w && z >= o.z && z < o.z + o.h,
+    volno = (x: number, z: number) => L.free(Math.floor(x), Math.floor(z)),
+    // postava má ramena: nesmí jimi zajet do zdi, o pult se ale opřít smí
+    jde = ([x, z]: P2) =>
+      volno(x, z) && !uPultu(x, z) && [-0.24, 0.24].every(a => (volno(x + a, z) || uPultu(x + a, z)) && (volno(x, z + a) || uPultu(x, z + a))),
+    spoj = (a: P2, b: P2) => [0.25, 0.5, 0.75].every(t => jde([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])),
+    rovne = Math.atan2(...smer(K));
+  let nej: P2[] = [];
+  const dal = (R: P2[], uhel: number, strana: number) => {
+    if (R.length > nej.length) nej = R;
+    if (nej.length >= n) return;
+    const p = R.at(-1)!,
+      r = predPult(K, R.length),
+      // napřed rovně, pak čím dál ostřeji a na tu stranu, kam se řada už stáčí
+      M: [P2, number][] = uhel === rovne ? [[r, rovne]] : [];
+    for (const o of [0, 0.5, 1, 1.5])
+      for (const s of o ? [strana, -strana] : [1])
+        M.push([[p[0] + Math.sin(uhel + o * s) * 1.05, p[1] + Math.cos(uhel + o * s) * 1.05], uhel + o * s]);
+    for (const [q, u] of M) {
+      if (nej.length >= n) return;
+      if (jde(q) && spoj(p, q) && R.every(v => Math.hypot(v[0] - q[0], v[1] - q[1]) > 0.85)) dal([...R, q], u, Math.sign(u - uhel) || strana);
+    }
+  };
+  const prvni = predPult(K);
+  if (jde(prvni)) dal([prvni], rovne, 1);
+  return nej;
+}
+/** Proč na tomhle místě krám stát nemůže: lidé by se k pultu nedostali. Prázdné = může. */
+export const neLide = (E: Estate, k: Pick<Kram, 'p' | 'l'>): string => (rada(E, k, 3).length < 3 ? 'Před pultem není místo pro zákazníky' : '');
 export const zaPult = (k: Kram, i = 0): [number, number] => {
   const [dx, dz] = smer(k),
     q = [0.12, 1.1, 1.5][k.l - 1],

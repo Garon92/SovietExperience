@@ -11,6 +11,7 @@ import { PROPS } from '../world/props';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { hash } from '../core/rng';
 import { prelozeno, type Auto } from './obchod';
+import { prejmenujZasilky } from './dvory';
 import type { P2 } from '../world/level';
 
 /** Klíč jediného „bytu“ ve vlaku. */
@@ -261,6 +262,7 @@ export const nejdePripojit = (a: Auto, x: Auto): string => {
 export function pripojLok(a: Auto, x: Auto): number {
   const V = veStroji(x);
   for (const s of V) add(a.nak, s);
+  prejmenujZasilky(x.id, a.id);
   // co měl vozit vždycky, to má teď vozit vlak; o čem už vlak rozhodl sám, to platí
   if (x.mit) a.mit = { ...x.mit, ...a.mit };
   (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.nad ? { nad: x.nad } : {}), ...(x.vl ? { vl: x.vl } : {}) });

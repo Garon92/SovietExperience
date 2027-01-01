@@ -973,12 +973,21 @@ export function stoupniSi(G: Hra): boolean {
   ZPET = { x: G.me.x, z: G.me.z, ry: G.me.ry };
   naMisto(G.me, K.zaPult(k), K.uhelKramu(k), K.vyskaPult(k));
   G.me.play('idle');
-  const p = K.predPult(k);
-  const maly = innerHeight < 520;
+  const p = K.predPult(k),
+    maly = innerHeight < 520,
+    // krám zády k hráči by zakryl právě ty, které obsluhuje: záběr se k pultu natočí
+    [dx, dz] = [Math.sin(K.uhelKramu(k)), Math.cos(K.uhelKramu(k))],
+    uhel = dx < -0.5 ? -Math.PI / 2 : dz < -0.5 ? Math.PI / 2 : 0,
+    ppm = G.basePpm() * [1.55, 1.3, 0.98][k.l - 1] * (maly ? 0.72 : 1),
+    // na nízkém displeji zabere půlku lišta: první zákazník stojí těsně nad ní a pult s krámem za ním
+    dolu = Math.max(0, innerHeight / 2 - Math.max(95, innerHeight - 245)) / ppm / 0.545 / Math.SQRT2,
+    [sx, sz, ox, oz] = maly ? [p[0], p[1], dolu, dolu] : [(p[0] + k.p[0]) / 2, (p[1] + k.p[1]) / 2, 0.5, 1.1];
   G.scena = {
-    x: (p[0] + k.p[0]) / 2 + (maly ? 1.4 : 0.5),
-    z: (p[1] + k.p[1]) / 2 + (maly ? 2.2 : 1.1),
-    ppm: G.basePpm() * [1.55, 1.3, 0.98][k.l - 1] * (maly ? 0.72 : 1),
+    x: sx + ox * Math.cos(uhel) + oz * Math.sin(uhel),
+    z: sz - ox * Math.sin(uhel) + oz * Math.cos(uhel),
+    uhel,
+    vidno: p,
+    ppm,
     y: k.l === 3 ? 1.6 : 0.9
   };
   return true;
@@ -986,7 +995,9 @@ export function stoupniSi(G: Hra): boolean {
 /** Přivede k pultu další postavu a zbytek fronty se posune. */
 export function doFronty(G: Hra, h: Host, i: number) {
   const k = K.uKramu(G.c)!,
-    p = K.predPult(k, i + 1.6),
+    R = misto(G),
+    // přichází z konce řady; když už za posledním místem není kudy, objeví se rovnou na něm
+    p = R[Math.min(i + 1, R.length - 1)],
     u = postava(G, 'kr:' + h.id, h.n, p);
   if (h.d === 'dite') u.a.setLook({ tall: 0.68, vek: 'dite' } as any);
   naMisto(u, p, K.uhelKramu(k) + Math.PI, 0);
@@ -994,9 +1005,25 @@ export function doFronty(G: Hra, h: Host, i: number) {
   posun(G);
 }
 const cil = new Map<Unit, [number, number]>();
+/** Místa ve frontě tak, jak to před krámem právě vypadá: mohl tam přibýt stroj. Aspoň jedno je vždycky. */
+function misto(G: Hra): [number, number][] {
+  const k = K.uKramu(G.c)!,
+    R = K.rada(G.city, k);
+  return R.length ? R : [K.predPult(k)];
+}
+/** Kolik lidí se do fronty vejde. Ostatní přijdou, až někdo odejde. */
+export const doRady = (G: Hra) => Math.min(3, misto(G).length);
 export function posun(G: Hra) {
-  const k = K.uKramu(G.c)!;
-  FIG.filter(f => f.co === 'fronta').forEach((f, i) => cil.set(f.u, K.predPult(k, i)));
+  const R = misto(G),
+    dv = K.uhelKramu(K.uKramu(G.c)!) + Math.PI;
+  FIG.filter(f => f.co === 'fronta').forEach((f, i) => {
+    const p = R[Math.min(i, R.length - 1)],
+      pred = R[i - 1];
+    cil.set(f.u, p);
+    // v zatočené řadě se kouká na záda toho před sebou, u pultu na prodavače
+    f.u.ry = f.u.tr = pred && p !== pred ? Math.atan2(pred[0] - p[0], pred[1] - p[1]) : dv;
+    f.u.place();
+  });
 }
 /** Fronta se dosouvá plynule, protože stojí mimo dlaždice. */
 export function frontaTick(dt: number) {

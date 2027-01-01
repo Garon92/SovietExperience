@@ -767,7 +767,14 @@ export class Game {
     this.music();
     this.ui.hud();
   }
-  /** Kamera na chvíli patří scéně: rozsvícení města, hotová stavba. */ scena: { x: number; z: number; ppm: number; y?: number } | null = null;
+  /** Kamera na chvíli patří scéně: rozsvícení města, hotová stavba. */ scena: {
+    x: number;
+    z: number;
+    ppm: number;
+    y?: number;
+    /** natočení záběru */ uhel?: number;
+    /** co v něm nesmí zůstat za domem; jinak hráč */ vidno?: [number, number];
+  } | null = null;
   /** Záznam čtvrti, do které se přidává: záznam platí přesně, jméno města znamená čtvrť, kde hráč zrovna je. */
   private kamPridat(id: string): City | undefined {
     // z vlaku se staví ve městě, u kterého stojí, ne ve vagonu
@@ -4459,6 +4466,7 @@ export class Game {
     this.obrysy();
     // při stavění se dům rozestoupí tam, kam ukazuje myš, v boji přede všemi, kdo se perou, jinak před postavou
     const mys = this.cam && !this.floor ? this.mys : null,
+      [vx, vz] = this.scena?.vidno || [me.px, me.pz],
       par = this.mode === 'boj' && !this.floor && !this.cam ? this.kdoZaDomem() : null,
       zaDomem = this.cam
         ? mys && this.yard.inZone(Math.floor(mys[0]), Math.floor(mys[1]))
@@ -4468,7 +4476,7 @@ export class Game {
           ? par.r > 0
             ? par.dum
             : 0
-          : this.hidden(me.px, me.pz),
+          : this.hidden(vx, vz),
       cd = WU.uCutD,
       cp = WU.uCutP.value,
       // mezi dvěma místy za domem se průhled přesune, jinak se otevře rovnou na místě
@@ -4478,7 +4486,7 @@ export class Game {
       if (zaDomem) cp.set(lerp(cp.x, mys[0], posun), 0.9, lerp(cp.z, mys[1], posun));
     } else if (par) {
       if (zaDomem) cp.lerp(par.p, posun);
-    } else cp.set(me.px, y + 0.9, me.pz);
+    } else cp.set(vx, y + (this.scena?.vidno ? 2.4 : 0.9), vz);
     if (zaDomem) cd.value = WU.uCutR.value < 0.05 ? zaDomem - 1 : lerp(cd.value, zaDomem - 1, 0.12);
     WU.uCutR.value = lerp(WU.uCutR.value, zaDomem ? (mys ? 6 : par ? par.r : 4.4) : 0, 0.12);
     WU.uStav.value = lerp(WU.uStav.value, this.cam && !this.floor && !(this.ui as any).ulc?.on ? 1 : 0, 0.14);
@@ -4505,6 +4513,7 @@ export class Game {
       }
     }
     e.shora = this.scena ? 0 : sklon();
+    e.natoc = this.scena?.uhel || 0;
     e.nadhled = this.floor ? 5 : 9;
     e.vyska = this.floor ? y + 3 : this.nejvyssi(e.target.x, e.target.z);
     if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);

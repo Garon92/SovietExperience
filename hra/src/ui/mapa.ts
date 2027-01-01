@@ -1096,7 +1096,17 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ${dop.rany ? `<div class="z" ${T('Rány a nemoci', 'Cestou je nikdo neošetří. Nejdřív se uzdrav, nic to stát nebude.')}>${ic('krvaci')}<span>bez ošetření</span><b>−${dop.rany} ♥</b></div>` : ''}
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', riz.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${riz.led} %</b></div>` : ''}
       </div>
-      ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
+      ${cenyTam(id)}${
+        zak.length
+          ? `<div class="kol">${zak
+              .map(z => {
+                const veze = z.typ === 'odvoz' || z.typ === 'tajny' ? O.pojede(z, c.auto) : z.n,
+                  zbyde = veze < z.n ? O.kdeZak(z).filter(q => q.L !== S.inv && q.L !== c.auto?.nak) : [];
+                return `<span ${veze < z.n ? 'style="color:var(--zle)"' : ''} ${T('Zakázka', O.zakJm(z) + (veze < z.n ? (veze ? '. Celý náklad s tebou teď nejede.' : '. Náklad s tebou teď nejede.') : ''), [['do dne', z.do], ...zbyde.map(q => [q.jm, q.n + '×', -1] as [string, string, number])])}>${ic('papir')}${im(z.i)}${veze < z.n ? veze + '/' : ''}${z.n}×</span>`;
+              })
+              .join('')}</div>`
+          : ''
+      }
       ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
       ${bal.length ? `<div class="kol cht">${ch.length ? `<em>chtějí</em>${chtejiHtml(ch)}` : ''}${odm.map(q => `<em>${jmOdmeny(q.i)} za</em>${chtejiHtml(q.L, false, jmOdmeny(q.i)[0].toUpperCase() + jmOdmeny(q.i).slice(1) + ' chce')}`).join('')}${vzitHtml(bal, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
       ${

@@ -13,6 +13,7 @@ import * as O from '../../src/game/obchod';
 import * as DV from '../../src/game/dvory';
 import * as OB from '../../src/game/obyvatele';
 import * as ST from '../../src/game/stanice';
+import * as N from '../../src/game/naklad';
 import * as DO from '../../src/game/domov';
 import { proStroje, setri } from '../../src/game/yard';
 import { NAVZDY, SLIDY } from '../../src/data/slidy';
@@ -115,8 +116,7 @@ for (const i of ['drevo', 'uhli', 'ryba', 'obili', 'naboje762', 'ropa']) {
   over(!!setri(G.c, i) && setri(G.c, i).includes('zakázku'), `${i}: stroj neřekne proč: ${setri(G.c, i)}`);
   G.c.min = {};
   // zásilka u sebe neblokuje vlastní věci doma
-  S.inv = [kusy(i, 20)];
-  S.store = [kusy(i, 10)];
+  O.presunVec('sklad', 'batoh', S.store[0], 20, true);
   over(DV.drzi(S.store, i) === 0 && proStroje(G.c, S.store, i) === 10, `${i}: s nákladem v batohu smí stroje ${proStroje(G.c, S.store, i)}`);
   over(DV.drzi(S.inv, i) === 20, `${i}: v batohu svěřeno ${DV.drzi(S.inv, i)}`);
   // a po předání je zase všechno moje
@@ -131,7 +131,7 @@ for (const i of ['drevo', 'uhli', 'ryba', 'obili', 'naboje762', 'ropa']) {
     A = S.cities.vorkuta;
   A.sklad = [mk('drevo', 20)];
   B.sklad = S.store = [mk('drevo', 20)];
-  S.zak = [zak('drevo', 20, { sk: 'vorkuta' })] as any;
+  S.zak = [zak('drevo', 20, { u: [['@vorkuta', 20]] })] as any;
   over(proStroje(A, A.sklad!, 'drevo') === 0, `složeno ve Vorkutě, stroje tam smí ${proStroje(A, A.sklad!, 'drevo')}`);
   over(proStroje(B, S.store, 'drevo') === 20, `v Intě je dřevo moje, stroje smí ${proStroje(B, S.store, 'drevo')}`);
 }
@@ -160,26 +160,109 @@ for (const i of ['drevo', 'uhli', 'ryba', 'obili', 'naboje762', 'ropa']) {
       vlakU(v[0], 'vorkuta');
       over(S.store === v[0].nak, `rozložení ${k}: ve vlaku je sklad jeho náklad`);
     }
-    S.zak = [zak('uhli', n, r.ch(0.5) ? { sk: r.pick(['vorkuta', 'inta']) } : {})] as any;
-    const H = [...DV.hromady('uhli')],
+    // zakázka ví, kam se náklad dal, nebo to neví; něco z něj se mezitím mohlo ztratit
+    const kde = r.pick(['', '@vorkuta', '@inta', 'batoh', 'v1', 'k1']);
+    S.zak = [zak('uhli', n, kde ? { u: [[kde, n]] } : {})] as any;
+    const H = [...DV.hromady()],
       drzi = H.map(l => DV.drzi(l, 'uhli')),
       vse = H.reduce((a, l) => a + volne(l, 'uhli'), 0),
       soucet = drzi.reduce((a, b) => a + b, 0);
     over(new Set(H).size === H.length, `rozložení ${k}: hromada je tu dvakrát`);
     over(soucet === Math.min(n, vse), `rozložení ${k}: svěřeno ${n}, po hromadách ${vse}, drží se ${drzi}`);
-    // co je ve voze, to doma nechybí
-    const vozy = v.reduce((a, x) => a + volne(x.nak, 'uhli'), 0);
-    if (vozy >= n)
+    // co je ve voze u hráče, to doma nechybí
+    const vozy = v.reduce((a, x) => a + (x.kde === 'vorkuta' ? volne(x.nak, 'uhli') : 0), 0),
+      lezi = ({ '@inta': S.cities.inta.sklad, batoh: S.inv, v1: v[0].nak, k1: v[1].nak, '@vorkuta': jede ? undefined : S.store } as any)[kde];
+    // kam ho hráč dal, tam se hlídá, i kdyby jinde leželo vlastního třeba víc
+    if (lezi)
+      over(DV.drzi(lezi, 'uhli') === Math.min(n, volne(lezi, 'uhli')), `rozložení ${k}: složeno ${kde}, drží se tam ${DV.drzi(lezi, 'uhli')} z ${n}`);
+    if (!kde && vozy >= n)
       over(
         !DV.drzi(S.cities.inta.sklad!, 'uhli') && (jede || !DV.drzi(S.store, 'uhli')),
         `rozložení ${k}: ve vozech je ${vozy} z ${n} a sklady přesto drží`
       );
     // z ruky smí jít jen to, bez čeho se zákazník obejde
-    const jinde = vse - O.poRuce('uhli');
+    const tady = new Set(O.kamy().map(O.nakladK)),
+      tuDrzi = [...tady].reduce((a, l) => a + DV.drzi(l, 'uhli'), 0);
     over(
-      O.bezSverenych('uhli') === Math.max(0, O.poRuce('uhli') - Math.max(0, n - jinde)),
-      `rozložení ${k}: prodat jde ${O.bezSverenych('uhli')}, po ruce ${O.poRuce('uhli')}, jinde ${jinde}, svěřeno ${n}`
+      O.bezSverenych('uhli') === O.poRuce('uhli') - tuDrzi,
+      `rozložení ${k}: prodat jde ${O.bezSverenych('uhli')}, po ruce ${O.poRuce('uhli')}, z toho svěřeno ${tuDrzi}`
     );
+  }
+}
+// Náklad drží ten vůz, na který ho hráč vzal. Vlastní dřevo jinde ho nezastoupí, ať je kde chce, kolik chce a v jakémkoli pořadí.
+for (const jinde of ['moskva', 'vorkuta'])
+  for (const vlastni of [0, 15, 45, 400])
+    for (const prvni of [0, 1])
+      for (const kam of ['vuz', 'sklad', 'batoh']) {
+        const { G } = nova('vorkuta', 4242),
+          jak = `${kam}, v druhém voze (${jinde}) ${vlastni}, pořadí ${prvni}: `,
+          ural = auto('ural', 'u1', 'vorkuta', {}),
+          zil = auto('kamaz', 'z1', jinde, {});
+        ural.nak = [];
+        zil.nak = vlastni ? [kusy('drevo', vlastni)] : [];
+        S.auta = prvni ? [zil, ural] : [ural, zil];
+        S.store = [];
+        S.inv = [];
+        G.c.zak = [zak('drevo', 45, { kam: 'sverdlovsk' })];
+        over(!O.vezmiZak(G, G.c.zak[0], kam === 'vuz' ? 'u1' : kam), jak + 'nejde vzít');
+        if (kam === 'sklad') O.presunVec('sklad', 'u1', S.store[0], 45, true);
+        if (kam === 'batoh') O.presunVec('batoh', 'u1', S.inv[0], 45, true);
+        over(DV.drzi(ural.nak, 'drevo') === 45, jak + `Ural drží ${DV.drzi(ural.nak, 'drevo')}`);
+        over(!N.kVylozeniN(ural) && !N.vyloz(ural) && volne(ural.nak, 'drevo') === 45, jak + `po vyložení veze ${volne(ural.nak, 'drevo')}`);
+        over(O.kProdeji('u1', 'drevo', true) === 0, jak + `z Uralu se hromadně prodá ${O.kProdeji('u1', 'drevo', true)}`);
+        if (jinde === 'vorkuta') over(O.kProdeji('z1', 'drevo', true) === vlastni, jak + `vlastního se prodá ${O.kProdeji('z1', 'drevo', true)}`);
+        // vlastní dřevo přiložené k němu se vyloží, náklad ne
+        add(ural.nak, kusy('drevo', 10));
+        over(N.vyloz(ural) === 10 && volne(ural.nak, 'drevo') === 45, jak + `s vlastními deseti zbylo ${volne(ural.nak, 'drevo')}`);
+        // náklad zůstal doma a hráč odjel: lidé ho nespálí a vůz ho nemá
+        O.presunVec('u1', 'sklad', ural.nak[0], 45, true);
+        over(DV.drzi(S.store, 'drevo') === 45 && !DV.drzi(ural.nak, 'drevo'), jak + `po složení doma drží sklad ${DV.drzi(S.store, 'drevo')}`);
+        const D = S.store;
+        presun(G, 'inta');
+        ural.kde = 'inta';
+        ural.nak = [kusy('drevo', 80)];
+        over(DV.drzi(D, 'drevo') === 45 && !DV.drzi(ural.nak, 'drevo'), jak + `na cestách drží sklad doma ${DV.drzi(D, 'drevo')}`);
+      }
+// přendávání sem a tam: nic se neztratí, svěřené je pořád celé a hromadné vyložení na něj nesáhne
+{
+  const r = rng(991);
+  for (let k = 0; k < 60; k++) {
+    nova('vorkuta', 4242);
+    const A = [auto('kamaz', 'k1', 'vorkuta', {}), auto('ural', 'u1', 'vorkuta', {})];
+    A[0].nak = [kusy('uhli', r.int(1, 60))];
+    A[1].nak = [];
+    S.auta = A;
+    S.inv = [];
+    S.store = [kusy('uhli', r.int(1, 90))];
+    const Z = [zak('uhli', r.int(3, 20)), zak('uhli', r.int(3, 20), { id: 'druha', typ: 'tajny' })] as any[];
+    S.zak = [];
+    for (const z of Z) O.vezmiZak({ ui: { hud() {} } } as any, z, r.pick(['sklad', 'k1']));
+    const H = () => O.kamy().map(O.nakladK),
+      vse = () => H().reduce((a, l) => a + volne(l, 'uhli'), 0),
+      bylo = vse(),
+      n = Z[0].n + Z[1].n;
+    for (let j = 0; j < 25; j++) {
+      const [z, kam] = [r.pick(O.kamy()), r.pick(O.kamy())],
+        s = O.nakladK(z).find(s => s.i === 'uhli');
+      if (!s) continue;
+      const pred = DV.drzi(O.nakladK(z), 'uhli'),
+        vl = volne(O.nakladK(z), 'uhli') - pred,
+        sam = r.ch(0.5),
+        m = O.presunVec(z, kam, s, r.int(1, 30), sam),
+        po = DV.drzi(O.nakladK(z), 'uhli');
+      // ze skladu se ručně nakládá napřed náklad, jinak odchází vlastní
+      if (m)
+        over(
+          pred - po === (sam && z === 'sklad' ? Math.min(pred, m) : Math.max(0, m - vl)),
+          `tah ${k}/${j}: ${z} → ${kam} ${m}×, svěřeného bylo ${pred}, je ${po}, vlastního ${vl}`
+        );
+      const drzi = H().reduce((a, l) => a + DV.drzi(l, 'uhli'), 0);
+      over(vse() === bylo && drzi === n, `tah ${k}/${j}: uhlí ${vse()} z ${bylo}, drží se ${drzi} z ${n}`);
+      if (drzi !== n) break;
+    }
+    const ve = DV.drzi(A[0].nak, 'uhli');
+    N.vyloz(A[0]);
+    over(DV.drzi(A[0].nak, 'uhli') === ve && volne(A[0].nak, 'uhli') >= ve, `tah ${k}: vyložení odneslo svěřené`);
   }
 }
 // hráč je s nákladem pryč: lidé doma jedí a topí svým a dvůr jede dál
@@ -190,7 +273,7 @@ for (const cim of ['vlak', 'kamaz', 'batoh', 'nic']) {
   for (const i of ['uhli', 'ryba']) add(S.store, kusy(i, 100));
   const a = auto(cim === 'vlak' ? 'motorova' : 'kamaz', 'v1', 'vorkuta', { vag: ['nakladni', 'nakladni'] });
   S.auta = [a];
-  S.zak = cim === 'nic' ? [] : (['uhli', 'ryba'].map(i => zak(i, 150, { sk: 'vorkuta' })) as any);
+  S.zak = cim === 'nic' ? [] : (['uhli', 'ryba'].map(i => zak(i, 150)) as any);
   if (cim !== 'nic') for (const i of ['uhli', 'ryba']) add(cim === 'batoh' ? S.inv : a.nak, kusy(i, 150));
   G.c.lidi = 20;
   G.c.crew = [osoba(G, 1), osoba(G, 2)];
@@ -249,7 +332,7 @@ for (const [n, kde] of [
     Y.env = { vitr: 1, T: 0, led: false, snih: false, obd: 1, spi: false } as any;
     Y.run(120);
     if (prazdna) add(S.store, kusy('drevo', 6000));
-    S.zak = n ? ([zak('drevo', n, { sk: 'saratov', kam: 'kazan' })] as any) : [];
+    S.zak = n ? ([zak('drevo', n, { u: [['@saratov', n]], kam: 'kazan' })] as any) : [];
     if (kde === 'sklad') add(S.store, kusy('drevo', n));
     if (kde === 'vuz') add(S.auta[0].nak, kusy('drevo', n));
     presun(G, 'kazan');
@@ -266,7 +349,7 @@ for (const [n, kde] of [
 {
   const { G } = nova('vorkuta', 4242);
   S.store = [mk('ryba', 151)];
-  S.zak = [zak('ryba', 150, { sk: 'vorkuta' })] as any;
+  S.zak = [zak('ryba', 150)] as any;
   const L = [osoba(G, 1), osoba(G, 2), osoba(G, 3)];
   over(DO.porciVeSkladu() === 1, `porcí ${DO.porciVeSkladu()}`);
   over(DO.nezbyde(G.c, L, [S.store, S.inv.filter(() => false)]) >= 1, `předpověď: nezbyde na ${DO.nezbyde(G.c, L, [S.store])}`);
@@ -282,7 +365,7 @@ for (const [i, n] of [
   S.store = [mk(i, n)];
   const f = i === 'ryba' ? OB.jidloLidi : OB.topivoLidi;
   over(f(S.store) > 0, `${i}: bez zakázky je co brát`);
-  S.zak = [zak(i, n, { sk: 'vorkuta' })] as any;
+  S.zak = [zak(i, n)] as any;
   over(f(S.store) === 0, `${i}: lidé by si vzali ${f(S.store)}`);
   for (let d = 0; d < 6; d++) {
     S.t += 1440;

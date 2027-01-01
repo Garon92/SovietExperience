@@ -54,7 +54,8 @@ export function kazeta(G: Hra, s: St): boolean {
 export function dopis(
   G: Hra,
   k = G.volnyByt(),
-  /** přivezl ho odjinud: platí se víc a zprávu napíše ten, kdo ho doručuje */ zdaleka = false
+  /** přivezl ho odjinud: platí se víc */ zdaleka = false,
+  /** zprávu napíše ten, kdo ho doručuje */ tise = zdaleka
 ): boolean {
   if (!k) return false;
   const r = odmena(zdaleka ? R.f(32, 56) : R.f(18, 34), '', 0);
@@ -64,7 +65,7 @@ export function dopis(
   (G.c.board ||= []).push(j);
   G.adresat(k);
   popisJob(G, j);
-  if (!zdaleka) G.ui.toast(`Dopis pro: ${j.kdo || 'neznámé jméno'} · ${j.kde}`, 'dopis', 1);
+  if (!tise) G.ui.toast(`Dopis pro: ${j.kdo || 'neznámé jméno'} · ${j.kde}`, 'dopis', 1);
   G.ui.hud();
   return true;
 }

@@ -4,8 +4,8 @@ import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, jeDomov, domov, domovMesto } from './svet';
-import { drzi, hromady, nadZasobu, sverene } from './dvory';
-import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
+import { drzi, nadZasobu, preloz, rozdeleno, sverene, svych } from './dvory';
+import { misto, jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
@@ -665,15 +665,13 @@ export const vykoupit = (i: string, mesto = S.city): number => {
 };
 /** Drží se u téhle věci cena, kterou si hráč sjednal? */
 export const pevnaCena = (i: string) => !!ITEMS[i].zb && pevna(ITEMS[i].zb!) != null;
-/** Přesune nejvýš n kusů mezi batohem, skladem a auty. Batoh se dá přetížit, auto ne. Vrátí, kolik jich prošlo. */
-export function presunVec(z: Kam, kam: Kam, s: St, n: number): number {
+/** Přesune nejvýš n kusů mezi batohem, skladem a auty. Batoh se dá přetížit, auto ne. `rucne` = nakládá hráč sám. Vrátí, kolik jich prošlo. */
+export function presunVec(z: Kam, kam: Kam, s: St, n: number, rucne = false): number {
   const L = nakladK(z);
   // dvě jména pro týž seznam: ve vlaku je jeho náklad zároveň skladem
   if (z === kam || L === nakladK(kam) || !L.includes(s)) return 0;
   n = Math.min(n, s.n, kam === 'batoh' ? s.n : vejde(kam, s.i));
-  const x = n >= 1 ? take(L, s, n) : null;
-  if (x) add(nakladK(kam), x);
-  return x ? n : 0;
+  return n >= 1 && preloz(L, nakladK(kam), s, n, rucne) ? n : 0;
 }
 
 // ——— co se ví o cenách jinde ———
@@ -877,7 +875,7 @@ export interface Zak {
   /** stálý odběr: kolikrát už a kolikrát celkem */ x?: number;
   kolik?: number;
   /** stálý odběr: den poslední dodávky */ posl?: number;
-  /** převoz: město, do jehož skladu se náklad složil */ sk?: string;
+  /** převoz: kde náklad leží a kolik ho tam je; vůz svým číslem, 'batoh', nebo sklad jako '@' a město */ u?: [string, number][];
   den: number;
 }
 /** Další dodávka stálého odběru je až za pár dní. */
@@ -989,9 +987,11 @@ export const kProdeji = (kam: Kam, i: string, vse = false) =>
     Math.min(
       Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0)),
       naProdej(kam, i),
-      vse && sverene(i) ? bezSverenych(i) : 1e9
+      vse && sverene(i) ? Math.min(bezSverenych(i), Math.floor(svych(nakladK(kam), i))) : 1e9
     )
   );
+/** Kolik kusů na tom místě je hráčových: bez nákladu, který veze někomu jinému. */
+export const svychK = (kam: Kam, i: string) => Math.max(0, Math.floor(has(nakladK(kam), i) - drzi(nakladK(kam), i)));
 /** Prodá `n` kusů, i když leží na víc hromadách. Vrátí, kolik jich opravdu odešlo. */
 export function prodatK(G: Hra, kam: Kam, i: string, n: number): number {
   let zb = n;
@@ -1003,12 +1003,11 @@ export function prodatK(G: Hra, kam: Kam, i: string, n: number): number {
   }
   return n - zb;
 }
-/** Kolik svěřených kusů může být tady po ruce. Co leží doma nebo ve voze jinde, to tu nikomu nechybí. */
+/** Kolik svěřených kusů je tady po ruce. Co leží doma nebo ve voze jinde, to tu nikomu nechybí. */
 export const tuSverene = (i: string): number => {
-  const n = sverene(i);
-  if (!n) return 0;
+  if (!sverene(i)) return 0;
   const tu = new Set(kamy().map(nakladK));
-  return Math.max(0, n - [...hromady(i)].reduce((a, l) => a + (tu.has(l) ? 0 : volne(l, i)), 0));
+  return rozdeleno(i).reduce((a, q) => a + (tu.has(q.L) ? q.n : 0), 0);
 };
 /** Kolik ze svěřeného nákladu by odešlo, kdyby hráč dal pryč `n` kusů. */
 export const zeZasilky = (i: string, n: number) => clamp(tuSverene(i) - (poRuce(i) - n), 0, Math.min(tuSverene(i), n));
@@ -1030,9 +1029,11 @@ export const procZak = (z: Zak, kam: Kam): string =>
 export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
   const ne = procZak(z, kam);
   if (ne) return ne;
-  if (veze(z)) add(nakladK(kam), kusy(z.i, z.n));
-  if (kam === 'mesto') z.sk = odVlaku(S.city);
-  else if (kam === 'sklad') z.sk = S.city;
+  if (veze(z)) {
+    add(nakladK(kam), kusy(z.i, z.n));
+    // ve vlaku je jeho náklad zároveň skladem, a ten jede s ním
+    z.u = [[kam === 'mesto' ? '@' + odVlaku(S.city) : kam === 'sklad' ? vlakSklad()?.id || '@' + S.city : kam, z.n]];
+  }
   cityS().zak = nabidky().filter(q => q.id !== z.id);
   mojeZak().push(z);
   // kam se to má dovézt, to ti řeknou: na mapě to najdeš
@@ -1042,6 +1043,27 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
   G.ui.hud();
   return '';
 }
+/** Kde náklad zakázky leží: místo a kolik ho tam je. */
+export const kdeZak = (z: Zak): { jm: string; L: St[]; n: number; /** ve voze nebo v batohu, ne ve skladu */ nalozeno: boolean }[] =>
+  rozdeleno(z.i)
+    .filter(q => q.z === z)
+    .map(({ L, n }) => {
+      const a = ((S.auta || []) as Auto[]).find(a => a.nak === L),
+        m = L === S.store ? S.city : Object.keys(S.cities).find(m => S.cities[m].sklad === L);
+      return {
+        jm:
+          L === S.inv
+            ? 'v batohu'
+            : a
+              ? autoJm(a) + (a.kde === odVlaku(S.city) ? '' : ', ' + misto(a.kde)!.cs)
+              : 've skladu' + (m ? ', ' + misto(m)!.cs : ''),
+        L,
+        n,
+        nalozeno: L === S.inv || !!a
+      };
+    });
+/** Kolik z nákladu zakázky pojede s hráčem, když vyrazí s tímhle vozem. */
+export const pojede = (z: Zak, a?: Auto | null) => kdeZak(z).reduce((n, q) => n + (q.L === S.inv || q.L === a?.nak ? q.n : 0), 0);
 export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${MESTO[z.kam].cs}`;
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);

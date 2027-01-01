@@ -1,9 +1,9 @@
-// Pohled z očí naživo: node tools/build.mjs --robot && node tools/test/ocizive.mjs [prepinac|mireni|chuze|navraty|dotyk…]
+// Pohled z očí naživo: node tools/build.mjs --robot && node tools/test/ocizive.mjs [prepinac|mireni|dvere|chuze|navraty|dotyk…]
 // Přepínání, myš, míření na značky, chůze po přímce, dveře, boj, stavění, fotka i scéna: pohled se vždycky vrátí tam, kde byl.
 import path from 'node:path';
 import { open } from '../drive.mjs';
 const R = path.join(import.meta.dirname, '../..'),
-  CASTI = ['prepinac', 'mireni', 'chuze', 'navraty', 'dotyk'],
+  CASTI = ['prepinac', 'mireni', 'dvere', 'chuze', 'navraty', 'dotyk'],
   chci = process.argv.slice(2).filter(a => CASTI.includes(a)),
   ma = c => !chci.length || chci.includes(c),
   F = process.argv.slice(2).find(a => a.endsWith('.html')) || path.join(R, '.tmp/robot.html'),
@@ -174,6 +174,46 @@ if (ma('mireni')) {
   await az('[...se.ui.marks.values()].some(r => r.vi !== false)', 4000);
   await p.wait(400);
   await mireni('venku');
+}
+
+// ——— vnitřní dveře: klik kamkoli na zavřené dveře znamená projít jimi, z obou stran ———
+if (ma('dvere')) {
+  // předchozí část mohla skončit na ulici
+  await p.eval(`se.G.floor || se.G.enterFloor(se.G.c.base.b, se.G.c.base.sec, se.G.c.base.floor, 'domu'); 1`);
+  await p.wait(400);
+  const D = await p.eval(
+    `(() => { const L = se.G.lvl; return L.doors.flatMap((q, i) => (q.kind === 'vnitrni' && !q.brick && !q.mriz ? [0, 1].map(s => [i, s]) : [])); })()`
+  );
+  await over(D.length > 3, `v bytě jsou vnitřní dveře (${D.length / 2})`);
+  let n = 0;
+  for (const [i, s] of D) {
+    const q = `se.G.lvl.doors[${i}]`,
+      projdi = async () => {
+        await zavriOkna();
+        const volno = await p.eval(`(() => { const G = se.G, L = G.lvl, q = ${q}, N = q.side === 'N', k = ${s} ? 1 : -1;
+          q.open = false;
+          const bl = N ? [q.x, q.z - (k > 0 ? 0 : 1)] : [q.x - (k > 0 ? 0 : 1), q.z], dal = N ? [bl[0], bl[1] + k] : [bl[0] + k, bl[1]];
+          if (!L.free(...bl)) return false;
+          G.me.at(...(L.free(...dal) && L.path(bl, dal)?.length === 1 ? dal : bl), G.me.y);
+          window.stred = N ? [q.x + 0.5, q.z] : [q.x, q.z + 0.5];
+          return true; })()`);
+        if (!volno) return null;
+        await naOci();
+        // hlava se po přemístění srovná sama, míří se až potom
+        await p.wait(120);
+        await p.eval(`zoci.yaw = Math.atan2(stred[0] - se.G.me.px, stred[1] - se.G.me.pz); zoci.pit = -0.2; zoci.klid = 0; 1`);
+        await p.wait(80);
+        await p.click(700, 400);
+        return az(`${q}.open && (${q}.side === 'N' ? se.G.me.z >= ${q}.z : se.G.me.x >= ${q}.x) === ${!s}`, 2500);
+      };
+    let r = await projdi();
+    // do cesty mohlo skočit okno s příhodou
+    if (r === false) r = await projdi();
+    if (r === null) continue;
+    n++;
+    await over(r, `klik na dveře ${i} ze strany ${s} provede za práh`);
+  }
+  await over(n > 5, `vyzkoušených průchodů ${n}`);
 }
 
 // ——— chůze ———

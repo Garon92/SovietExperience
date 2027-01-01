@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { Cidlo, City, Hala, Mach, St } from '../core/state';
-import { S, add, cesta, clamp, dayN, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, vyrobene } from '../core/state';
+import { S, add, cesta, clamp, dayN, kusy, has, it, naKopii, obdobi, spend, stat, svoje, take, temp, vitr, volne, vyrobene } from '../core/state';
 import { hash } from '../core/rng';
 import type { Estate } from '../world/estate';
 import type { Rec, Stavba } from '../data/vyroba';
@@ -22,7 +22,7 @@ import { dvurV, kdyzSmi, stojiVTme } from './vliv';
 import { tempoLidi } from './obyvatele';
 import { normaPryc, prapor } from './norma';
 import { zajK } from './umeni';
-import { obecM } from '../data/mista';
+import { obecM, odVlaku } from '../data/mista';
 import { denPultu } from './jentady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. Lidé u strojů jsou už v rychlosti dvora (`yspeed`). */
 export const MIN_DEN = 14.4;
@@ -33,39 +33,112 @@ export const mujSklad = (m: string) => !!S.cities[m] && maDomov(S.cities[m]);
 export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.cities[m].sklad ||= []) : null);
 /** Kolik kusů si hráč ve městě nechává doma: to se neprodá a řidiči to neodvezou. */
 export const necha = (m: string, i: string) => (S.cities[m]?.min?.[i] || 0) * kus(i);
+/** Zakázka na převoz: náklad patří zákazníkovi. */
+type Prevoz = { typ: string; i: string; n: number; /** kde leží: vůz svým číslem, 'batoh', nebo sklad jako '@' a město */ u?: [string, number][] };
+const svereno = (z: Prevoz) => z.typ === 'odvoz' || z.typ === 'tajny';
 /** Kolik kusů má hráč jen svěřených: má je někam dovézt a kdo je nedoveze, platí. Hromadně se neprodají ani neodvezou. */
-export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny') ? z.n : 0), 0);
+export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i === i && svereno(z) ? z.n : 0), 0);
+const skladM = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad);
+const podleJmena = (k: string): St[] | undefined =>
+  k === 'batoh' ? S.inv : k[0] === '@' ? skladM(k.slice(1)) : S.auta?.find(a => a.id === k && !a.trasa)?.nak;
+/** Jak se hromada jmenuje v zakázce. Ve vlaku je sklad totéž co jeho náklad, a to jede s ním. */
+function jmenoHromady(L: St[]): string {
+  if (L === S.inv) return 'batoh';
+  const a = S.auta?.find(a => a.nak === L);
+  if (a) return a.id;
+  const m = L === S.store ? S.city : Object.keys(S.cities).find(m => S.cities[m].sklad === L);
+  return m ? '@' + m : '';
+}
 /**
- * Kde všude může svěřená věc ležet a v jakém pořadí se jí tam přičítá: napřed vozy, ať stojí kdekoli, pak batoh, pak sklad, kam ji
- * hráč složil, a nakonec ostatní sklady. Každá hromada je tu jednou: ve vlaku je sklad totéž co jeho náklad.
+ * Kde všude může svěřená věc ležet, když se ztratila z místa, kde ji zakázka má: napřed u hráče, pak jinde. Každá hromada je tu jednou.
  */
-export function* hromady(i: string): Generator<St[]> {
+export function* hromady(): Generator<St[]> {
   const bylo = new Set<St[]>(),
     nova = (l?: St[]): l is St[] => !!l && !bylo.has(l) && !!bylo.add(l),
-    sklad = (m: string) => (m === S.city ? S.store : S.cities[m]?.sklad);
-  for (const a of S.auta || []) if (!a.trasa && nova(a.nak)) yield a.nak;
+    tady = odVlaku(S.city),
+    A = (S.auta || []).filter(a => !a.trasa);
+  for (const a of A) if ((a.kde === tady || S.vlak?.a === a.id) && nova(a.nak)) yield a.nak;
   if (nova(S.inv)) yield S.inv;
-  for (const z of S.zak || []) {
-    const l = z.i === i && z.sk ? sklad(z.sk) : undefined;
-    if (nova(l)) yield l;
-  }
-  // dál se jde, jen dokud se hledá: měst může být několik set a dvůr se ptá pořád
   if (nova(S.store)) yield S.store;
+  // dál se jde, jen dokud se hledá: měst může být několik set a dvůr se ptá pořád
+  for (const a of A) if (nova(a.nak)) yield a.nak;
   for (const m in S.cities) {
-    const l = sklad(m);
+    const l = skladM(m);
     if (nova(l)) yield l;
   }
 }
-/** Kolik svěřených kusů leží právě v téhle hromadě. Dohromady jich všechny hromady drží přesně tolik, kolik je svěřeno. */
-export function drzi(L: St[], i: string): number {
-  let n = sverene(i);
-  if (n)
-    for (const l of hromady(i)) {
-      const m = Math.min(n, volne(l, i));
-      if (l === L) return m;
-      n -= m;
+/** Která zakázka má kolik kusů v které hromadě. Kam hráč náklad dal, tam se hlídá; vlastní věci jinde ho nezastoupí. */
+export function rozdeleno(i: string): { z: Prevoz; L: St[]; n: number }[] {
+  const Z = ((S.zak || []) as Prevoz[]).filter(z => z.i === i && svereno(z)),
+    O: { z: Prevoz; L: St[]; n: number }[] = [];
+  if (!Z.length) return O;
+  const vzato = new Map<St[], number>(),
+    zb = Z.map(z => z.n),
+    dej = (k: number, L: St[], max: number) => {
+      const bylo = vzato.get(L) || 0,
+        n = Math.min(zb[k], max, volne(L, i) - bylo);
+      if (!(n > 0)) return;
+      zb[k] -= n;
+      vzato.set(L, bylo + n);
+      const o = O.find(q => q.z === Z[k] && q.L === L);
+      if (o) o.n += n;
+      else O.push({ z: Z[k], L, n });
+    };
+  Z.forEach((z, k) =>
+    z.u?.forEach(([j, n]) => {
+      const L = podleJmena(j);
+      if (L) dej(k, L, n);
+    })
+  );
+  if (zb.some(n => n > 0))
+    for (const L of hromady()) {
+      zb.forEach((n, k) => dej(k, L, n));
+      if (!zb.some(n => n > 0)) break;
     }
-  return Math.min(n, volne(L, i));
+  return O;
+}
+/** Kolik svěřených kusů leží právě v téhle hromadě. Dohromady jich všechny hromady drží přesně tolik, kolik je svěřeno. */
+export const drzi = (L: St[], i: string): number => rozdeleno(i).reduce((a, q) => a + (q.L === L ? q.n : 0), 0);
+/** Zapíše, kde svěřený náklad právě leží: než hráč odjede a pokaždé, když ho přendá. */
+export function zapisZasilky(i?: string) {
+  for (const x of i ? [i] : new Set((S.zak || []).filter(svereno).map(z => z.i as string))) {
+    const O = rozdeleno(x);
+    for (const z of (S.zak || []) as Prevoz[])
+      if (z.i === x && svereno(z)) z.u = O.filter(q => q.z === z).map((q): [string, number] => [jmenoHromady(q.L), q.n]);
+  }
+}
+/**
+ * Přendá kusy z hromady na hromadu a s nimi i to, co je svěřené. Vlastní věci jdou napřed a náklad až naposled;
+ * jen když ho hráč ze skladu nakládá `rucne`, je to obráceně: nakládá to, co má odvézt.
+ */
+export function preloz(z: St[], kam: St[], s: St, n = s.n, rucne = false): St | null {
+  const i = s.i,
+    sv = svoje(s) || !sverene(i) ? 0 : drzi(z, i),
+    vlastni = sv ? volne(z, i) - sv : 0;
+  if (sv) zapisZasilky(i);
+  const odkud = sv ? jmenoHromady(z) : '',
+    x = take(z, s, n);
+  if (!x) return null;
+  add(kam, x);
+  const tam = sv ? jmenoHromady(kam) : '';
+  if (!tam) return x;
+  let m = Math.min(sv, rucne && odkud[0] === '@' && tam[0] !== '@' ? x.n : Math.max(0, x.n - vlastni));
+  for (const q of (S.zak || []) as Prevoz[]) {
+    const u = m > 0 && q.i === i && svereno(q) ? q.u?.find(u => u[0] === odkud) : undefined;
+    if (!u) continue;
+    const k = Math.min(m, u[1]),
+      v = q.u!.find(u => u[0] === tam);
+    u[1] -= k;
+    m -= k;
+    if (v) v[1] += k;
+    else q.u!.push([tam, k]);
+    q.u = q.u!.filter(u => u[1] > 0);
+  }
+  return x;
+}
+/** Vůz přišel o jméno, protože se připojil k jinému: co vezl svěřeného, je teď v něm. */
+export function prejmenujZasilky(z: string, na: string) {
+  for (const q of (S.zak || []) as Prevoz[]) for (const u of q.u || []) if (u[0] === z) u[0] = na;
 }
 /** Kolik si z té hromady smí vzít dům sám: do strojů, do kamen i na talíř. Svěřený náklad není jeho. */
 export const svych = (L: St[], i: string) => volne(L, i) - drzi(L, i);

@@ -14,6 +14,7 @@ import {
   chybiMit,
   davkaZ,
   domaNaMit,
+  planMit,
   dopln,
   doplnMit,
   jenVBatohu,
@@ -200,11 +201,14 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       return o > 0 ? (Math.floor(n / k) + 1) * k : (Math.ceil(n / k) - 1) * k;
     },
     radky = (): string => {
-      const D = stale!.map(i => {
+      const P = jeTu(a) && skladTu(a) ? planMit(a) : [],
+        D = stale!.map(i => {
           const n = mit(a, i),
             je = svych(a.nak, i),
-            doma = domaNaMit(a, i);
-          return `<div class="nkr ${n ? '' : 'nic'} ${novy === i ? 'nkrz' : ''}" data-mr="${i}"><span class="im" data-i="${i}">${im(i)}</span><b>${it(i).cs}</b><small class="${n && je < n ? 'z' : ''}">veze ${je}${jeTu(a) && skladTu(a) ? ` · doma ${doma}` : ''}${drzi(a.nak, i) ? ` · svěřené navíc ${drzi(a.nak, i)}` : ''}</small><span class="nkrk"><button data-mk="-1" ${n ? '' : 'disabled'} aria-label="Míň">−</button><input data-mi="${i}" inputmode="numeric" maxlength="4" autocomplete="off" value="${n || ''}" placeholder="0" aria-label="${it(i).cs}: kolik vždycky vézt"><button data-mk="1" ${n < MIT_MAX ? '' : 'disabled'} aria-label="Víc">+</button></span><button class="nkrx" data-mx ${n ? '' : 'disabled'} aria-label="Nevozit">${ic('x')}</button></div>`;
+            doma = domaNaMit(a, i),
+            p = P.find(q => q.i === i),
+            plny = !!p && p.jde < Math.min(p.chybi, p.doma);
+          return `<div class="nkr ${n ? '' : 'nic'} ${novy === i ? 'nkrz' : ''}" data-mr="${i}"><span class="im" data-i="${i}">${im(i)}</span><b>${it(i).cs}</b><small class="${n && je < n ? 'z' : ''}">veze ${je}${jeTu(a) && skladTu(a) ? ` · doma ${doma}` : ''}${plny ? `, vejde se ${p.jde}` : ''}${drzi(a.nak, i) ? ` · svěřené navíc ${drzi(a.nak, i)}` : ''}</small><span class="nkrk"><button data-mk="-1" ${n ? '' : 'disabled'} aria-label="Míň">−</button><input data-mi="${i}" inputmode="numeric" maxlength="4" autocomplete="off" value="${n || ''}" placeholder="0" aria-label="${it(i).cs}: kolik vždycky vézt"><button data-mk="1" ${n < MIT_MAX ? '' : 'disabled'} aria-label="Víc">+</button></span><button class="nkrx" data-mx ${n ? '' : 'disabled'} aria-label="Nevozit">${ic('x')}</button></div>`;
         }),
         nab = [...(AUT[a.t].pali ? [davkaZ(a, 'pal')[0][0]] : []), ...(kolej ? NA_TRAT.map(q => q[0]) : [])].filter(i => !stale!.includes(i));
       return `<div class="nkmr nkrs">${
@@ -213,9 +217,10 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
     },
     /** Co jde udělat se seznamem: doplnit hned, nebo si zapamatovat, jak je naloženo teď. */
     dole = (): string => {
-      const ch = chybiMit(a),
-        jde = ch.map(([i, n]) => [i, n, Math.min(n, domaNaMit(a, i))] as const),
+      const ch = planMit(a),
         jede = !!S.vlak?.j,
+        jde = !jede && ch.some(q => q.jde),
+        plny = ch.some(q => q.jde < Math.min(q.chybi, q.doma)),
         N = naklad(),
         proc = jede
           ? 'Vlak jede.'
@@ -223,11 +228,15 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             ? 'Doplňuje se jen doma, ze skladu.'
             : !ch.length
               ? 'Nic nechybí.'
-              : 'Doma nic z toho není, nebo si to tam necháváš.';
-      return `<div class="nkt"><button class="bt" data-mdo ${!jede && jde.some(q => q[2]) ? '' : 'disabled'} ${T(
+              : plny
+                ? 'Je plno, nic z toho se nevejde. Něco vylož, nebo v seznamu uber.'
+                : 'Doma nic z toho není, nebo si to tam necháváš.';
+      return `<div class="nkt"><button class="bt" data-mdo ${jde ? '' : 'disabled'} ${T(
         'Doplnit teď',
-        !jede && jde.some(q => q[2]) ? 'Vezme ze skladu, co do stálých zásob chybí. Co si doma necháváš, na to nesáhne.' : proc,
-        jde.slice(0, 7).map(([i, n, d]) => [it(i).cs.toLowerCase(), `${d} z ${n}`, d < n ? -1 : 1] as [string, string, number])
+        jde
+          ? `Vezme ze skladu, co do stálých zásob chybí. Co si doma necháváš, na to nesáhne.${plny ? ' Všechno se nevejde: napřed jde palivo, pak jídlo a zbytek podle seznamu.' : ''}`
+          : proc,
+        ch.slice(0, 7).map(q => [it(q.i).cs.toLowerCase(), `${q.jde} z ${q.chybi}`, q.jde < q.chybi ? -1 : 1] as [string, string, number])
       )}>${ic('sklad')}Doplnit teď</button><button class="bt" data-mpo ${N.length ? '' : 'disabled'} ${T(
         'Podle nákladu',
         N.length ? 'Zapamatuje si, co je teď naložené a kolik. Co už v seznamu je, zůstane beze změny.' : 'Všechno, co veze, už v seznamu je.',
@@ -356,7 +365,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
     const z = p === 'L' ? vlevo : nakK(a),
       kam = p === 'L' ? nakK(a) : vlevo;
     if ((z === 'mesto' || kam === 'mesto') && S.vlak?.j) return 0;
-    const m = O.presunVec(z, kam, s, n);
+    const m = O.presunVec(z, kam, s, n, true);
     if (!m && !ticho) {
       audio.sfx('locked', { vol: 0.5 });
       ui.toast(

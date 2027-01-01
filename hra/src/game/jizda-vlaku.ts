@@ -16,7 +16,8 @@ import { poRuce, vejde, type Auto } from './obchod';
 import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './souprava';
 import { stanice, tikObraz, vlakVen } from './vlak-obraz';
 import { tikPasazeri } from './spolucestujici';
-import { zapisTok } from './dvory';
+import { zapisTok, zapisZasilky } from './dvory';
+import { prisla, vezmiPostu } from './posta';
 import { druzinaSem } from './parta';
 import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
@@ -67,6 +68,7 @@ export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
     if (!G.floor) G.packSeen();
     zapisTok(G);
     zmer(G);
+    zapisZasilky();
     c.left = S.t;
     c.sklad = S.store;
     S.vlak = { a: a.id };
@@ -126,6 +128,7 @@ function naPeron(G: Hra, a: Auto) {
   if (nov) S.cities[mesto] = nove(mesto);
   S.city = mesto;
   if (km) prijelH();
+  zapisZasilky();
   const n = S.cities[mesto];
   S.store = n.sklad || [];
   delete n.sklad;
@@ -135,6 +138,8 @@ function naPeron(G: Hra, a: Auto) {
   const p = uVlaku(G, a);
   if (p) G.naUlici(p.p, p.ry);
   if (p && rozh === mesto) (G.view.reveal(p.p[0], p.p[1], 46), G.packSeen());
+  const posta = km ? prisla(G) : '';
+  if (posta) G.vzkazy.push(posta);
   if (km) dorazil(G, { km, auto: a }, od, dayN(), nov);
   else {
     const N = dozen(G);
@@ -182,6 +187,9 @@ export function rozjed(G: Hra, c: Cesta): string {
   for (const q of c.ceta || []) opr.push({ k: q.k, co: [], min: q.dni * 1440 });
   const mat = U.length ? { co: zaplatUseky(U), ocel: poRuce('ocel') } : undefined,
     vz = c.pal ? spalPalivo(c.pal[0], c.pal[1], a) : undefined;
+  // pošta a svěřený náklad: co má jet, jede, a co zůstalo ve skladu, to se hlídá tam
+  vezmiPostu(c.kam);
+  zapisZasilky();
   // hlasy města zůstanou za vlakem
   if (!S.vlak!.km) odjelH();
   dohorelo();

@@ -35,6 +35,7 @@ import {
   type VRuceU
 } from '../game/mojeulice';
 import { T } from './rozhovor';
+import { neLide, rada } from '../game/kram';
 import { coChybi, dni, el, ic, im, prekresli } from './kit';
 const PIC: Record<string, string> = {};
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
@@ -100,6 +101,7 @@ export class UliceE {
     this.ui.root.classList.remove('stavba');
     G.cam = null;
     G.e.scene.remove(this.duch);
+    for (const m of this.stoji.splice(0)) (m.removeFromParent(), m.geometry.dispose());
     this.uklidDucha();
     if (this.mriz) {
       G.e.scene.remove(this.mriz);
@@ -218,6 +220,22 @@ export class UliceE {
     this.duch.rotation.y = ry;
     this.duch.visible = true;
   }
+  private stoji: THREE.Mesh[] = [];
+  /** Kde budou před přenášeným krámem stát zákazníci. */
+  private lide(R: [number, number][]) {
+    while (this.stoji.length < R.length) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(0.2, 0.32, 20).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x8fd06a, transparent: true, opacity: 0.85, depthWrite: false })
+      );
+      this.stoji.push(m);
+      this.G.e.scene.add(m);
+    }
+    this.stoji.forEach((m, i) => {
+      m.visible = !!R[i];
+      if (R[i]) m.position.set(R[i][0], 0.09, R[i][1]);
+    });
+  }
   private bod(h: number) {
     return this.G.e.screenToPlane(this.mys![0], this.mys![1], h);
   }
@@ -233,6 +251,7 @@ export class UliceE {
     }
     if (!this.v) {
       this.misto = null;
+      this.lide([]);
       const p = (this.pod = podMysiU(G, a, this.bod(1)));
       if (!p) {
         this.duch.visible = false;
@@ -250,9 +269,11 @@ export class UliceE {
       [w, h] = sw ? [d.d, d.w] : [d.w, d.d],
       x = Math.round(a.x - w / 2) + w / 2,
       z = Math.round(a.z - h / 2) + h / 2,
-      vadi = smiU(G, v.k, x, z, this.r) || (v.novy ? coChybi(i => G.count(i), cenaU(v.k)) : '');
+      kram = v.odkud?.kram && S.kram ? { p: [x, z, this.r] as [number, number, number], l: S.kram.l } : null,
+      vadi = smiU(G, v.k, x, z, this.r) || (kram ? neLide(G.city, kram) : '') || (v.novy ? coChybi(i => G.count(i), cenaU(v.k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz(v, x, z, this.r, vadi ? 0 : 1);
+    this.lide(kram ? rada(G.city, kram, 3) : []);
     const dl = DLAZBY.has(v.k),
       b = v.novy ? pridaU(G.c, v.k) : 0;
     this.hint(

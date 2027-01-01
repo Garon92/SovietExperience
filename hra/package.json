@@ -1,6 +1,6 @@
 {
   "name": "sovietexperience",
-  "version": "2.64.0",
+  "version": "2.64.1",
   "description": "Temné RPG o přežití, továrně a obchodu na mapě Sovětského svazu. Hraje se v prohlížeči.",
   "license": "MIT",
   "homepage": "https://garon.cz/sovietexperience/",
@@ -192,6 +192,7 @@
     "test:telo": "node tools/test/spust.mjs telo",
     "test:posta": "node tools/test/spust.mjs posta",
     "test:stalezasoby": "node tools/test/spust.mjs stalezasoby",
+    "test:fronta": "node tools/test/spust.mjs fronta",
     "test:brehy": "node tools/test/spust.mjs brehy",
     "test:dila": "node tools/test/spust.mjs dila",
     "test:prestavba": "node tools/test/spust.mjs prestavba",
