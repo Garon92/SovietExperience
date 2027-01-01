@@ -70,6 +70,7 @@ import {
 import { KRAJOVA } from '../data/krajove';
 import { STROJE, StrojKind } from '../world/stroje';
 import { naKolejich } from '../world/trat-mesta';
+import { propojDvory } from './ulicky';
 import { podLedem } from '../world/estate';
 import { PROPS, propBox } from '../world/props';
 import { sezona } from '../world/sezona';
@@ -502,19 +503,23 @@ export class Yard {
     const d = STROJE[k as StrojKind];
     return r % 2 ? [d.d, d.w] : [d.w, d.d];
   }
-  /** Kam všude jde stavět: kolem domova a kolem ovládnutých vchodů. */
+  /** Kam všude jde stavět: kolem domova, kolem ovládnutých vchodů a v uličkách mezi nimi. */
   setZone() {
     const { E, c } = this,
-      Z = this.zone.fill(0);
+      Z = this.zone.fill(0),
+      dvere: P2[] = [];
     for (const e of E.entries) {
       const home = e.b === c.base.b && e.sec === c.base.sec,
         mine = c.houses[e.b + '/' + e.sec]?.mine;
       if (!home && !mine) continue;
       const R = home ? DVUR_DOMA : DVUR_VCHOD,
         [ox, oz] = e.out;
+      if (home) dvere.unshift(e.out);
+      else dvere.push(e.out);
       for (let z = Math.max(1, oz - R); z < Math.min(E.h - 1, oz + R); z++)
         for (let x = Math.max(1, ox - R); x < Math.min(E.w - 1, ox + R); x++) if (Math.hypot(x - ox, z - oz) <= R) Z[z * E.w + x] = 1;
     }
+    propojDvory(c, E, Z, dvere);
     for (const e of E.entries)
       for (const [x, z] of e.tiles)
         for (let a = 0; a < 2; a++)

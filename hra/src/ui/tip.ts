@@ -1761,7 +1761,7 @@ const RULE: [string, Say][] = [
           ['chtějí', Math.round(Y.kwNeed) + ' kW'],
           ['dávají', Math.round(Y.kw) + ' kW', Y.kw >= Y.kwNeed ? 1 : -1]
         ],
-        d: 'Proud nosí sloupy. Stroj musí být blízko některého.'
+        d: 'Co spojíš sloupy, to je jedna síť. I druhý dvůr, stačí dráty dotáhnout uličkou mezi nimi.'
       };
     }
   ],

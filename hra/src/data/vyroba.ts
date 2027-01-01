@@ -324,7 +324,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   }),
   vodni: D('proud', 'Vodní kolo', 'vodnik', 'prkna:24 lozisko:2 soucastky:6', 120, 'stojí u vody. Pod ledem spí', { kw: -50, v: 'vodni' }),
   akumulator: D('proud', 'Akumulátor', 'battery', 'aku:2 drat:4 srot:6', 70, 'schová přebytek na horší chvíli', { kw: -60, v: 'akumulator' }),
-  sloup: D('proud', 'Sloup', 'sloup', 'prkna:2 drat', 50, 'natáhne proud a svítí'),
+  sloup: D('proud', 'Sloup', 'sloup', 'prkna:2 drat', 50, 'natáhne proud, třeba i k druhému dvoru, a svítí'),
   pochoden: D('proud', 'Pochodeň', 'pochoden', 'trubka:6 ocel:4', 90, 'spálí tekutý přebytek, ať stroje nestojí. Je ji vidět daleko', {
     kour: 12,
     v: 'k_zsibir'

@@ -317,6 +317,7 @@ export interface City {
   /** 1 malé, 2 střední, 3 velké; cast = která čtvrť velkého města */ vel?: number;
   cast?: number;
   pasti?: Past[];
+  /** uličky mezi vzdálenými dvory, políčka z×1000+x, viz ulicky.ts */ ulicky?: number[][];
   /** cizí pasti, které už hráč našel nebo spustil */ hot?: Record<string, 1>;
   /** komu už hráč sahal do kapsy a který den */ okr?: Record<string, number>;
   /** do kterého dne nepřijde nájezd a kdy přijde určitě */ klidDo?: number;

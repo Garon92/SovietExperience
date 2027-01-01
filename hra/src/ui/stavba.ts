@@ -612,6 +612,7 @@ export class Stavby {
           [
             ...cena.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
             ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', Math.abs(d.kw) + ' kW'] as [string, string]] : []),
+            ...(k === 'sloup' ? [['k dalšímu sloupu', mn(Math.floor(DRAT), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(dosahStavby(k) ? [['dosah', mn(Math.round(dosahStavby(k)), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(d.kour ? [['kouří', String(d.kour)] as [string, string]] : []),
             ...(k === 'sklad' ? [['místa na každou věc', `${this.Y.cap()} → ${this.Y.cap() + 60}`] as [string, string]] : [])
