@@ -42,7 +42,7 @@ import type { Auto, Kam } from '../game/obchod';
 import { jdePouzit, pouzijZ } from '../game/pouziti';
 import { drzi, svych } from '../game/dvory';
 import { vKrabici } from '../game/yard';
-import { kusu, kVylozeni, srovnej, uneseZ, vyloz as vyprazdni } from '../game/veci';
+import { kolikVyloz, kusu, kVylozeni, srovnej, uneseZ, vyloz as vyprazdni } from '../game/veci';
 import { hlasSrovnani, kolikNosit } from './batoh';
 import { drz } from './drz';
 import { castka } from './platba';
@@ -252,21 +252,26 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       [...new Set(a.nak.filter(jdeMit).map(s => s.i))]
         .filter(i => !mit(a, i) && svych(a.nak, i) > 0)
         .map(i => [i, Math.min(MIT_MAX, svych(a.nak, i))]);
+  /** Proč se nic nenaloží: je plno, nebo letadlo víc neuveze. */
+  const plneTady = (x: Auto) => `${O.lehkeLetadlo(x) || veVete(x.t, 'plne')}. Napřed něco vylož.`;
   /** Co se s levou stranou dá udělat najednou: všechno naložit, a batoh srovnat podle toho, co chce hráč nosit. */
   const naraz = (): string => {
     if (stale) return `<div class="nkt nkrp">${ic('plan')}Klikni na věc a přidáš ji do seznamu.</div>`;
     const V = vlevo === 'batoh' ? kVylozeni(L.L) : L.L,
       n = V.reduce((x, s) => x + s.n, 0),
+      jde = n && vlevo ? kolikVyloz(nakK(a), L.L, vlevo) : 0,
       stoji = vlevo === 'mesto' && !!S.vlak?.j,
       kam = veVete(a.t, 'do'),
       N = Object.entries(S.nosit || {}).filter(q => q[1] > 0),
       Z = N.filter(([i, m]) => kusu(i) < m);
-    return `<div class="nkt"><button class="bt" data-nw ${n && !stoji ? '' : 'disabled'} ${T(
+    return `<div class="nkt"><button class="bt" data-nw ${jde && !stoji ? '' : 'disabled'} ${T(
       `${druh ? 'Tyhle' : 'Všechno'} ${kam}`,
       stoji
         ? 'Vlak jede.'
-        : `${druh ? 'Jen druh, který máš nahoře vybraný.' : 'Jedním klikem celá levá strana.'}${vlevo === 'batoh' ? ' Co máš na sobě, zůstane.' : ''}${V.length < L.L.length ? ' Památka, která působí z kapsy, taky.' : ''}`,
-      n ? [['naloží se', n + '×']] : []
+        : n && !jde
+          ? plneTady(a)
+          : `${druh ? 'Jen druh, který máš nahoře vybraný.' : 'Jedním klikem celá levá strana.'}${vlevo === 'batoh' ? ' Co máš na sobě, zůstane.' : ''}${V.length < L.L.length ? ' Památka, která působí z kapsy, taky.' : ''}`,
+      n ? [['naloží se', jde < n ? `${jde} z ${n}×` : n + '×', jde < n ? -1 : 0]] : []
     )}>${ic(AUT[a.t].ic)}${druh ? 'Tyhle' : 'Vše'} ${kam}</button>${
       vlevo === 'batoh'
         ? `<button class="bt" data-ns ${T(
@@ -284,9 +289,10 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       kv = kVylozeniN(a),
       vse = L.V.reduce((x, s) => x + s.n, 0),
       bat = vlevo === 'batoh',
-      n = bat ? uneseZ(L.V).reduce((x, q) => x + q[1], 0) : vse,
+      n = bat ? uneseZ(L.V).reduce((x, q) => x + q[1], 0) : vlevo ? kolikVyloz(vlevo, L.V, nakK(a)) : 0,
+      cil = (S.auta as Auto[]).find(x => x.id === vlevo),
       stoji = vlevo === 'mesto' && jede,
-      kam = bat ? 'do batohu' : vlevo === 'sklad' || vlevo === 'mesto' ? 'do skladu' : veVete((S.auta as Auto[]).find(x => x.id === vlevo)?.t, 'do');
+      kam = bat ? 'do batohu' : vlevo === 'sklad' || vlevo === 'mesto' ? 'do skladu' : veVete(cil?.t, 'do');
     return `<div class="nkt">${
       sk
         ? `<button class="bt" data-nv ${kv && !jede ? '' : 'disabled'} ${T(
@@ -303,8 +309,14 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       vlevo
         ? `<button class="bt" data-nz ${n && !stoji ? '' : 'disabled'} ${T(
             `Vše ${kam}`,
-            stoji ? 'Vlak jede.' : bat ? 'Kolik uneseš, aby ses neloudal. Zbytek zůstane naložený.' : 'Celý náklad, i palivo a jídlo.',
-            vse ? [[bat ? 'uneseš' : 'přendá se', bat && n < vse ? `${n} z ${vse}×` : n + '×', bat && n < vse ? -1 : 0]] : []
+            stoji
+              ? 'Vlak jede.'
+              : bat
+                ? 'Kolik uneseš, aby ses neloudal. Zbytek zůstane naložený.'
+                : vse && !n && cil
+                  ? plneTady(cil)
+                  : 'Celý náklad, i palivo a jídlo.',
+            vse ? [[bat ? 'uneseš' : 'přendá se', n < vse ? `${n} z ${vse}×` : n + '×', n < vse ? -1 : 0]] : []
           )}>${ic(icK(vlevo))}Vše ${kam}</button>`
         : ''
     }</div>`;

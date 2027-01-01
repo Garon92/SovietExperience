@@ -1855,40 +1855,53 @@ export const navic = (c: City, klic: string, padl: boolean) => {
   const p = (neb(c) - 1.6) * 0.32;
   return p <= 0 || padl ? 0 : Math.min(3, Math.floor(p) + ((hash(klic + c.seed + 'navic') % 1000) / 1000 < p % 1 ? 1 : 0));
 };
-/** Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. */
-export const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
-/** Kolik proudu má to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
+/**
+ * Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. Prázdná lampa nic nevyřadí: má-li hráč
+ * čelovku nebo svítilnu na zbrani s nabitou baterií, svítí tou, a benzín do lampy nalije, až když jinak potmě opravdu je.
+ */
+export const jeLampa = () =>
+  S.eq.svetlo?.i === 'petrolejka' &&
+  ((S.lamp ?? 0) > 0 || !(celovka() || naZbrani()) || (S.light <= 0 && (volne(S.inv, 'kanystr') > 0 || !volne(S.inv, 'baterie'))));
 /** Baterka přidělaná na čepici svítí stejně jako ta v ruce. */
 export const celovka = () => !!S.eq.hlava?.up?.includes('celovka');
 /** Hoří to, co má hráč v ruce na svícení? Nestačí, že je zapnuté: musí v tom něco být. */
-export const hori = () => !!S.eq.svetlo && !!S.torch && nabiti() > 0;
+export const hori = () => !!S.eq.svetlo && !!S.torch && nabiti() > 0 && (S.eq.svetlo.i !== 'petrolejka' || jeLampa());
 /** Svítilna přidělaná na zbrani, kterou má hráč v ruce. */
 export const naZbrani = () => !!weapon()?.up?.includes('svitilna');
 /** Míří s ní ve tmě jako ve dne? Bere si z téže baterie jako každá jiná baterka, bez ní je to jen závaží. */
 export const zbranSviti = (w: St | null = weapon()) => !!w?.up?.includes('svitilna') && S.light > 0;
 /** Je vůbec čím svítit? */
 export const maSvetlo = () => !!S.eq.svetlo || celovka() || naZbrani();
+/** Kolik má v sobě to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
 export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : jeLampa() ? (S.lamp ?? 0) : S.light);
 export const svetloZ = () => (jeLampa() ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
 const nabij = (v: number) => void (jeLampa() ? (S.lamp = v) : (S.light = v));
 /** Vymění baterii, nebo dolije lampu. */
 export const dobijSvetlo = () => {
+  // napřed čím, pak teprve utratit: s posledním kanystrem by se jinak dobila baterka
+  const lampa = jeLampa();
   if (!spend([S.inv], svetloZ().i, 1)) return false;
-  nabij(100);
+  if (lampa) S.lamp = 100;
+  else S.light = 100;
   return true;
 };
-/** Svítí se `min` minut v kuse. Co nová baterie nestihla, to jde na její vrub. Vrátí, kolikrát se měnilo a jestli světlo vydrželo. */
+/**
+ * Svítí se `min` minut v kuse. Co nová baterie nestihla, to jde na její vrub, a když dohoří lampa, svítí se dál čelovkou.
+ * Vrátí, kolikrát se měnilo a jestli světlo vydrželo.
+ */
 export const svit = (min: number): { novych: number; sviti: boolean } => {
-  let z = S.eq.svetlo?.jm === 'vecna' ? 0 : min * svetloZ().k,
+  let z = S.eq.svetlo?.jm === 'vecna' ? 0 : min,
     novych = 0;
   for (;;) {
-    const ma = nabiti();
-    if (ma > z) {
-      if (z > 0) nabij(ma - z);
+    const ma = nabiti(),
+      k = svetloZ().k;
+    if (ma > z * k) {
+      if (z > 0) nabij(ma - z * k);
       return { novych, sviti: true };
     }
-    z -= ma;
+    z = Math.max(0, z - ma / k);
     nabij(0);
+    if (nabiti() > 0) continue;
     if (!dobijSvetlo()) return { novych, sviti: false };
     novych++;
   }

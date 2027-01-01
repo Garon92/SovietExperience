@@ -1537,21 +1537,24 @@ export class Ui extends Panels implements UI {
             f: r => G.act(G.around1(p.x, p.z), false, () => this.board(), r)
           });
       for (const v of G.vozy?.L.values() || [])
-        if (D(v.x, v.z) < (v.vrak ? 9 : 13))
+        // dlouhý vlak se bere od svého nejbližšího vozu, ne jen od prostředka
+        if (D(v.x, v.z) < (v.vrak ? 9 : 13) || (v.cs.length > 60 && D(...G.vozy!.kraj(v, G.me.px, G.me.pz)) < 7)) {
+          const [vx, vz] = Z.on && v.cs.length > 60 ? G.vozy!.kraj(v, G.me.px, G.me.pz) : [v.x, v.z];
           o.push({
             k: 'voz' + v.id,
-            p: [v.x, Math.min(3.4, DEF_AUTA[v.t].h + 0.7), v.z],
+            p: [vx, Math.min(3.4, DEF_AUTA[v.t].h + 0.7), vz],
             ic: AUT[v.t].ic,
             c: v.vrak ? 'e' : 'p',
             l: v.vrak ? 'Vrak' : S.auta?.find(a => a.id === v.id)?.jm || AUT[v.t].cs,
             f: r =>
               G.act(
-                v.cs.map(i => [i % G.lvl.w, Math.floor(i / G.lvl.w)] as P2),
+                v.pl.map(i => [i % G.lvl.w, Math.floor(i / G.lvl.w)] as P2),
                 true,
                 () => this.auta(v.id),
                 r
               )
           });
+        }
       (G.city.trafo || []).forEach((i, n) => {
         const p = G.city.props[i];
         if (!p || D(p.x, p.z) > 17 || sviti()) return;

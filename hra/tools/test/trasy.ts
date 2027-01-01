@@ -122,7 +122,7 @@ for (const [jm, dov, umi] of RAD)
   for (const auto of ['ural', 'ziguli', 'uaz', 'zil', 'kamaz']) {
     const n: Vysl[] = [],
       d: Vysl[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const a = r.pick(V);
       svet(a, 900 + i * 13, dov, umi);
       n.push(jed(auto, a, r.pick(blizko(a))));
@@ -140,7 +140,7 @@ for (const [jm, dov, umi] of RAD)
   }
 const slib = prum(D.map(q => q.slib)),
   je = prum(D.map(q => q.je));
-// na 135 trasách jich vydělá 90 %; ze 45 se to podle počasí a zakázek zhoupne o pár na obě strany
+// na 135 trasách jich vydělá 92 %; ze 75 se to podle počasí a zakázek zhoupne o pár na obě strany
 ok(
   'dobře vybraná trasa se vyplatí',
   D.filter(q => q.je > 0).length / D.length > 0.8,

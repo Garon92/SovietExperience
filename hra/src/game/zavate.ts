@@ -65,7 +65,7 @@ export function zavej(c: City, E: Estate) {
   const dvur = E.dvur?.(),
     vedle = he.side === 'W',
     P = (dal: number, bok: number): P2 => (vedle ? [bx + dal, bz + bok] : [bx + bok, bz + dal]),
-    naVolnu = (x: number, z: number) => E.lvl.in(x, z) && !E.lvl.solid[E.lvl.i(x, z)] && !dvur?.has(E.lvl.i(x, z)),
+    naVolnu = (x: number, z: number) => E.lvl.in(x, z) && !E.lvl.solid[E.lvl.i(x, z)] && !E.lvl.vozy?.has(E.lvl.i(x, z)) && !dvur?.has(E.lvl.i(x, z)),
     volno = (kind: string, x: number, z: number, ry: number) => {
       const b = propBox({ k: kind, x, z, ry } as any);
       for (let j = b.z; j < b.z + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (!naVolnu(i, j)) return false;

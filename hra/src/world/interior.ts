@@ -289,9 +289,9 @@ const PODOB = 7,
   STROP = 7e6,
   odlitky = new Map<string, Odlitek>();
 let cisel = 0;
-function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?: string, st = 0): Odlitek {
+function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?: string, st = 0, strop = false): Odlitek {
   const s = 1 + (seed % PODOB),
-    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}${st > 1 ? '^' + st : ''}${txt ?? ''}`;
+    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}${st > 1 ? '^' + st : ''}${strop ? '|' : ''}${txt ?? ''}`;
   let o = odlitky.get(klic);
   if (o) {
     // naposledy použité na konec, zapomíná se od začátku
@@ -300,7 +300,7 @@ function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?
     return o;
   }
   const g = new GB(s * 7919);
-  addProp(g, k, s * 7919, { on, broken, txt, st });
+  addProp(g, k, s * 7919, { on, broken, txt, st, strop });
   o = g.odlij();
   odlitky.set(klic, o);
   cisel += o.p.length * 3.3;
@@ -1221,6 +1221,23 @@ export class Floor {
     if (this.f < 0 || !this.o.svetlo || this.o.proud) return true;
     return (R.flat ? this.o.svetlo(R.flat) : (this.o.svetlo(1) ?? this.o.svetlo(2))) === MODRA;
   }
+  /** Kamna bez zdi za zády: kouřovod se nemá kam zalomit, vede rovnou ke stropu. `x`, `z` je střed kusu. */
+  keStropu(k: PropKind, x: number, z: number, ry: number): boolean {
+    return k === 'kamna' && this.lvl.edge(Math.floor(x), Math.floor(z), Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))) !== E_WALL;
+  }
+  /** Hoří, svítí nebo hraje ten kus ve vlastním bytě? Totéž platí, když ho má hráč teprve v ruce. */
+  bezi(p: { k: PropKind; on?: boolean; broken?: boolean }): boolean | undefined {
+    const o = this.o;
+    if (p.k === 'kamna') return o.topi !== false;
+    // ve vlastním hoří všechna kamna a kotle, nebo žádné: přikládá se do nich ze stejných zásob
+    if (OHNE.has(p.k)) return !!p.on && o.topi !== false;
+    // s prázdnou nádrží stojí i agregát: kontrolky zhasnou, i když světla drží pojistky
+    if (p.k === 'generator') return o.agregat !== false;
+    if (p.k === 'televize' && o.tele !== undefined) return o.tele && !p.broken && !o.bezProudu;
+    if (o.bezProudu === false && LAMPY.has(p.k)) return !p.broken;
+    if (o.bezProudu && ELEKTRO.has(p.k)) return false;
+    return p.on;
+  }
   /** Uvnitř je to, co je vidět oknem: v tmavém bytě nehraje televize a v prázdném domě nikdo netopí. */
   private podleOkna(p: Put) {
     const R = this.rooms[p.room],
@@ -1228,15 +1245,9 @@ export class Floor {
       moje = this.o.own?.has(R.flat);
     // v dřevěném domě, který postavil hráč, topí každý, kdo tu bydlí, i když je zrovna den a v okně tma
     if (p.k === 'kamna' && !moje && this.o.novy && this.b.kind === 'drevak') p.on = this.o.zima !== false && !!this.o.bydli?.(R.flat);
-    else if (p.k === 'kamna') p.on = moje ? this.o.topi !== false : this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
-    // ve vlastním hoří všechna kamna a kotle, nebo žádné: přikládá se do nich ze stejných zásob
-    else if (moje && OHNE.has(p.k)) p.on = !!p.on && this.o.topi !== false;
-    // s prázdnou nádrží stojí i agregát: kontrolky zhasnou, i když světla drží pojistky
-    else if (moje && p.k === 'generator') p.on = this.o.agregat !== false;
-    else if (moje && p.k === 'televize' && this.o.tele !== undefined) p.on = this.o.tele && !p.broken && !this.o.bezProudu;
-    else if (moje && this.o.bezProudu === false && LAMPY.has(p.k)) p.on = !p.broken;
-    else if (moje && this.o.bezProudu && ELEKTRO.has(p.k)) p.on = false;
-    else if (moje || this.f < 0 || !this.o.svetlo) return;
+    else if (moje) p.on = this.bezi(p);
+    else if (p.k === 'kamna') p.on = this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
+    else if (this.f < 0 || !this.o.svetlo) return;
     else if (p.k === 'televize') p.on = w === MODRA || (!!p.on && !!this.o.proud);
     // topič u kotle sedí i u televize
     else if (p.k === 'kotel_parni') p.on = !!p.on && !p.broken && w !== undefined;
@@ -1906,7 +1917,7 @@ export class Floor {
         g => {
           g.t(0, 0, odZdi(p.k));
           zestarni(
-            g.otiskni(odlitek(p.k, p.seed, p.on, p.broken, p.txt, this.o.stupen?.(this.rooms[p.room]?.flat, p))),
+            g.otiskni(odlitek(p.k, p.seed, p.on, p.broken, p.txt, this.o.stupen?.(this.rooms[p.room]?.flat, p), this.keStropu(p.k, p.x, p.z, p.ry))),
             this.styl(this.rooms[p.room])?.stav,
             y
           );

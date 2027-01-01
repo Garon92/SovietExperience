@@ -157,9 +157,29 @@ const KASPIK: [number, number][] = [
     [51.4, 40.3],
     [51.7, 36.4]
   ],
-  PRIVOZ: [string, string] = ['baku', 'krasnovodsk'],
+  /** kde jezdí přívoz: přes Kaspik, na Sachalin, na Kurily a na Novou zemi */ PRIVOZY: [string, string][] = [
+    ['baku', 'krasnovodsk'],
+    ['sovetskaja-gavan', 'juzno-sachalinsk'],
+    ['nikolajevsk-na-amuru', 'ocha'],
+    ['juzno-sachalinsk', 'juzno-kurilsk'],
+    ['archangelsk', 'belusja-guba'],
+    ['amderma', 'belusja-guba']
+  ],
+  /** kudy se Kaspik objede po severním břehu */ BREH = ['astrachan', 'gurjev'],
+  /** města, ke kterým z pevniny po silnici nic nevede */ OSTROV: Record<string, string> = {
+    'juzno-sachalinsk': 'sachalin',
+    'alexandrovsk-sachalinskij': 'sachalin',
+    ocha: 'sachalin',
+    'juzno-kurilsk': 'kurily',
+    'belusja-guba': 'novazeme'
+  },
   /** přívoz za den ujede tolik kilometrů a na rampě se chvíli čeká */ PAROM = 420,
   RAMPA = 0.08;
+/** Jak se té plavbě říká v rozpisu cesty. */
+const kamPluje = ({ a, b }: { a: string; b: string }) =>
+  ({ sachalin: 'na Sachalin', kurily: 'na Kurily', novazeme: 'na Novou zemi' })[OSTROV[b]] || (OSTROV[a] ? 'na pevninu' : 'Baku – Krasnovodsk');
+/** Jezdí mezi těmi dvěma přístavy přívoz? */
+const privozMezi = (a: string, b: string) => PRIVOZY.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
 const krizi = (a: string, b: string) => {
   const A = misto(a)!,
     B = misto(b)!,
@@ -168,19 +188,57 @@ const krizi = (a: string, b: string) => {
     Q: [number, number] = [A.lon + dLon(A.lon, B.lon), B.lat];
   return KASPIK.some((x, i) => i > 0 && s(P, Q, KASPIK[i - 1]) !== s(P, Q, x) && s(KASPIK[i - 1], x, P) !== s(KASPIK[i - 1], x, Q));
 };
-/** Cesta po souši: přes Kaspik se jede přívozem z Baku do Krasnovodsku, nebo kolem severního břehu, podle toho, co je blíž.
+/** Dostane se tam po zemi? Místa kolem města patří ke stejnému břehu jako ono. */
+const suchou = (a: string, b: string) => a === b || (OSTROV[kMestu(a)] === OSTROV[kMestu(b)] && !krizi(a, b));
+/** Kus cesty mezi dvěma místy: kolik kilometrů a jestli na palubě. */
+type Kus = { a: string; b: string; km: number; voda: boolean };
+type PoSousi = { km: number; voda: number; L?: string[]; /** z čeho se cesta skládá, po pořadí */ U?: Kus[] };
+/** Nejkratší spojení každého přístavu s každým: po zemi, kde to jde, a jinak přívozem. Přístavy se nehýbou, stačí to jednou. */
+let spojPr: { Q: string[]; D: number[][]; K: Kus[][][] } | null = null;
+function pristavy() {
+  if (spojPr) return spojPr;
+  const Q = [...new Set([...PRIVOZY.flat(), ...BREH])],
+    K: Kus[][][] = Q.map(a =>
+      Q.map(b =>
+        a === b
+          ? []
+          : suchou(a, b)
+            ? [{ a, b, km: kmM(a, b), voda: false }]
+            : // po vodě je to rovnou
+              privozMezi(a, b)
+              ? [{ a, b, km: Math.round(kmM(a, b) / 1.12), voda: true }]
+              : []
+      )
+    ),
+    D = K.map((R, i) => R.map((L, j) => (i === j ? 0 : L.length ? L[0].km : Infinity)));
+  Q.forEach((_, k) =>
+    Q.forEach((_, i) =>
+      Q.forEach((_, j) => {
+        if (D[i][k] + D[k][j] < D[i][j]) ((D[i][j] = D[i][k] + D[k][j]), (K[i][j] = [...K[i][k], ...K[k][j]]));
+      })
+    )
+  );
+  return (spojPr = { Q, D, K });
+}
+/** Cesta po souši: přes Kaspik se jede přívozem, nebo kolem severního břehu, podle toho, co je blíž, na ostrovy jen přívozem.
  *  km = po zemi, voda = na palubě, L = přes která místa. */
-export function poSouse(a: string, b: string): { km: number; voda: number; L?: string[]; od?: number } {
-  if (!misto(a) || !misto(b) || a === b || !krizi(a, b)) return { km: kmM(a, b), voda: 0 };
-  const zapad = dLon(misto(a)!.lon, misto(b)!.lon) > 0,
-    [p, q] = zapad ? PRIVOZ : [PRIVOZ[1], PRIVOZ[0]],
-    [n, m] = zapad ? ['astrachan', 'gurjev'] : ['gurjev', 'astrachan'],
-    usL = (L: string[]) => L.filter((x, i) => x !== L[i - 1]),
-    km = kmM(a, p) + kmM(q, b),
-    // po vodě je to rovnou
-    voda = Math.round(kmM(p, q) / 1.12),
-    kolem = kmM(a, n) + kmM(n, m) + kmM(m, b);
-  return km + voda < kolem ? { km, voda, L: usL([a, p, q, b]), od: kmM(a, p) / (km + voda) } : { km: kolem, voda: 0, L: usL([a, n, m, b]) };
+export function poSouse(a: string, b: string): PoSousi {
+  if (!misto(a) || !misto(b) || suchou(a, b)) return { km: kmM(a, b), voda: 0 };
+  const { Q, D, K } = pristavy(),
+    od = Q.map(p => (suchou(a, p) ? kmM(a, p) : Infinity)),
+    ke = Q.map(p => (suchou(p, b) ? kmM(p, b) : Infinity));
+  let min = Infinity,
+    I = 0,
+    J = 0;
+  Q.forEach((_, i) =>
+    Q.forEach((_, j) => {
+      const d = od[i] + D[i][j] + ke[j];
+      if (d < min) [min, I, J] = [d, i, j];
+    })
+  );
+  const U = [{ a, b: Q[I], km: od[I], voda: false }, ...K[I][J], { a: Q[J], b, km: ke[J], voda: false }].filter(q => q.a !== q.b),
+    soucet = (v: boolean) => U.reduce((n, q) => n + (q.voda === v ? q.km : 0), 0);
+  return { km: soucet(false), voda: soucet(true), L: [a, ...U.map(q => q.b)], U };
 }
 /** Kolik to je po cestě, kterou ukáže mapa: po zemi, a když to jinak nejde, tak i přívozem. Všude, kde se říká „odsud“, platí tohle. */
 export function kmCesty(a: string, b: string): number {
@@ -244,13 +302,16 @@ export function usekyCesty(c: Pick<Cesta, 'kam' | 'km' | 'voda' | 'pres' | 'auto
   if (!c.voda || kudy === 'vzduch' || kudy === 'koleje') return [[0, 'zem']];
   const s = poSouse(od, c.kam),
     // zkratky mimo cesty zkrátí jen to, co je po souši
-    a = s.voda ? (((s.od || 0) * (s.km + s.voda)) / Math.max(1, s.km)) * ((c.km - c.voda) / c.km) : 0,
-    b = a + c.voda / c.km;
-  return [
-    ...(a > 0.005 ? [[0, 'zem'] as [number, Povrch]] : []),
-    [a > 0.005 ? a : 0, 'more'],
-    ...(b < 0.995 ? [[b, 'zem'] as [number, Povrch]] : [])
-  ];
+    zkrat = (c.km - c.voda) / Math.max(1, s.km),
+    o: [number, Povrch][] = [];
+  let ujeto = 0;
+  for (const q of s.U || []) {
+    const d = (q.voda ? q.km : q.km * zkrat) / c.km,
+      co: Povrch = q.voda ? 'more' : 'zem';
+    if (d >= 0.005 && o.at(-1)?.[1] !== co) o.push([o.length ? ujeto : 0, co]);
+    ujeto += d;
+  }
+  return o.length ? o : [[0, 'zem']];
 }
 /** Co je kolem ve chvíli, kdy je za hráčem podíl `k` cesty. */
 export const povrchV = (U: [number, Povrch][], k: number): Povrch => U.reduce((a, q) => (q[0] <= k ? q[1] : a), U[0]?.[1] || ('zem' as Povrch));
@@ -762,10 +823,12 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   ohrej(mrazNa(km / 110 > 0.6));
   let v = d ? d.km : 110;
   rych.push([d ? 'běžně' : 'kus pěšky, kus stopem', v + ' km za den']);
-  /** kolik z cesty se jede na přívozu */ let naVode = 0;
+  /** kolik z cesty se jede na přívozu a odkud kam plují */ let naVode = 0;
+  const plavby: Kus[] = [];
   if (!d || d.kudy === 'silnice') {
     const s = poSouse(od, kam);
     ((km = s.km), (naVode = s.voda), (pres = s.L));
+    plavby.push(...(s.U || []).filter(q => q.voda));
     if (um('rizTeren')) {
       km = mimoCesty(km);
       rych.push(['Mimo cesty', '−20 % km']);
@@ -869,7 +932,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
         : !pristav(kam)
           ? 'Tam loď nedopluje'
           : poVode(od, kam, false)
-            ? PRIVOZ.includes(od) && PRIVOZ.includes(kam)
+            ? privozMezi(od, kam)
               ? 'Zamrzlo to, projede jen přívoz za ledoborcem'
               : 'Zamrzlo to'
             : 'Tudy voda nevede';
@@ -896,11 +959,14 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   let den = T ? T.dni : km / v;
   if (rych.length > 1) rych.push(['celkem', Math.round(v) + ' km za den']);
   if (naVode) {
-    const dni = naVode / PAROM + RAMPA;
+    const dni = naVode / PAROM + RAMPA * plavby.length;
     den += dni;
     // z přístavu do přístavu se po zemi nejede vůbec
     if (!km) rych.length = 0;
-    rych.push([obdobi() === 0 ? 'přívoz za ledoborcem' : 'přívoz Baku – Krasnovodsk', `${naVode} km, +${Math.round(dni * 24)} h`]);
+    rych.push([
+      plavby.length > 1 ? `přívozem ${plavby.length}×` : obdobi() === 0 ? 'přívoz za ledoborcem' : 'přívoz ' + kamPluje(plavby[0]),
+      `${naVode} km, +${Math.round(dni * 24)} h`
+    ]);
   }
   // na první vlak se čeká podle tabule na nádraží a pak už se jede; na dalších přestupech se počítá obvyklé čekání
   const ex = jeExpres(auto) && od === S.city ? expresem(od, kam) : null;
@@ -1023,23 +1089,26 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   else if (laka) zneb.splice(0, 9, ['opravená trať', 'nikdo tu nepřepadá'], ['celá cesta za světla', 'vagony nikdo nečeká']);
   else if (klid) zneb.splice(0, 9, roz ? ['pancíř', 'nikdo si netroufne'] : ['opravená trať', 'nikdo tu nepřepadá']);
   else if (kryt) zneb.push(['Kooperativa', 'nikdo si netroufne']);
-  // na palubě přívozu nikdo nepřepadává
-  const neb = kryt || (naVode && !km) ? 0 : klid ? vagony : Math.max(1, Math.round((sance() * km) / (km + naVode || 1))),
-    por =
-      auto && !NEKAZI_SE.has(d!.id)
-        ? Math.round(
-            clamp(
-              (km / 1000) *
-                (d!.kudy === 'koleje' ? 0.5 : 1) *
-                (auto.st < 35 ? 90 : auto.st < 60 ? 32 : 9) *
-                (K.some(k => k.id === 'vsibir') ? 1.6 : 1) *
-                poruchU(auto.up) *
-                (1 - S.dov.riz / 220),
-              0,
-              85
-            )
+  // na palubě přívozu nikdo nepřepadává: rozpis to řekne stejně jako karta
+  const sousi = Math.max(1, Math.round((sance() * km) / (km + naVode || 1))),
+    neb = kryt || (naVode && !km) ? 0 : klid ? vagony : sousi;
+  if (naVode && !km) zneb.splice(0, 9, ['celou cestu na přívozu', 'nikdo tu nepřepadá']);
+  else if (naVode && !kryt && sousi < sance()) zneb.push([`${naVode} km na přívozu`, `−${sance() - sousi} %`]);
+  const por =
+    auto && !NEKAZI_SE.has(d!.id)
+      ? Math.round(
+          clamp(
+            (km / 1000) *
+              (d!.kudy === 'koleje' ? 0.5 : 1) *
+              (auto.st < 35 ? 90 : auto.st < 60 ? 32 : 9) *
+              (K.some(k => k.id === 'vsibir') ? 1.6 : 1) *
+              poruchU(auto.up) *
+              (1 - S.dov.riz / 220),
+            0,
+            85
           )
-        : 0;
+        )
+      : 0;
   // tenký led: těžké auto se propadne, rodák od Volhy ví kudy
   const led =
     st === 'led' && d?.kudy === 'silnice' && S.rod !== 'povolzi'

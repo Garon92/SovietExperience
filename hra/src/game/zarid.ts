@@ -138,6 +138,10 @@ function zapisMisto(c: City, v: VRuce, k: string, p: Put, id: string, i = 0) {
   }
   delete c.vruce;
 }
+/** Kolik minut zabere vyrobit nový kus nábytku. Přenést hotový netrvá nic. */
+export const VYROBA_KUSU = 20;
+/** Kolikátý stupeň má kus v ruce: postavená stanice si svoje vylepšení nese s sebou. */
+export const stupenVRuce = (c: City, v: VRuce) => (v.stan && (c.stations[v.stan] || 0) > 1 ? c.stations[v.stan] : 0);
 /** Postaví kus z ruky na místo, které už prošlo přes Floor.smi. */
 export function poloz(G: G, v: VRuce, x: number, z: number, ry: number): boolean {
   const F = G.floor!,
@@ -149,7 +153,7 @@ export function poloz(G: G, v: VRuce, x: number, z: number, ry: number): boolean
   if (!R) return false;
   if (v.novy) {
     // napřed se to stluče, a teprve hotové to stojí
-    if (!odpracuj(G as never, 20, stranou([S.store, S.inv], cenaKusu(v.k)))) return false;
+    if (!odpracuj(G as never, VYROBA_KUSU, stranou([S.store, S.inv], cenaKusu(v.k)))) return false;
   }
   if (v.zbr) {
     if (!sundejZeSkladu(v.zbr)) return false;

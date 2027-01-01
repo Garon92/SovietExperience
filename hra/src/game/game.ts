@@ -123,6 +123,7 @@ import {
   neb,
   navic,
   prehrati,
+  hori as sviVRuce,
   svetloZ,
   maSvetlo,
   nabiti,
@@ -1070,7 +1071,7 @@ export class Game {
       stup: stupne(q),
       zb: stupZbrane(w),
       zal: z && it(z.i).look ? { h: it(z.i).look as any, zb: stupZbrane(z) } : undefined,
-      lampa: q.svetlo ? { k: q.svetlo.i === 'petrolejka' ? 'petrolejka' : 'baterka', on: S.torch && nabiti() > 0 } : undefined,
+      lampa: q.svetlo ? { k: q.svetlo.i === 'petrolejka' ? 'petrolejka' : 'baterka', on: sviVRuce() } : undefined,
       legs: !S.boots && this.floor ? 'papuce' : q.nohy ? (it(q.nohy).look as any) : b.legs
     };
   }
@@ -2660,11 +2661,14 @@ export class Game {
     hojeni(this, min, !!o.rest, 1 + tady(this, 'lekar') * 0.8);
     if (S.torch && !proudTu()) {
       const lampa = svetloZ().i === 'kanystr',
-        { novych, sviti } = svit(min);
+        { novych, sviti } = svit(min),
+        prepl = lampa && sviti && svetloZ().i !== 'kanystr';
+      if (prepl) this.dress();
       if (!sviti) {
         S.torch = false;
         this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
-      } else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
+      } else if (prepl) this.ui.toast('Petrolejka dohořela, svítíš dál baterkou', 'torch');
+      else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
     }
     // strach se ptá, jestli se svítí teď, ne jestli se svítilo na začátku: na tom, po kolika minutách čas běžel, nezáleží
     if (

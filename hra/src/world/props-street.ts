@@ -11,7 +11,7 @@ export type C3 = [number, number, number];
 export type Cl = string | number | C3;
 /** Barva: pevná, nebo funkce bodu (a polohy u,v na ploše). */
 export type CF = Cl | ((p: V3, u: number, v: number) => C3);
-export type Draw = (g: GB, r: Rng, o: { on?: boolean; broken?: boolean; txt?: string }) => void;
+export type Draw = (g: GB, r: Rng, o: { on?: boolean; broken?: boolean; txt?: string; strop?: boolean }) => void;
 export const PI = Math.PI,
   TAU = PI * 2;
 

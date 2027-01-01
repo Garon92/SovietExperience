@@ -150,7 +150,7 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
     for (let i = X; i < X + w; i++) {
       if (E.heaps.some(q => i >= q.x && i < q.x + 3 && j >= q.z && j < q.z + 3)) return 'Tady je halda';
       if (Y?.at.has(klicPole(i, j))) return 'Tady stojí stroj nebo pás';
-      if (L.solid[L.i(i, j)]) return 'Tady už něco stojí';
+      if (L.solid[L.i(i, j)] || L.vozy?.has(L.i(i, j))) return 'Tady už něco stojí';
       if ((d.solid || d.kraje) && E.entries.some(q => Math.abs(q.out[0] - i) < 1.5 && Math.abs(q.out[1] - j) < 1.5)) return 'Tudy se chodí domů';
       if (d.solid && [G.me, ...G.units].some(u => u && u.st !== 'mrtvy' && u.x === i && u.z === j)) return 'Někdo tu stojí';
     }

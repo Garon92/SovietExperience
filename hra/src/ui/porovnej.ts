@@ -1,5 +1,5 @@
 // Který kus je lepší: jedno pravidlo pro batoh, výkup, partu i dílnu. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
-import { it, St, Crew, temp, pancirKusu, jeZam } from '../core/state';
+import { S, it, St, Crew, maSvetlo, temp, pancirKusu, jeZam } from '../core/state';
 import { MOD, Mod } from '../data/rules';
 import { niciSe } from '../data/dilna';
 import { hodnota } from '../game/bonusy';
@@ -152,6 +152,8 @@ export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
   for (const s of L) {
     const m = it(s).slot,
       p = m && o.get(m);
+    // lampa bez benzínu není lepší než světlo, které hráč už má
+    if (s.i === 'petrolejka' && !((S.lamp ?? 0) > 0) && maSvetlo()) continue;
     if (m && m !== 'zbran' && jasneLepsi(s, eq[m]) && (!p || score(s) > score(p))) o.set(m, s);
   }
   return [...o.values()];

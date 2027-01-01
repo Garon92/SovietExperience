@@ -130,9 +130,9 @@ const km = (x: [number, number], m: { lon: number; lat: number }) =>
       priv++;
       const c = { kam: b.id, km: s.km + s.voda, voda: s.voda, auto: null } as any,
         U = D.usekyCesty(c, a.id),
-        i = U.findIndex(q => q[1] === 'more'),
-        delka = (U[i + 1]?.[0] ?? 1) - U[i][0];
-      over(i >= 0 && U.filter(q => q[1] === 'more').length === 1, `${a.id}–${b.id}: ${JSON.stringify(U)}`);
+        plavby = U.map((q, i) => [q[1], (U[i + 1]?.[0] ?? 1) - q[0]] as const).filter(q => q[0] === 'more'),
+        delka = plavby.reduce((n, q) => n + q[1], 0);
+      over(plavby.length > 0 && plavby.length <= s.U!.filter(q => q.voda).length, `${a.id}–${b.id}: ${JSON.stringify(U)}`);
       over(Math.abs(delka - s.voda / c.km) < 0.02, `${a.id}–${b.id}: na vodě ${delka.toFixed(3)}, má být ${(s.voda / c.km).toFixed(3)}`);
       for (let k = 0.02; k < 1; k += 0.049)
         if (U.length > 1) over(D.povrchV(U, naSouS(U, k)) === 'zem', `${a.id}–${b.id}: přepadení na přívozu při ${k.toFixed(2)}`);

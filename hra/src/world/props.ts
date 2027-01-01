@@ -160,6 +160,7 @@ export interface PropOpt {
   on?: boolean;
   broken?: boolean;
   /** co je na ceduli napsáno */ txt?: string;
+  /** za zády nemá zeď: kouřovod vede rovnou ke stropu */ strop?: boolean;
   /** úroda je sklizená: rostlina stojí, plody na ní nejsou */ skl?: boolean;
 }
 

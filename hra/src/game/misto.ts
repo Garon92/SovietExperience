@@ -185,7 +185,7 @@ export function dojdi(G: Hra, id: string) {
   if (voz)
     return zvenku(G, () =>
       G.act(
-        voz.cs.map(i => [i % G.city.lvl.w, Math.floor(i / G.city.lvl.w)] as P2),
+        voz.pl.map(i => [i % G.city.lvl.w, Math.floor(i / G.city.lvl.w)] as P2),
         true,
         () => otevri(G, id),
         true

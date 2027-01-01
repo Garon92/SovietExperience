@@ -24,10 +24,12 @@ import {
   pridaUtulna,
   priprav,
   stanicePutu,
+  stupenVRuce,
   utulno,
   vratNaMisto,
   zKomory,
   zvedni,
+  VYROBA_KUSU,
   type VRuce
 } from '../game/zarid';
 import { jmenoPameti, popisZbrane, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
@@ -178,10 +180,19 @@ export class Zarid {
     this.gk = '';
   }
   /** Průhledný kus pod myší. `t` = 1 jde to, 0 nejde, 2 jen ukazuje, co se zvedne. */
-  private ukaz(q: { k: PropKind; seed: number; on?: boolean; broken?: boolean; txt?: string }, x: number, z: number, ry: number, t: 0 | 1 | 2) {
+  private ukaz(
+    q: { k: PropKind; seed: number; on?: boolean; broken?: boolean; txt?: string; st: number },
+    x: number,
+    z: number,
+    ry: number,
+    t: 0 | 1 | 2
+  ) {
     const d = PROPS[q.k],
-      id = [q.k, q.seed, t, q.txt].join(),
-      sw = Math.abs(Math.round(Math.sin(ry))) === 1;
+      sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+      F = this.G.floor!,
+      on = F.bezi(q),
+      strop = F.keStropu(q.k, x + (sw ? d.d : d.w) / 2, z + (sw ? d.w : d.d) / 2, ry),
+      id = [q.k, q.seed, t, q.txt, q.st, on, q.broken, strop].join();
     if (this.gk !== id) {
       this.uklidDucha();
       this.gk = id;
@@ -192,8 +203,8 @@ export class Zarid {
       p.position.y = 0.05;
       this.duch.add(p);
       const g = new GB(7);
-      // stejná podoba, v jaké kus pak bude stát
-      addProp(g, q.k, (1 + (q.seed % 7)) * 7919, { on: q.on, broken: q.broken, txt: q.txt });
+      // stejná podoba, v jaké kus pak bude stát: i s vylepšením, ohněm a kouřovodem
+      addProp(g, q.k, (1 + (q.seed % 7)) * 7919, { on, broken: q.broken, txt: q.txt, st: q.st, strop });
       this.mat.emissive.setHex([0x5a0f08, 0x18300f, 0x6a4a14][t]);
       this.mat.opacity = t === 2 ? 0.45 : 0.82;
       const m = new THREE.Mesh(g.build(), this.mat);
@@ -268,7 +279,7 @@ export class Zarid {
       const p = this.pod,
         d = PROPS[p.k],
         sw = Math.abs(Math.round(Math.sin(p.ry))) === 1;
-      this.ukaz(p, p.x - (sw ? d.d : d.w) / 2, p.z - (sw ? d.w : d.d) / 2, p.ry, 2);
+      this.ukaz({ ...p, st: G.floor.o.stupen?.(R?.flat ?? 0, p) || 0 }, p.x - (sw ? d.d : d.w) / 2, p.z - (sw ? d.w : d.d) / 2, p.ry, 2);
       const st = stanicePutu(G, p);
       return this.hint(
         `<b>${jm(p)}</b>${vetaPameti(p.k, p) ? ' · ' + vetaPameti(p.k, p) : ''} · klik zvedne${st || !UTULNE[p.k] || (p as any).broken ? '' : ' · ' + this.vic(p.k, true, p.txt)}`
@@ -291,10 +302,11 @@ export class Zarid {
       vadi =
         G.floor.smi(k, x, z, this.r, [G.me.x, G.me.z]) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
     this.misto = { x, z, ok: !vadi };
-    this.ukaz(this.v, x, z, this.r, vadi ? 0 : 1);
+    this.ukaz({ ...this.v, st: stupenVRuce(G.c, this.v) }, x, z, this.r, vadi ? 0 : 1);
     const zady = !vadi && NASTENNE.has(k) && !licem(this.r);
     this.hint(
-      vadi || `<b>${jm(this.v)}</b> · ${zady ? 'tady uvidíš jen záda, R otočí jinam' : 'R otočí'} · klik postaví · pravé tlačítko vrátí`,
+      vadi ||
+        `<b>${jm(this.v)}</b> · ${zady ? 'tady uvidíš jen záda, R otočí jinam' : 'R otočí'} · ${this.v.novy ? `klik vyrobí za ${VYROBA_KUSU} min` : 'klik postaví'} · pravé tlačítko vrátí`,
       !!vadi || zady
     );
   }
@@ -343,7 +355,7 @@ export class Zarid {
           zbrane
             .map(
               (w, i) =>
-                `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.', popisZbrane(w))}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
+                `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.', [...popisZbrane(w), ['čas', VYROBA_KUSU + ' min']])}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
             )
             .join('')
       );
@@ -362,7 +374,7 @@ export class Zarid {
           return `<button class="sk ${G.can(C) ? '' : 'no'} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
             PROPS[k as PropKind].cs,
             vic(k),
-            C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+            [...C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]), ['čas', VYROBA_KUSU + ' min']]
           )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
             ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
           ).join('')}</span></button>`;

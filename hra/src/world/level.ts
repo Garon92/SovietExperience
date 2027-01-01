@@ -71,6 +71,10 @@ export class Level {
   }
   /** soft = vlastní zábrany: projde jimi jen hráč (po dobu, co je pass zapnuté). */ soft?: Uint8Array;
   pass = false;
+  /** co z auta nebo letadla na dlaždici opravdu stojí; prázdné = jen pod ním, projde se tudy, ale nic se sem nepostaví */ vozy?: Map<
+    number,
+    [number, number, number, number][]
+  >;
   /** kout zastavěný nábytkem: není tam nic, ale dojít se tam nedá, tak tam nikdo nestojí a nic nespadne */ kout?: Uint8Array;
   /** 1 = vlastní stroj, 2 = věc na ulici. Kde se stroj něčeho dotýká jen rohem, zbývá škvíra. */ stroje?: Uint8Array;
   /** Dá se z dlaždice protáhnout šikmo mezi dvěma stroji? */

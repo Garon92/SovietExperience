@@ -3003,7 +3003,7 @@ export class Yard {
     this.put('rypadlo', r[0], r[1], 0, { hp: 0 });
     const L = this.E.lvl,
       W = this.E.w,
-      free = (x: number, z: number) => this.inZone(x, z) && !L.solid[L.i(x, z)] && !this.at.has(key(x, z));
+      free = (x: number, z: number) => this.inZone(x, z) && !L.solid[L.i(x, z)] && !L.vozy?.has(L.i(x, z)) && !this.at.has(key(x, z));
     let best: P2[] | null = null,
       bs: P2 | null = null;
     for (let t = 4; t < 11 && !best; t++)

@@ -64,6 +64,17 @@ const vidnoKoho = (ui: Ui, x: number, z: number) => {
     [a, b] = [((z - o.z) / d) * 0.24, ((o.x - x) / d) * 0.24];
   return [0, 1, -1].some(s => ui.G.lvl.volnyPohled(o.x, o.z, x + a * s, z + b * s, 0.05, 0.9));
 };
+/** Kouká na hráče aspoň kus toho vozu? Vlastní korba svoji značku nezakrývá, cizí auto a zeď ano. */
+const vidnoVuz = (ui: Ui, id: string) => {
+  const V = ui.G.vozy,
+    v = V?.L.get(id);
+  if (!v) return false;
+  const { o } = ui.G.e.paprsekOka(0, 0);
+  return v.telo
+    .map(q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2])
+    .sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))
+    .some(([x, z]) => ui.G.lvl.volnyPohled(o.x, o.z, x, z, 0.5, 0.95));
+};
 /** Co má hráč na mušce: nejbližší věc, kterou paprsek z očí potká. Podle téhož se svítí značka, ukazuje cedulka i rozhoduje kliknutí. */
 export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const G = ui.G,
@@ -112,6 +123,12 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     );
   };
   L.doors.forEach(q => dvere(q));
+  // auto, letadlo i vlak se berou celé: klikne se na korbu, ne na bod uprostřed
+  for (const v of (!G.floor && G.vozy?.L.values()) || []) {
+    const r = ui.marks.get('voz' + v.id);
+    if (!r || r.vi === false) continue;
+    for (const q of v.telo) ber(kvadr(o, d, [q[0], y + q[4], q[1]], [q[2], y + q[5], q[3]]), { zn: r.m }, true);
+  }
   // schody jsou celé schodiště, ne jen místo pod šipkou
   const F = G.floor;
   for (const [s, k] of [
@@ -311,11 +328,15 @@ export function znackyZOci(ui: Ui) {
   }
 }
 /** Kolik metrů kolem značky zabírá ta věc sama: schodiště a auta jsou velká a svou značku by zakryla. */
-const VELKE: Record<string, number> = { up: 6, dn: 6, ven: 6, domu: 6, voz: 3.4, h: 2.6 };
+const VELKE: Record<string, number> = { up: 6, dn: 6, ven: 6, domu: 6, h: 2.6 };
 /** Po každém přepočtu značek: která věc je za zdí. Míří se pořád, ale tohle stačí párkrát za vteřinu. */
 export function zaZdi(ui: Ui) {
   for (const r of ui.marks.values())
     r.vi =
       !Z.on ||
-      (/^u\d/.test(r.m.k) ? vidnoKoho(ui, r.m.p[0], r.m.p[2]) : vidno(ui, r.m.p[0], r.m.p[2], 0.45, VELKE[r.m.k.replace(/\d.*/, '')] || 1.9));
+      (/^u\d/.test(r.m.k)
+        ? vidnoKoho(ui, r.m.p[0], r.m.p[2])
+        : r.m.k.startsWith('voz')
+          ? vidnoVuz(ui, r.m.k.slice(3))
+          : vidno(ui, r.m.p[0], r.m.p[2], 0.45, VELKE[r.m.k.replace(/\d.*/, '')] || 1.9));
 }

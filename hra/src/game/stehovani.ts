@@ -705,7 +705,12 @@ function najdiKus(G: Hra, s: Sablona): P2 | null {
   const [ox, oz] = e.out,
     C = bunky(G, s),
     volno = (x: number, z: number) =>
-      Y.inZone(x, z) && !E.lvl.solid[E.lvl.i(x, z)] && !Y.at.has(z * 1000 + x) && !Y.tr.has(z * 1000 + x) && !naKolejich(E, x, z),
+      Y.inZone(x, z) &&
+      !E.lvl.solid[E.lvl.i(x, z)] &&
+      !E.lvl.vozy?.has(E.lvl.i(x, z)) &&
+      !Y.at.has(z * 1000 + x) &&
+      !Y.tr.has(z * 1000 + x) &&
+      !naKolejich(E, x, z),
     V = new Uint8Array(E.w * E.h),
     N: { x: number; z: number; s: number }[] = [],
     U = s.m.filter(m => m.k === 'rypadlo' || m.k === 'vodni');

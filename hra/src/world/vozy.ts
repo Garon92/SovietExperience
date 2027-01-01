@@ -9,6 +9,7 @@ import { makeActor } from '../render/actors';
 import { vTrati } from './trat-mesta';
 import { poKoleji } from '../data/auta';
 import { PLOSINA, ROZTEC } from './vagony3d';
+import { kusyModelu, telaModelu, telaNaMiste, type Telo } from './teleso';
 import { delkaNavic, strojeVpredu, zadStroje, zaStrojem } from './vlak-celek';
 export interface Vuz {
   id: string;
@@ -24,7 +25,13 @@ export interface Stani extends Vuz {
   x: number;
   z: number;
   ry: number;
-  /** obsazené dlaždice */ cs: number[];
+  /** dlaždice, které mu patří: nic jiného na nich nestojí */ cs: number[];
+  /** z nich ty, kde z něj opravdu něco stojí v cestě */ pl: number[];
+  /** celé vozidlo po metrových sloupcích ve světě: [x0, z0, x1, z1, odspodu, dovrchu]. Na tohle se dá kliknout z očí */ telo: [
+    ...Telo,
+    number,
+    number
+  ][];
   /** nízké: přes něj je vidět a dá se střílet */ lo: 0 | 1;
   mesh: THREE.Mesh;
   /** sobi zapřažení vpředu */ sob?: ReturnType<typeof makeActor>[];
@@ -58,7 +65,7 @@ export class Vozy {
           for (let x = x0 - 1; x <= x0 + W; x++) {
             if (!L.in(x, z) || x < 3 || z < 3 || x > L.w - 4 || z > L.h - 4) return false;
             const i = L.i(x, z);
-            if (L.solid[i] || U.has(i) || this.dvur(x, z)) return false;
+            if (L.solid[i] || L.vozy?.has(i) || U.has(i) || this.dvur(x, z)) return false;
             if (Math.abs(x - me[0]) < od && Math.abs(z - me[1]) < od) return false;
           }
         return !ven.some(o => o[0] > x0 - 4 && o[0] < x0 + W + 4 && o[1] > z0 - 4 && o[1] < z0 + D + 4);
@@ -80,7 +87,7 @@ export class Vozy {
       x0 = Math.round(q.x - W / 2),
       z0 = Math.round(q.z - D / 2),
       kdo = [me, ...this.lide().map(u => [u.x, u.z] as P2)];
-    for (let z = z0; z < z0 + D; z++) for (let x = x0; x < x0 + W; x++) if (!L.in(x, z) || L.solid[L.i(x, z)]) return null;
+    for (let z = z0; z < z0 + D; z++) for (let x = x0; x < x0 + W; x++) if (!L.in(x, z) || L.solid[L.i(x, z)] || L.vozy?.has(L.i(x, z))) return null;
     if (kdo.some(([x, z]) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + D)) return null;
     return { x: x0 + W / 2, z: z0 + D / 2, ry: q.ry };
   }
@@ -118,7 +125,10 @@ export class Vozy {
     const lvl = this.E.lvl,
       pryc = (s: Stani) => {
         // co mezitím zabral stroj, zůstane pevné
-        for (const i of s.cs) if (!this.zabral(i)) lvl.solid[i] = lvl.low[i] = s.vod?.has(i) ? 1 : 0;
+        for (const i of s.cs) {
+          if (!this.zabral(i)) lvl.solid[i] = lvl.low[i] = s.vod?.has(i) ? 1 : 0;
+          lvl.vozy?.delete(i);
+        }
         s.mesh.removeFromParent();
         s.mesh.geometry.dispose();
         this.L.delete(s.id);
@@ -249,12 +259,64 @@ export class Vozy {
       m.rotation.y = p!.ry;
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
-      const sob = v.t === 'sobi' ? this.sobi(m) : undefined;
-      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, videt: za.length, csv: vagC, vod, sob });
+      const sob = v.t === 'sobi' ? this.sobi(m) : undefined,
+        pl = this.telo(v.t, m, cs, lo),
+        telo = this.naKlik(v.t, m, cs);
+      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, pl, telo, lo, mesh: m, k, zad, videt: za.length, csv: vagC, vod, sob });
       zmena = true;
     }
     if (zmena) this.lana();
     return zmena;
+  }
+  /**
+   * Parkuje na celém obdélníku, ale překáží jen to, co z něj stojí na zemi: pod křídlem letadla i podél korby se projde.
+   * Vlak, loď a zapřažení sobi drží celé dlaždice. Vrátí ty, kudy se nejde.
+   */
+  private telo(t: string, m: THREE.Mesh, cs: number[], lo: 0 | 1): number[] {
+    const L = this.E.lvl,
+      mapa = (L.vozy ||= new Map()),
+      cele = poKoleji(t) || t === 'lod' || t === 'sobi',
+      d = DEF_AUTA[t],
+      T = cele ? [] : telaNaMiste(telaModelu(m.geometry.attributes.position.array, d.w, d.d), { x: m.position.x, z: m.position.z, ry: m.rotation.y }),
+      kusy = cs.map(i => {
+        const x = (i % L.w) + L.ox,
+          z = Math.floor(i / L.w) + L.oz;
+        return T.map((q): Telo => [Math.max(x, q[0]), Math.max(z, q[1]), Math.min(x + 1, q[2]), Math.min(z + 1, q[3])]).filter(
+          q => q[2] - q[0] > 0.03 && q[3] - q[1] > 0.03
+        );
+      }),
+      nic = !kusy.some(k => k.length);
+    return cs.filter((i, n) => {
+      mapa.set(i, kusy[n]);
+      const stoji = nic || kusy[n].length > 0;
+      if (!this.zabral(i)) ((L.solid[i] = +stoji), (L.low[i] = stoji ? lo : 0));
+      return stoji;
+    });
+  }
+  private naKlik(t: string, m: THREE.Mesh, cs: number[]): Stani['telo'] {
+    const d = DEF_AUTA[t],
+      w = this.E.lvl.w,
+      kde = { x: m.position.x, z: m.position.z, ry: m.rotation.y };
+    // vlak je i s vozy delší než jeho stroj a loď sahá nad vodu: bere se celá obsazená plocha
+    if (poKoleji(t) || t === 'lod')
+      return cs.map(i => [i % w, Math.floor(i / w), (i % w) + 1, Math.floor(i / w) + 1, 0, Math.min(d.h, 3.2)] as Stani['telo'][0]);
+    const K = kusyModelu(m.geometry.attributes.position.array, d.w, d.d, 0.03, 9);
+    return telaNaMiste(
+      K.map(q => [q[0], q[1], q[2], q[3]] as Telo),
+      kde
+    ).map((q, i) => [...q, K[i][4], K[i][5]]);
+  }
+  /** Bod vozidla, který je danému místu nejblíž. */
+  kraj(s: Stani, x: number, z: number): P2 {
+    let min = Infinity,
+      o: P2 = [s.x, s.z];
+    for (const q of s.telo) {
+      const a = (q[0] + q[2]) / 2,
+        b = (q[1] + q[3]) / 2,
+        d = Math.hypot(a - x, b - z);
+      if (d < min) ((min = d), (o = [a, b]));
+    }
+    return o;
   }
   /** Dva sobi před saněmi: stojí a čekají. */
   private sobi(m: THREE.Mesh) {
@@ -320,7 +382,7 @@ export class Vozy {
     for (const s of this.L.values())
       for (const i of s.cs) {
         if (this.zabral(i)) vadi = true;
-        else ((solid[i] = 1), (low[i] = s.lo));
+        else if (s.pl.includes(i)) ((solid[i] = 1), (low[i] = s.lo));
       }
     return vadi;
   }

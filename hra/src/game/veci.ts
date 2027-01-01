@@ -2,9 +2,9 @@
 import type { Hra } from './base';
 import type { St } from '../core/state';
 import { preloz } from './dvory';
-import { S, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
+import { S, add, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
-import { autaTu, nakladK, vejde, type Kam } from './obchod';
+import { autaTu, nakladK, nespaleno, objem, vejde, volnoNa, type Auto, type Kam } from './obchod';
 
 /** Hráč stojí na dvoře u skladu: je to tentýž sklad jako doma, takže se z něj dá brát i do něj dávat. */
 export function uSkladu(G: Hra): boolean {
@@ -90,6 +90,24 @@ export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: numbe
     plno += n - (x ? x.n : 0);
   }
   return { dal, plno };
+}
+/** Kolik kusů by `vyloz` opravdu přesunul: totéž pořadí a totéž ubývající místo, jen na kopii nákladu. */
+export function kolikVyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): number {
+  const V = z === 'batoh' ? kVylozeni(L) : L,
+    A = (S.auta || []) as Auto[],
+    jede = S.vlak ? A.find(x => x.nak === S.store && (kam === 'sklad' || kam === x.id)) : undefined,
+    a = jede || A.find(x => x.id === kam);
+  if (nakladK(z) === nakladK(kam)) return 0;
+  if (!a) return V.reduce((n, s) => n + Math.min(s.n, vejde(kam, s.i, s)), 0);
+  const na: Auto = { ...a, nak: a.nak.map(s => ({ ...s })) };
+  let n = 0;
+  for (const s of V) {
+    const m = Math.min(s.n, Math.max(0, Math.floor((volnoNa(na, s.i) - (jede ? nespaleno(s.i) : 0)) / objem(s.i) + 1e-6)));
+    if (m < 1) continue;
+    n += m;
+    add(na.nak, { ...s, n: m });
+  }
+  return n;
 }
 /** Co z nákladu hráč unese, aniž by se loudal: kolik kterého kusu. */
 export function uneseZ(L: St[]): [St, number][] {

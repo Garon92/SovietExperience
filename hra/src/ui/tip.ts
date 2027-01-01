@@ -1397,8 +1397,8 @@ const RULE: [string, Say][] = [
         };
       return {
         ic: ic('torch'),
-        h: lampa ? 'Petrolejka' : S.eq.svetlo ? 'Baterka' : celovka() ? 'Čelovka' : 'Svítilna na zbrani',
-        p: 'Ve tmě uvidíš dál. Tebe je ale taky vidět.',
+        h: lampa ? 'Petrolejka' : S.eq.svetlo && S.eq.svetlo.i !== 'petrolejka' ? 'Baterka' : celovka() ? 'Čelovka' : 'Svítilna na zbrani',
+        p: `Ve tmě uvidíš dál. Tebe je ale taky vidět.${!lampa && S.eq.svetlo?.i === 'petrolejka' ? ' Petrolejka je bez benzínu, svítíš tímhle.' : ''}`,
         r: [
           ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],
           [lampa ? 'kanystry benzínu' : 'náhradní baterie', b, b ? 0 : -1]

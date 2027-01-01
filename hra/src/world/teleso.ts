@@ -39,26 +39,34 @@ export function telaVeci(k: PropKind): Telo[] {
   if (bylo) return bylo;
   const d = PROPS[k] as PropDef,
     g = new GB(7919),
-    w = d.w,
-    h = d.d,
-    M: (Telo | null)[] = Array(w * h).fill(null),
-    /** díra v zemi: nic tu nestojí, a přece se tudy nejde */ dira = new Uint8Array(w * h),
-    cely: Telo[] = [[-w / 2, -h / 2, w / 2, h / 2]];
+    cely: Telo[] = [[-d.w / 2, -d.d / 2, d.w / 2, d.d / 2]];
   try {
     addProp(g, k, 7919, {});
   } catch {
     TELA.set(k, cely);
     return cely;
   }
-  const { p } = g.odlij(),
+  const o = telaModelu(g.odlij().p, d.w, d.d);
+  // co nemá tělo vůbec, to hlídá dál celá dlaždice
+  TELA.set(k, o.length ? o : cely);
+  return TELA.get(k)!;
+}
+/** Totéž pro jakýkoliv model s půdorysem `w` × `h`: `p` jsou trojúhelníky za sebou. */
+export const telaModelu = (p: ArrayLike<number>, w: number, h: number): Telo[] => kusyModelu(p, w, h).map(q => [q[0], q[1], q[2], q[3]]);
+/** Kus modelu v jednom metrovém sloupci: půdorys a k tomu odkud kam sahá na výšku. */
+export type KusModelu = [...Telo, number, number];
+/** Model rozkrájený po metrech. Bere se jen to, co je ve výšce `od` až `po`. */
+export function kusyModelu(p: ArrayLike<number>, w: number, h: number, od = OD, po = DO): KusModelu[] {
+  const M: (KusModelu | null)[] = Array(w * h).fill(null),
+    /** díra v zemi: nic tu nestojí, a přece se tudy nejde */ dira = new Uint8Array(w * h),
     bunka = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v + n / 2)));
   for (let i = 0; i + 8 < p.length; i += 9) {
     const T: V[] = [0, 3, 6].map(j => [p[i + j], p[i + j + 1], p[i + j + 2]]),
       y0 = Math.min(T[0][1], T[1][1], T[2][1]),
       y1 = Math.max(T[0][1], T[1][1], T[2][1]);
     if (y1 < -0.08) dira[bunka((T[0][2] + T[1][2] + T[2][2]) / 3, h) * w + bunka((T[0][0] + T[1][0] + T[2][0]) / 3, w)] = 1;
-    if (y1 < OD || y0 > DO) continue;
-    const P = orez(orez(T, 1, 1, OD), 1, -1, -DO);
+    if (y1 < od || y0 > po) continue;
+    const P = orez(orez(T, 1, 1, od), 1, -1, -po);
     if (P.length < 2) continue;
     const xs = P.map(q => q[0]),
       zs = P.map(q => q[2]),
@@ -77,23 +85,22 @@ export function telaVeci(k: PropKind): Telo[] {
         if (b > 0) Q = orez(Q, 2, 1, Z);
         if (b < h - 1) Q = orez(Q, 2, -1, -(Z + 1));
         if (!Q.length) continue;
-        const m = (M[b * w + a] ||= [9e9, 9e9, -9e9, -9e9]);
+        const m = (M[b * w + a] ||= [9e9, 9e9, -9e9, -9e9, 9e9, -9e9]);
         for (const q of Q) {
           m[0] = Math.min(m[0], q[0]);
           m[1] = Math.min(m[1], q[2]);
           m[2] = Math.max(m[2], q[0]);
           m[3] = Math.max(m[3], q[2]);
+          m[4] = Math.min(m[4], q[1]);
+          m[5] = Math.max(m[5], q[1]);
         }
       }
   }
-  const o = M.map((m, i): Telo | null => {
+  return M.map((m, i): KusModelu | null => {
     const X = (i % w) - w / 2,
       Z = Math.floor(i / w) - h / 2;
-    return dira[i] && !m ? [X, Z, X + 1, Z + 1] : m;
-  }).filter((m): m is Telo => !!m && (m[2] - m[0] > 0.04 || m[3] - m[1] > 0.04));
-  // co nemá tělo vůbec, to hlídá dál celá dlaždice
-  TELA.set(k, o.length ? o : cely);
-  return TELA.get(k)!;
+    return dira[i] && !m ? [X, Z, X + 1, Z + 1, 0, 1] : m;
+  }).filter((m): m is KusModelu => !!m && (m[2] - m[0] > 0.04 || m[3] - m[1] > 0.04));
 }
 interface Vec {
   k: PropKind;
@@ -103,10 +110,12 @@ interface Vec {
   /** už tu nestojí */ off?: unknown;
 }
 /** Tělo věci ve světě. Otočení jinak než po čtvrtkách se bere i s rohy. */
-export function telaVeSvete(p: Vec): Telo[] {
+export const telaVeSvete = (p: Vec): Telo[] => telaNaMiste(telaVeci(p.k), p);
+/** Těla posunutá a otočená na místo, kde věc stojí. */
+export function telaNaMiste(T: Telo[], p: { x: number; z: number; ry: number }): Telo[] {
   const c = Math.cos(p.ry),
     s = Math.sin(p.ry);
-  return telaVeci(p.k).map(t => {
+  return T.map(t => {
     const X: number[] = [],
       Z: number[] = [];
     for (const [x, z] of [
@@ -168,8 +177,10 @@ export class Telesa {
     const o: Telo[] = [];
     if (this.plne(x, z)) {
       // stroj na dvoře a zeď domu přebijí věc, která pod nimi zůstala zapsaná
-      const V = L.stroje?.[i] === 1 ? [] : (this.at.get(i) || []).filter(p => !p.off);
-      if (V.length) {
+      const V = L.stroje?.[i] === 1 ? [] : (this.at.get(i) || []).filter(p => !p.off),
+        vuz = L.stroje?.[i] === 1 ? undefined : L.vozy?.get(i);
+      if (vuz?.length) o.push(...vuz);
+      else if (V.length) {
         for (const p of V)
           for (const t of telaVeSvete(p)) {
             const q: Telo = [Math.max(x, t[0]), Math.max(z, t[1]), Math.min(x + 1, t[2]), Math.min(z + 1, t[3])];

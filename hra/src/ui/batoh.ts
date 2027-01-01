@@ -46,7 +46,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pomocZdravi, pouzijZ, spravi } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
-import { jeZasoba, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
+import { jeZasoba, kolikVyloz, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
 import { palivoVe } from '../game/naklad';
 import { vlakJa } from '../game/souprava';
 import { KRAJ } from '../data/kraje';
@@ -402,14 +402,16 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
           .filter(sedi)
           .sort(RAZENI[volby.raz % RAZENI.length][1])),
         // celý batoh jde vyprázdnit tam, kde se dá i brát: do skladu, nebo do auta
-        sVse = k === 'inv' && !!kam && kam !== TADY && kam !== DOMA;
+        sVse = k === 'inv' && !!kam && kam !== TADY && kam !== DOMA,
+        vseho = sVse ? kVylozeni(l).reduce((a, s) => a + s.n, 0) : 0,
+        jde = vseho ? kolikVyloz(kam as Kam, S.inv.filter(sedi)) : 0;
       return `<div class="vyp pp" data-kam="${k}"><h3 ${k !== 'inv' && M.length > 7 ? 'class="mnoho"' : ''}>${
         k === 'inv'
           ? `${ic('bag')}Batoh${
               home || sVse
                 ? `<span class="srv">${
                     sVse
-                      ? `<button class="bt" data-vse="1" ${kVylozeni(l).length ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|Najednou ${kam === 'sklad' ? doS : veVete(druhV(kam!), 'do')}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? doS : 'naložit'}</button>`
+                      ? `<button class="bt" data-vse="1" ${jde ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|Najednou ${kam === 'sklad' ? doS : veVete(druhV(kam!), 'do')}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jde < vseho ? `vejde se=${jde} z ${vseho}×=-1` : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? doS : 'naložit'}</button>`
                       : ''
                   }`
                 : ''
