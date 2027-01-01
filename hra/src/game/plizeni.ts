@@ -106,6 +106,14 @@ export function slysiRanu(G: Game, x: number, z: number, r: number): number {
   }
   return n;
 }
+/** Na kolik metrů je co slyšet. `dum` = celé patro, i přes zdi. */
+export const RANA = { naradi: 7, dvere: 14, dum: 40 };
+/** Hlučná práce: kdo ji slyší, jde se podívat, a hráč se to hned dozví. Vrátí, kolik jich jde. */
+export function rana(G: Game, x: number, z: number, r: number): number {
+  const n = slysiRanu(G, x, z, r);
+  if (n) G.ui.toast(n > 1 ? 'Rána je slyšet. Jdou se podívat' : 'Rána je slyšet. Někdo se jde podívat', 'ear', -1);
+  return n;
+}
 /** Budík na zemi: slyší ho celé patro, i přes dveře. Kdo má proč zůstat, aspoň se otočí. */
 export function zvoni(G: Game, x: number, z: number) {
   for (const u of G.units) if (nevi(G, u) && !u.lure && !umim.uspany(u)) zpozorni(G, u, x, z, true);

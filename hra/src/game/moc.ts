@@ -595,15 +595,16 @@ export function rady(G: Hra, id: string): Rada[] {
       const kw = (chybi && PROUD_DOMU[d]) || 0,
         kdyby = { druh: d, kw },
         P = cile(id, kdyby),
-        teplo = P[co].v - ted[co].v,
+        // strach se zlepší tím, že klesne
+        lip = (P[co].v - ted[co].v) * (co === 'strach' ? -1 : 1),
         // kotelna dává i proud: když teplo už výš nejde, počítá se hlavně ten
         proud = kw ? P.proud.v - ted.proud.v : 0;
-      rad(proud > teplo ? 'proud' : co, kdyby, {
+      rad(proud > lip ? 'proud' : co, kdyby, {
         t,
         pod: [
           'vyčisti dům a vyvěs vlajku',
           kw && `+${kw} kW pro kraj`,
-          d === 'kotelna' && teplo < 5 && `teplo už míří na ${ted.teplo.v}, ${obdobi() ? 'rezerva na zimu' : 'rezerva, až dojde uhlí'}`
+          d === 'kotelna' && lip < 5 && `teplo už míří na ${ted.teplo.v}, ${obdobi() ? 'rezerva na zimu' : 'rezerva, až dojde uhlí'}`
         ]
           .filter(Boolean)
           .join(', '),

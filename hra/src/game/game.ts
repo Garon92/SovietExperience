@@ -197,7 +197,7 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
-import { dalekKrok, plizFrame, skrzMriz, slysiKrok, slysiRanu, zvoni } from './plizeni';
+import { dalekKrok, plizFrame, RANA, rana, skrzMriz, slysiKrok, zvoni } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost, zacatek } from './sila';
@@ -220,8 +220,6 @@ const PLNE = ['haky', 'uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 
 const ZASKOCI = 30;
 /** Kdo slyší za dveře, ví, kde kdo stojí. */
 const SLUCH = 20;
-/** Na kolik kroků je slyšet rána do dveří. */
-const RANA_DVERI = 14;
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
 export interface UI {
   vyklid(): void;
@@ -3582,6 +3580,7 @@ export class Game {
       if (ok === false || this.mode !== 'volno' || !odpracuj(this as never, 20, stranou([S.inv], [['vrtak', 1]]))) return false;
       cvic('mec', 40, 'trezor');
       this.calm(-8, 'Vrtání', 'gears');
+      rana(this, b.x, b.z, RANA.dvere);
       this.ui.toast('Provrtáno', 'safe', 1);
       return true;
     }
@@ -3603,6 +3602,7 @@ export class Game {
       cvic('tez', 56, 'trezor');
       this.calm(-14, 'Rána', 'fist');
       this.ui.toast('Panty povolily', 'fist', 1);
+      rana(this, b.x, b.z, RANA.dum);
       return true;
     }
     const ok = hod(p, 'trezor').ok,
@@ -3612,6 +3612,7 @@ export class Game {
     if (ok) return true;
     this.ui.toast(jiste ? 'Zámek drží' : 'Drát praskl', 'lock', -1);
     this.calm(-4, 'Rámus', 'lock');
+    rana(this, b.x, b.z, RANA.naradi);
     return false;
   }
   /** Vidí někdo, jak hráč sahá na cizí? Ozve se a dům si to zapamatuje. */
@@ -3729,6 +3730,7 @@ export class Game {
         setTimeout(() => this.ui.float([b.x + b.w / 2, this.lvl.y + 1, b.z + b.d / 2], `+${s.n} ${it(s).cs}`, '#f0dca0'), j * 260)
       );
       this.rebuild();
+      if (!moje) rana(this, b.x, b.z, RANA.naradi);
       this.xp(2);
       this.ui.hud();
       this.save();
@@ -4125,7 +4127,7 @@ export class Game {
       if (this.crowKind() === 'noha') {
         S.nrg = clamp(S.nrg - 4, 0, 100);
       }
-      if (!tise && slysiRanu(this, d.x, d.z, RANA_DVERI)) this.ui.toast('Rána je slyšet. Někdo jde ke dveřím', 'ear', -1);
+      if (!tise) rana(this, d.x, d.z, RANA.dvere);
     }
     if (v.ok) {
       this.vstoupil(d, how === 'drat' || tise);
@@ -4182,6 +4184,8 @@ export class Game {
     if (how === 'balkon') cvic('tic', 52, how);
     if (how === 'svarecka') cvic('mec', 44, how);
     this.xp(10);
+    // zeď se vyrazí a dům to slyší; kdo ji rozebírá cihlu po cihle, toho ne
+    const slyset = how === 'zed' || how === 'dynamit' ? () => rana(this, d.x, d.z, RANA.dum) : () => 0;
     if (d.brick) {
       (this.c.gone ||= {})['cihly|' + d.id] = 1;
       add(S.inv, mk('cihly', 3));
@@ -4192,6 +4196,7 @@ export class Game {
       const N = this.floor!;
       this.people(N, N.b.id, N.sec, N.f, d.flat);
       this.look2();
+      slyset();
       this.sense();
       this.save();
       return 'otevreno';
@@ -4200,6 +4205,7 @@ export class Game {
     else this.odemkl(d);
     this.vstoupil(d, how !== 'dynamit' && how !== 'zed');
     this.setDoor(d, true, how);
+    slyset();
     void h;
     return 'otevreno';
   }

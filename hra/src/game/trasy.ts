@@ -83,12 +83,11 @@ export const zbCs = (z: string) => (z === SAM ? 'co se vyplatí' : z ? it(vecT(z
 export const dovazi = (mesto: string): string[] => {
   const o = new Set<string>();
   for (const t of trasy()) {
-    for (const [z, kam, moje] of [
-      [t.tam, t.b, t.tdo],
-      [t.zpet, t.a, t.zdo]
-    ] as [string, string, 1 | undefined][])
-      if (kam === mesto && moje && z && z !== SAM) o.add(vecT(z));
-    if ((t.smer > 0 ? t.b : t.a) === mesto && (t.smer > 0 ? t.tdo : t.zdo)) for (const n of t.nak || []) o.add(vecT(n[0]));
+    if (t.b === mesto && doSkl(t, true)) o.add(vecT(t.tam));
+    if (t.a === mesto && doSkl(t, false)) o.add(vecT(t.zpet));
+    // co už je na cestě, to se vyloží, i když se trasa mezitím přepsala
+    const tam = t.smer > 0;
+    if ((tam ? t.b : t.a) === mesto) for (const n of t.nak || []) if (jenMoje(n[0]) || doSkl(t, tam)) o.add(vecT(n[0]));
   }
   return [...o].filter(i => !it(i).slot);
 };
@@ -210,7 +209,11 @@ const vynese = (W: Dvojice, m: Konec, k: number, n: number, uz = 0) => {
  */
 type SeSkl = Pick<Trasa, 'tam' | 'zpet' | 'sklad' | 'zsk' | 'tdo' | 'zdo'>;
 const zeSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.sklad : t.zpet !== SAM && !!t.zsk);
-export const doSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.tdo : t.zpet !== SAM && !!t.zdo);
+/** Co je z vlastního dvora nebo se prodává jen tam, to na trh nejde nikdy. */
+export const doSkl = (t: SeSkl, tam: boolean) => {
+  const z = tam ? t.tam : t.zpet;
+  return !!z && z !== SAM && (jenMoje(z) || !!(tam ? t.tdo : t.zdo));
+};
 /** Co v městě m naložit: vybrané zboží, nebo to, co se na druhém konci prodá nejlíp, klidně víc druhů. */
 function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, tek, rz }: Vuz, palivo = 0): { L: Kus[]; proc?: Proc } {
   const chce = m ? t.zpet : t.tam,

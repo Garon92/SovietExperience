@@ -844,7 +844,7 @@ const znacka: Say = (e, t) => {
       z = b && G.zRozebrani(b);
     return {
       h: q === 'sut' ? 'Odklidit suť' : b ? 'Rozebrat: ' + b.cs : 'Rozebrat',
-      p: cizi && q !== 'sut' ? 'Nadělá to rámus. A pozor, ať tě nikdo nevidí.' : '',
+      p: cizi ? `Nadělá to rámus: kdo je poblíž, přijde.${q === 'sut' ? '' : ' A pozor, ať tě nikdo nevidí.'}` : '',
       r: [
         ...(z?.co || []).map(c => [ITEMS[c.i].cs, c.od === c.do ? String(c.od) : `${c.od}–${c.do}`] as Row),
         ...(z ? [['trvá', z.min + ' min'] as Row] : []),

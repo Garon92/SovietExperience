@@ -1298,8 +1298,6 @@ export class Fight {
       this.ef.zrusPlan(u);
       u.plan = undefined;
     }
-    this.zbranTrefi(u, d, Z);
-    this.upravyTrefi(u, d);
     if (jm === 'atamanka') this.used.add('atamanka');
     if (this.podriznout(u, jm)) {
       G.ui.float(u.head, 'Zezadu!', '#ffd86a', true);
@@ -1363,8 +1361,14 @@ export class Fight {
   /** Co zbraň udělá každému, koho trefila: tomu, na koho se míří, i tomu vedle něj nebo za ním. */
   private trefen(u: Unit, d: Item, jm: string, Z: any) {
     if (u.st === 'mrtvy') return;
-    this.jmTrefi(u, jm);
+    this.ucinky(u, d, jm, Z);
     if (d.ammo) u.uhnul += (Z.tlak || 0) + (um('strKryci') ? 2 : 0);
+  }
+  /** Zbraň, její úpravy z dílny i jméno: každému zasaženému zvlášť a právě jednou, ať ji drží hráč, nebo parťák. */
+  private ucinky(u: Unit, d: Item, jm: string, Z: Umi) {
+    this.zbranTrefi(u, d, Z);
+    this.upravyTrefi(u, d);
+    this.jmTrefi(u, jm);
   }
   /** Co umí zbraň sama od sebe, ať ji drží hráč, nebo parťák: podrazí nohy, zraní, omráčí nebo zapálí. */
   private zbranTrefi(u: Unit, d: Item, Z: Umi) {
@@ -1856,7 +1860,8 @@ export class Fight {
         audio.sfx('hit');
         // s puškou v ruce se rozmáchne pažbou
         const d0 = this.d(),
-          d = d0.ammo || !d0.dmg ? { ...d0, id: 'paz', ammo: undefined, rng: 1, dmg: [6, 11] as [number, number] } : d0;
+          // pažba nemá úpravy hlavně ani střeliva
+          d = d0.ammo || !d0.dmg ? { ...d0, id: 'paz', ammo: undefined, ef: undefined, rng: 1, dmg: [6, 11] as [number, number] } : d0;
         // jeden rozmach je jedna rána: co umí zbraň, to dostanou všichni, na které dosáhne
         const jm = this.jmZbrane(d),
           cr = jm === 'atamanka' && !this.used.has('atamanka');
@@ -1866,7 +1871,7 @@ export class Fight {
         for (const f of L) {
           if (f.st === 'mrtvy' || !this.foes.includes(f)) continue;
           this.rozbij(f, d);
-          this.trefen(f, d, jm, {});
+          this.trefen(f, d, jm, UMI_ZBRAN[d.id] || {});
           await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * this.sila(d) * (cr ? KRIT : 1), cr, d);
         }
         this.dozniva = false;
@@ -2675,22 +2680,22 @@ export class Fight {
                     (jm === 'smrtka' && x.dist(u) <= 2 && G.lvl.los([u.x, u.z], [x.x, x.z])) ||
                     (jm === 'dlouhanoc' && Math.hypot(x.x - f.x, x.z - f.z) < 2.3 && G.lvl.los([f.x, f.z], [x.x, x.z])))
               );
-            this.zbranTrefi(f, d, Z);
             // palba přitlačí jen jednou za jeho tah, jinak by se soupeř přes víc parťáků nikdy nedostal ke slovu
             if (Z.tlak && !tlacil.has(f)) {
               tlacil.add(f);
               f.uhnul += Z.tlak;
             }
-            this.upravyTrefi(f, d);
-            this.jmTrefi(f, jm);
+            this.ucinky(f, d, jm, Z);
             if (jm === 'chirurg' && cr && u.hp < u.max) {
               u.hp = Math.min(u.max, u.hp + 9);
               G.ui.float(u.head, '+9', '#9fd67a');
             }
             await this.harm(f, k, cr, d, u);
             for (const x of sousedi)
-              if ((x.st as string) !== 'mrtvy' && this.foes.includes(x))
+              if ((x.st as string) !== 'mrtvy' && this.foes.includes(x)) {
+                this.ucinky(x, d, jm, Z);
                 await this.harm(x, k * (jm === 'smrtka' ? 0.8 : jm === 'dlouhanoc' ? 0.5 : Z.siroka!), false, d, u);
+              }
           }
           if (jm === 'dedova' && (f.st as string) === 'mrtvy') ap += 4;
         } else G.ui.float(f.head, 'vedle', '#b9b29c');

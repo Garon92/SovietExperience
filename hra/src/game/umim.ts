@@ -59,6 +59,7 @@ import { hlidky, hlidkyKdo } from './obsazeni';
 import { mn } from '../core/rod';
 import type { Bld } from '../world/panelak';
 import { odpracuj, stranou } from './prace';
+import { RANA, rana } from './plizeni';
 /** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
 export interface Volba {
   id: string;
@@ -289,6 +290,7 @@ export async function viko(G: Game) {
   S.nrg = clamp(S.nrg - 5, 0, 100);
   cvic('tez', 40, 'viko');
   G.calm(-10, 'Rána', 'hrobka');
+  rana(G, G.me.x, G.me.z, RANA.dum);
   return true;
 }
 /** Komu drát při odemykání nepraskne: ukazuje to okénko a podle toho se i platí. */
@@ -315,7 +317,7 @@ export function trezor(G: Game): Volba[] {
       id: 'vrtat',
       cs: 'Provrtat',
       ic: 'diamant',
-      t: 'Diamant projde vším. Korunka se při tom zničí.',
+      t: 'Diamant projde vším. Korunka se při tom zničí a je to slyšet.',
       p: 100,
       pozn: 'korunek ' + has(S.inv, 'vrtak'),
       zle: G.rule('ticho')
@@ -648,6 +650,7 @@ export async function probourej(G: Game, w: NonNullable<ReturnType<typeof stena>
   stat('zdi');
   G.rebuild();
   G.look2();
+  rana(G, G.me.x, G.me.z, RANA.dum);
   G.sense();
   G.save();
 }
@@ -819,6 +822,8 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
       dejUc('krvaci', 600);
     }
     G.ui.float(P, 'BUM!', '#ff9a4a', true);
+    // kdo výbuch přežil, jde se podívat, co to bylo
+    if (G.mode === 'volno') rana(G, x, z, RANA.dum);
     return;
   }
   audio.sfx('clank', { vol: 0.9 });
@@ -840,13 +845,8 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
     G.ui.toast('Past!', 'trap', -1);
   } else {
     G.hurt(3);
-    G.ui.toast('Zakopl' + (S.zena ? 'a' : '') + ' jsi. Slyšeli to', 'wire', -1);
-    for (const w of G.units)
-      if (w.side === 'zly' && w.st !== 'mrtvy') {
-        w.lure = [x, z];
-        w.t = 0;
-        if (w.st === 'sedi') w.st = 'bloudi';
-      }
+    G.ui.toast('Zakopl' + (S.zena ? 'a' : '') + ' jsi', 'wire', -1);
+    rana(G, x, z, RANA.dvere);
   }
 }
 /** Hráč došlápl: není tu cizí past? Vrátí, jestli sklapla. */
