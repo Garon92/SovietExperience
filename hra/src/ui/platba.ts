@@ -28,6 +28,11 @@ export function zapl(c: number): { jde: boolean; t: string; r: any[] } {
     r: [['zaplatíš', dluh ? O.hotove(O.naUctu()) + ' ₽' : castka(c), jde ? 0 : -1], ...(dluh ? [['na dluh', O.cz(dluh) + ' ₽', -1]] : [])]
   };
 }
+/** Totéž do nápisu na tlačítku, když tržiště není po ruce: „80 ₽“, nebo „40 ₽ teď, 46 ₽ do 7 dní“. */
+export const zaKolik = (c: number) => {
+  const { dluh } = O.zaplatim(c);
+  return dluh ? `${O.hotove(O.naUctu())} ₽ teď, ${O.cz(dluh)} ₽ do 7 dní` : castka(c);
+};
 /** Nákup; když při něm vznikl dluh, řekne kolik a do kdy. */
 export function sDluhem<X>(ui: Ui, f: () => X): X {
   const k = (S.dluhy || []).length,

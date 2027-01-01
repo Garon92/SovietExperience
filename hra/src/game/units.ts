@@ -115,7 +115,9 @@ export class Unit {
   /** známý mezi soupeři: id člověka */ znamy?: string;
   /** hlídač stojí na téhle věži */ vez?: Mach;
   /** hlídač střílí z tohohle okna */ okno?: Win;
-  /** v okně je ještě tma: není ho vidět a nestřílí */ zatim = false;
+  /** na svém místě ještě není: není ho vidět a nestřílí */ zatim = false;
+  /** běží domů nebo na hlídku a za dveřmi zmizí */ domu = false;
+  /** hlídač přebírá místo po téhle postavě: dokud neodběhne, není ho vidět */ po?: Unit;
   /** zůstal na ulici a hráč je pod zemí nebo ve vlaku: nekreslí se */ skryt = false;
   constructor(
     public id: string,

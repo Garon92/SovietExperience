@@ -44,6 +44,7 @@ import type { Unit } from './units';
 import { SPD, wait } from './units';
 import { oddech } from './oddech';
 import { hlidkuji, platny, predtucha } from './domov';
+import { partaNaDvore } from './sousede';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
 import { Hlidka, STANOVISTE, oknaDomu, rozestav, stanovisteV, zOkna } from './hlidky';
@@ -567,6 +568,44 @@ export class Dvur extends Game {
     this.music();
     this.ui.hud();
   }
+  /** Kdo z hlídačů ještě stojí venku po denní směně: k nájezdu odtud vyběhne, a ne že tu bude dvakrát. */
+  private poSmene(q: Crew): Unit | undefined {
+    const on = (u: Unit) => !u.docasny && !this.druzi.includes(u) && (u.crew === q || u.id === q.id);
+    this.schovani = this.schovani.filter(o => !on(o.u) || (o.u.dispose(), false));
+    return this.street.find(on);
+  }
+  private zeDvora(u: Unit) {
+    u.dispose();
+    u.domu = false;
+    for (const L of [this.street, this.units]) {
+      const i = L.indexOf(u);
+      if (i >= 0) L.splice(i, 1);
+    }
+  }
+  /** Doběhne ke dveřím nebo pod věž a tam zmizí. Koho hráč nevidí, ten je tam hned. */
+  private zabehne(u: Unit, kam: P2 | undefined): boolean {
+    const p = !SPD.sim && !this.floor && u.vis && kam && this.lvl.path([u.x, u.z], kam, { near: true, busy: this.occu, max: 5000 });
+    if (!p || !p.length) {
+      this.zeDvora(u);
+      return false;
+    }
+    u.domu = u.run = u.moving = true;
+    u.spd = 3.4;
+    u.goto(p);
+    return true;
+  }
+  /** Kdo doběhl, je pryč, a na věži stojí místo něj hlídač. `hned`: začíná boj, na nikoho se nečeká. */
+  private dobehli(hned = false) {
+    for (const u of this.street.filter(u => u.domu && (hned || !u.path.length))) this.zeDvora(u);
+    for (const g of this.guards)
+      if (g.vez && g.zatim && !g.po?.domu) {
+        g.zatim = false;
+        g.po = undefined;
+      }
+  }
+  private domaVchod(): P2 | undefined {
+    return this.city.entries.find(e => e.b === this.c.base.b && e.sec === this.c.base.sec)?.out;
+  }
   /** Parťáci na hlídce vyběhnou ven s puškou. */
   private guard() {
     const g = this.gate();
@@ -574,6 +613,11 @@ export class Dvur extends Game {
     const V = this.veze(),
       O = this.oknaHlidky();
     for (const { q, kde, i } of rozestav(this.c, V.length, O.length)) {
+      const den = this.poSmene(q),
+        odkud: P2 | null = den && kde === 'brana' ? [den.x, den.z] : null;
+      let bezi = false;
+      if (den && odkud) this.zeDvora(den);
+      else if (den) bezi = this.zabehne(den, kde === 'vez' && V[i] ? [V[i].x, V[i].z] : this.domaVchod());
       if (kde === 'zaloha') continue;
       let p: P2 | null = null;
       const vez = kde === 'vez' ? V[i] : undefined,
@@ -588,10 +632,20 @@ export class Dvur extends Game {
       if (!p) continue;
       const u = this.npc(
         { id: 'h' + q.id, por: q.por, name: q.name, hired: true, trait: 'hodny', known: true, goods: [], line: '', mood: 1 },
-        p,
+        odkud || p,
         this.street,
         vez ? 4.05 : 0
       );
+      if (bezi) {
+        u.po = den;
+        u.zatim = true;
+      }
+      const c = odkud && !SPD.sim && this.lvl.path(odkud, p, { near: true, busy: this.occu, max: 5000 });
+      if (c && c.length) {
+        u.run = u.moving = true;
+        u.spd = 3.4;
+        u.goto(c);
+      } else if (odkud) u.at(...p);
       if (okno) {
         // boky má na parapetu, nohy za zdí
         u.okno = okno;
@@ -683,6 +737,7 @@ export class Dvur extends Game {
     if (!V.length) return;
     const S = (this.bojSvit = new Set<string>()),
       ukaz = (g: Unit) => {
+        g.po = undefined;
         g.zatim = false;
         g.play('aim');
         S.add(oknoKlic(g.okno!));
@@ -690,16 +745,17 @@ export class Dvur extends Game {
     if (SPD.sim) return void V.forEach(ukaz);
     this.lit();
     audio.sfx('clank', { vol: 0.25 });
-    for (const [i, g] of V.entries())
-      setTimeout(
-        () => {
-          if (this.bojSvit !== S || !this.guards.includes(g)) return;
-          ukaz(g);
-          this.lit();
-          audio.sfx('light_on', { vol: 0.4 });
-        },
-        900 + i * 420
-      );
+    for (const [i, g] of V.entries()) {
+      const k = () => {
+        if (this.bojSvit !== S || !this.guards.includes(g)) return;
+        // kdo ještě běží po dvoře, ten v okně nestojí
+        if (g.po?.domu) return void setTimeout(k, 250);
+        ukaz(g);
+        this.lit();
+        audio.sfx('light_on', { vol: 0.4 });
+      };
+      setTimeout(k, 900 + i * 420);
+    }
   }
   /** Je po všem: nejdřív ještě chvíli koukají, pak se v domě svítí jako předtím. */
   private zOken() {
@@ -714,9 +770,17 @@ export class Dvur extends Game {
   }
   private unguard() {
     this.zOken();
+    const h = this.hourNow(),
+      vchod = h > 18.5 || h < 7 ? this.domaVchod() : undefined;
     for (const u of this.guards) {
       if (u.docasny) {
         najezdKonec(u);
+        continue;
+      }
+      // kdo stál na zemi, jde domů po svých; ve dne se hned vrátí ke své práci
+      if (!u.okno && !u.vez && vchod) {
+        u.side = 'npc';
+        this.zabehne(u, vchod);
         continue;
       }
       // kdo stojí v okně, ten tam zůstane, dokud se v něm nezhasne
@@ -728,10 +792,12 @@ export class Dvur extends Game {
       }
     }
     this.guards = [];
+    if (!this.rd && !this.floor) partaNaDvore(this, this.street);
   }
   ytick(dt: number) {
     const r = this.rd;
     if (this.floor || this.mode !== 'volno') return;
+    this.dobehli();
     dt = Math.min(0.1, dt);
     this.hori(dt);
     if (!r) return;
@@ -1526,6 +1592,7 @@ export class Dvur extends Game {
   /** Kulomety v tahovém boji: každý vystřelí jednou za kolo. */
   async support(F: Fight) {
     if (this.floor || !this.yard) return;
+    this.dobehli(true);
     for (const m of this.yard.y.m) if (m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2 && !F.over) await this.vystrelZ(F, m);
     // hlídka a kamarádi nestojí s rukama v kapsách
     for (const g of this.guards) {

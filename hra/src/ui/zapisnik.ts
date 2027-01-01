@@ -18,11 +18,11 @@ import { PROBL } from '../data/problemy';
 import { ST5 } from '../data/moc';
 import { odkudJe } from '../data/odkud';
 import { uziti } from '../data/uziti';
-import { RECM } from '../data/kraft';
+import { RECM, type Recept } from '../data/kraft';
 import { mojeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
 import { chybiStavbe, zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
 import { znaSlabinu } from '../game/combat';
-import { hledany, kolik, stavHledaneho, znaPlan } from '../game/dilna';
+import { hledany, kolik, nepujdeDoma, stavHledaneho } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
 import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
@@ -93,6 +93,11 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     sel = vec;
   if (vec) kat = '';
   audio.sfx('paper', { vol: 0.6 });
+  /** Co chybí k tomu, aby si to hráč doma opravdu vyrobil. */
+  const nepujde = (r: Recept) => {
+    const t = nepujdeDoma(G, r);
+    return t && !/^(chybí|stojí|venku)/.test(t) ? 'chybí ' + t : t;
+  };
   const znam = new Set(S.znam || []),
     ceny = vCenach(),
     zminene = vUkolech(G),
@@ -438,7 +443,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       .slice(0, 7)
       .map(q =>
         q.r
-          ? `<button class="zd" data-rec="${q.r.id}" ${T('Recept', znaPlan(q.r) ? 'Klik: otevře dílnu.' : 'Chybí plán.')}>${ic(q.ic)}<i>${q.jak}</i><span>${znaPlan(q.r) ? q.cs : 'chybí plán'}</span></button>`
+          ? `<button class="zd" data-rec="${q.r.id}" ${T('Recept', 'Klik: otevře dílnu.')}>${ic(q.ic)}<i>${q.jak}</i><span>${nepujde(q.r)}</span></button>`
           : `<div class="zd">${ic(q.ic)}<i>${q.jak}</i><span>${q.cs}</span></div>`
       )
       .join('')}</div>`;

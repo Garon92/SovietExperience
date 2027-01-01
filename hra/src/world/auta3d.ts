@@ -1492,11 +1492,13 @@ function ural(g: GB, r: Rng, o: AutoOpt) {
     podlozka(g, r, 0.1, M, 0.2, q);
     podlozka(g, r, -0.35, S + 0.1, 0.22, q);
     podlozka(g, r, 0.55, S, 0.26, q);
-    g.push()
-      .t(-1.14, 0.09, 0.42)
-      .rx(-PI / 2 + 0.22);
-    kolecko(g, R, 0.115, lak('#7d7a70', q, { bl: 0 }), q);
-    g.pop();
+    if (!q.vlecen) {
+      g.push()
+        .t(-1.14, 0.09, 0.42)
+        .rx(-PI / 2 + 0.22);
+      kolecko(g, R, 0.115, lak('#7d7a70', q, { bl: 0 }), q);
+      g.pop();
+    }
   } else
     for (const [x, z, p] of kol) {
       g.push()

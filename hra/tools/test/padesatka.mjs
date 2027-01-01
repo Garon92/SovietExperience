@@ -150,10 +150,14 @@ if (ma('zed')) {
       await p.wait(40);
       await p.eval(`zoci.yaw = Math.atan2(cil.px - G.me.px, cil.pz - G.me.pz); zoci.pit = -0.02; 1`);
       await p.wait(300);
-      const r = await cti(
-        p,
-        `(() => { const m = U.marks.get('u' + cil.id); return { mam: !!m, m: !!m && m.vi !== false, v: primka(G.me.px, G.me.pz, cil), mir: U.namireno?.zn?.k || (U.namireno?.u ? 'u' + U.namireno.u.id : '') }; })()`
-      );
+      const ted = () =>
+        cti(
+          p,
+          `(() => { const m = U.marks.get('u' + cil.id); return { mam: !!m, m: !!m && m.vi !== false, v: primka(G.me.px, G.me.pz, cil), mir: U.namireno?.zn?.k || (U.namireno?.u ? 'u' + U.namireno.u.id : '') }; })()`
+        );
+      let r = await ted();
+      // co je vidět, to se přepočítá jen párkrát za vteřinu: pod zátěží se na to chvíli počká
+      for (let i = 0; i < 4 && !r.v && r.m; i++) (await p.wait(300), (r = await ted()));
       if (!r.mam) continue;
       if (r.v) vidi++;
       else nevidi++;

@@ -42,6 +42,7 @@ export interface AutoOpt extends PropOpt {
   /** vylepšení, id z VYLEPSENI */ up?: string[];
   /** stav 0–100: pod 40 rez, promáčknutí, chybějící kus */ st?: number;
   /** vrak: bez kol, vybité sklo, otevřená kapota */ vrak?: boolean;
+  /** vrak na laně: pod nápravami nemá špalky, ale odtahové vozíky */ vlecen?: boolean;
   /** kolik je naloženo 0–1: bedny a pytle na korbě, na střeše, ve vagonu */ nak?: number;
   /** vlak si kreslí i kousek koleje; true = koleje už na místě jsou */ bezKoleji?: boolean;
   /** kolo za jízdy: rovně, bez stojánku; ráfky a kliky si točí výhled sám */ jede?: boolean;
@@ -76,6 +77,7 @@ export const pos =
 export interface Stav {
   on: boolean;
   vrak: boolean;
+  vlecen: boolean;
   /** pod 40: rez, promáčkliny, něco chybí */ zle: boolean;
   /** 0 skoro nové … 1 propadlé rzí */ rez: number;
   nak: number;
@@ -89,6 +91,7 @@ export function stav(r: Rng, o: AutoOpt): Stav {
   return {
     on: !!o.on && !vrak,
     vrak,
+    vlecen: !!o.vlecen && vrak,
     zle: vrak || st < 0.4,
     rez: vrak ? lp(0.98, 0.78, st) : lp(0.82, 0.1, st ** 0.8),
     nak: vrak ? 0 : Math.max(0, Math.min(1, o.nak ?? 0)),
@@ -1029,8 +1032,26 @@ export function zahradka(g: GB, x0: number, x1: number, hz: number, y0: number, 
     lat(g, [x, y1, -hz, x, y1, hz], 0.04, 0.018, c, { cap: false });
   }
 }
+/** Odtahový vozík: dvě kolečka v rámu a na nich kolébka, ve které leží náprava. Kola vozí vrak, který svoje nemá. */
+function vozicek(g: GB, x: number, z: number, h: number) {
+  const R = Math.min(0.15, h * 0.48),
+    l = R + 0.08,
+    c = '#6b3a24';
+  for (const s of [1, -1]) {
+    g.push().t(x + s * l, R, z);
+    if (z < 0) g.ry(PI);
+    kolo(g, R, 0.1, () => C('#4a4640'), { seg: 10, k: 0.5 });
+    g.pop();
+    tyc(g, [x - l, R, z + s * 0.085, x + l, R, z + s * 0.085], 0.018, c, { seg: 4 });
+    // vzpěry ke kolébce
+    tyc(g, [x + s * l, R, z, x + s * 0.07, h - 0.02, z], 0.02, c, { seg: 4 });
+  }
+  dil(g, x, h - 0.05, z, 0.3, 0.05, 0.22, c, { rovny: true });
+  for (const s of [1, -1]) dil(g, x + s * 0.13, h - 0.02, z, 0.04, 0.08, 0.22, c, { rovny: true });
+}
 /** Hranička cihel nebo špalků pod vrakem. */
 export function podlozka(g: GB, r: Rng, x: number, z: number, h: number, q: Stav) {
+  if (q.vlecen) return vozicek(g, x, z, h);
   const n = Math.max(1, Math.round(h / 0.085));
   if (r.ch(0.4)) {
     const c = drev('#6e5436', q);

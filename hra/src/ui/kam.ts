@@ -18,7 +18,7 @@ import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
 import { krokyOdsud, nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
-import { brani, nutne, znaPlan } from '../game/dilna';
+import { brani, nepujdeDoma, nutne } from '../game/dilna';
 import { kdeCs, kdeStoji, tady, zatop } from '../game/stanice';
 import { dlazdiceVeci } from '../world/interior';
 import { mocOkno } from './moc';
@@ -309,14 +309,10 @@ function kCizim(ui: Ui, i: string): Kam | null {
 /** Co si hráč vyrobí sám a má na to všechno: dílna rovnou s tím receptem. `nech` se na to nespotřebuje, chce to stejný úkol. */
 function kDilne(ui: Ui, i: string, nech: string[]): Kam | null {
   const G = ui.G,
-    b = G.c.base,
     L = RECEPTY.filter(r => r.out === i && !nutne(r).some(([x]) => nech.includes(x))),
     r = L.find(r => !brani(G, r)),
-    // doma na to stojí stanice i leží suroviny
-    d =
-      !r && !G.isHome() && maDomov(G.c)
-        ? L.find(r => znaPlan(r) && kdeStoji(G.c, r.st) === fk(b.b, b.sec, b.floor, b.flat) && G.can(nutne(r)))
-        : null,
+    // umí to, doma na to stojí dost dobrá stanice i leží suroviny: pro nic se domů neposílá
+    d = !r && !G.isHome() && maDomov(G.c) ? L.find(r => !nepujdeDoma(G, r) && G.can(nutne(r))) : null,
     q = r || d;
   if (!q) return null;
   const okno = () => ui.dilna('vyrob', undefined, undefined, q.id),

@@ -3,6 +3,8 @@ import { uvodSmer } from './uvod';
 import { clamp } from '../core/rng';
 import { ic, el, vh, vw, U } from './kit';
 import { Z, otoc } from '../game/zoci';
+import { jeLuzko } from '../game/cinnost';
+import { SPOTREBICE } from '../data/rules';
 import type { Box, Door } from '../world/level';
 import type { Unit } from '../game/units';
 import type { Mach } from '../core/state';
@@ -14,6 +16,7 @@ export const OCICSS = `
 #zmus{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#f4ead0;opacity:.62;box-shadow:0 0 3px #000,0 0 0 1px #0007;pointer-events:none;display:none;transition:width .12s,height .12s,margin .12s,background .12s,opacity .12s}
 #zmus.cil{width:13px;height:13px;margin:-6.5px;background:#0000;opacity:1;box-shadow:0 0 0 2px var(--zar2),0 0 9px #000c,inset 0 0 3px #0009}#zmus.zly{box-shadow:0 0 0 2px #f0694a,0 0 9px #000c,inset 0 0 3px #0009}
 #zrad{position:fixed;left:50%;bottom:17%;transform:translateX(-50%);padding:5px 13px;border-radius:3px;background:#0e0d0ad0;color:var(--t1);font:15px 'PT Sans Narrow';white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s;display:flex;gap:7px;align-items:center}#zrad.on{opacity:1}#zrad svg{font-size:18px}
+#zpop{position:fixed;left:50%;top:50%;transform:translate(-50%,26px);display:none;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t0);text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap;pointer-events:none}#zpop.on{display:flex}#zpop svg{font-size:17px;color:var(--zar2)}
 body.ocik,body.ocik canvas,body.ocik .mk{cursor:none!important}
 #ui.zoci #zvic{display:block}#ui.zoci #zmus{display:block}
 #ui.zoci .mk{touch-action:none}#ui.zoci .mk>span{opacity:.74;box-shadow:0 0 0 1px #2d281999,0 1px 6px #0009}#ui.zoci .mk.e>span{opacity:.34;transform:scale(.72)}#ui.zoci .mk em{opacity:0;transition:opacity .12s}
@@ -75,6 +78,27 @@ const vidnoVuz = (ui: Ui, id: string) => {
     .sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))
     .some(([x, z]) => ui.G.lvl.volnyPohled(o.x, o.z, x, z, 0.5, 0.95));
 };
+/** Je značka v obraze a nic ji nepřekrývá? */
+const vObraze = (ui: Ui, s: { x: number; y: number }) =>
+  s.x >= 20 &&
+  s.x <= vw() - 20 &&
+  s.y >= 14 &&
+  s.y <= vh() - 14 &&
+  !ui.cover.some(b => s.x > b.left - 13 && s.x < b.right + 13 && s.y > b.top - 13 && s.y < b.bottom + 13);
+/** Rozebrat se dá i klikem na celou věc, ale jen když hráč vidí, že se to stane: má tam značku, nebo popisek u zaměřovače. */
+const rozebrat = (ui: Ui, k: string): Mk | undefined => {
+  const r = ui.marks.get(k);
+  return r && r.vi !== false && (vede || vObraze(ui, ui.kde(...r.m.p))) ? r.m : undefined;
+};
+/** Kde se doma dá spát, tam klik na lůžko znamená lehnout si, i když značka visí nad jiným. */
+const luzko = (ui: Ui, b: Box): Mk | undefined => {
+  const m = jeLuzko(b.kind as string) && [...ui.marks.values()].find(r => r.m.k.startsWith('bed'))?.m;
+  if (!m) return;
+  const [x, , z] = m.p;
+  return x >= b.x && x <= b.x + b.w && z >= b.z && z <= b.z + b.d
+    ? m
+    : { ...m, k: 'bed:' + b.id, f: () => void ui.G.act(ui.G.boxTiles(b), true, () => ui.rest()) };
+};
 /** Co má hráč na mušce: nejbližší věc, kterou paprsek z očí potká. Podle téhož se svítí značka, ukazuje cedulka i rozhoduje kliknutí. */
 export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const G = ui.G,
@@ -107,8 +131,13 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const skrin = (b: Box) => {
     const t = kvadr(o, d, [b.x + 0.04, y, b.z + 0.04], [b.x + b.w - 0.04, y + Math.max(0.35, b.h || 0.8), b.z + b.d - 0.04]);
     if (t > 40) return;
-    const m = zn('b' + b.id) || zn('x' + b.id);
-    if (!m && ((G.floor && !G.visRooms.has(b.room!)) || (G.empty(b) && !G.isStore(b)))) return;
+    const own = G.isStore(b),
+      // klik na model nikdy neubere vlastní nábytek: doma se lehne nebo otevře sklad, rozebírá se jen kladívkem
+      m =
+        (own && G.empty(b) ? luzko(ui, b) : null) ||
+        zn('b' + b.id) ||
+        (own && (!SPOTREBICE.has(b.kind as string) || G.vlastniVyrobek(b)) ? null : rozebrat(ui, 'x' + b.id));
+    if (!m && ((G.floor && !G.visRooms.has(b.room!)) || (G.empty(b) && !own))) return;
     ber(t, { b: m ? null : b, zn: m });
   };
   for (const b of L.boxes) if (Math.abs(b.x - G.me.x) < 16 && Math.abs(b.z - G.me.z) < 16) skrin(b);
@@ -255,7 +284,9 @@ export class MysZOci {
 
 const dotyk = () => matchMedia('(pointer:coarse)').matches;
 let vic: HTMLElement | null = null,
+  /** hlavu vede myš a míří se středem obrazu */ vede = false,
   mus: HTMLElement,
+  pop: HTMLElement,
   rad: HTMLElement,
   cekaRady = 0,
   /** co naposled ukazovalo tlačítko; po načtení zatím nic */ sel: boolean | undefined;
@@ -266,10 +297,14 @@ export function ociFrame(ui: Ui, dt: number, mys: MysZOci | undefined) {
     mus = el('<div id="zmus"></div>');
     rad = el(`<div id="zrad">${ic('eye')}<span>Klikni a rozhlížej se myší. Esc ji zase pustí.</span></div>`);
     ui.root.prepend(vic);
-    ui.mk.after(mus, rad);
+    pop = el('<div id="zpop"></div>');
+    ui.mk.after(mus, pop, rad);
   }
   const on = Z.on || Z.vicka > 0;
-  if (!on) document.body.classList.remove('ocik');
+  if (!on) {
+    document.body.classList.remove('ocik');
+    vede = false;
+  }
   if (ui.root.classList.contains('zoci') !== on) ui.root.classList.toggle('zoci', on);
   if (ui.G.me && ui.jdouOci !== sel) {
     // tlačítko ukazuje pohled, který platí právě teď
@@ -279,16 +314,26 @@ export function ociFrame(ui: Ui, dt: number, mys: MysZOci | undefined) {
   if (!on) return;
   uvodSmer(ui, dt);
   vic.style.setProperty('--v', Z.vicka.toFixed(3));
-  const volno = !!mys?.smi && Z.vicka === 0 && !ui.G.lock,
-    vede = volno && mys!.vede,
-    c = vede ? ui.namireno : null;
+  const volno = !!mys?.smi && Z.vicka === 0 && !ui.G.lock;
+  vede = volno && mys!.vede;
+  const c = vede ? ui.namireno : null;
   mus.style.opacity = vede ? '' : '0';
   // kurzor by se tloukl s tečkou uprostřed
   document.body.classList.toggle('ocik', vede);
   const co = !!c && (!!c.zn || !!c.u || !!c.m || !!c.b || !!c.h || !!c.dv);
   mus.className = co ? (c!.u?.side === 'zly' ? 'cil zly' : 'cil') : '';
+  popisek(ui, c);
   cekaRady = volno && !vede && !mys!.nejde && !dotyk() ? cekaRady + dt : 0;
   rad.classList.toggle('on', cekaRady > 0.7);
+}
+
+/** Co se klikem stane, když to neříká značka přímo v obraze: věc je moc blízko, nebo ji má někdo jiný. */
+function popisek(ui: Ui, c: Cil | null) {
+  const r = c?.zn && ui.marks.get(c.zn.k),
+    b = !!c?.b && ui.prazdna(c.b),
+    t = c?.zn ? (r && !r.e.classList.contains('pod') ? '' : ic(c.zn.ic) + c.zn.l) : b ? ic('crate') + 'Sklad' : '';
+  ui.setHtml(pop, t);
+  pop.classList.toggle('on', !!t);
 }
 
 /** Značky v prostoru: bližší je větší, za zády ani za zdí není žádná a na mušce je jen jedna. */
@@ -303,11 +348,8 @@ export function znackyZOci(ui: Ui) {
     const s = ui.kde(...r.m.p),
       mir = r.m.k === c,
       k = clamp(4.2 / (d + 1.2), 0.5, 1.12),
-      bok = 15 * k,
-      W = vw(),
-      H = vh();
-    let hid = r.vi === false || s.x < 20 || s.x > W - 20 || s.y < 14 || s.y > H - 14;
-    if (!hid) hid = ui.cover.some(b => s.x > b.left - 13 && s.x < b.right + 13 && s.y > b.top - 13 && s.y < b.bottom + 13);
+      bok = 15 * k;
+    let hid = r.vi === false || !vObraze(ui, s);
     const y0 = s.y;
     for (let n = 0; n < 5 && !hid; n++) {
       const q = P.find(q => s.x - bok < q.r && s.x + bok > q.l && s.y - bok < q.b && s.y + bok > q.t);

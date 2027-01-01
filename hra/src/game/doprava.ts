@@ -68,6 +68,7 @@ import {
   naplneno,
   cenaKoupe,
   poRuce,
+  naCenu,
   naSklade,
   vejde,
   svaz,
@@ -1425,14 +1426,14 @@ export const spotreba = (t: string, up: string[] = []): [string, string, string,
       ];
 };
 /** Palivo, které na cestu chybí, jde koupit rovnou z mapy, když je ve městě trh. */
-export function dokupit(G: Hra, c: Cesta): { i: string; n: number; cena: number } | null {
+export function dokupit(G: Hra, c: Cesta): { i: string; n: number; /** tolik si pult opravdu vezme */ cena: number } | null {
   const treba = c.sucho?.n ?? c.pal?.[1] ?? 0;
   if (!c.pal || !c.auto || c.pal[2] >= treba || !it({ i: c.pal[0], n: 1 }).zb) return null;
   // co má hráč zamčené, to by i nově koupené zůstalo zamčené
   if (trhZavren() || !G.city.spots.some(s => s.t === 'trh') || (it(c.pal[0]).food && jeZam({ i: c.pal[0], n: 1 }))) return null;
   const i = c.pal[0],
     n = Math.ceil(d1(treba - c.pal[2]));
-  return naSklade(i) >= n && vejde(c.auto.id, i) >= n ? { i, n, cena: Math.ceil(cenaKoupe(i, n)) } : null;
+  return naSklade(i) >= n && vejde(c.auto.id, i) >= n ? { i, n, cena: naCenu(cenaKoupe(i, n)) } : null;
 }
 /** Cena nákladu, který je vidět: dvojité dno půlku schová. */
 /** Skrýš v autě: půlka ceny nákladu není vidět. */

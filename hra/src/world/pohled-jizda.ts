@@ -463,7 +463,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       vlX = vl ? (par ? NA_P : 0) - zadek - LANO - DEF_AUTA[vl.t].w / 2 : 0;
     if (vl) {
       sit(vl.t, vlX, (hash(vl.t) & 255) + 11, g =>
-        AUTA3D[vl.t](g, g.r, { st: vl.st ?? 0, up: vl.up || [], nak: 0, on: false, vrak: true, bezKoleji: true } as any)
+        AUTA3D[vl.t](g, g.r, { st: vl.st ?? 0, up: vl.up || [], nak: 0, on: false, vrak: true, vlecen: true, bezKoleji: true } as any)
       );
       const g = new GB('lano');
       g.tube(

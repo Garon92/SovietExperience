@@ -144,11 +144,8 @@ export function oknoDilna(
       if (prinesl && !L.includes(prinesl) && D.misto(prinesl)) L.unshift(prinesl);
       return L.filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i]));
     },
-    /** Kde ten kus je: na těle, v batohu, nebo ve skladu. Dva stejné jinak od sebe nejdou poznat. */
-    kde3 = (x: St): [string, string] =>
-      Object.values(S.eq).includes(x) ? ['body', 'na sobě'] : S.inv.includes(x) ? ['bag', 'v batohu'] : ['crate', 've skladu'],
     kdeLezi = (x: St) => {
-      const [i, t] = kde3(x);
+      const [i, t] = D.kdeLezi(x);
       return `<i class="nasv ${i === 'body' ? '' : 'jin'}" aria-label="${t}">${ic(i)}</i>`;
     },
     /** Běžné kusy navíc, které hráči k ničemu nejsou. */
@@ -406,7 +403,7 @@ export function oknoDilna(
         pod.length > 1
           ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být.', [['kusů', pod.length]])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length}</small></button>`
           : ''
-      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${kdeLezi(x)}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}${` · ${kde3(s)[1]}`}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
+      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${kdeLezi(x)}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}${` · ${D.kdeLezi(s)[1]}`}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
         [30, 30, 43, 42],
         [70, 30, 58, 40],
         [30, 80, 42, 62],

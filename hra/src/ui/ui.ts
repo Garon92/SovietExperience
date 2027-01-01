@@ -930,7 +930,8 @@ export class Ui extends Panels implements UI {
         if (this.prace !== p) return;
         const k = Math.min(1, ((performance.now() - t0) * tempo()) / ms);
         c.style.strokeDashoffset = 151 * (1 - k);
-        const s = this.kde(this.G.me.px, this.G.me.y + 2.5, this.G.me.pz);
+        // nad hlavou postavy, a z očí, kde hlava není vidět, hned pod zaměřovačem
+        const s = Z.on ? { x: vw() / 2, y: vh() / 2 + 52 } : this.kde(this.G.me.px, this.G.me.y + 2.5, this.G.me.pz);
         this.rg.style.left = s.x + 'px';
         this.rg.style.top = s.y + 'px';
         if (k >= 1 || this.cancel) {
@@ -1646,10 +1647,17 @@ export class Ui extends Panels implements UI {
         : ''
     }`;
   }
+  /** Vlastní skříň, kterou už hráč vybral: bere se z ní celý sklad. */
+  prazdna(b: Box) {
+    return this.G.isStore(b) && this.G.empty(b);
+  }
   /** Mezerník: napřed neprohledané krabice, pak lidé a dveře. Schody nebo postel, jen když u nich hráč stojí. */
   nejblizsi(): Mk | undefined {
     // z očí má přednost to, na co se hráč dívá
-    if (Z.on && this.namireno?.zn) return this.namireno.zn;
+    const na = Z.on ? this.namireno : null;
+    if (na?.zn) return na.zn;
+    if (na?.b && this.prazdna(na.b))
+      return { k: 'b' + na.b.id, p: [na.px, 0, na.pz], ic: 'crate', c: '', l: 'Sklad', f: r => void this.G.search(na.b!, r) };
     const me = this.G.me;
     let o: Mk | undefined,
       min = 12;

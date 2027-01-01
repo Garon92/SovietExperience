@@ -51,6 +51,7 @@ import { hodiny, slunce } from '../game/nebe';
 import { rizika, vyjed } from './cesta';
 import { trasaOkno } from './trasa';
 import { cz } from '../game/obchod';
+import { sDluhem, zaKolik, zapl } from './platba';
 import { vydrzi } from '../game/stanice';
 import { chtejiHtml, vzitHtml } from './chteji';
 import { blahoM, kategorie } from '../data/bohatstvi';
@@ -832,6 +833,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       tm = oTme(id),
       proc = procSem(id),
       dok = malo || c.sucho ? D.dokupit(G, c) : null,
+      dokP = dok && zapl(dok.cena),
       kusu = (n: number) => String(n).replace('.', ','),
       smrt = dop.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
@@ -1124,7 +1126,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               .join('')}</div>`
           : ''
       }
-      ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
+      ${dok && dokP ? `<button class="bt dok" data-dok ${dokP.jde ? '' : 'disabled'} ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.${dokP.t ? ' ' + dokP.t : ''}`, [[it(dok.i).cs.toLowerCase(), dok.n + '×'], ...dokP.r])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${zaKolik(dok.cena)}</button>` : ''}
       ${bal.length ? `<div class="kol cht">${ch.length ? `<em>chtějí</em>${chtejiHtml(ch)}` : ''}${odm.map(q => `<em>${jmOdmeny(q.i)} za</em>${chtejiHtml(q.L, false, jmOdmeny(q.i)[0].toUpperCase() + jmOdmeny(q.i).slice(1) + ' chce')}`).join('')}${vzitHtml(bal, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
       ${
         vraky.length
@@ -1203,9 +1205,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         return ui.zpatky(...zp);
       }
       if (t.closest('[data-dok]') && dok) {
-        const n = O.koupit(G as any, dok.i, dok.n, c.auto!.id);
+        const n = sDluhem(ui, () => O.koupit(G as any, dok.i, dok.n, c.auto!.id));
         audio.sfx(n ? 'trade' : 'locked', { vol: 0.6 });
-        if (!n) ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);
+        if (!n) ui.toast(O.maloPenez(), 'coin', -1);
         else G.save();
         return pick(id);
       }

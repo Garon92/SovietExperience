@@ -825,6 +825,7 @@ interface Fig {
   co: 'jde' | 'stoji' | 'pryc' | 'fronta' | 'prodavac';
   t: number;
   v?: K.Navsteva;
+  /** prodavač: co má právě na sobě */ obl?: string;
 }
 let FIG: Fig[] = [],
   KDO = '',
@@ -912,6 +913,16 @@ export function kramTick(G: Hra, dt: number) {
       naMisto(u, K.zaPult(k, i), K.uhelKramu(k), K.vyskaPult(k));
       FIG.push({ u, co: 'prodavac', t: 0 });
     });
+  }
+  // kdo dostal za pultem jiné vybavení, má ho na sobě hned a na svém místě
+  for (const f of FIG) {
+    const q = f.co === 'prodavac' && P.find(q => 'prod:' + q.id === f.u.id);
+    if (!q) continue;
+    const l = podobaParty(q),
+      s = JSON.stringify(l);
+    if (s === f.obl) continue;
+    if (f.obl) f.u.a.setLook(l);
+    f.obl = s;
   }
   if (KDE !== kde) {
     // kdo šel nakoupit, jde za krámem; když se k němu nedostane, nechá to být

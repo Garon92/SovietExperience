@@ -123,7 +123,104 @@ const jeden = async seed => {
   }
   await p.close();
 };
+/** Poplach ve dne: kdo zrovna pracuje na dvoře, ten na hlídku vyběhne odtud, a nikdy tu nestojí dvakrát. Po všem se vrátí ke své práci nebo domů. */
+const zeSmeny = async (seed, hodina) => {
+  const jm = `${seed} v ${hodina} h`,
+    p = await open(`${URL}?auto=hornik&seed=${seed}&q=0`, { w: 1200, h: 740, dpr: 1, limit: 70000, jenTohle: true }),
+    dej = (f, ...a) => p.eval(`await (${f.toString()})(...${JSON.stringify(a)})`),
+    // kolikrát je kdo vidět: jako člověk ze dvora i jako hlídač
+    kolik = () =>
+      dej(() => {
+        const o = {};
+        for (const u of new Set([...se.G.street, ...se.G.units, ...se.G.guards])) {
+          const k = u.crew?.id || /^h?(z\d)$/.exec(u.id)?.[1];
+          if (k && !u.zatim && u.a.root.parent) (o[k] ||= []).push([u.id, u.x, u.z]);
+        }
+        return o;
+      });
+  try {
+    await p.until('!!(window.se&&se.G&&se.G.me&&!se.G.lock)', 40000);
+    const pred = await dej(async hod => {
+      const { G, S, ui } = se,
+        w = ms => new Promise(r => setTimeout(r, ms));
+      window.bezOken = 1;
+      S.goals.uvod = 1;
+      delete S.uvod;
+      ui.cur && ui.close(true);
+      G.exit?.();
+      for (let i = 0; i < 300 && (G.floor || G.lock); i++) await w(20);
+      const c = G.c,
+        h = c.base.b + '/' + c.base.sec;
+      S.dom = S.city;
+      S.t = 1440 * 30 + 12 * 60;
+      S.jasno = S.t + 3000;
+      c.lidi = 30;
+      c.houses[h] = { ...(c.houses[h] || { rules: [], left: 0 }), mine: true, el: 1, klid: 80, top: 1, byt: 12 };
+      c.crew = Array.from({ length: 6 }, (_, i) => ({
+        ...{ id: 'z' + i, name: 'Hlídka ' + i, por: 'l' + (1 + i), job: 'hlida', lvl: 5, f: i % 2 === 1 },
+        ...{ mood: 1, ver: 60, rysy: [], zn: [], dov: { str: 50 }, eq: { zbran: { i: 'samopal', n: 1, s: 80, q: 1 } } }
+      }));
+      G.lit();
+      G.spawnStreet();
+      await w(500);
+      const venku = G.street.filter(u => u.crew).length;
+      // večer se poplach strhne dřív, než se stihnou vystřídat
+      S.t = 1440 * 30 + hod * 60;
+      return venku;
+    }, hodina);
+    ok(`${jm}: před poplachem je někdo venku (${pred})`, pred > 0, pred);
+    await dej(() => (se.G.live(), se.G.rd?.ticho && se.G.poplach(se.G.rd), 1));
+    await dej(() => void (se.G.rd && se.G.rd.foes.forEach(u => (u.hp = u.max = 1e6))));
+    let dvakrat = [],
+      nej = 0;
+    for (let i = 0; i < 24; i++) {
+      const K = await kolik(),
+        D = Object.entries(K).filter(([, L]) => L.length > 1);
+      if (D.length) dvakrat.push(D[0]);
+      nej = Math.max(nej, Object.keys(K).length);
+      await p.wait(250);
+    }
+    ok(`${jm}: při poplachu není nikdo dvakrát`, !dvakrat.length, dvakrat.slice(0, 2));
+    const na = await dej(() => ({
+      rd: !!se.G.rd,
+      g: se.G.guards.length,
+      zatim: se.G.guards.filter(g => g.zatim && !g.okno).length,
+      plan: se.G.hlidkaTed().filter(x => x.kde !== 'zaloha').length
+    }));
+    ok(`${jm}: hlídá každý, kdo má místo`, na.rd && na.g === na.plan && !na.zatim, na);
+    await dej(() => {
+      const { G } = se;
+      for (const u of [...(G.rd?.foes || [])]) ((u.hp = 1), G.zranU(u, 99999));
+    });
+    await p.until('!se.G.rd', 15000).catch(() => {});
+    dvakrat = [];
+    for (let i = 0; i < 16; i++) {
+      const D = Object.entries(await kolik()).filter(([, L]) => L.length > 1);
+      // kdo svítil v okně, ten v něm ještě chvíli dohořívá
+      if (D.length && i > 7) dvakrat.push(D[0]);
+      await p.wait(250);
+    }
+    ok(`${jm}: po nájezdu není nikdo dvakrát`, !dvakrat.length, dvakrat.slice(0, 2));
+    await p.wait(hodina > 18 ? 9000 : 500);
+    const po = await dej(() => ({
+      rd: !!se.G.rd,
+      venku: se.G.street.filter(u => u.crew || /^hz/.test(u.id)).map(u => [u.id, !!u.domu]),
+      g: se.G.guards.length
+    }));
+    ok(
+      `${jm}: ${hodina > 18 ? 'všichni došli domů' : 'vrátili se k práci'} (${po.venku.length})`,
+      !po.g && (hodina > 18 ? !po.venku.length : po.venku.length > 0 && !po.venku.some(v => v[1])),
+      po
+    );
+    const E = p.logs.filter(l => /rror/.test(l));
+    ok(`${jm}: bez chyb v konzoli`, !E.length, E.slice(0, 2));
+  } catch (e) {
+    ok(`${jm}: zkouška doběhla`, false, String(e).slice(0, 400));
+  }
+  await p.close();
+};
 const L = process.argv.slice(2).length ? process.argv.slice(2) : ['777', '4242', '31'];
 await Promise.all(L.map(jeden));
+await Promise.all([zeSmeny(L[0], 12), zeSmeny(L[1] || L[0], 21)]);
 console.log(zle ? `${zle} vad` : 'hlídky v oknech v pořádku');
 process.exit(zle ? 1 : 0);

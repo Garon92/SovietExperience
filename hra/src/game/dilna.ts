@@ -1,6 +1,6 @@
 // Co se dá v dílně dělat: vyrobit, vyměnit díl, přidat úpravu, opravit, rozebrat.
 import { mn } from '../core/rod';
-import { kdeCs, tady } from './stanice';
+import { kdeCs, kdeStoji, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
 import {
@@ -40,7 +40,8 @@ import { NIC, dohromady, naStole, odpracuj, stranou } from './prace';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
-import { autaTu, vejde } from './obchod';
+import { autaTu, autoJm, vejde, vlakSklad } from './obchod';
+import { AUT } from '../data/auta';
 /** Pro kterou dílnu se zrovna počítá, když v ní hráč nestojí: co leží v jejím skladu a co v ní stojí, to se nemusí shánět. */
 let naDalku: string | null = null;
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
@@ -58,15 +59,26 @@ const zasobyPrace = (G: Hra): St[][] => (G.isHome() ? [S.store, S.inv] : [S.inv]
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
 export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
 export { nutne };
+/** Co hráč neumí nebo nezná, ať stojí kdekoliv. */
+const neumi = (r: Recept) => (!znaPlan(r) ? 'chybí plán' : r.dov && S.dov[r.dov[0]] < r.dov[1] ? `${DOVCS[r.dov[0]].toLowerCase()} ${r.dov[1]}` : '');
+const jakouStanici = (r: Recept) => `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
+/** Proč by to nešlo ani doma u dílny, kam hráč teprve dojde. Suroviny se sem nepočítají. Prázdné = půjde. */
+export function nepujdeDoma(G: Hra, r: Recept): string {
+  const c = G.c,
+    b = c.base,
+    n = neumi(r);
+  if (n) return n;
+  const stoji = maDomov(c) && kdeStoji(c, r.st) === [b.b, b.sec, b.floor, b.flat].join('/') ? c.stations[r.st] || 0 : 0,
+    l = r.st === 'ruce' ? 9 : Math.max(stoji, um('mecDilna') ? 1 : 0, r.st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
+  if (l < r.lvl) return (c.stations[r.st] || 0) >= r.lvl ? 'stojí: ' + kdeCs(G, r.st) : jakouStanici(r);
+  return VENKU_BERE[r.id] && !jeSnih() ? VENKU_BERE[r.id][1] : '';
+}
 /** Proč to teď nejde. Prázdné = jde. */
 export function brani(G: Hra, r: Recept, k = 1, mamSe = false): string {
-  if (!znaPlan(r)) return 'chybí plán';
-  if (r.dov && S.dov[r.dov[0]] < r.dov[1]) return `${DOVCS[r.dov[0]].toLowerCase()} ${r.dov[1]}`;
+  const n = neumi(r);
+  if (n) return n;
   const l = uroven(G, r.st);
-  if (l < r.lvl)
-    return !naDalku && G.c.stations[r.st] >= r.lvl
-      ? 'stojí: ' + kdeCs(G, r.st)
-      : `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
+  if (l < r.lvl) return !naDalku && G.c.stations[r.st] >= r.lvl ? 'stojí: ' + kdeCs(G, r.st) : jakouStanici(r);
   // co je potřeba venku, to se pozná dřív než suroviny: jinak by se začalo vyrábět něco, co nejde dodělat
   if (VENKU_BERE[r.id] && !jeSnih()) return VENKU_BERE[r.id][1];
   if (
@@ -329,6 +341,16 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
 /** Kde věc leží: batoh, sklad, auto venku nebo hromádka či skříň po ruce. */
 export const misto = (s: St): St[] | null =>
   [S.inv, S.store, ...autaTu().map(a => a.nak), ...Object.values(cityS().boxes || {})].find(L => L.includes(s)) || null;
+/** Kde kus leží, slovem a ikonou: dva stejné jinak od sebe nejdou poznat a z vozu není sklad. */
+export function kdeLezi(s: St): [ikona: string, kde: string] {
+  if (Object.values(S.eq).includes(s)) return ['body', 'na sobě'];
+  const L = misto(s);
+  if (L === S.inv) return ['bag', 'v batohu'];
+  const v = (L === S.store && vlakSklad()) || autaTu().find(a => a.nak === L);
+  if (v) return [AUT[v.t].ic, autoJm(v)];
+  if (!L || L === S.store) return ['crate', 've skladu'];
+  return Object.entries(cityS().boxes || {}).some(([k, x]) => x === L && /^(pytel|u:)/.test(k)) ? ['bag', 'na zemi'] : ['search', 've skříni'];
+}
 /** Má ho hráč ještě? Zatímco pracoval na jiném, mohl si ho ze skladu někdo vzít. */
 export const maHo = (s: St): boolean => Object.values(S.eq).includes(s) || !!misto(s);
 export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
