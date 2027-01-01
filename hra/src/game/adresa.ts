@@ -6,11 +6,12 @@ import { S, City, Job, Ukol, Clovek, povol, tihne, volne, zRuky } from '../core/
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
-import { CO_HLEDAJI } from '../data/rules';
+import { BEH_NRG, CO_HLEDAJI } from '../data/rules';
 import { objednany, Npc } from './people';
 import type { Game } from './game';
 import { HROMADKA } from './odlozene';
 import { kdeSidli } from './obsazeni';
+import { blato } from './pravidla';
 type Kde = [number, number, number, number];
 /** Co stín najde, když má celý vchod prohledaný. */
 export const SCHOVKA = 'Schovka ve zdi';
@@ -30,19 +31,69 @@ export function adresa(G: Game, k: string, byt = true): string {
   if (f === undefined) return d[0].toLowerCase() + d.slice(1);
   return [d[0].toLowerCase() + d.slice(1), jmenoPatra(f), byt && obytny(B) ? bytCs(G, k) : ''].filter(Boolean).join(', ');
 }
-/** Kolik minut stojí jeden krok venku. */
+/** Kolik minut stojí jeden krok venku a kolik v běhu. */
 export const MIN_KROK = 0.42;
-/** Kolikrát rychleji, než se jde, se dostane tam, kam hráč klepne z dálky: běží, dokud má sílu a není přetížený. */
-const poklus = () => tihne(S.nrg > 3);
-/** Kolik minut stojí jedno pole vzdušnou čarou, když se klepne na šipku. */
-export const minPole = () => 0.48 / poklus();
+export const MIN_BEH = 0.28;
+/** Kolik herních minut uteče za vteřinu na dvoře, kde běží stroje. */
+export const MIN_DVUR = 0.5;
+type Pole = [number, number];
+/** Cesta po ulici z místa na místo; vlastními zábranami hráč projde. */
+export const trasa = (G: Game, od: Pole, kam: Pole | Pole[]): Pole[] | null => G.city.lvl.mine(() => G.city.lvl.path(od, kam, { near: false }));
+/**
+ * Kolik minut zabere dojít těmihle poli. Na ulici se platí za krok, na dvoře, kde běží stroje, ubíhá čas podle hodin.
+ * Běží se, jen dokud na to má hráč sílu a není přetížený.
+ */
+export function minutChuze(G: Game, L: Pole[], beh = false): number {
+  const dvur = G.yard?.live() ? G.yard : null,
+    svizne = beh && tihne(true) > tihne() * 1.1;
+  let sil = S.nrg,
+    t = 0,
+    [px, pz] = [G.me.x, G.me.z];
+  for (const [x, z] of L) {
+    const bezi = svizne && sil > 3,
+      bl = blato(G, x, z),
+      d = Math.hypot(x - px, z - pz);
+    if (dvur?.inZone(x, z)) t += (MIN_DVUR * (G.fast || 1) * (d < 2 ? d : 1)) / G.speed(bezi);
+    else t += (bezi ? MIN_BEH : MIN_KROK) * bl * (G.plizi && !bezi ? 1.5 : 1);
+    if (bezi) sil -= BEH_NRG;
+    [px, pz] = [x, z];
+  }
+  return t;
+}
 /** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */
 export function chuzeMin(G: Game, k: string): number {
   const [b, s] = cast(k),
     ven = (b: number, s: number) => G.city.entries.find(e => e.b === b && e.sec === s)?.out,
-    od: [number, number] | undefined = G.floor ? ven(G.floor.b.id, G.floor.sec) : [G.me.x, G.me.z],
+    od: Pole | undefined = G.floor ? ven(G.floor.b.id, G.floor.sec) : [G.me.x, G.me.z],
     kam = ven(b, s);
-  return od && kam ? Math.round((G.city.lvl.mine(() => G.city.lvl.path(od, kam, { near: false }))?.length || 0) * (MIN_KROK / poklus())) : 0;
+  return od && kam ? Math.round(minutChuze(G, trasa(G, od, kam) || [])) : 0;
+}
+/** Cesty k šipkám na okraji obrazu: kdo po nich jde, tomu se jen krátí. Znovu se hledá, až když z cesty sejde. */
+let cestyK = new Map<string, { L: Pole[] | null; t: number; /** pole, pro které platí `m` */ p: string; m: number | null }>(),
+  cestyM: unknown = null,
+  cestyT = 0;
+/** Za kolik minut se tam doběhne skutečnou cestou; null = cesta tam nevede. */
+export function minutKam(G: Game, kam: Pole | Pole[]): number | null {
+  const ted = performance.now(),
+    { x, z } = G.me;
+  if (cestyM !== G.city) [cestyM, cestyK] = [G.city, new Map()];
+  // už tam jde: zbytek cesty zná sám
+  const jde = G.me.path,
+    cil = jde[jde.length - 1];
+  if (cil && ((Array.isArray(kam[0]) ? kam : [kam]) as Pole[]).some(q => cil[0] === q[0] && cil[1] === q[1])) return minutChuze(G, jde, G.me.run);
+  const k = kam.join(),
+    p = x + ',' + z;
+  let c = cestyK.get(k);
+  // dokud hráč stojí na místě, není co přepočítávat
+  if (c?.p === p && ted - c.t < 2000) return c.m;
+  const i = c?.L ? c.L.findIndex(q => q[0] === x && q[1] === z) : -1;
+  if (!c || (i < 0 && ted - cestyT > 400)) {
+    const L = trasa(G, [x, z], kam);
+    cestyT = ted;
+    c = { L: L && [[x, z], ...L], t: ted, p, m: L && minutChuze(G, L, true) };
+    cestyK.set(k, c);
+  } else if (i >= 0) Object.assign(c, { t: ted, p, m: minutChuze(G, c.L!.slice(i + 1), true) });
+  return c.m;
 }
 /** Jméno, které už na dopise do tohohle bytu stojí. */
 const naObalce = (G: Game, k: string) =>

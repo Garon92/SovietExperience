@@ -119,6 +119,8 @@ const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b:
 const procStoji = (p: { txt?: string }) => (/^byd/.test(p.txt || '') ? 'bydlí v něm lidé' : 'patří to na stavbu');
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+/** O kolik polí jde obraz odsunout od hráče nebo od dvora, na který hra najela. */
+const OKRUH = 60;
 export class Stavby {
   on = false;
   tool: Tool = null;
@@ -178,6 +180,7 @@ export class Stavby {
       this.cat = 'pasy';
       this.tool = 'pas';
       G.cam = { x, z: z + 2 };
+      this.stred = [x, z];
     }
     this.zpetL = [];
     this.vpredL = [];
@@ -226,6 +229,7 @@ export class Stavby {
     this.ui.close();
     this.ui.root.classList.remove('stavba');
     G.cam = null;
+    this.stred = null;
     this.zDvur = G.zoom;
     G.zoom = this.zUlice;
     G.mys = null;
@@ -1020,12 +1024,20 @@ export class Stavby {
     this.dorovnej();
   }
   pan: [number, number] = [0, 0];
+  /** kam se naposled najelo z Přehledu: i kolem vzdáleného dvora se dá s obrazem hýbat */ private stred: P2 | null = null;
+  /** Obraz se smí odsunout jen kousek od hráče nebo od dvora, na který hra sama najela. Mezi nimi neskáče, drží se toho bližšího. */
   private lim() {
     const c = this.G.cam!,
       E = this.Y.E,
-      me = this.G.me;
-    c.x = clamp(c.x, Math.max(0, me.px - 60), Math.min(E.w, me.px + 60));
-    c.z = clamp(c.z, Math.max(0, me.pz - 60), Math.min(E.h, me.pz + 60));
+      me = this.G.me,
+      [x, z] = [[me.px, me.pz] as P2, ...(this.stred ? [this.stred] : [])]
+        .map(([sx, sz]): P2 => [
+          clamp(c.x, Math.max(0, sx - OKRUH), Math.min(E.w, sx + OKRUH)),
+          clamp(c.z, Math.max(0, sz - OKRUH), Math.min(E.h, sz + OKRUH))
+        ])
+        .reduce((a, b) => (Math.hypot(b[0] - c.x, b[1] - c.z) < Math.hypot(a[0] - c.x, a[1] - c.z) ? b : a));
+    c.x = x;
+    c.z = z;
     this.G.e.snap(c.x, 0.9, c.z);
   }
   // ——— ukazatel ———
@@ -1997,6 +2009,7 @@ export class Stavby {
         this.podokno = false;
         const [x, z] = k.m ? this.Y.mid(k.m) : [k.x + 0.5, k.z + 0.5];
         G.cam = { x, z: z + 2 };
+        this.stred = [x, z];
         this.draw();
         setTimeout(() => {
           if (!this.on || S !== hra) return;

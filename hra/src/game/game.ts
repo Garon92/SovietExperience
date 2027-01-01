@@ -50,7 +50,7 @@ import {
 } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
-import { adresatN, mujPytel, odstehovany } from './adresa';
+import { adresatN, MIN_BEH, MIN_DVUR, MIN_KROK, mujPytel, odstehovany } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
@@ -2995,7 +2995,7 @@ export class Game {
     }
     const bl = F ? 1 : blato(this, u.x, u.z),
       sily = S.nrg > 3;
-    if (!this.flowing) this.pass((F ? 0.15 : (run ? 0.28 : 0.42) * bl) * (u.pliz ? 1.5 : 1));
+    if (!this.flowing) this.pass((F ? 0.15 : (run ? MIN_BEH : MIN_KROK) * bl) * (u.pliz ? 1.5 : 1));
     if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
     if (!F) ctvrtTady(this as any);
     if (run) {
@@ -4456,7 +4456,7 @@ export class Game {
           fast = this.rd ? 1 : this.fast;
         this.okoliDvora();
         if (!(S.t < (this.c.stoji || 0))) for (let i = 0; i < fast; i++) this.yard.step(k, this.yspeed());
-        this.fT += k * 0.5 * fast;
+        this.fT += k * MIN_DVUR * fast;
         if (this.fT >= 0.25) {
           const m = this.fT;
           this.fT = 0;

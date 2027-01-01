@@ -55,7 +55,7 @@ import { znackySlidy } from './slidy';
 import { planPodz, pruhPodz, znackyPodz } from './podzemi';
 import { srovnejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
-import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
+import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minutKam, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
 import { tipVe } from '../game/schovky';
 import {
   dalna,
@@ -168,6 +168,11 @@ const NEED: [keyof typeof S & string, string, string][] = [
 ] as any;
 /** Kolik vteřin visí nápis nad hlavou: číslo jen mihne, věta zůstane, dokud se nestihne přečíst. */
 export const naPrecteni = (t: string, rec: boolean) => (rec ? 2 + t.length * 0.07 : /\d/.test(t) ? 1.15 : Math.max(1.15, 0.9 + t.length * 0.07));
+/** Jak daleko to po klepnutí na šipku opravdu je: v minutách skutečnou cestou, a kam cesta nevede, aspoň v metrech. */
+const kolikTam = (G: Ui['G'], x: number, z: number): string => {
+  const m = minutKam(G, G.city.entries.some(e => e.out[0] === x && e.out[1] === z) ? [x, z] : G.around1(x, z));
+  return m == null ? Math.round(Math.hypot(x - G.me.x, z - G.me.z)) + ' m' : Math.max(1, Math.round(m)) + ' min';
+};
 export class Ui extends Panels implements UI {
   root: HTMLElement;
   mk: HTMLElement;
@@ -1889,7 +1894,7 @@ export class Ui extends Panels implements UI {
       p.children[1].textContent =
         t[2] === 'skull'
           ? (t[4]! > 1 ? t[4] + '× ' : '') + (G.F ? Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z)) + ' m' : '')
-          : (t[4]! > 1 ? t[4] + '× ' : '') + Math.max(1, Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z) * minPole())) + ' min';
+          : (t[4]! > 1 ? t[4] + '× ' : '') + kolikTam(G, t[0], t[1]);
     });
   }
   // ——— mapka ———

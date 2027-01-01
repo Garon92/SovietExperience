@@ -47,7 +47,8 @@ import * as MOJEU from './game/mojeulice';
 import * as STAN from './game/stanice';
 import * as ZARID from './game/zarid';
 import { kamUkol } from './ui/kam';
-import { chuzeMin } from './game/adresa';
+import { chuzeMin, minutChuze, minutKam } from './game/adresa';
+import { neznamy } from './ui/cityplan';
 import { UCHOCSS } from './ui/ucho';
 import { PLIZCSS } from './ui/pliz';
 import { hodKamen, zeTmy } from './game/plizeni';
@@ -150,7 +151,7 @@ import { prepniSam } from './game/samo';
 import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
-import { dojdi, napadni } from './game/misto';
+import { dojdi, domuPak, napadni } from './game/misto';
 import { prestup, dorazil, dovitej, dojed, nove, objev } from './game/cestuj';
 import { dohrajStret } from './game/stret';
 import * as PRAV from './game/pravidla';
@@ -384,6 +385,10 @@ ui.G = G;
     ZARID,
     kamUkol,
     chuzeMin,
+    minutChuze,
+    minutKam,
+    domuPak,
+    vchodVeta: neznamy,
     slavnost,
     novyCrewT: novyCrew,
     rngT: rngX,

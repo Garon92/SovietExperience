@@ -293,6 +293,7 @@ export interface Auto {
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
   /** lokomotivy navíc, vpředu nebo vzadu */ lok?: LokN[];
   /** stálé zásoby: kolik kusů čeho má vozidlo vždycky vézt. Doma se podle toho samo doplní */ mit?: Record<string, number>;
+  /** po příjezdu domů se samo vyloží do skladu; palivo, jídlo a stálé zásoby v něm zůstanou */ vyl?: 1;
   /** co patří stroji v čele samotnému: jméno a úpravy z doby, kdy nebyl hlavní. Vrátí se mu, až zase pojede druhý */ vl?: StrojSvuj;
   /** kam vlak mířil, než zabrzdil u zastávky, co mu tam zaplatí cestující a kolik kilometrů už má za sebou */ dal?: {
     kam: string;

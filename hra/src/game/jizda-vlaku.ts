@@ -472,7 +472,7 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   mesto = '';
   uklidTrat(G, a, j, 1);
   // kdo to tak chce, tomu se doma náklad sám vyloží
-  const vyl = S.vylV ? vyloz(a) : 0;
+  const vyl = a.vyl ? vyloz(a) : 0;
   if (vyl) G.ui.toast(`Vyloženo do skladu ${vyl}×`, 'sklad', 1);
   for (const t of doplnVozy()) G.ui.toast(t, 'crate', 1);
   audio.sfx('steam', { vol: 0.4 });

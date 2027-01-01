@@ -313,7 +313,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   // vlastní vlak na trati stojí stejně, ať přijel před očima, nebo přes mapu
   if (c.auto && poKoleji(c.auto.t) && !jeSpoj(c.auto)) zacniStat(c.kam);
   // kdo to tak chce, tomu se doma náklad sám vyloží
-  const vyl = S.vylV && c.auto && !jeSpoj(c.auto) ? vyloz(c.auto) : 0;
+  const vyl = c.auto?.vyl && !jeSpoj(c.auto) ? vyloz(c.auto) : 0;
   if (vyl) G.vzkazy.push(`Náklad je ve skladu: ${vyl}×`);
   // a co má vlak nebo auto vozit vždycky, to se hned zase doplní
   G.vzkazy.push(...doplnVozy());

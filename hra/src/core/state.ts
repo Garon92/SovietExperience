@@ -1060,7 +1060,7 @@ export interface Save {
   /** věc na úkol → kolik skříní, kde bývá, bylo prohledáno marně */ marne?: Record<string, number>;
   /** ranní zprávy: den, nadpis, řádky */ zpravy?: [number, string, string[]][];
   /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
-  /** vlak a auto se doma samy vyloží do skladu; palivo a jídlo v nich zůstane */ vylV?: 1;
+  /** dřívější volba pro všechny vozy naráz; teď ji má každý svou, viz `vyl` u vozu */ vylV?: 1;
   /** druhy věcí pod zámkem */ zamky?: string[];
   /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
   /** komu hráč dluží a do kterého dne */ dluhy?: {
@@ -1195,6 +1195,11 @@ export function srovnej(q: any): Save | null {
   s.str ??= [];
   s.dov = { ...(Object.fromEntries(DOVN.map(d => [d, p.dov[d] || 0])) as Record<Dov, number>), ...(s.dov || {}) };
   s.umi ??= [];
+  // vykládat doma samo se dřív zapínalo všem vozům naráz
+  if (s.vylV) {
+    for (const a of s.auta || []) a.vyl = 1;
+    delete s.vylV;
+  }
   // dřív měla lampa a baterka náboj dohromady: každé zůstane tolik, kolik ukazovala
   s.lamp ??= s.light;
   // Kladivo dřív nemělo na koho být. Kdo si ho tehdy vzal, vybere si na stovce Těžkých zbraní znovu

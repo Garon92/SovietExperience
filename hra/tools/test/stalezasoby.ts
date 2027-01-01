@@ -165,7 +165,7 @@ for (const vyl of [0, 1]) {
   S.cities.vorkuta.sklad = [];
   N.nastavMit(a, 'hrebiky', 20);
   N.nastavMit(a, 'uhli', 1000);
-  if (vyl) S.vylV = 1;
+  if (vyl) a.vyl = 1;
   // tam uvnitř vlaku, zpátky taky
   over(J.nastup(G, a), 'nenastoupil');
   for (const [od, kam] of [

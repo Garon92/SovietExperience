@@ -256,19 +256,18 @@ const KOLEJ = 5;
 const naTrat = (a: Auto, i: string) => volne(a.nak, i) + (i === 'ocel' ? volne(a.nak, 'kolej') * KOLEJ : 0);
 /**
  * Odkud se doplňuje: ze skladu a z ostatních vozidel. Do batohu se sahá, jen když nic jiného není,
- * nebo když ho má hráč vedle nákladu otevřený a jinde nic takového neleží.
+ * nebo když ho má hráč vedle nákladu otevřený: pak z něj jde, co jinde chybí.
  */
-const zdrojeD = (a: Auto, batoh: boolean, neco: (s: St, k: Kam) => boolean): Kam[] => {
+const zdrojeD = (a: Auto, batoh: boolean): Kam[] => {
   const K = vedleN(a),
-    bez = K.filter(k => k !== 'batoh'),
-    ma = (k: Kam) => nakladK(k).some(s => neco(s, k));
-  return !bez.length ? K : batoh && !bez.some(ma) ? ['batoh'] : bez;
+    bez = K.filter(k => k !== 'batoh');
+  return !bez.length ? K : batoh ? [...bez, 'batoh'] : bez;
 };
 /** Leží to, čím by se dalo doplnit, jen v batohu? */
 export const jenVBatohu = (a: Auto, z: Zasoba) => davkaZ(a, z).every(q => !q[2]) && davkaZ(a, z, true).some(q => q[2] > 0);
 /** Co se jedním doplněním přidá a kolik toho je mimo vlak po ruce. `batoh` = smí se sáhnout i do něj. */
 export function davkaZ(a: Auto, z: Zasoba, batoh = false): [i: string, chce: number, je: number][] {
-  const mimo = (i: string) => zdrojeD(a, batoh, (s, k) => s.i === i && jdeVzit(s, k)).reduce((n, k) => n + kolik(nakladK(k), i, k), 0);
+  const mimo = (i: string) => zdrojeD(a, batoh).reduce((n, k) => n + kolik(nakladK(k), i, k), 0);
   if (z === 'pal') {
     const [p, nahr] = palivaV(a);
     if (!p) return [];
@@ -297,7 +296,7 @@ export function davkaZ(a: Auto, z: Zasoba, batoh = false): [i: string, chce: num
     [
       '',
       jidloNa(a, batoh).L.reduce((q, x) => q + x[2], 0),
-      zdrojeD(a, batoh, s => sniSe(a, s)).reduce((q, k) => q + nakladK(k).reduce((x, s) => x + (sniSe(a, s) ? s.n : 0), 0), 0)
+      zdrojeD(a, batoh).reduce((q, k) => q + nakladK(k).reduce((x, s) => x + (sniSe(a, s) ? s.n : 0), 0), 0)
     ]
   ];
 }
@@ -315,9 +314,9 @@ export function jidloNa(a: Auto, batoh = false): { L: [Kam, St, number][]; dni: 
     ma = a.nak.filter(bere),
     cil = dniJidla(a, ma) + DNI,
     L: [Kam, St, number][] = [];
-  for (const [k, s] of zdrojeD(a, batoh, bere)
+  for (const [k, s] of zdrojeD(a, batoh)
     .flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s) ? [[k, s]] : [])))
-    .sort((x, y) => cena(x[1]) - cena(y[1]))) {
+    .sort((x, y) => +(x[0] === 'batoh') - +(y[0] === 'batoh') || cena(x[1]) - cena(y[1]))) {
     const x = { ...s };
     ma.push(x);
     if (dniJidla(a, ma) < cil) {
@@ -338,6 +337,13 @@ export function jidloNa(a: Auto, batoh = false): { L: [Kam, St, number][]; dni: 
   }
   return { L, dni: dniJidla(a, ma) };
 }
+/** Kolik kusů jedné dávky půjde z otevřeného batohu, protože jinde jich není dost. */
+export function zBatohu(a: Auto, z: Zasoba): number {
+  if (z === 'jidlo') return jidloNa(a, true).L.reduce((n, [k, , m]) => n + (k === 'batoh' ? m : 0), 0);
+  const jinde = vedleN(a).filter(k => k !== 'batoh'),
+    bez = (i: string) => jinde.reduce((n, k) => n + kolik(nakladK(k), i, k), 0);
+  return davkaZ(a, z, true).reduce((n, [i, chce, je]) => n + Math.max(0, Math.min(chce, je) - bez(i)), 0);
+}
 /** Doplní do vlaku jednu dávku ze skladu a z ostatních míst. Vrátí, kolik kusů přibylo. */
 export function dopln(a: Auto, z: Zasoba, batoh = false): number {
   let m = 0;
@@ -349,7 +355,7 @@ export function dopln(a: Auto, z: Zasoba, batoh = false): number {
   for (const [i, n] of davkaZ(a, z, batoh)) {
     let zb = n;
     const bere = (s: St, k: Kam) => s.i === i && jdeVzit(s, k),
-      L = zdrojeD(a, batoh, bere).flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s, k) ? [[k, s]] : [])));
+      L = zdrojeD(a, batoh).flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => (bere(s, k) ? [[k, s]] : [])));
     for (const [k, s] of L) if (zb > 0) zb -= presunVec(k, kam, s, zb);
     m += n - zb;
   }

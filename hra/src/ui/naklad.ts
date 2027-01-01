@@ -21,6 +21,7 @@ import {
   jeTu,
   jdeMit,
   jidloNa,
+  zBatohu,
   kVylozeniN,
   mit,
   MIT_MAX,
@@ -97,6 +98,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
     razeni = (x: St, y: St) => poradiD(x.i) - poradiD(y.i) || it(x).val - it(y).val || (y.q || 0) - (x.q || 0) || y.n - x.n;
   const zasoba = (z: Zasoba): string => {
     const D = davkaZ(a, z, vlevo === 'batoh'),
+      /** kolik z dávky se vezme z otevřeného batohu, když jinde není dost */ zB = vlevo === 'batoh' ? zBatohu(a, z) : 0,
       m = vydrzi(a, z),
       J = z === 'jidlo' ? jidloNa(a, vlevo === 'batoh') : null,
       nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
@@ -105,6 +107,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           ? ' Syrové se samo nesní, k tomu musí být ve voze uhlí nebo dřevo do kamen.'
           : '',
       malo = m < (z === 'jidlo' ? 1 : 100),
+      zBr = (zB ? [['z toho z batohu', zB + '×', 0]] : []) as [string, string, number][],
       [ob, cis, pod, kol, tip] =
         z === 'pal'
           ? [
@@ -141,9 +144,10 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
               .map(([i, n]) => [it(i).cs.toLowerCase(), n + '×', 0] as [string, string, number]),
             ...(J.L.length
               ? [['pak to vystačí', J.dni < 1 ? 'necelý den' : dni(Math.floor(J.dni + 0.01)), J.dni < m + 2.99 ? -1 : 1] as [string, string, number]]
-              : [])
+              : []),
+            ...zBr
           ]
-        : D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
+        : [...D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number]), ...zBr]
     )}>+ ${kol}</button></div>`;
   };
   const kus = (p: 'L' | 'V', k: Kam, hl: string, dole: () => string, misto?: string): string => {
@@ -357,7 +361,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         : prst()
           ? 'Klepnutí přesune celou hromádku. Podržení věc použije, z materiálu vezme kus.'
           : '<b>Klik</b>přesunout<b>Pravé tlačítko</b>použít, obléct<b>Shift + pravé</b>po kusech, drž a jedou další'
-    }</u><button class="tb ${S.vylV ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, všechno kromě paliva, jídla, stálých zásob a zamčených věcí jde samo do skladu.', [['teď', S.vylV ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
+    }</u><button class="tb ${a.vyl ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, všechno kromě paliva, jídla, stálých zásob a zamčených věcí jde samo do skladu. Každý vůz to má nastavené zvlášť.', [['teď', a.vyl ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
   };
   /** Přesune z jedné strany na druhou nejvýš n kusů. */
   const dej = (p: 'L' | 'V', s: St, n: number, ticho = false): number => {
@@ -500,8 +504,8 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         hotovo();
         return true;
       } else if (q.na !== undefined) {
-        if (S.vylV) delete S.vylV;
-        else S.vylV = 1;
+        if (a.vyl) delete a.vyl;
+        else a.vyl = 1;
         G.save();
       } else return false;
       audio.sfx('click', { vol: 0.5 });

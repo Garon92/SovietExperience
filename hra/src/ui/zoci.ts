@@ -57,6 +57,13 @@ const vidno = (ui: Ui, x: number, z: number, zed?: number, vec?: number) => {
   return ui.G.lvl.volnyPohled(o.x, o.z, x, z, zed, vec);
 };
 
+/** Je z něj vidět hlava, nebo aspoň jedno rameno? Kdo stojí celý za zdí, na toho se nekouká ani nemluví. */
+const vidnoKoho = (ui: Ui, x: number, z: number) => {
+  const { o } = ui.G.e.paprsekOka(0, 0),
+    d = Math.hypot(x - o.x, z - o.z) || 1,
+    [a, b] = [((z - o.z) / d) * 0.24, ((o.x - x) / d) * 0.24];
+  return [0, 1, -1].some(s => ui.G.lvl.volnyPohled(o.x, o.z, x + a * s, z + b * s, 0.05, 0.9));
+};
 /** Co má hráč na mušce: nejbližší věc, kterou paprsek z očí potká. Podle téhož se svítí značka, ukazuje cedulka i rozhoduje kliknutí. */
 export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
   const G = ui.G,
@@ -84,7 +91,7 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     if (!u.vis || u.st === 'mrtvy') continue;
     const clovek = u.a.look.kind === 'clovek' || u.a.look.kind === 'najemnik',
       t = telo(o, d, u.px, u.pz, u.y, u.y + (clovek ? (u.st === 'sedi' ? 1.35 : 1.9) : 1.1), clovek ? 0.42 : 0.55);
-    if (t < 1e9) ber(t, { u, zn: zn('u' + u.id) });
+    if (t < 1e9 && vidnoKoho(ui, u.px, u.pz)) ber(t, { u, zn: zn('u' + u.id) }, true);
   }
   const skrin = (b: Box) => {
     const t = kvadr(o, d, [b.x + 0.04, y, b.z + 0.04], [b.x + b.w - 0.04, y + Math.max(0.35, b.h || 0.8), b.z + b.d - 0.04]);
@@ -308,5 +315,7 @@ const VELKE: Record<string, number> = { up: 6, dn: 6, ven: 6, domu: 6, voz: 3.4,
 /** Po každém přepočtu značek: která věc je za zdí. Míří se pořád, ale tohle stačí párkrát za vteřinu. */
 export function zaZdi(ui: Ui) {
   for (const r of ui.marks.values())
-    r.vi = !Z.on || /^u\d/.test(r.m.k) || vidno(ui, r.m.p[0], r.m.p[2], 0.45, VELKE[r.m.k.replace(/\d.*/, '')] || 1.9);
+    r.vi =
+      !Z.on ||
+      (/^u\d/.test(r.m.k) ? vidnoKoho(ui, r.m.p[0], r.m.p[2]) : vidno(ui, r.m.p[0], r.m.p[2], 0.45, VELKE[r.m.k.replace(/\d.*/, '')] || 1.9));
 }

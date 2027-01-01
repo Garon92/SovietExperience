@@ -199,9 +199,9 @@ function drz(G: Game, dt: number) {
   o.l[0] = o.p[0] + fx * 5;
   o.l[1] = o.p[1] + fy * 5;
   o.l[2] = o.p[2] + fz * 5;
-  // na výšku by z pokoje byl vidět jen proužek
+  // na výšku by z pokoje byl vidět jen proužek: záběr je širší, ale přibližuje se stejně
   // v běhu se záběr kousek otevře: je poznat, že hráč běží
-  o.f = (e.w < e.h ? 78 : Z.f) + rychle * 7;
+  o.f = Z.f * (e.w < e.h ? 78 / 64 : 1) + rychle * 7;
   o.opar = F ? 400 : 30;
   o.dal = F ? 500 : 230;
   Object.assign(o, nebe());
