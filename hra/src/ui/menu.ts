@@ -30,14 +30,14 @@ import { volby, pis } from '../core/volby';
 export { volby, pis };
 
 export const MENCSS = `
-.men{width:min(820px,calc(100vw - 44px));display:grid;grid-template-columns:1fr 1fr;gap:12px}.men h2{grid-column:1/3}.men section{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:3px}.men section h3{font-size:16px;color:var(--t2);margin-bottom:2px}
+.men{width:min(820px,calc(100vw - 44px));max-height:calc(var(--vh)*100 - 46px);overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr 1fr;gap:12px}.men h2{grid-column:1/3}.men section{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:3px}.men section h3{font-size:16px;color:var(--t2);margin-bottom:2px}
 .men .ra{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 10px;border-radius:3px;background:#0b0b0888;box-shadow:inset 0 0 0 1px var(--l2);font:15px 'Russo One';color:var(--t2)}.men .ra>svg{font-size:21px;color:var(--t2);flex:none}.men .ra>span{margin-left:auto;display:flex;gap:5px}.men .ra input[type=range]{margin-left:auto;width:150px;accent-color:#c9a45a}.men button.ra,.men a.ra{cursor:pointer;text-align:left;width:100%;text-decoration:none}.men button.ra:hover,.men a.ra:hover{filter:brightness(1.3)}.men h2 small{font:15px 'PT Mono';color:var(--t3);margin-left:12px;letter-spacing:0}.men .ra small{font:14px 'PT Mono';color:var(--t3);margin-left:auto}.men .tb{min-height:30px;padding:3px 9px}
 .men footer{grid-column:1/3;font:14px 'PT Sans Narrow';color:var(--t3)}
 .kla{width:min(1120px,calc(var(--vw)*100 - 60px));max-height:calc(var(--vh)*100 - 60px);overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kla h2{grid-column:1/-1}.kla section{padding:10px 13px;border-radius:3px}.kla p+h3{margin-top:12px}.kla kbd{height:24px;min-width:24px}.kla h3{font-size:17px;color:var(--t1);margin-bottom:8px;display:flex;gap:8px;align-items:center}.kla p{display:flex;align-items:center;gap:8px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);padding:2px 0;border-bottom:1px solid #ffffff10}.kla p span{margin-left:auto;text-align:right}
 kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:4px;background:var(--kar);box-shadow:0 2px 0 var(--l3),0 3px 6px #0008;font:13px 'Russo One';color:var(--t1)}
 .sou{width:min(560px,calc(100vw - 44px));display:flex;flex-direction:column;gap:9px}
 .odl{display:flex;flex-direction:column;gap:6px;max-height:56vh;overflow:auto}.oh{display:flex;gap:6px;align-items:stretch}.oh>button:first-child{flex:1;display:grid;grid-template-columns:46px 1fr auto;gap:0 11px;align-items:center;text-align:left;padding:7px 11px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.oh>button:first-child:hover{background:var(--p4)}.oh i{grid-row:1/3;width:46px;height:46px;border-radius:3px;background:var(--p1) 50% 22%/155% auto no-repeat;display:grid;place-items:center;font-size:24px;color:var(--t3)}.oh b{font:400 17px 'Russo One'}.oh small{grid-column:2;font:14px 'PT Mono';color:#b3a67f}.oh em{grid-row:1/3;grid-column:3;font:normal 14px 'PT Mono';color:var(--t3)}.oh .ib{align-self:center}.oh .ib.on{color:var(--zle)}
-@media(max-width:1000px){.kla{grid-template-columns:1fr 1fr}}@media(max-width:760px){.men,.kla{grid-template-columns:1fr}.men h2,.men footer{grid-column:1}}
+@media(max-width:1000px){.kla{grid-template-columns:1fr 1fr}}@media(max-width:760px){.men,.kla{grid-template-columns:1fr}.men h2,.men footer{grid-column:1}.men .ra{flex-wrap:wrap;touch-action:pan-y}.men .ra>span{flex-wrap:wrap;justify-content:flex-end}}
 `;
 SPD.boj = volby.boj;
 /** Rozhraní roste s obrazovkou: co je dobré na 1512×860, je na velkém monitoru stejně čitelné. */
@@ -46,8 +46,8 @@ export function meritko() {
     m = Math.min(innerWidth / 1520, innerHeight / 860);
   let u = mobil ? 1 : Math.min(2.6, Math.max(0.8, m));
   if (u > 0.95 && u < 1.07) u = 1;
-  // větší písmo nesmí vytlačit okna z obrazovky
-  u = Math.round(u * (mobil ? 1 : volby.vel) * 100) / 100;
+  // a na malé obrazovce se okna posouvají, takže větší písmo nic neuřízne
+  u = Math.round(u * volby.vel * 100) / 100;
   U.k = u;
   const s = document.documentElement.style;
   s.setProperty('--u', String(u));
@@ -197,7 +197,7 @@ export function menuOkno(ui: Ui) {
       save();
       return kresli();
     }
-    if (q('[data-kl]')) return klavesyOkno(ui);
+    if (q('[data-kl]')) return ui.odskoc('Nastavení', () => klavesyOkno(ui));
     if (q('[data-fo]')) return fotorezim(ui);
     if (q('[data-f]'))
       return void (
@@ -206,9 +206,9 @@ export function menuOkno(ui: Ui) {
     if ((x = q('[data-s]'))) {
       const a = x.dataset.s!;
       audio.sfx('click');
-      if (a === 'pren') return prenosOkno(ui, s => nasad(ui, s));
+      if (a === 'pren') return ui.odskoc('Nastavení', () => prenosOkno(ui, s => nasad(ui, s)), kresli);
       if (a === 'den') return void oDen(ui);
-      if (a === 'hry') return void jineHry(ui);
+      if (a === 'hry') return ui.odskoc('Nastavení', () => jineHry(ui), kresli);
       if (sure !== a) {
         sure = a;
         if (a === 'nova' && hra) {

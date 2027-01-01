@@ -30,7 +30,7 @@ const prst = () => matchMedia('(pointer:coarse)').matches;
 const TAKT = 125;
 
 export const PRENOSCSS = `
-.pre{width:min(960px,calc(100vw - 44px));display:flex;flex-direction:column;gap:12px}.pre .hl{display:flex;align-items:center;gap:8px;padding-right:44px;flex-wrap:wrap}.pre .hl h2{margin-right:6px}
+.pre{width:min(960px,calc(100vw - 44px));max-height:calc(var(--vh)*100 - 42px);overflow:auto;display:flex;flex-direction:column;gap:12px}.pre .hl{display:flex;align-items:center;gap:8px;padding-right:44px;flex-wrap:wrap}.pre .hl h2{margin-right:6px}
 .pre .ps{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:20px;align-items:start}
 .pst{position:relative;padding:12px 16px 10px;background:radial-gradient(120% 90% at 30% 10%,#fbf4e0,#eee2c2);border:11px solid;border-image:repeating-linear-gradient(-45deg,#a8402f 0 13px,#f1e7cc 13px 21px,#2d557f 21px 34px,#f1e7cc 34px 42px) 11;box-shadow:0 10px 30px #000a,0 0 0 1px #0006;color:#2b3350}
 .pst .cel{display:flex;justify-content:space-between;align-items:center;font:13px 'Russo One';letter-spacing:.14em;color:#2d557f;height:26px}.pst .cel svg{width:20px;height:20px}

@@ -11,6 +11,7 @@ import { PROPS } from '../world/props';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { hash } from '../core/rng';
 import { prelozeno, type Auto } from './obchod';
+import { prepisOdl } from './odlozene';
 import { prejmenujZasilky } from './dvory';
 import type { P2 } from '../world/level';
 
@@ -168,6 +169,7 @@ function posunVeci(a: Auto, kam: number[]) {
   }
   if (c.gone) c.gone = Object.fromEntries(Object.entries(c.gone).flatMap(([k, v]) => (klic(k) ? [[klic(k), v]] : [])));
   if (c.odl) c.odl = [...new Set(c.odl.flatMap(k => klic(k) || []))];
+  prepisOdl(c, klic);
   if (c.pasti)
     c.pasti = c.pasti.filter(p => {
       if (p.k !== patro) return true;

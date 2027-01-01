@@ -6,7 +6,7 @@ export const ROZKAZY: { id: Rozkaz; cs: string; ic: string; t: string }[] = [
   { id: 'umne', cs: 'Drž se u mě', ic: 'uMne', t: 'Neodejdou od tebe dál než na tři kroky. Kdo má pušku, střílí odtud.' },
   { id: 'kryj', cs: 'Kryj mě', ic: 'shield', t: 'Stoupnou si mezi tebe a soupeře a rány berou na sebe.' },
   { id: 'cil', cs: 'Na něj', ic: 'target', t: 'Jdou po tom, koho máš v boji v rámečku.' },
-  { id: 'ticho', cs: 'Potichu', ic: 'quiet', t: 'Nevystřelí dřív než ty, do té doby bijí zblízka. Jejich první výstřel jinak budí dům.' }
+  { id: 'ticho', cs: 'Potichu', ic: 'quiet', t: 'Dokud nepadne hlasitá rána, střílejí jen tichými zbraněmi, jinak bijí zblízka. Dům tak spí dál.' }
 ];
 export const rozkaz = (): Rozkaz => S.rozkaz || 'sami';
 export const nastavRozkaz = (r: Rozkaz) => void (S.rozkaz = r);

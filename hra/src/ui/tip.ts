@@ -18,7 +18,7 @@ import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
 import { hori, jeTreba, paliva, hreje, radiatory, vydrzi } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
-import { JIST, PIT, SAMOVAR } from '../game/paluba';
+import { JIST, PIT, SAMOVAR, proudTu } from '../game/paluba';
 import { naVlaku } from '../game/souprava';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
@@ -592,7 +592,7 @@ const navic = (n: string): Row[] =>
         ]
       : [];
 /** Z čeho se skládá šance na zásah: rovnou z boje, ať to vždycky sedí. */
-const sance = (u: Unit, t: Tip): T => {
+export const sance = (u: Unit, t: Tip): T => {
   const F = t.G.F!,
     f = u.foe!,
     r: Row[] = [
@@ -615,6 +615,9 @@ const sance = (u: Unit, t: Tip): T => {
       // vlastní kyselina hráče neleptá; výbuch si nevybírá a plyn bez masky taky ne
       const ja = F.odnesu(u.x, u.z);
       if (ja) r.push(['dosáhne i na tebe', ja, -1]);
+      // stejný seznam jako u hodu na prázdné místo: kdo stojí vedle cíle, ten se neztratí
+      const [moji] = F.kohoHod(u.x, u.z);
+      if (moji.length) r.push(['odnese to i', moji.join(', '), -1]);
       if (h.hod === 'plyn' && !u.foe!.stroj && u.a.look.face !== 'gp5') r.push(['vynechá', `${KOL_SPI} tahy, rána ho probudí dřív`, 1]);
     }
   } else if (F.my && !F.mimo(u)) {
@@ -1394,7 +1397,8 @@ const RULE: [string, Say][] = [
     () => {
       const z = svetloZ(),
         b = has(S.inv, z.i),
-        lampa = z.i === 'kanystr';
+        lampa = z.i === 'kanystr',
+        /** vlak s elektrárnou svítilnu dobíjí, i když svítí */ vlak = proudTu() && S.eq.svetlo?.jm !== 'vecna';
       if (!maSvetlo())
         return {
           ic: ic('torch'),
@@ -1406,9 +1410,10 @@ const RULE: [string, Say][] = [
       return {
         ic: ic('torch'),
         h: lampa ? 'Petrolejka' : S.eq.svetlo && S.eq.svetlo.i !== 'petrolejka' ? 'Baterka' : celovka() ? 'Čelovka' : 'Svítilna na zbrani',
-        p: `Ve tmě uvidíš dál. Tebe je ale taky vidět.${!lampa && S.eq.svetlo?.i === 'petrolejka' ? ' Petrolejka je bez benzínu, svítíš tímhle.' : ''}`,
+        p: `${vlak ? 'Na palubě se dobíjí, i když svítíš.' : 'Ve tmě uvidíš dál. Tebe je ale taky vidět.'}${!lampa && S.eq.svetlo?.i === 'petrolejka' ? ' Petrolejka je bez benzínu, svítíš tímhle.' : ''}`,
         r: [
-          ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],
+          ...(vlak && nabiti() < 100 ? [['za hodinu', '+30 %', 1] as [string, string, number]] : []),
+          [vlak ? 'venku vydrží' : 'vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],
           [lampa ? 'kanystry benzínu' : 'náhradní baterie', b, b ? 0 : -1]
         ],
         d: `${key('F')}: ${S.torch ? 'zhasnout' : 'rozsvítit'}.`

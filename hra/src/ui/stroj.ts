@@ -636,13 +636,23 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       G.yv?.showDosah(null);
     }
   }, 350);
+  /** Jiné okno a zpátky k tomuhle stroji. */
+  const vedle = (f: () => void) =>
+    ui.odskoc(
+      d.cs,
+      () => {
+        st.podokno = st.on;
+        f();
+      },
+      L
+    );
   e.addEventListener('click', ev => {
     ev.stopPropagation();
     const b = (ev.target as HTMLElement).closest('[data-m]') as HTMLButtonElement;
     if (!b || b.disabled) return;
     const a = b.dataset.m!;
     audio.sfx('click', { vol: 0.5 });
-    if (a.startsWith('odj:')) return odjinudOkno(ui, ZB[a.slice(4)]);
+    if (a.startsWith('odj:')) return vedle(() => odjinudOkno(ui, ZB[a.slice(4)]));
     if (a.startsWith('hn:')) {
       const i = a.slice(3),
         M = (Y.c.min ||= {});
@@ -668,12 +678,9 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       else delete m.jen;
     } else if (a.startsWith('sm:')) smer = smer === +a.slice(3) ? null : +a.slice(3);
     else if (a.startsWith('ri:')) {
-      if (klikRizeni(a.slice(3), m, roz, blizke())) st.pamatujRizeni(m);
+      if (klikRizeni(a.slice(3), m, roz, blizke(), { sig: Y.y.sig })) st.pamatujRizeni(m);
     } else if (a === 'velin') {
-      ui.close();
-      st.podokno = st.on;
-      prehledOkno(ui, 'rizeni');
-      return;
+      return vedle(() => prehledOkno(ui, 'rizeni'));
     } else if (a.startsWith('vfz:')) {
       const V = { ...(m.vf || {}) };
       delete V[+a.slice(4)];
@@ -712,10 +719,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     } else if (a === 'nap') {
       if (Y.naplnit(m)) audio.sfx('loot', { vol: 0.6 });
     } else if (a.startsWith('vyz:')) {
-      ui.close();
-      st.podokno = st.on;
-      vyzkumOkno(ui, a.slice(4));
-      return;
+      return vedle(() => vyzkumOkno(ui, a.slice(4)));
     } else if (a === 'po') {
       ui.close();
       void G.porucha(m);

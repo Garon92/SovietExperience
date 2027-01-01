@@ -8,7 +8,7 @@ import { misto } from '../data/mista';
 import { DOVCS, type Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
 import type { Auto } from '../game/obchod';
-import { RUCE, chybiRuce } from '../game/doprava';
+import { RUCE, chybiRuce, samVlak } from '../game/doprava';
 import { procNejde } from '../game/druh';
 import { kdePryc, kolikParty, lezi, mistVeVlaku, stavZdravi, zdravy } from '../game/parta';
 import { domov } from '../game/svet';
@@ -42,7 +42,8 @@ export function posadkaVeta(a: Auto): { t: string; zle: boolean } {
   if (chce < 2) return { t: 'Tenhle stroj zvládneš řídit i bez pomoci.', zle: false };
   if (!ch)
     return {
-      t: `Stroj chce ${mn(chce, 'člověka', 'lidi', 'lidí')}${ted < chce ? ', chybějící ruce nahradí výbava vagonů' : ''}. Jede naplno.`,
+      // kdo za chybějící lidi zaskočí, to se musí poznat: jednou hráč sám, jindy vagony
+      t: `Stroj chce ${mn(chce, 'člověka', 'lidi', 'lidí')}${ted >= chce ? '' : samVlak() ? ', jako Strojvůdce ho zvládneš i bez nich' : ', chybějící ruce nahradí výbava vagonů'}. Jede naplno.`,
       zle: false
     };
   return {

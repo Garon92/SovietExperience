@@ -45,6 +45,10 @@ import { stavetDum } from './pristav';
 import { audio } from '../audio/audio';
 import { ic, prazdno, prekresli } from './kit';
 import { T } from './rozhovor';
+import { tamHtml } from './tam';
+import { trasa } from '../game/adresa';
+import { naUliciBy } from '../game/podzemi';
+import { doDomu, domuPak } from '../game/misto';
 const bytovy = (B?: Bld) => !!B && (obytny(B) || jeDum(B));
 /** Pět věcí, na kterých záleží, jestli někdo přijde. */
 const VECI: Record<Strop, { cs: string; ic: string; t: string }> = {
@@ -67,7 +71,7 @@ export function coChybiDoma(ui: Ui): Chybi {
     b = brzda(c),
     H = Object.values(c.houses),
     h = c.houses[c.base.b + '/' + c.base.sec],
-    kde = (i: string) => () => ui.zapisnik('veci', i),
+    kde = (i: string) => () => ui.odskoc('Domov', () => ui.zapisnik('veci', i)),
     domy = () => ui.base('domy');
   if (c.zle?.jidlo)
     return {
@@ -251,6 +255,18 @@ export function domyTab(ui: Ui, host: HTMLElement) {
       ev.stopPropagation();
       return stavetDum(ui);
     }
+    const t = (ev.target as HTMLElement).closest('[data-tam]') as HTMLButtonElement | null;
+    if (t) {
+      ev.stopPropagation();
+      const k = (t.closest('[data-karta]') as HTMLElement).dataset.karta!,
+        en = G.city.entries.find(e => e.b + '/' + e.sec === k),
+        beh = t.dataset.tam === '1';
+      if (t.disabled || !en) return;
+      audio.sfx('click');
+      ui.close();
+      // domů až ke svým dveřím, jinam do vchodu
+      return k === doma ? domuPak(G as any, () => {}, beh) : doDomu(G as any, en, beh);
+    }
     const x = (ev.target as HTMLElement).closest('[data-op]') as HTMLButtonElement | null;
     if (!x || x.disabled) return;
     ev.stopPropagation();
@@ -288,8 +304,12 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
     byt = B && (obytny(B) || jeDum(B));
   if (!B) return '';
   const plno = opraveny(h),
-    hala = c.haly?.[k];
-  return `<div class="cd pp obk ${plno ? 'sv' : ''}" data-karta="${k}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma ? '<small>tady bydlíš</small>' : ''}</h3>${
+    hala = c.haly?.[k],
+    F = G.floor,
+    uvnitr = F?.b.id === b && F.sec === s,
+    en = G.city.entries.find(e => e.b === b && e.sec === s),
+    dvoje = uvnitr || !en ? '' : tamHtml(G as any, trasa(G as any, naUliciBy(G as any), en.out), 'sm');
+  return `<div class="cd pp obk ${plno ? 'sv' : ''}" data-karta="${k}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma || uvnitr ? `<small>${doma ? 'tady bydlíš' : 'tady jsi'}</small>` : ''}</h3>${
     byt ? `<div class="obos">${oprava(ui, k, 'el')}${oprava(ui, k, 'top')}</div>` : ''
   }<p>${
     byt
@@ -307,7 +327,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
     h?.mine && (hala || !halaJde(G as any, k))
       ? `<button class="bt sm" data-hala="${k}">${ic('hala')}Hala${hala ? ' ' + hala.n + ' p.' : ''}</button>`
       : ''
-  }</div></div>`;
+  }</div>${dvoje ? `<div class="ac3 obt">${dvoje}</div>` : ''}</div>`;
 }
 /** Osada, do které hráč zrovna přišel: kdo ji vede a co posílá. */
 export function osadaTab(ui: Ui, host: HTMLElement) {
@@ -335,7 +355,7 @@ export const OBYCSS = `
 .obrd.brz{color:var(--t0);box-shadow:inset 0 0 0 1px var(--l3)}.obrd.brz u i{background:var(--zle);opacity:1}
 .obh{grid-column:1/-1}.obh h4{margin:4px 0 7px;font:400 16px 'PT Sans Narrow';color:var(--t2)}.obm{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .obm button{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;text-align:left;padding:11px 13px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.obm button:hover{background:var(--p4)}.obm button svg{font-size:25px;color:var(--t2)}.obm button b{font:400 16px 'Russo One'}.obm button small{font:400 17px 'Russo One';color:var(--t2)}.obm button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.obm button.on svg,.obm button.on small{color:var(--zar2)}.obm button:disabled{opacity:.45}
-.obd{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}.obk{min-height:0!important}.obk.hled{outline:2px solid var(--zar);outline-offset:-2px}.obk h3 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--t2)}.obk.sv h3>svg{color:var(--t0)}
+.obd{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}.obk{min-height:0!important}.obk.hled{outline:2px solid var(--zar);outline-offset:-2px}.obk h3 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--t2)}.obk .obt{margin-top:6px}.obk.sv h3>svg{color:var(--t0)}
 .obos{display:grid;gap:5px;margin:2px 0 6px}.obo{display:grid;grid-template-columns:22px 62px 1fr auto;gap:8px;align-items:center;padding:5px 7px 5px 9px;border-radius:3px;background:#0003;min-height:42px}.obo>svg{font-size:20px;color:var(--t3)}.obo b{font:400 15px 'PT Sans Narrow';color:var(--t1)}.obo .cst{margin:0;gap:3px}.obo.ok>svg{color:var(--dobre)}.obo.ok span{grid-column:3/-1;justify-self:end;display:flex;gap:5px;align-items:center;font:15px 'PT Sans Narrow';color:var(--dobre)}.obo .bt{min-height:32px;padding:4px 11px;font-size:14px}
 @media(max-width:760px){.oby{grid-template-columns:1fr}.obm{grid-template-columns:1fr 1fr}.obn{min-height:0}.obo{grid-template-columns:22px 56px 1fr}.obo .bt{grid-column:1/-1}}
 `;

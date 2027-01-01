@@ -275,6 +275,7 @@ export interface City {
     N: string[];
   };
   /** skříně a hromádky, do kterých hráč dal svoje věci (klíče z boxes) */ odl?: string[];
+  /** kolik čeho z těch skříní je jeho; kde záznam chybí, bere se všechno */ odlM?: Record<string, Record<string, number>>;
   /** skříně na ulici už mají číslo podle místa, ne podle pořadí */ bx?: 1;
   dead: Record<string, 1>;
   /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;

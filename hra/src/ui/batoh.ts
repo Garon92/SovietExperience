@@ -640,13 +640,19 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     cizi = false;
     G.vybrano(skrin!.b!);
   };
+  /** Z dílny se vrací na tutéž věc; jen když ji tam rozebral, není co ukazovat. */
+  const poDilne = () => {
+    if (sel && !jeste(sel)) sel = null;
+    fig.look(vzhled());
+    kresli();
+  };
   const jeste = (s: St) => S.inv.includes(s) || (!!kam && sada('store').includes(s)) || Object.values(S.eq).includes(s);
   /** Nechá věc tady: ve skříni, na hromádce u nohou, nebo založí novou. */
   const odloz = (x: St) => {
     if (skrin) add((G.c.boxes[zem] ||= []), x);
     else if (zem && G.c.boxes[zem]) add(G.c.boxes[zem], x);
     else zem = G.drop(G.me.x, G.me.z, [x], HROMADKA);
-    zapis(G.c, zem);
+    zapis(G.c, zem, x);
   };
   /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
   const plno = () =>
@@ -698,7 +704,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         z = rozeberVic(G, s, chci);
       if (z) ui.toast((z.n < chci ? `Hotovo ${z.n} z ${chci}: ` : '') + z.z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
       doDna();
-    } else if (a === 'upr' || a === 'opr') return void ui.dilna('vybava', s, undefined, undefined, doDna);
+    } else if (a === 'upr' || a === 'opr') return ui.odskoc('Batoh', () => ui.dilna('vybava', s, undefined, undefined, doDna), poDilne);
     if (ui.cur !== 'bag') return;
     if (sel && !jeste(sel)) sel = null;
     audio.sfx(a === 'on' || a === 'off' ? 'clank' : 'click', { vol: 0.6 });

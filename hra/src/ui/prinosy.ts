@@ -37,15 +37,16 @@ const STAN: Record<string, (l: number) => Prinos> = {
 /** Tohle platí jen jednou, z nejlepšího vagonu. */
 const JEDNOU: (keyof Dava)[] = ['odp', 'koupel', 'syti', 'vcas', 'nocni', 'ruce', 'teplo', 'proud'];
 /** Co vagon dává, od nejdůležitějšího. `ostatni` = vagony, které už vlak má: co umí i bez něj, to se řekne a jde až na konec.
- * `jinde` = kolik míst v partě dává jiná souprava: místa se mezi vlaky nesčítají, platí ta s nejvíc místy. */
-export function prinosy(id: string, ostatni: string[] = [], jinde = 0): Prinos[] {
+ * `jinde` = kolik míst v partě dává jiná souprava: místa se mezi vlaky nesčítají, platí ta s nejvíc místy.
+ * `sam` = hráč umí vést velký stroj bez pomocníků, takže vagon, který je nahrazuje, nic nepřidá. */
+export function prinosy(id: string, ostatni: string[] = [], jinde = 0, sam = false): Prinos[] {
   const v = VAG[id];
   if (!v) return [];
   const S = Object.entries(v.st || {}).map(([k, l]): Prinos => {
       const m = MISTA[k as Misto];
       return STAN[k]?.(l) || [m?.[1] || 'check', '', (m?.[0] || k).toLowerCase(), m?.[2] || ''];
     }),
-    uz = (k: keyof Dava) => JEDNOU.includes(k) && nejV(ostatni, k) >= v.d[k]!,
+    uz = (k: keyof Dava) => (k === 'ruce' && sam) || (JEDNOU.includes(k) && nejV(ostatni, k) >= v.d[k]!),
     D = P.filter(([k]) => v.d[k])
       .sort(([a], [b]) => +uz(a) - +uz(b))
       .map(([k, f]): Prinos => {
@@ -61,10 +62,16 @@ export function prinosy(id: string, ostatni: string[] = [], jinde = 0): Prinos[]
               `Místa už dává jiná tvoje souprava. Platí jen ta, která jich má nejvíc: ${mel} → ${bude}.`
             ];
         }
-        return uz(k) ? [p[0], 'už máš', p[2], 'Dělá to už jiný vagon ve vlaku. Další k tomu nic nepřidá.'] : p;
+        if (!uz(k)) return p;
+        return [
+          p[0],
+          'už máš',
+          p[2],
+          k === 'ruce' && sam ? 'Jako Strojvůdce zvládneš stroj i bez pomocníků.' : 'Dělá to už jiný vagon ve vlaku. Další k tomu nic nepřidá.'
+        ];
       });
   // vagon s ošetřovnou nebo dílnou je hlavně kvůli ní; u služebního vozu jsou na prvním místě kamna
   return [...S, ...D];
 }
 /** Dvě nejdůležitější čísla na dlaždici. */
-export const hlavni = (id: string, ostatni?: string[]) => prinosy(id, ostatni).slice(0, 2);
+export const hlavni = (id: string, ostatni?: string[], sam = false) => prinosy(id, ostatni, 0, sam).slice(0, 2);

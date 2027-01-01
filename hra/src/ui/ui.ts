@@ -47,7 +47,7 @@ import { kdeSpat, obsazeno } from '../game/luzka';
 import { vByte } from '../game/stanice';
 import { lideKolem, oslov, sluzba } from '../game/provoz';
 import { SLUZBY } from '../data/provoz';
-import { koupel } from '../game/paluba';
+import { koupel, proudTu } from '../game/paluba';
 import { uVeciTu } from '../game/uveci';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
@@ -387,6 +387,8 @@ export class Ui extends Panels implements UI {
       (this as any)[a]();
     } else if (a === 'torch') {
       if (!maSvetlo()) return this.toast('Nemáš čím svítit', 'torch', -1);
+      // ve vlaku s elektrárnou bere svítilna proud odtud, náhradní baterie na to nepadne
+      if (nabiti() <= 0 && proudTu()) S.light = 1;
       if (nabiti() <= 0) {
         if (!dobijSvetlo()) return this.toast(svetloZ().i === 'kanystr' ? 'Chybí benzín do lampy' : 'Chybí baterie', 'torch', -1);
       }

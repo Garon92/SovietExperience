@@ -481,7 +481,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   };
   draw();
   // co se dá vzít zpátky, to platí, až hráč odejde
-  O.visi.jde = () => e.isConnected && zpet.length > 0;
+  O.visi.jde = () => zpet.length > 0;
   const potom = ui.po;
   ui.po = () => {
     zpet.length = 0;
@@ -666,8 +666,8 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       return draw();
     }
     if ((x = q('[data-odj]'))) {
-      odjinudOkno(ui, ZB[x.dataset.odj!]);
-      return ui.zpatky('Trh', () => trh(ui));
+      const z = ZB[x.dataset.odj!];
+      return ui.odskoc('Trh', () => odjinudOkno(ui, z), draw);
     }
     if ((x = q('[data-dovoz]'))) {
       const m = x.dataset.dovoz!;

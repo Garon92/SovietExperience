@@ -1124,6 +1124,22 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               : [])
           ]
         )}>${ic('cold')}<span>${mrz(c.mraz)}</span><b>${c.zima ? (dop.mraz ? '−' + dop.mraz + ' ♥' : 'zima') : c.vuz != null ? 'v teple' : 'dobré'}</b></div>
+        ${
+          c.ne
+            ? ''
+            : `<div class="${dop.nrg < 20 ? 'z' : ''}" ${T(
+                'Odpočinek',
+                c.den < 0.4
+                  ? dop.nrg < 20
+                    ? 'Dojedeš, ale na běh ani práci nezbude síla. Radši se napřed vyspi.'
+                    : 'Cesta unaví, ale nikdy úplně.'
+                  : 'Cestou se přespí, takže na tom, kolik máš teď, nezáleží.',
+                [
+                  ['teď máš', Math.round(S.nrg)],
+                  ['dorazíš s', dop.nrg, dop.nrg < 20 ? -1 : 0]
+                ]
+              )}>${ic('nrg')}<span>odpočinek</span><b>${dop.nrg}</b></div>`
+        }
         <div class="${c.neb > 45 ? 'z' : ''}" ${T('Přepadení', 'Šance, že tě po cestě někdo zastaví.', c.zneb as any)}>${ic('bandita')}<span>přepadení</span><b>${c.neb} %</b></div>
         ${
           c.por

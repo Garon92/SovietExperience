@@ -196,7 +196,7 @@ export const VANCSS = `
 #vanp b{font:400 17px 'Russo One'}#vanp .pr{position:relative;width:120px;height:6px;border-radius:3px;background:#0009;overflow:hidden}#vanp .pr i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#5f86a3,#dcebf6)}
 #vanp button{display:flex;gap:6px;align-items:center;height:32px;padding:0 11px;border:0;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 14px 'Russo One';cursor:pointer}#vanp button .i{color:var(--dobre)}#vanp button.zl .i{color:var(--zle)}#vanp button.g{background:var(--zar);color:#1a140a;box-shadow:none}#vanp button:hover{filter:brightness(1.2)}
 .boj #vanp,.kino #vanp,.scena #vanp{display:none}
-.vnk{width:min(620px,calc(var(--vw)*92));display:grid;gap:13px}.vnk p{margin:0;font:18px/1.25 'PT Sans Narrow';color:var(--t2)}
+.vnk{width:min(620px,calc(var(--vw)*92));max-height:calc(var(--vh)*100 - 42px);overflow:auto;display:grid;gap:13px}.vnk p{margin:0;font:18px/1.25 'PT Sans Narrow';color:var(--t2)}
 .vnob{position:relative;height:170px;border-radius:4px;overflow:hidden;background:#0f1a2b}.vnob svg{position:absolute;inset:0;width:100%;height:100%}.vnob:after{content:'';position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 60%,transparent 45%,#070b10cc)}
 .vnob>i{position:absolute;border-radius:3px;background:#eef5fb;opacity:.75;animation:vnl 2s linear infinite}.vnob.z>i{transform:rotate(14deg)}@keyframes vnl{from{translate:-90px -26px}to{translate:220px 62px}}
 .vnob .vno1{animation:vno 6s ease-in-out infinite}@keyframes vno{0%,100%{opacity:1}43%{opacity:.86}47%{opacity:.62}52%{opacity:.94}}.vnob .k{stroke-dasharray:26 9;animation:vnk 2.4s linear infinite}@keyframes vnk{to{stroke-dashoffset:-70}}

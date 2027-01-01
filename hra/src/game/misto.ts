@@ -3,13 +3,14 @@ import { kVagonu, lideVeVagonu, veVagonu, zaklepej } from './vagon';
 import type { Hra } from './base';
 import { S, cityS, dayN } from '../core/state';
 import type { P2 } from '../world/level';
+import type { Entry } from '../world/estate';
 import type { Unit } from './units';
 import { autaTu } from './obchod';
 import { AUT, poKoleji } from '../data/auta';
 import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
 import { kdeStat, pohNaPlanu, uPohledu } from './pohlednice';
-import { kolikJe, odlozeno, uNohou } from './odlozene';
+import { kolikJe, odlozeno, uNohou, type Odlozeno } from './odlozene';
 import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
@@ -22,6 +23,7 @@ import { ST5 } from '../data/moc';
 import { MENSI } from '../world/pridane';
 import { propBox, type PropKind } from '../world/props';
 import { mn } from '../core/rod';
+import { RT_CS } from '../world/plan';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
 export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
@@ -31,6 +33,8 @@ export interface Misto {
   p: P2;
   t: string;
   /** odložené věci na ulici: která hromádka nebo skříň se má otevřít */ vec?: string;
+  /** odložené věci v domě: po patrech, v čem přesně leží */ uvnitr?: Odlozeno;
+  /** kam klik dovede, když to není rovnou k té věci */ kam?: string;
 }
 export function mista(G: Hra): Misto[] {
   const o: Misto[] = [],
@@ -148,10 +152,59 @@ export function mista(G: Hra): Misto[] {
         ic: 'crate',
         p: [p[0], p[1]],
         vec: q.k,
-        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${kde}.` : b ? `${b.cs} na ulici.` : 'Leží na ulici.')
+        uvnitr: q.dum && q,
+        kam: !q.dum
+          ? undefined
+          : !vTomDome(G, q)
+            ? 'ke vchodu'
+            : q.v!.has(G.floor!.f)
+              ? 'až k nim'
+              : nejbliz(G, q)
+                ? `na ${jmenoPatra(nejbliz(G, q))}`
+                : 'do přízemí',
+        t:
+          kolikJe(q.L) +
+          '. ' +
+          (q.dum
+            ? vTomDome(G, q) && q.v!.has(G.floor!.f)
+              ? `Tady na patře: ${veCem(G, q.v!.get(G.floor!.f)!)}.${patra.length > 1 ? ` Celkem ${kde}.` : ''}`
+              : `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${kde}.`
+            : b
+              ? `${b.cs} na ulici.`
+              : 'Leží na ulici.')
       });
   });
   return o;
+}
+/** Stojí hráč v tom domě a vchodě, kde ty věci leží? */
+const vTomDome = (G: Hra, q: Odlozeno) => !!G.floor && !naVlaku() && G.floor.b.id === q.dum![0] && G.floor.sec === q.dum![1];
+/** Patro s jeho věcmi, na které je to odsud nejmíň schodů. */
+const nejbliz = (G: Hra, q: Odlozeno) => [...q.v!.keys()].sort((a, b) => Math.abs(a - G.floor!.f) - Math.abs(b - G.floor!.f))[0];
+/** V čem na tomhle patře jeho věci leží: „Pračka (koupelna), Skříň (ložnice)“. */
+const veCem = (G: Hra, K: string[]) =>
+  K.map(k => {
+    const b = G.lvl.boxes.find(b => b.id === k),
+      r = b && RT_CS[G.floor!.rooms[b.room!]?.type];
+    return !b || k.startsWith('pytel') ? 'hromádka na zemi' : b.cs.toLowerCase() + (r ? ` (${r.toLowerCase()})` : '');
+  }).join(', ');
+/** Ke svým věcem v domě, ve kterém hráč je: po schodech na to patro a rovnou k nim. Kdo už u jedněch stojí, jde k dalším. */
+function vDome(G: Hra, q: Odlozeno, beh: boolean) {
+  const F = G.floor!,
+    f = q.v!.has(F.f) ? F.f : nejbliz(G, q);
+  if (f !== F.f) return G.naPatro(f, beh, () => vDome(G, q, beh));
+  const L = G.lvl,
+    ja: P2 = [G.me.x, G.me.z],
+    K = q
+      .v!.get(f)!
+      .map(k => {
+        const b = L.boxes.find(b => b.id === k),
+          p = (b ? [b.x, b.z] : k.split('|')[2].split(',').map(Number)) as P2;
+        return { b, p, d: L.path(ja, p, { near: true })?.length ?? 999 };
+      })
+      .sort((a, b) => a.d - b.d),
+    cil = (K.length > 1 && K.find(x => x.d > 0)) || K[0];
+  if (cil.b) void G.search(cil.b, beh);
+  else G.act(L.in(...cil.p) ? [cil.p] : [ja], true, () => {}, beh);
 }
 /** Už hráč ten dům aspoň z jedné strany viděl? Neznámé domy jsou na plánu jen půdorys. */
 export function znamDum(G: Hra, b: { id: number; x: number; z: number; dir: number; L: number; D: number }): boolean {
@@ -184,6 +237,7 @@ export function dojdi(G: Hra, id: string, beh = spech(G)) {
     return zvenku(G, () => (tady() ? hotovo() : G.act(kdeStat(G, p), false, hotovo, beh)), undefined, beh);
   }
   // ke svým věcem až na dosah, a otevřou se právě ty, na které se na plánu kliklo, i když je vedle jiná hromádka
+  if (m.uvnitr && vTomDome(G, m.uvnitr)) return vDome(G, m.uvnitr, beh);
   if (m.vec) return zvenku(G, () => keSvemu(G, m, beh), m.p, beh);
   const voz = id.startsWith('voz') && G.vozy?.L.get(id.slice(3));
   if (voz)
@@ -243,6 +297,8 @@ function keSvemu(G: Hra, m: Misto, beh: boolean) {
 export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, spech(G)), [x, z]);
 /** Dojde ke dveřím vchodu a zůstane před nimi stát. */
 export const keDverim = (G: Hra, en: { out: P2 }, beh = spech(G)) => zvenku(G, () => G.act(en.out, false, () => {}, beh), en.out, beh);
+/** Do svého domu: ulicí ke vchodu a dovnitř. */
+export const doDomu = (G: Hra, en: Entry, beh = spech(G)) => zvenku(G, () => G.act(en.out, false, () => G.enter(en), beh), en.out, beh);
 /** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. `adresa` = do kterého z vlastních bytů, když na tom záleží. */
 export function domuPak(G: Hra, pak: () => void, beh = spech(G), adresa?: string) {
   const [b0, s0, f0, n0] = (adresa || '').split('/').map(Number),
@@ -265,7 +321,8 @@ export function domuPak(G: Hra, pak: () => void, beh = spech(G), adresa?: string
           },
           beh
         ),
-      en.out
+      en.out,
+      beh
     );
   if (F.f !== b.floor) {
     if (!adresa && F.f >= 0 && F.f < b.floor) G.kSobe(beh);

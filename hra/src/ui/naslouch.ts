@@ -70,7 +70,7 @@ const SKALA = 1.8;
 /** Tak dlouho první večer nejde přeskočit (ms): kdo zrovna běžel nebo klikal, nesmí si ho omylem vzít. */
 const DRZI = 2600;
 export const NASCSS = `
-.nas{position:absolute;left:0;top:0;bottom:0;width:${SLOUPEC}px;display:flex;flex-direction:column;gap:9px;padding:12px 12px 14px;pointer-events:none;z-index:2;color:var(--t1);animation:nasin .5s cubic-bezier(.2,.8,.3,1)}@keyframes nasin{from{opacity:0;transform:translateX(-46px)}}.nas>*{pointer-events:auto;position:relative}
+.nas{position:absolute;left:0;top:0;bottom:0;width:${SLOUPEC}px;max-width:calc(var(--vw)*100);display:flex;flex-direction:column;gap:9px;padding:12px 12px 14px;pointer-events:none;z-index:2;color:var(--t1);animation:nasin .5s cubic-bezier(.2,.8,.3,1)}@keyframes nasin{from{opacity:0;transform:translateX(-46px)}}.nas>*{pointer-events:auto;position:relative}
 .nas:before{content:'';position:absolute;inset:0 -150px 0 0;background:linear-gradient(90deg,#030303f5 0,#040404ee 62%,#05050599 80%,#05060a00);pointer-events:none}
 .nlz{position:absolute;left:-120px;top:-150px;width:620px;height:660px;background:radial-gradient(closest-side,#ff9d3a46,#e0701e24 46%,#c0500000);pointer-events:none;opacity:0}.nlz:after{content:'';position:absolute;left:70px;right:70px;bottom:196px;height:74px;background:radial-gradient(closest-side,#ffb8624d,#ff9a3c1c 55%,#ff9a3c00)}
 .npr{width:${PW}px;height:${PH}px;flex:none;transform-origin:0 0;will-change:transform}.npr canvas{display:block;width:${PW}px;height:${PH}px;touch-action:none;position:relative;filter:drop-shadow(0 12px 16px #000c)}
@@ -96,6 +96,7 @@ export const NASCSS = `
 .nkz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 2px 8px}.nkz button,.nkz i.nch{display:block;position:relative;aspect-ratio:1.6;border-radius:4px;background:linear-gradient(#36322c,#1a1815);box-shadow:inset 0 0 0 1px #565046,0 3px 7px #000a;padding:0;overflow:hidden}.nkz .nna{position:absolute;left:6%;right:6%;top:7%;height:62%;border-radius:2px;padding:4px 6px;background:linear-gradient(#efe4c4 0 70%,var(--b) 70%);color:#2a2116;font:700 14px/1.05 'PT Sans Narrow';text-align:left}.nkz .nna small{display:block;font:400 12.5px/1.1 'PT Sans Narrow';color:#5b4b33;margin-top:2px}.nkz .ncv{position:absolute;left:28%;right:28%;bottom:9%;height:24%;border-radius:20px;background:#0d0c0b;display:flex;justify-content:space-between;align-items:center;padding:0 5%}.nkz .ncv u{height:76%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#e9e2cc 0 24deg,#2b2925 24deg 120deg,#e9e2cc 120deg 144deg,#2b2925 144deg 240deg,#e9e2cc 240deg 264deg,#2b2925 264deg)}.nkz button.on{box-shadow:0 0 0 2px var(--zar),0 0 18px #ffb45466}.nkz button.on .ncv u{animation:ntoc 2.6s linear infinite}@keyframes ntoc{to{transform:rotate(360deg)}}.nkz button:hover{filter:brightness(1.12)}.nkz i.nch{background:#0a0908aa;box-shadow:inset 0 0 0 1px #2a261d}
 .npv{position:absolute;left:0;right:0;z-index:3;text-align:center;pointer-events:none;transition:opacity .9s}.npv .rec{margin:0 auto;max-width:980px;font:400 41px/1.25 'PT Sans Narrow';color:#ffe9c2;text-shadow:0 0 30px #ff9a3c80}
 .mp.prv .ttl,.mp.prv .mpt,.mp.prv .x,.mp.prv .mdk{opacity:0;pointer-events:none;transition:none}.mp .mpt,.mp .x,.mp .mdk{transition:opacity 1.2s,left .7s cubic-bezier(.6,0,.2,1)}.mp.prv .nas:before{opacity:0}.nas:before{transition:opacity 1.4s}.mp.prv .nas .nka,.mp.prv .nas .ndo,.mp.prv .nas .nsl{opacity:0;pointer-events:none}.nas .nka,.nas .ndo,.nas .nsl{transition:opacity .8s .8s}.mp.prv{cursor:none}
+@media(max-height:520px){.nas{overflow-y:auto;scrollbar-width:none}.nas .nka{flex:none;max-height:200px}}
 `;
 
 export interface Naslouch {
@@ -349,7 +350,10 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
             : 'za pár dní';
     },
     kresliKarty = () => {
-      if (kazety) return kresliKazety();
+      if (kazety) {
+        kresliKazety();
+        return kresliSpodek();
+      }
       const L = [...hl().L].filter(h => vel(h.id)).sort((a, b) => a.sl - b.sl);
       // co už na obrazovce je, to se znovu nepřilétá
       const byly = new Set([...kaE.querySelectorAll<HTMLElement>('[data-h]:not(.nez)')].map(k => k.dataset.h));
@@ -357,9 +361,15 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       kaE.querySelectorAll<HTMLElement>('[data-h]').forEach(k => byly.has(k.dataset.h) && (k.style.animation = 'none'));
       // v malém okně se naladěná karta nesmí schovat pod okraj
       kaE.querySelector('.nkc.on')?.scrollIntoView({ block: 'nearest' });
+      kresliSpodek();
+    },
+    /** Jde si teď poslechnout dnešní zprávy z téhle stanice? */
+    zpravyJdou = (st: string) => !!st && zap && signal(G, st).s >= 0.45 && !zpravyDnes(st),
+    /** Tlačítka dole platí pro naladěnou stanici, ať je nahoře rozložené cokoli. */
+    kresliSpodek = () => {
       const st = chyceno?.k === 'stanice' ? chyceno.id : '',
         mluvi = odkud(),
-        zp = !!st && zap && signal(G, st).s >= 0.45 && !zpravyDnes(st);
+        zp = zpravyJdou(st);
       doE.innerHTML = `<button class="nmo ${chyceno?.k === 'moskva' ? 'on' : ''}" data-mo ${T('Moskva', oMoskve())}>${ic('vysilac')}<b>МОСКВА</b><small>${
         S.city === 'moskva' ? 'tady' : cz(kmM(S.city, 'moskva')) + ' km'
       }</small></button><button class="ib ${zp ? 'vola' : ''}" data-zp ${zp ? '' : 'disabled'} ${T(
@@ -368,7 +378,9 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
           ? 'Dnešní ceny ve třech městech kraje a co se tam stalo.'
           : st && zpravyDnes(st)
             ? 'Dnešní zprávy odtud už znáš.'
-            : 'Nejdřív nalaď některou stanici.',
+            : st && zap
+              ? 'Signál je moc slabý, není rozumět.'
+              : 'Nejdřív nalaď některou stanici.',
         zp ? [['čas', '15 min']] : []
       )}>${ic('sound')}</button><button class="ib ${kazety ? 'on' : ''}" data-ka ${T('Kazety', 'Přibude sem každá, kterou poprvé pustíš z batohu.', [
         ['poznané', `${(S.pasky || []).filter(k => k !== 'moskva').length} ze 14`],
@@ -843,7 +855,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
     }
     if ((b = f('[data-zp]'))) {
       const st = chyceno?.k === 'stanice' ? chyceno.id : '';
-      if (!st) return;
+      if (!zpravyJdou(st)) return kresliKarty();
       mluv(zpravy(G, st), slE);
       M.obnov();
       M.pick('');

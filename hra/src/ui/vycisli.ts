@@ -56,7 +56,8 @@ export function cisla(a: any, b: any): Cislo[] {
   if (b.slot === 'nohy') ra('na ledu', b.led ? 'drží' : 'kloužou', 0, 1);
   if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);
   if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1, ' %');
-  if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - n(a.noise), -1);
+  // tichý = dům neprobudí: střela do šesti, rána rukou do pěti
+  if (b.dmg && b.noise) ra('hluk', b.noise <= (b.ammo ? 6 : 5) ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - n(a.noise), -1);
   if (b.ammo) {
     ra('zásek v mrazu', Math.round(zm(b)) + ' %', Math.round(zm(b)) - Math.round(zm(a)), -1, ' %');
     const jb = Math.round(n(b.jam)),

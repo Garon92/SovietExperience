@@ -611,9 +611,11 @@ const OPRAVUJE: Record<string, number> = { motorova: 0.7, parni: 0.6, vlak: 0.5,
 export const RUCE = [1, 0.85, 0.7, 0.6];
 /** O kolik dní smí být objížďka kolem zátarasu delší, než se řekne, ať ho hráč jede uklidit. */
 const OBJEZD = 2;
+/** Strojvůdce zvládne i největší stroj bez pomocníků. */
+export const samVlak = () => um('rizVlak');
 /** Kolik lidí stroji chybí. Počítá se hráč a parta, která stojí na nohou; strojvůdce to zvládne sám. */
 export const chybiRuce = (t: string, vag?: string[]) =>
-  um('rizVlak') ? 0 : clamp((AUT[t].lidi || 1) - 1 - S.parta.filter(zdravy).length - nejV(vag, 'ruce'), 0, 3);
+  samVlak() ? 0 : clamp((AUT[t].lidi || 1) - 1 - S.parta.filter(zdravy).length - nejV(vag, 'ruce'), 0, 3);
 /** Kolik z rychlosti zbude stroji, který sotva drží pohromadě. */
 const SOTVA = 0.3;
 /** Kolik kilometrů ujede vlak nebo drezína za den po opravené trati: výbava, další stroje, posádka i stav. Ve všech oknech je to stejné číslo. */
@@ -1526,7 +1528,11 @@ export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; rany:
     rany,
     food: Math.round(clamp(72 - chyb * 62 * Math.min(1, c.den), 5, 80)),
     warm: Math.round(clamp(72 - c.zima * 3.2 * Math.min(1, c.den * 1.6), 4, 80)),
-    nrg: Math.round(clamp(c.auto ? 74 - c.den * 5 + 6 * nejV(c.auto.vag, 'odp') : 62 - c.den * 6, 18, 90))
+    // krátká cesta jen unaví, na dlouhé se cestou přespí; nikdy to není na smrt
+    nrg:
+      c.den < 0.4
+        ? Math.min(S.nrg, Math.max(5, Math.round(S.nrg - c.den * (c.auto ? 25 : 70))))
+        : Math.round(clamp(c.auto ? 74 - c.den * 5 + 6 * nejV(c.auto.vag, 'odp') : 62 - c.den * 6, 18, 90))
   };
 }
 /** O kolik stupňů pěšky zahřeje, co má hráč s sebou na noc. */
@@ -1676,7 +1682,7 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   const pil = clamp((c.den - 0.15) / 0.3, 0, 1);
   S.water = clamp((S.water - c.den * 70 * zizenCesty()) * (1 - pil) + 62 * pil, 8, 100);
   S.warm = c.den < 0.4 ? clamp(S.warm - c.zima * 1.2, 4, 100) : t.warm;
-  S.nrg = c.den < 0.4 ? clamp(S.nrg - c.den * (c.auto ? 25 : 70), 5, 100) : t.nrg;
+  S.nrg = t.nrg;
   if (c.jidlo || c.den >= 0.5) pridej('food', 1, 0);
   pridej('water', pil, 8);
   if (c.den >= 0.4) (pridej('warm', 1, 4), pridej('nrg', 1, 5));

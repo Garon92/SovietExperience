@@ -16,13 +16,13 @@ import { audio } from '../audio/audio';
 import { thumbs } from '../world/yardview';
 import { spocitej, vyrobky, brzdy, hlad, type Brzda } from '../game/planovac';
 import { kusuN, plneni, premie, prikraslit, sanceVykazu, novaNorma, PRAPOR, zaDen, prapor } from '../game/norma';
-import { HNOJIVA, KYBL, setri, skl, vKrabici } from '../game/yard';
+import { HNOJIVA, KYBL, poradiHal, setri, skl, vKrabici } from '../game/yard';
 import { misto } from '../data/mista';
 import { SIGNALU, SIGNALY } from '../game/rizeni';
 import { htmlCidla, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { stavStroje } from './stroj';
 import { maVyz } from '../game/vyzkum';
-import { vyzkumOkno } from './tovarna';
+import { adresaHaly, halaOkno, stavHalyCs, vyzkumOkno } from './tovarna';
 import type { Mach } from '../core/state';
 export const PRECSS = `
 .prh{width:min(1240px,calc(100vw - 50px));height:min(700px,calc(100vh - 84px));display:flex;flex-direction:column;gap:10px}.prh>.te,.prh>.pl2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.prh>.te>*,.prh>.pl2>*{min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin}.prh .hl{display:flex;gap:6px;align-items:center;margin-right:50px}.prh .hl h2{margin-right:14px}.prh .hl .tb{min-height:34px}.prh .hl u{flex:1}
@@ -31,14 +31,14 @@ export const PRECSS = `
 .prh .st{height:30px;min-width:66px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:14px 'PT Mono';cursor:pointer}.prh .st:hover{filter:brightness(1.25)}.prh .st.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .prh .pn{display:flex;flex-direction:column;gap:12px}.prh h4{font:15px 'Russo One';font-weight:400;color:var(--t2);margin:0 0 6px;display:flex;align-items:center;gap:7px}.prh h4 svg{font-size:19px}.prh h4 .im{width:32px;height:32px;margin:-6px 0;flex:none}.prh .ra svg.spk{width:104px;height:32px}.prh .dol span{display:inline-flex;align-items:center;gap:6px}.prh h4 em{margin-left:auto;font:15px 'PT Mono';font-style:normal;color:var(--t1)}
 .prh .gr{position:relative}.prh .gr svg{display:block;width:100%;height:118px;overflow:visible}.prh .gr .lb{position:absolute;right:0;font:13px 'PT Sans Narrow';font-weight:700;color:var(--t1);display:flex;align-items:center;gap:5px;transform:translateY(-50%);background:#1d1b14d0;padding:0 3px;border-radius:2px;pointer-events:none}.prh .gr .lb i{width:10px;height:3px;border-radius:2px}.prh .gr .tt{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--p1);color:var(--t1);padding:4px 8px;border-radius:3px;font:14px 'PT Mono';white-space:nowrap;pointer-events:none;display:none;z-index:4}
-.prh .br{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 9px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff10;font:15px 'PT Sans Narrow'}.prh .br:last-child{border:0}.prh .br[data-jdi]{cursor:pointer}.prh .br[data-jdi]:hover{background:#ffffff0d}.prh .br>i{width:44px;height:44px;background:center/contain no-repeat}.prh .br b{font:15px 'Russo One';font-weight:400;display:block}.prh .br small{color:var(--zle);font:15px 'PT Sans Narrow'}.prh .br small u{text-decoration:none;border-bottom:1px dotted currentColor}.prh .br small u:hover{color:var(--t1)}.prh .br em{font:15px 'PT Mono';font-style:normal}
+.prh .br{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 9px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff10;font:15px 'PT Sans Narrow'}.prh .br:last-child{border:0}.prh .br:is([data-jdi],[data-mk],[data-ha]){cursor:pointer}.prh .br:is([data-jdi],[data-mk],[data-ha]):hover{background:#ffffff0d}.prh .br>i{width:44px;height:44px;background:center/contain no-repeat}.prh .br b{font:15px 'Russo One';font-weight:400;display:block}.prh .br small{color:var(--zle);font:15px 'PT Sans Narrow'}.prh .br small u{text-decoration:none;border-bottom:1px dotted currentColor}.prh .br small u:hover{color:var(--t1)}.prh .br em{font:15px 'PT Mono';font-style:normal}
 .prh .pl2{display:grid;grid-template-columns:330px minmax(0,1fr);gap:12px;align-items:start}.prh .vyb{display:flex;flex-wrap:wrap;gap:5px;overflow:auto;align-content:flex-start}.prh .kol{display:flex;align-items:center;gap:8px;margin-bottom:8px;font:18px 'Russo One'}.prh .kol .im{width:52px;height:52px}.prh .kol .ib{width:36px;height:36px}.prh .kol em{font:20px 'PT Mono';font-style:normal;min-width:64px;text-align:center}.prh .kol small{margin-left:auto;font:15px 'PT Mono';color:var(--t2);display:flex;gap:12px;align-items:center}.prh .kol small span{display:inline-flex;gap:5px;align-items:center}
 .prh .rp{display:grid;grid-template-columns:40px minmax(0,1.1fr) 92px 48px minmax(0,1.4fr) 116px;gap:4px 10px;align-items:center;padding:4px 0;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow'}.prh .rp .im{width:36px;height:36px}.prh .rp>i{width:46px;height:42px;background:center/contain no-repeat}.prh .rp b{font:16px 'Russo One';font-weight:400}.prh .rp em{font:15px 'PT Mono';font-style:normal;text-align:right}.prh .rp .no{color:var(--zle)}.prh .rp .ok{color:var(--dobre)}
 .prh .nor{display:grid;align-content:start;padding:6px 20px}.prh .nk{display:grid;grid-template-columns:92px minmax(0,1fr);gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid #ffffff10}.prh .nk:last-child{border:0}.prh .nk .im{width:92px;height:92px}.prh .nk b{font:20px 'Russo One';font-weight:400;display:flex;align-items:baseline;gap:12px;margin-bottom:9px}.prh .nk b em{margin-left:auto;font:18px 'PT Mono';font-style:normal}.prh .nk small{font:16px 'PT Sans Narrow';display:block;margin-top:7px}.prh .nk .ok{color:var(--dobre)}.prh .nk .no{color:var(--zle)}.prh .nk .bar,.prh .vbar{height:16px;border-radius:8px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);position:relative}.prh .bar i,.prh .vbar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#8a2f22,#d1492f)}.prh .bar.ok i{background:linear-gradient(90deg,#6d8a35,#a9c357)}.prh .bar u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--p3)}.prh .pn .sm{margin:0;color:var(--t2)}.prh .dol{display:flex;gap:16px;align-items:center;margin-top:12px;font:16px 'PT Mono'}.prh .dol .bt{margin-left:auto}.prh .pra{display:inline-flex;gap:3px;font-size:24px;color:var(--zle)}.prh .pra svg.nic{color:var(--t2)}
 .prh .dvo{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}.prh .dvr h4{margin-bottom:8px}.prh .dvr .vc{display:flex;flex-wrap:wrap;gap:4px 12px;font:15px 'PT Mono'}.prh .dvr .vc span{display:inline-flex;align-items:center;gap:2px}.prh .dvr .im{width:30px;height:30px}.prh .pz{padding:26px;text-align:center;font:16px 'PT Mono';color:var(--t2)}
 .prh .sgl{display:grid;align-content:start;gap:10px}.prh .sgr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.prh .sg{display:flex;align-items:center;gap:11px;text-align:left;padding:8px 11px;min-height:54px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);cursor:pointer}.prh .sg:hover{filter:brightness(1.2)}.prh .sg.on{background:var(--onb);box-shadow:var(--ons)}.prh .sg span{flex:1;min-width:0}.prh .sg b{font:16px 'Russo One';font-weight:400;display:block}.prh .sg small{font:15px 'PT Sans Narrow';color:var(--t2);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prh .sg em{font:15px 'PT Mono';font-style:normal;color:var(--zar2)}.prh .sge{padding:12px 14px;border-radius:4px;background:#0000002e}.prh .sge .rcs{max-width:none}.prh .sge .rcs .it{width:46px;height:46px}.prh h4 em.no{color:var(--zle)}
 .prh .pdl{display:grid;grid-template-columns:78px minmax(0,1fr) 92px;gap:10px;align-items:center;padding:3px 0;font:16px 'PT Sans Narrow'}.prh .pdl em{font:15px 'PT Mono';font-style:normal;text-align:right}.prh .pdl .bar{height:11px;border-radius:6px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2)}
-@media(max-width:1000px){.prh{height:auto}.prh .te,.prh .pl2{grid-template-columns:1fr}.prh .ra{grid-template-columns:34px minmax(0,1.4fr) .8fr .8fr .8fr 64px 64px;gap:4px 8px}.prh .ra svg.spk,.prh .ra .sph{display:none}}
+@media(max-width:560px){.prh .sgr{grid-template-columns:repeat(2,minmax(0,1fr))}.prh .cid{flex-wrap:wrap}}@media(max-width:1000px){.prh .hl{flex-wrap:wrap}.prh{display:block;height:auto;max-height:calc(var(--vh)*100 - 50px);overflow:auto}.prh>.te,.prh>.pl2{margin-top:10px;grid-template-rows:none}.prh>.te>*,.prh>.pl2>*{max-height:none;overflow:visible}.prh .te,.prh .pl2{grid-template-columns:minmax(0,1fr)}.prh .ra{grid-template-columns:34px minmax(0,1.4fr) .8fr .8fr .8fr 64px 64px;gap:4px 8px}.prh .ra svg.spk,.prh .ra .sph{display:none}}
 `;
 const cz = (n: number) => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toString().replace('.', ',');
 /** Barvy čar: vyrobeno a spotřebováno. Ověřené i pro barvoslepé. */
@@ -310,6 +310,8 @@ export function prehledOkno(ui: Ui, t = '') {
       velin = y.y.m.filter(m => m.k === 'velin' && m.hp > 0),
       kdo = (s: number) => [...y.y.m, ...Object.values(G.c.haly || {})].filter(m => m.kdy?.p.some(c => c.k === 's' && (c.s || 0) === s)).length,
       M = y.y.m.filter(m => m.kdy?.p.length),
+      // haly v domech poslouchají stejné signály jako stroje na dvoře
+      H = poradiHal(G.c).filter(([, h]) => h.kdy?.p.length),
       q = L[sig0];
     const signaly = !maVyz('velin')
       ? `<div class="tm pz">Velín rozsvěcí signály, na které čekají stroje. Jednou žárovkou pak řídíš celou linku.<br><br><button class="bt" data-uz="velin">${ic('zamek')}Velín: výzkum</button></div>`
@@ -336,8 +338,12 @@ export function prehledOkno(ui: Ui, t = '') {
       maVyz('prednost')
         ? `<div class="tm"><h4>${ic('bolt')}Kdo dostane proud<em>kW</em></h4>${T3.map((cs, t) => `<div class="pdl"><span>${cs}</span><div class="bar ${dost[t] >= kw[t] * 0.98 ? 'ok' : ''}"><i style="width:${kw[t] ? (dost[t] / kw[t]) * 100 : 0}%"></i></div><em>${Math.round(dost[t])}/${Math.round(kw[t])}</em></div>`).join('')}<div class="cid" style="margin:8px 0 0"><button class="cb ${y.y.obr === 0 ? '' : 'on'}" data-ob="1" ${T('Obrana napřed', 'Jakmile někdo přijde na dvůr, dostanou proud nejdřív děla, reflektory a siréna. Ostatní až po nich.')}>${ic('shield')} při nájezdu napřed obrana</button></div></div>`
         : ''
-    }<div class="tm"><h4>${ic('cidlo')}Na povel<em>${M.length}</em></h4>${
-      M.length
+    }<div class="tm"><h4>${ic('cidlo')}Na povel<em>${M.length + H.length}</em></h4>${H.map(([k, h]) => {
+      const [t, zle] = stavHalyCs(G, k, h),
+        R = y.halaRec(h);
+      return `<div class="br" data-ha="${k}" ${T('Otevřít halu', 'Klik otevře její okno.')}><i style="background-image:url(${pic[h.k]})"></i><span><b>${adresaHaly(G, k)}${R ? ' · ' + it(R.out).cs : ''}</b><small style="color:var(--t2)">${slovyR(h.kdy!)}</small></span><em class="${zle ? 'no' : 'ok'}">${t.startsWith('Čeká') ? 'čeká' : t === 'Jede' ? 'jede' : t}</em></div>`;
+    }).join('')}${
+      M.length || H.length
         ? M.slice(0, 40)
             .map(m => {
               const [t, ok] = stavStroje(ui, m);
@@ -446,9 +452,8 @@ export function prehledOkno(ui: Ui, t = '') {
     const b = ev.target as HTMLElement,
       q = (a: string) => (b.closest(`[data-${a}]`) as HTMLElement)?.dataset[a];
     if (q('odj')) {
-      const kde = tab;
-      odjinudOkno(ui, ZB[q('odj')!]);
-      return ui.zpatky('Přehled dvora', () => prehledOkno(ui, kde));
+      const z = ZB[q('odj')!];
+      return ui.odskoc('Přehled dvora', () => odjinudOkno(ui, z), kresli);
     }
     if (q('t')) tab = q('t')!;
     else if (q('zas')) ((zas = !zas), byloZ.clear());
@@ -475,7 +480,7 @@ export function prehledOkno(ui: Ui, t = '') {
         s = L[sig0] || { p: [] },
         o = { kdy: s as Mach['kdy'] };
       for (let i = 0; i < sig0; i++) L[i] ||= { p: [] };
-      const zmena = klikRizeni(q('ri')!.slice(3), o, roz, []);
+      const zmena = klikRizeni(q('ri')!.slice(3), o, roz, [], { sig: L, bezS: sig0 });
       L[sig0] = o.kdy ? s : { p: [] };
       if (zmena) G.save();
     } else if (q('sg')) {
@@ -489,9 +494,11 @@ export function prehledOkno(ui: Ui, t = '') {
       Y().y.obr = Y().y.obr === 0 ? undefined : 0;
       G.save();
     } else if (q('uz')) {
-      ui.close();
-      vyzkumOkno(ui, q('uz')!);
-      return;
+      const u = q('uz')!;
+      return ui.odskoc('Přehled dvora', () => vyzkumOkno(ui, u), kresli);
+    } else if (q('ha')) {
+      const k = q('ha')!;
+      return ui.odskoc('Přehled dvora', () => halaOkno(ui, k), kresli);
     } else if (q('mk')) {
       const m = Y().y.m.find(m => m.id === +q('mk')!);
       ui.close();

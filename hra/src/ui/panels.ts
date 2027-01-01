@@ -113,6 +113,8 @@ import { poradiD } from '../data/druhy';
 import { kolikSviti } from '../game/moskva-vystava';
 import { menuOkno } from './menu';
 import { ohlasStret, zacniStret } from '../game/stret';
+/** Okna, po kterých se hudba vrací k tomu, co je venku. */
+const HUDBA = ['trade', 'map', 'radio', 'talk', 'trh', 'auta'];
 const SLOTS: [Slot, string, string][] = [
   ['hlava', 'head', 'Hlava'],
   ['oblicej', 'mask', 'Obličej'],
@@ -176,15 +178,16 @@ export class Panels {
     const G = this.G;
     if (G?.mode === 'okno') {
       G.mode = 'volno';
-      if (['trade', 'map', 'radio', 'talk', 'trh', 'auta'].includes(was)) G.music();
+      if (HUDBA.includes(was)) G.music();
     }
     this.hud();
   }
   /** Okno otevřené z jiného okna: Esc a kulaté tlačítko vlevo nahoře vrátí o krok zpátky, křížek zavře všechno. */
-  zpatky(kam: string, f: () => void) {
+  zpatky(kam: string, f: () => void, pred?: () => void) {
     const w = this.wn.querySelector('.w');
     if (!w) return;
     const jdi = () => {
+      pred?.();
       this.close();
       f();
       return true;
@@ -197,6 +200,63 @@ export class Panels {
     });
     w.append(b);
     this.zpet = jdi;
+  }
+  /**
+   * Odskočení z okna pro informaci: to původní se schová, jak je, a šipka nebo Esc ho vrátí na tomtéž místě i s tím,
+   * co v něm hráč měl rozdělané. Křížek zavře obojí; stejně tak odchod na mapu nebo pěšky za něčím.
+   * @param obnov překreslí původní okno, když se vedle mohlo něco změnit
+   */
+  odskoc(kam: string, f: () => void, obnov?: () => void) {
+    const e = this.wn.querySelector<HTMLElement>(':scope > .w, :scope > .pop2');
+    if (!e) return f();
+    const { cur, po, zpet, klav, kdo, kup, wm } = this,
+      /** malé okénko u věci svět nezastavuje */ stal = this.G.mode === 'okno',
+      trida = this.wn.className,
+      mimo = this.wn.onclick,
+      jede = [...e.querySelectorAll<HTMLElement>('*')].filter(x => x.scrollTop || x.scrollLeft).map(x => [x, x.scrollTop, x.scrollLeft] as const),
+      // zůstává v dokumentu, aby se okno, které si samo běží, nevypnulo
+      stranou = el('<div class="odlz" hidden></div>');
+    let vraci = false;
+    stranou.append(e);
+    this.wn.parentElement!.append(stranou);
+    this.cur = '';
+    this.po = this.zpet = this.klav = this.kdo = this.kup = this.wm = null;
+    const konec = () => {
+      stranou.remove();
+      wm?.destroy();
+      zavreno(cur);
+      po?.();
+      if (HUDBA.includes(cur)) this.G.music();
+    };
+    f();
+    if (!this.cur || this.cur === 'map') {
+      if (!this.cur && this.G.mode === 'okno') this.close();
+      return konec();
+    }
+    const sve = this.po;
+    this.po = () => {
+      sve?.();
+      if (!vraci) konec();
+    };
+    this.zpatky(
+      kam,
+      () => {
+        Object.assign(this, { cur, po, zpet, klav, kdo, kup, wm });
+        if (stal && this.G.mode === 'volno') this.G.mode = 'okno';
+        this.wn.className = trida;
+        this.wn.append(e);
+        this.wn.onclick = mimo;
+        stranou.remove();
+        this.odkdy = performance.now();
+        // napřed posunout, teprve pak překreslit: okno si svoje místo pamatuje podle toho, kde právě je
+        const posun = () => jede.forEach(([x, t, l]) => ((x.scrollTop = t), (x.scrollLeft = l)));
+        posun();
+        obnov?.();
+        posun();
+        this.hud();
+      },
+      () => (vraci = true)
+    );
   }
   /** Okno, které přišlo uprostřed příhody nebo prohry: počká, až skončí. */
   private ceka: { k: string; e: HTMLElement; /** hráč ho už četl a něco mu ho překrylo */ zpet?: true }[] = [];
@@ -451,7 +511,7 @@ export class Panels {
         this.close();
         return void G.premisti(x.dataset.pre!);
       }
-      if ((x = q('[data-hala]')) && !x.disabled) return halaOkno(this as any, x.dataset.hala!);
+      if ((x = q('[data-hala]')) && !x.disabled) return this.odskoc('Domy', () => halaOkno(this as any, x!.dataset.hala!), draw);
       if ((x = q('[data-h]'))) {
         // z pravidla se vrací na tentýž dům: seznam na stejném místě a ve stejném pořadí
         const y = e.querySelector('.obd')?.scrollTop || 0,
@@ -650,7 +710,7 @@ export class Panels {
       e.innerHTML =
         `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">${zPasu ? 'BODY Z PASU' : 'ÚROVEŇ ' + Math.max(1, S.lvl - S.pts + 1)}</h2>${
           !zPasu && S.pts > 1
-            ? `<div class="mono" style="position:absolute;left:16px;top:16px;opacity:.75">ještě ${mn(S.pts - 1, 'další', 'další', 'dalších')}</div>`
+            ? `<div class="mono luc" style="position:absolute;left:16px;top:16px;opacity:.75">ještě ${mn(S.pts - 1, 'další', 'další', 'dalších')}</div>`
             : ''
         }` +
         (!a

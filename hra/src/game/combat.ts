@@ -1220,7 +1220,8 @@ export class Fight {
   /** Co rána udělá s domem a s okolím: ruší klid a výstřel přivolá další, ať mířil na kohokoliv nebo na lampu. */
   private slyset(r: Item, no: number) {
     const G = this.G;
-    if (no >= 6) G.calm(-no * 1.7, r.ammo ? 'Výstřel' : 'Rámus', r.ammo ? 'gun' : 'hammer');
+    // tichá střela dům nebudí, ať ji vystřelil hráč nebo parťák; rána kladivem ano
+    if (r.ammo ? no > 6 : no >= 6) G.calm(-no * 1.7, r.ammo ? 'Výstřel' : 'Rámus', r.ammo ? 'gun' : 'hammer');
     if (!r.ammo || !no) return;
     if (no > 6) this.hlucno = true;
     this.hluk(no);

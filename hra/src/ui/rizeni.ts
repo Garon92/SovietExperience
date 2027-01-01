@@ -1,9 +1,9 @@
 // Ovládání čidel, signálů a přednosti proudu: jeden kus pro okno stroje, pro halu i pro velín.
-import type { Cidlo, Rizeni } from '../core/state';
+import type { Cidlo, Rizeni, Signal } from '../core/state';
 import { S, it, has } from '../core/state';
 import { ITEMS, ORDER } from '../data/items';
 import { maVyz } from '../game/vyzkum';
-import { CIDEL, CISLO, SIGNALY, cis, druha, noveCidlo, posun, slovy, slovyR } from '../game/rizeni';
+import { CIDEL, CISLO, SIGNALY, cis, druha, noveCidlo, posun, slovy, slovyR, vychoziSignal } from '../game/rizeni';
 export { slovyR };
 import { skl, vKrabici, type Yard } from '../game/yard';
 import { ic, im } from './kit';
@@ -133,7 +133,13 @@ export function htmlKdy(
   }</div>`;
 }
 /** Klik do ovládání. Vrací true, když se něco změnilo a má se uložit. */
-export function klikRizeni(akce: string, m: { kdy?: Rizeni; pt?: 1 | -1 }, R: Rozklik, blizke: string[]): boolean {
+export function klikRizeni(
+  akce: string,
+  m: { kdy?: Rizeni; pt?: 1 | -1 },
+  R: Rozklik,
+  blizke: string[],
+  /** signály dvora a barva, která se právě nastavuje */ o: { sig?: Signal[]; bezS?: number } = {}
+): boolean {
   if (akce === 'otev') return (void (R.otev = true), false);
   const [co, jj] = akce.split(':'),
     j = +jj,
@@ -147,7 +153,7 @@ export function klikRizeni(akce: string, m: { kdy?: Rizeni; pt?: 1 | -1 }, R: Ro
   else if (co.length === 2 && co[0] === 'n') {
     if (q.p.length < CIDEL) {
       const k = co[1] as Cidlo['k'];
-      q.p.push(noveCidlo(k, blizke[0] || 'uhli'));
+      q.p.push(noveCidlo(k, blizke[0] || 'uhli', k === 's' ? vychoziSignal(o.sig, o.bezS) : 0));
       R.vec = k === 'z' ? q.p.length - 1 : undefined;
     }
   } else if (!c) zm = false;

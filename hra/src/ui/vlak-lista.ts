@@ -9,6 +9,7 @@ import { VAG } from '../data/vagony';
 import { vlakJa } from '../game/souprava';
 import { doVagonu, vagonTu } from '../game/paluba';
 import { palivoVe, vydrzi } from '../game/naklad';
+import { samVlak } from '../game/doprava';
 import { dojed, kdeJede, pristi, TEMPO, zabrzdi } from '../game/jizda-vlaku';
 import { DZ, opravenaZ, zatarZ, zastM } from '../game/zastavky';
 import { houkCs, stojiJak, zahoukej } from '../game/stojan';
@@ -51,7 +52,7 @@ const vozy = (a: Auto, tu: number) =>
   `<div class="vr3">${(a.vag || [])
     .map(
       (id, i) =>
-        `<button data-v="${i}" class="${i === tu ? 'tu' : ''}" ${T(VAG[id].cs, i === tu ? 'Tady zrovna jsi.' : 'Klikni a jsi tam.', prinosy(id).map(p => [p[2], p[1]]) as [string, string][])}>${ic(VAG[id].ic)}${i === tu || a.vag!.length < (innerWidth < 700 ? 4 : 6) ? kratce(VAG[id].cs) : ''}</button>`
+        `<button data-v="${i}" class="${i === tu ? 'tu' : ''}" ${T(VAG[id].cs, i === tu ? 'Tady zrovna jsi.' : 'Klikni a jsi tam.', prinosy(id, [], 0, samVlak()).map(p => [p[2], p[1]]) as [string, string][])}>${ic(VAG[id].ic)}${i === tu || a.vag!.length < (innerWidth < 700 ? 4 : 6) ? kratce(VAG[id].cs) : ''}</button>`
     )
     .join('<i></i>')}</div>`;
 /** Co je na trati jako další a tlačítko, které u toho zastaví. */

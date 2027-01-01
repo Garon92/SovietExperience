@@ -74,13 +74,18 @@ export function rozsvit(L: Signal[], H: Hodnoty): number[] {
 }
 /** Opis bez paměti: pro kopii, šablonu a krok zpět. */
 export const opisR = (q?: Rizeni): Rizeni | undefined => q && { p: q.p.map(c => ({ ...c, on: undefined })), a: q.a };
+/** Na kterou barvu se čeká, když si hráč přidá signál: napřed na tu, která už něco hlídá. Sama na sebe nikdy. */
+export function vychoziSignal(L: Signal[] = [], bez = -1, kolik = SIGNALY.length): number {
+  const jde = [...Array(kolik).keys()].filter(n => n !== bez);
+  return jde.find(n => L[n]?.p.length) ?? jde[0] ?? 0;
+}
 /** Výchozí nastavení čidla, když si ho hráč přidá. */
-export function noveCidlo(k: Cidlo['k'], i = ''): Cidlo {
+export function noveCidlo(k: Cidlo['k'], i = '', s = 0): Cidlo {
   if (k === 'z') return { k, i, o: -1, n: 50 };
   if (k === 'a') return { k, o: -1, n: 20 };
   if (k === 't') return { k, o: -1, n: -15 };
   if (k === 'k') return { k, o: -1, n: 30 };
-  return k === 's' ? { k, s: 0 } : { k };
+  return k === 's' ? { k, s } : { k };
 }
 /** Kroky, po kterých se hranice mění. */
 const KROKY: Record<string, number[]> = {

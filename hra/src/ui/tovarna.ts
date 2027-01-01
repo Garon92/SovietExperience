@@ -338,10 +338,25 @@ const PATRO: Record<NaPatre, [string, string, string]> = {
   cizi: ['quest', 'obsazeno', 'Někdo tu na tebe čeká. Nejdřív to s ním vyřiď.'],
   '': ['', 'prázdné', 'Půjde přestavět.']
 };
+/** Kde hala stojí: dům a vchod. */
+export const adresaHaly = (G: Ui['G'], k: string): string => {
+  const [dum, vchod] = k.split('/').map(Number);
+  return `Dům ${G.city.blds[dum]?.no}, vchod ${vchod + 1}`;
+};
+/** Co hala dělá nebo na co čeká, slovy. Stejně v jejím okně i v přehledu dvora. */
+export function stavHalyCs(G: Ui['G'], k: string, h: Hala): [string, '' | 'no'] {
+  const Y = G.yard,
+    // stav platí pro právě vybraný výrobek, ne pro ten, na kterém dvůr naposledy stál
+    stav = Y.halaRec(h) ? Y.stavHaly(k, h) : 'vyber';
+  if (stav === 'vyber') return ['Vyber výrobek', 'no'];
+  if (stav === 'vypnuto') return ['Čeká: ' + (h.kdy ? slovyR(h.kdy) : ''), ''];
+  if (stav === 'plno') return ['Sklad je plný', 'no'];
+  if (stav.startsWith('ceka')) return [setri(G.c, stav.slice(5)) || 'Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no'];
+  return !G.yspeed() && stojiVTme(G.c.id, hour()) ? [STOJI_TMA, 'no'] : ['Jede', ''];
+}
 export function halaOkno(ui: Ui, k: string) {
   const G = ui.G,
-    [dum, vchod] = k.split('/').map(Number),
-    adr = `Dům ${G.city.blds[dum]?.no}, vchod ${vchod + 1}`,
+    adr = adresaHaly(G, k),
     e = ui.win('hala', '<div class="ha"></div>').firstElementChild as HTMLElement;
   let sig = '';
   const roz: Rozklik = {},
@@ -358,27 +373,13 @@ export function halaOkno(ui: Ui, k: string) {
       ubude = mistNaPatre(G as any, k, dal),
       c = tov.cenaPatra(h),
       R = h ? Y.halaRec(h) : undefined,
-      // stav platí pro právě vybraný výrobek, ne pro ten, na kterém dvůr naposledy stál
-      stav = h && R ? Y.stavHaly(k, h) : '',
       n = Y.nets[Y.halaNet.get(k) ?? -1],
       /** sloup u vchodu stojí, ale proud do něj neteče, nebo ho je málo */ chybiKw =
         h && n ? Math.round(HALA.kw * h.n * (1 - Y.halaProud(k, h))) : 0,
       /** jak rychle jede celý dvůr: lidi, vyhláška, mráz; při zatemnění v noci nic */ dvur = G.yspeed(),
       tma = !dvur && stojiVTme(G.c.id, hour()),
       tempo = h ? Y.halaZaMin(k, h, dvur) : 0,
-      st = !h
-        ? ['prázdný', '']
-        : !R
-          ? ['Vyber výrobek', 'no']
-          : stav === 'vypnuto'
-            ? ['Čeká: ' + (h.kdy ? slovyR(h.kdy) : ''), '']
-            : stav === 'plno'
-              ? ['Sklad je plný', 'no']
-              : stav.startsWith('ceka')
-                ? [setri(G.c, stav.slice(5)) || 'Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no']
-                : tma
-                  ? [STOJI_TMA, 'no']
-                  : ['Jede', ''],
+      st = h ? stavHalyCs(G, k, h) : ['prázdný', ''],
       ruce = rukyHal(G.c),
       ne = coChybi(i => G.count(i), c);
     const s = `<div class="du ${patra.length > 9 ? 'mal' : ''}">${patra
@@ -456,7 +457,7 @@ export function halaOkno(ui: Ui, k: string) {
       const f = tov.dalsiPatro(G, k),
         n = tov.pridejPatro(G, k);
       if (n >= 0) ui.toast(`${f ? f + '. patro' : 'Přízemí'} je hala` + (n ? `, do skladu odnesli ${mn(n, 'věc', 'věci', 'věcí')}` : ''), 'hala', 2);
-    } else if (h && q('ri')) klikRizeni(q('ri')!.slice(3), h, roz, blizke(h));
+    } else if (h && q('ri')) klikRizeni(q('ri')!.slice(3), h, roz, blizke(h), { sig: G.yard.y.sig });
     else if (h && q('r')) {
       const [a, i] = q('r')!.split(':'),
         r0 = G.yard.halaRec(h);

@@ -619,7 +619,8 @@ await (async () => {
     over(zb === (jm === 'septanda' ? 1 : 0), `${T}: nábojů zbylo ${zb}`);
     over(f.sipky === (zbr === 'kuse' && !jm ? 1 : 0), `${T}: k sebrání ${f.sipky}`);
     over(hluk === (it(S.eq.zbran!).noise || 0), `${T}: hluk ${hluk}`);
-    over(klid < 0 === (it(S.eq.zbran!).noise || 0) >= 6, `${T}: klid ${klid}`);
+    // dům budí až hlasitá rána, tichá střela ne; stejně jako u parťáka
+    over(klid < 0 === (it(S.eq.zbran!).noise || 0) > 6, `${T}: klid ${klid}`);
   }
 })();
 console.log(`${n} situací, chyb ${zle}`);

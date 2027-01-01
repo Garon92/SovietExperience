@@ -21,9 +21,46 @@ export function uNohou(G: Game, X = G.me.x, Z = G.me.z): string {
   }
   return nej;
 }
-/** Zapamatuje si, že do téhle skříně nebo hromádky dal hráč svoje věci. */
-export function zapis(c: City, k: string) {
-  if (!(c.odl ||= []).includes(k)) c.odl.push(k);
+/** Kolik čeho je ve skříni, po druzích. */
+const poKusech = (L: St[]) => {
+  const n: Record<string, number> = {};
+  for (const s of L) n[s.i] = (n[s.i] || 0) + s.n;
+  return n;
+};
+/**
+ * Zapamatuje si, že do téhle skříně nebo hromádky dal hráč svoje věci.
+ * @param x co tam zrovna přibylo: ve skříni, kde už něco cizího leželo, se pak za hráčovo počítá jen tohle
+ */
+export function zapis(c: City, k: string, x?: St) {
+  const nove = !(c.odl ||= []).includes(k);
+  if (nove) c.odl.push(k);
+  if (!x) return;
+  // o skříni ze starší hry se neví, co z ní je čí: bere se všechno
+  const moje = nove ? ((c.odlM ||= {})[k] = {}) : c.odlM?.[k];
+  if (moje) moje[x.i] = Math.min(moje[x.i] || 0, (poKusech(c.boxes[k] || [])[x.i] || 0) - x.n) + x.n;
+}
+/** Co z té skříně nebo hromádky je hráčovo. Co tam leželo před ním, to se nepočítá. */
+function mojeV(c: City, k: string): St[] {
+  const L = c.boxes[k] || [],
+    moje = c.odlM?.[k];
+  if (!moje) return L;
+  const zb = { ...moje };
+  return L.flatMap(s => {
+    const n = Math.min(s.n, zb[s.i] || 0);
+    if (n <= 0) return [];
+    zb[s.i] -= n;
+    return [n === s.n ? s : { ...s, n }];
+  });
+}
+/** Skříň se přestěhovala nebo přejmenovala: zápis jde s ní. */
+export function prepisOdl(c: City, klic: (k: string) => string | null) {
+  if (!c.odlM) return;
+  const M = c.odlM;
+  c.odlM = {};
+  for (const [k, v] of Object.entries(M)) {
+    const n = klic(k);
+    if (n) c.odlM[n] = v;
+  }
 }
 /** Skříň, která stojí venku. */
 const venkovni = (k: string) => /^u(\d+$|@)/.test(k);
@@ -46,6 +83,7 @@ export function srovnejVenku(G: Game) {
       for (const s of l) add((c.boxes[h] ||= []), s);
       if (!c.odl?.includes(k)) return;
       c.odl = c.odl.filter(q => q !== k);
+      prepisOdl(c, q => (q === k ? h : q));
       zapis(c, h);
     };
   if (!c.bx) {
@@ -55,6 +93,7 @@ export function srovnejVenku(G: Game) {
         c.boxes[b.id] = c.boxes[b.bylo];
         delete c.boxes[b.bylo];
         if (c.odl) c.odl = c.odl.map(k => (k === b.bylo ? b.id : k));
+        prepisOdl(c, k => (k === b.bylo ? b.id : k));
       }
   }
   for (const k of [...(c.odl || [])]) {
@@ -89,6 +128,7 @@ export function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
 export interface Odlozeno {
   /** dům a vchod; na ulici chybí */ dum?: [number, number];
   /** po patrech toho domu: co leží na kterém */ patra?: Map<number, St[]>;
+  /** a v čem přesně: klíče skříní a hromádek po patrech */ v?: Map<number, string[]>;
   p?: [number, number];
   /** co přesně to na ulici je: hromádka nebo skříň, podle klíče v uložených věcech */ k?: string;
   /** skříň na ulici: kontejner, bedna, stará lokomotiva */ box?: string;
@@ -97,21 +137,25 @@ export interface Odlozeno {
 /** Kde všude v tom městě něco hráčova leží; prázdná místa se zapomenou. */
 export function odlozeno(c: City | undefined): Odlozeno[] {
   if (!c?.odl) return [];
-  c.odl = c.odl.filter(k => c.boxes[k]?.length);
+  // co si hráč vzal zpátky, po tom značka nezůstane, i když je skříň dál plná cizích věcí
+  c.odl = c.odl.filter(k => mojeV(c, k).length);
+  prepisOdl(c, k => (c.odl!.includes(k) ? k : null));
   const o: Record<string, Odlozeno> = {};
   for (const k of c.odl) {
     const q = k.split('|'),
       kde = q[0] === 'pytel' ? q[1] : k.split(':')[0];
-    if (venkovni(k)) o[k] = { k, box: k, L: c.boxes[k] };
-    else if (kde === 'ulice') o[k] = { k, p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
+    const moje = mojeV(c, k);
+    if (venkovni(k)) o[k] = { k, box: k, L: moje };
+    else if (kde === 'ulice') o[k] = { k, p: q[2].split(',').map(Number) as [number, number], L: moje };
     else {
       const [b, s, f] = kde.split('/').map(Number),
-        q = (o[b + '/' + s] ||= { dum: [b, s], patra: new Map(), L: [] });
-      q.L.push(...c.boxes[k]);
-      q.patra!.set(f, [...(q.patra!.get(f) || []), ...c.boxes[k]]);
+        q = (o[b + '/' + s] ||= { dum: [b, s], patra: new Map(), v: new Map(), L: [] });
+      q.L.push(...moje);
+      q.patra!.set(f, [...(q.patra!.get(f) || []), ...moje]);
+      q.v!.set(f, [...(q.v!.get(f) || []), k]);
     }
   }
-  if (!c.odl.length) delete c.odl;
+  if (!c.odl.length) (delete c.odl, delete c.odlM);
   return Object.values(o);
 }
 /** „12 kusů, 34 kg“ */

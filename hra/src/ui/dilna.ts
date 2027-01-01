@@ -33,7 +33,7 @@ export const DILCSS = `
 .dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--zar);font-size:28px;display:grid;place-items:center}.dw .mo button.vol{color:var(--t2)}.dw .mo button.za{opacity:.3}
 .dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:var(--t2);text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:var(--t3)}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:var(--kar2);color:var(--t0)}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:var(--t1);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3)}.dw .r2 .prs button:hover{background:#464032}.dw .vr small{font:12px 'PT Mono';color:var(--t2)}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nasv{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .vb .nasv.jin{color:var(--t3)}.dw .hrm i{display:block;font:14px 'PT Mono';font-style:normal;opacity:.85}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:var(--t1)}
 .dw .zdokn.nd{display:grid;grid-template-columns:1fr 46px;gap:8px}.dw .zdokn .bt{width:100%}.dw .zdokn .it{width:46px;height:42px;cursor:pointer;display:grid;place-items:center}.dw .zdokn .it:hover{filter:brightness(1.25)}.dw .zdokn .it.nic{color:var(--zar2);box-shadow:inset 0 0 0 2px var(--zar)}.dw .de .jkv{grid-template-columns:auto 1fr auto}.dw .de .jkv i{white-space:nowrap;margin-left:8px}
-@media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
+@media(max-width:560px){.dw .dl{width:46%;gap:6px;padding:5px}.dw .dl .it{width:36px;height:36px}.dw .dl b{font-size:14px}.dw .dl small{font-size:12px}}@media(max-width:900px){.dw .te{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;overflow:auto}.dw{width:calc(var(--vw)*100 - 44px);height:auto;max-height:calc(var(--vh)*100 - 50px)}.dw .hl{flex-wrap:wrap;padding-right:44px}.dw .hl input{flex:1 1 130px;width:0;margin-left:0}.dw .sl1{flex-direction:row;min-height:56px}.dw .mi{flex:none}.dw .vy{max-height:calc(var(--vh)*46)}.dw .de{overflow:visible}}
 `;
 /** Co hlavního se zdokonalením zlepší, do bubliny. */
 const zlepsi = (a: any, b: any): [string, string][] =>
@@ -109,6 +109,8 @@ export function oknoDilna(
     mat = '',
     upr = '',
     rezim: 'dil' | 'uprava' = 'dil';
+  /** odkud hráč skočil na recept suroviny: krok po kroku se tam vrátí */
+  const kudy: { rec: Recept; mi: Misto; hled: string; kdeI: string; y: number }[] = [];
   let hled = '',
     /** surovina, u které je rozbalené, kde ji vzít */ kdeI = '',
     jist = '';
@@ -284,7 +286,7 @@ export function oknoDilna(
         return `${i === naCo ? '<h4 class="vrna">Používá se na</h4>' : ''}<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
       }).join(
         ''
-      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${zn && !d.slot && coUdela({ i: r.out, n: 1 }).length ? `<div class="udl">${udela({ i: r.out, n: 1 })}</div>` : ''}${
+      )}</div><div class="de">${kudy.length ? `<button class="o dkr" data-krok="1" ${T('Zpátky', 'Vrátí recept, od kterého jsi sem skočil.', [], 'Esc')}>${ic('zpet')}<span>${ITEMS[kudy[kudy.length - 1].rec.out].cs}</span></button>` : ''}<div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${zn && !d.slot && coUdela({ i: r.out, n: 1 }).length ? `<div class="udl">${udela({ i: r.out, n: 1 })}</div>` : ''}${
         zn
           ? D.nutne(r)
               .map(([i, n]) => {
@@ -460,14 +462,37 @@ export function oknoDilna(
         .join('')}</div><div class="dol">${akce}</div></div>`;
     },
     kresli = () => {
+      srovnejEsc();
       const te = `<div class="te">${zal === 'vyrob' ? vyrobit() : vybava()}</div>`,
         stare = ho.querySelector('.hl') as HTMLElement | null;
       // hlavička zůstává, jinak by se při psaní ztratil kurzor
       if (stare?.dataset.z === zal) return void (ho.querySelector('.te')!.outerHTML = te);
       ho.innerHTML = `<div class="hl" data-z="${zal}"><h2>${ic('hammer').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DÍLNA</h2><button class="tb ${zal === 'vyrob' ? 'on' : ''}" data-t="vyrob">${ic('gears')}Vyrobit</button><button class="tb ${zal === 'vybava' ? 'on' : ''}" data-t="vybava">${ic('swords')}Upravit výbavu</button>${zal === 'vyrob' ? `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="20">` : ''}</div>${te}`;
     };
+  /** Dokud je kam, vrací Esc po receptech; pak teprve tam, odkud se dílna otevřela. */
+  let venku: typeof ui.zpet = null;
+  const krokZpet = () => oKrok();
+  const srovnejEsc = () => {
+    if (kudy.length && ui.zpet !== krokZpet) ((venku = ui.zpet), (ui.zpet = krokZpet));
+    else if (!kudy.length && ui.zpet === krokZpet) ui.zpet = venku;
+  };
+  /** O recept zpátky, i s tím, co měl hráč rozbalené a nalistované. */
+  const oKrok = () => {
+    const k = kudy.pop();
+    if (!k) return false;
+    ({ rec, mi, hled, kdeI } = k);
+    jist = '';
+    const inp = ho.querySelector('.hl input') as HTMLInputElement | null;
+    if (inp) inp.value = hled;
+    audio.sfx('paper', { vol: 0.4 });
+    kresli();
+    const p = ho.querySelector('.vy') as HTMLElement | null;
+    if (p) p.scrollTop = k.y;
+    return true;
+  };
   ho.onclick = ev => {
     ev.stopPropagation();
+    if ((ev.target as HTMLElement).closest('[data-krok]')) return void oKrok();
     const f = (q: string) => (ev.target as HTMLElement).closest(q) as HTMLButtonElement | null,
       posun = ho.querySelector('.vy,.su') as HTMLElement | null,
       y = posun?.scrollTop || 0,
@@ -488,10 +513,12 @@ export function oknoDilna(
     jist = '';
     if (x) {
       zal = x.dataset.t as 'vyrob';
+      kudy.length = 0;
       audio.sfx('paper', { vol: 0.4 });
     } else if (f('[data-hrnec]')) return ui.hrnec();
     else if ((x = f('[data-mi]'))) {
       mi = x.dataset.mi as Misto;
+      kudy.length = 0;
       rec = null;
       hled = kdeI = '';
       const inp = ho.querySelector('.hl input') as HTMLInputElement | null;
@@ -499,6 +526,7 @@ export function oknoDilna(
       audio.sfx('click');
     } else if ((x = f('[data-r]'))) {
       rec = L()[+x.dataset.r!];
+      kudy.length = 0;
       kdeI = '';
       audio.sfx('click');
     } else if ((x = f('[data-kde]'))) {
@@ -506,6 +534,7 @@ export function oknoDilna(
       audio.sfx('click');
     } else if ((x = f('[data-na]'))) {
       // skok na recept suroviny
+      if (rec) kudy.push({ rec, mi, hled, kdeI, y });
       rec = RECM[x.dataset.na!];
       mi = rec.st;
       hled = kdeI = '';
@@ -634,6 +663,7 @@ export function oknoDilna(
     hled = (ev.target as HTMLInputElement).value.trim();
     rec = null;
     kdeI = '';
+    kudy.length = 0;
     kresli();
   });
   // psaní do hledání nesmí ovládat hru

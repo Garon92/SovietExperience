@@ -1093,7 +1093,28 @@ const jedine = (): HTMLButtonElement | null => {
   const L = ui.cur ? [...uiEl.querySelectorAll<HTMLButtonElement>('#wn button:not(.ib.x)')].filter(b => b.getClientRects().length) : [];
   return L.length === 1 && !L[0].disabled && !L[0].dataset.off ? L[0] : null;
 };
+/** Vybírá hráč v okně tlačítka klávesou Tab? Klik myší to zase zruší, ať po něm Enter dělá to co vždycky. */
+let tabem = false;
+/** Rámeček kolem vybraného tlačítka je jen pro toho, kdo vybírá Tabem. Po kliknutí myší by zůstal svítit s první klávesou. */
+const tabuje = (ano: boolean) => uiEl.classList.toggle('tabem', (tabem = ano));
+addEventListener('pointerdown', () => tabuje(false), true);
+/** Tab obíhá jen to, co je v otevřeném okně: značky ve světě ani lišta pod ním na řadu nepřijdou. */
+function tabOkna(zpet: boolean) {
+  const L = [...uiEl.querySelectorAll<HTMLElement>('#wn :is(button,a[href],input,select,textarea,[tabindex="0"])')].filter(
+    b => b.getClientRects().length && !(b as HTMLButtonElement).disabled
+  );
+  if (!L.length) return;
+  const i = L.indexOf(document.activeElement as HTMLElement),
+    b = L[i < 0 ? (zpet ? L.length - 1 : 0) : (i + (zpet ? -1 : 1) + L.length) % L.length];
+  b.focus({ focusVisible: true } as FocusOptions);
+  b.scrollIntoView({ block: 'nearest' });
+}
 addEventListener('keydown', ev => {
+  if (ev.key === 'Tab') tabuje(true);
+  if (ev.key === 'Tab' && !title && ui.cur && !fotiSe()) {
+    ev.preventDefault();
+    return tabOkna(ev.shiftKey);
+  }
   // co se píše do jména nebo do hledání, to nesmí zároveň otvírat okna a rozsvěcet baterku; jen Escape zůstává všem stejný
   if (title || !G.me || fotiSe() || (pise(ev) && ev.key !== 'Escape')) return;
   const k = klavesa(ev);
@@ -1104,7 +1125,7 @@ addEventListener('keydown', ev => {
   if (k === 'f1' || k === '?') {
     ev.preventDefault();
     if (ui.cur === 'klavesy') ui.close();
-    else if (!['event', 'dead', 'captured'].includes(ui.cur)) klavesyOkno(ui);
+    else if (!['event', 'dead', 'captured'].includes(ui.cur)) ui.odskoc('Zpátky', () => klavesyOkno(ui));
     return;
   }
   // okno, které má vlastní klávesy (ladění přijímače, mapa), si je bere první; Esc zůstává všem stejný
@@ -1113,6 +1134,8 @@ addEventListener('keydown', ev => {
   if (k === 'q' && !ui.cur && !ev.ctrlKey && !ev.metaKey && ui.jdouOci) return ui.prepniShora(true);
   // pohled shora a zpátky: při chůzi, v boji i při stavění
   if (k === 'e' && !ui.cur && !ev.ctrlKey && !ev.metaKey) return ui.prepniShora();
+  // kdo si ze stroje odskočil do jiného okna, vrátí se k tomu stroji, a ne rovnou ke stavění
+  if (k === 'escape' && ui.st.on && ui.cur && ui.zpet?.()) return void audio.sfx('close', { vol: 0.5 });
   // příhoda nebo zprávy nad stavěním se ovládají stejně jako jindy
   if (ui.st.on && !(G.mode === 'okno' && !['vyzkum', 'prehled'].includes(ui.cur))) {
     if (ui.st.keydown(k, ev)) ev.preventDefault();
@@ -1129,6 +1152,9 @@ addEventListener('keydown', ev => {
   // výsledek příhody má jediné tlačítko: zavře ho Escape, mezerník i Enter
   const dal = ui.cur === 'event' ? uiEl.querySelectorAll<HTMLElement>('#wn [data-e]') : null;
   if (k === 'escape' && dal?.length === 1) return dal[0].click();
+  // u stolu se sázkou by focení partii rozpustilo
+  if (k === 'u' && (ui.cur === 'karty' || ui.cur === 'pult'))
+    return ui.toast(ui.cur === 'karty' ? 'Fotit půjde, až dohrajete' : 'Fotit půjde, až zavřeš krám', 'foto', -1);
   if (k === 'u' && smiFotit(ui) && (!ui.cur || !['event', 'dead', 'captured'].includes(ui.cur))) return fotorezim(ui);
   if (k === 'escape') {
     if (ui.cur && ui.zpet?.()) return void audio.sfx('close', { vol: 0.5 });
@@ -1140,6 +1166,9 @@ addEventListener('keydown', ev => {
     ev.preventDefault();
     // okno, které právě vyskočilo samo, neodklikne mezerník, který ještě sbíral věci
     if (['event', 'rules', 'news', 'settle'].includes(ui.cur) && performance.now() - ui.odkdy < 450) return;
+    // co si hráč vybral Tabem, to Enter zmáčkne; zkratka okna platí, jen když nic vybrané není
+    const vybrane = k === 'enter' && tabem && (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#wn :is(button,a[href])');
+    if (vybrane) return vybrane.click();
     if (ui.cur === 'event') {
       // rozhodnutí se nesmí odkliknout omylem při sbírání: jen když je co jediné
       if (dal?.length === 1) dal[0].click();

@@ -706,9 +706,10 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       } else if (a === 'kam') {
         const u = ukolOd(q.id),
           n = u && u.mesto === S.city ? kamByt(ui, u.key) : null;
-        return n ? n.f() : ui.zapisnik('ukoly');
+        return n ? n.f() : ui.odskoc('Domov', () => ui.zapisnik('ukoly'), draw);
       } else if (a === 'sehnat') {
-        return ui.zapisnik('veci', x.dataset.v);
+        const v = x.dataset.v;
+        return ui.odskoc('Domov', () => ui.zapisnik('veci', v), draw);
       } else if (a === 'prani' || a === 'hotovo') {
         const k = S.lide[q.id],
           hotovo = !!ukolOd(k.id)?.hot;

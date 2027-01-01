@@ -623,11 +623,18 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     if ((x = q('[data-mapa]'))) return ui.map('zeme', x.dataset.mapa!);
     if ((x = q('[data-jdi]'))) {
       audio.sfx('click');
-      return CESTY[+x.dataset.jdi!]?.f();
+      const c = CESTY[+x.dataset.jdi!];
+      return c && ui.odskoc('Zápisník', c.f, kresli);
     }
     if (q('[data-moc]')) return ui.cmd('moc');
-    if (q('[data-nej]')) return void kVeci(ui, sel)?.f();
-    if ((x = q('[data-rec]')) && RECM[x.dataset.rec!]) return ui.dilna('vyrob', undefined, undefined, x.dataset.rec!);
+    if (q('[data-nej]')) {
+      const c = kVeci(ui, sel);
+      return c && ui.odskoc('Zápisník', () => void c.f(), kresli);
+    }
+    if ((x = q('[data-rec]')) && RECM[x.dataset.rec!]) {
+      const r = x.dataset.rec!;
+      return ui.odskoc('Zápisník', () => ui.dilna('vyrob', undefined, undefined, r), kresli);
+    }
     if ((x = q('[data-kat]'))) {
       kat = kat === x.dataset.kat ? '' : (x.dataset.kat as DruhV);
       sel = '';
