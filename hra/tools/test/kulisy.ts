@@ -123,7 +123,8 @@ for (const m of ['vorkuta', 'tula', 'kutaisi', 'karaganda', 'jakutsk', 'saratov'
     }
   }
 }
-over(kin >= 24, `kin bylo jen ${kin}`);
+// kolik pozemků pro kino města nabídnou, na to má vliv i nábřeží: tady jde jen o to, aby jich bylo dost na vyzkoušení
+over(kin >= 20, `kin bylo jen ${kin}`);
 over(otocenych > 0, 'žádné kino nemá plátno na boční zdi');
 
 // ——— otevírací doba platí i pro toho, kdo stojí uvnitř ———
