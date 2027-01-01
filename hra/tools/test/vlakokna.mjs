@@ -364,6 +364,64 @@ function vStrance(co) {
       q('.vgn [data-nm=sklad]').click();
       q('.vgn [data-nw]').click();
       ok(!vse(S.store), 'sklad se nevyprázdnil: ' + JSON.stringify(S.store));
+      // stálé zásoby: přidat klikem, napsat číslo, doplnit tlačítkem i otevřením mapy
+      vlak().nak = [{ i: 'uhli', n: 30 }];
+      S.store = [
+        { i: 'uhli', n: 900 },
+        { i: 'hrebiky', n: 60 },
+        { i: 'obvaz', n: 4 }
+      ];
+      q('.vgn [data-mt]').click();
+      await cekej(60);
+      vidno(q('.vgn [data-mt]'), q('.nks[data-np=V]') || document.body, 'stálé zásoby');
+      vec('L', 'hrebiky').click();
+      ok(
+        kolik(S.store, 'hrebiky') === 60 && vlak().mit?.hrebiky > 0,
+        'klik věc přesunul, místo aby ji přidal do seznamu: ' + JSON.stringify(vlak().mit)
+      );
+      // právě přidaný řádek drží v okně stejně jako ostatní
+      const siroke = () => q('.vgn .nkrs').scrollWidth - q('.vgn .nkrs').clientWidth;
+      ok(siroke() <= 1, 'řádek stálých zásob vyčnívá o ' + siroke());
+      (q('.vgn [data-mp=uhli]') || vec('L', 'uhli')).click();
+      ok(siroke() <= 1, 'druhý řádek stálých zásob vyčnívá o ' + siroke());
+      const napis = (i, t) => {
+        const p = q('.vgn [data-mi=' + i + ']');
+        p.focus();
+        p.value = t;
+        p.dispatchEvent(new Event('input', { bubbles: true }));
+        p.blur();
+        p.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      napis('uhli', '50a0');
+      await cekej(80);
+      napis('hrebiky', '20');
+      await cekej(80);
+      ok(vlak().mit?.uhli === 500 && vlak().mit?.hrebiky === 20, 'napsané množství neplatí: ' + JSON.stringify(vlak().mit));
+      ok(vlak().jm === undefined || !/^\d/.test(vlak().jm), 'číslo zásob přejmenovalo vlak na ' + vlak().jm);
+      for (const s of ['[data-mdo]', '[data-mr=uhli] [data-mk="1"]', '[data-mr=uhli] input']) {
+        q('.vgn ' + s)?.scrollIntoView({ block: 'nearest' });
+        vidno(q('.vgn ' + s), q('.nks[data-np=V]') || document.body, 'stálé zásoby ' + s);
+      }
+      const radek = () =>
+        Q('.vgn [data-mr]')
+          .map(x => x.dataset.mr)
+          .join();
+      const pr = radek();
+      q('.vgn [data-mr=hrebiky] [data-mx]').click();
+      ok(radek() === pr && !vlak().mit.hrebiky, 'vyřazený řádek uskočil pod myší');
+      q('.vgn [data-mr=hrebiky] [data-mk="1"]').click();
+      ok(vlak().mit.hrebiky === 1, 'plus po vyřazení: ' + vlak().mit.hrebiky);
+      q('.vgn [data-mdo]').click();
+      ok(kolik(vlak().nak, 'uhli') === 500 && kolik(vlak().nak, 'hrebiky') === 1, 'doplnit teď: ' + JSON.stringify(vlak().nak));
+      q('.vgn [data-mt]').click();
+      vlak().mit = { uhli: 600 };
+      G.ui.map('zeme');
+      await cekej(300);
+      ok(kolik(vlak().nak, 'uhli') === 600, 'mapa před cestou nedoplnila: ' + kolik(vlak().nak, 'uhli'));
+      G.ui.close(true);
+      delete vlak().mit;
+      se.T.vagony(G.ui, vlak());
+      zal('naklad');
       return JSON.stringify(chyby);
     }
     // ——— jízda ———

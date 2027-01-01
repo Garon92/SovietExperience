@@ -1,5 +1,6 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
 import { vetaDne } from '../game/vetadne';
+import { doplnVozy } from '../game/naklad';
 import { uloz } from '../game/lide';
 import { poKoleji } from '../data/auta';
 import { kramOkno } from './kram';
@@ -1024,6 +1025,12 @@ export class Panels {
     if (G.mode === 'konec' || G.mode === 'boj') return;
     if (vlak) tab = 'zeme';
     this.close();
+    // před cestou se doplní stálé zásoby vozidel: ještě než mapa spočítá, kam to s nimi dojede
+    if (tab === 'zeme') {
+      const L = doplnVozy(false);
+      for (const t of L) this.toast(t, 'crate', 1);
+      if (L.length) G.save();
+    }
     this.cur = 'map';
     G.mode = 'okno';
     audio.scene('map');

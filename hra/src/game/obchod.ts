@@ -292,6 +292,7 @@ export interface Auto {
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
   /** lokomotivy navíc, vpředu nebo vzadu */ lok?: LokN[];
+  /** stálé zásoby: kolik kusů čeho má vozidlo vždycky vézt. Doma se podle toho samo doplní */ mit?: Record<string, number>;
   /** co patří stroji v čele samotnému: jméno a úpravy z doby, kdy nebyl hlavní. Vrátí se mu, až zase pojede druhý */ vl?: StrojSvuj;
   /** kam vlak mířil, než zabrzdil u zastávky, co mu tam zaplatí cestující a kolik kilometrů už má za sebou */ dal?: {
     kam: string;
@@ -481,11 +482,15 @@ function otoc(i: string, n: number): number {
   t[2] = Math.min(t[2], t[0]);
   return nove;
 }
-/** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává. */
-export const naProdej = (kam: Kam, i: string) =>
-  kam === 'sklad' || kam === 'mesto'
+/** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává, a ve voze jeho stálá zásoba. */
+export const naProdej = (kam: Kam, i: string) => {
+  const v = kam === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(a => a.id === kam),
+    n = v?.mit?.[i];
+  if (n) return Math.max(0, Math.floor(has(v.nak, i) - drzi(v.nak, i) - n));
+  return kam === 'sklad' || kam === 'mesto'
     ? Math.max(0, Math.floor(nadZasobu(kam === 'mesto' ? odVlaku(S.city) : S.city, i)))
     : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
+};
 /** Kdy se cennost hodí i samotnému hráči, a ne jen na dárek nebo na prodej. */
 const JEN_ZBOZI = /^(dárek|na černém trhu|platí na černém trhu|výkup všude|smění se|hudba do)/;
 /** Na dopis někdo čeká a talóny jsou výplata: ty nepřebývají nikdy. */

@@ -50,7 +50,7 @@ import { zacniStat } from './stojan';
 import { kolik } from '../ui/cesta';
 import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
-import { vyloz } from './naklad';
+import { doplnVozy, vyloz } from './naklad';
 import { zmer } from './moc';
 import { postavDo, prevezmiUrodu, zapisJidlo } from './paluba';
 
@@ -466,6 +466,7 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   // kdo to tak chce, tomu se doma náklad sám vyloží
   const vyl = S.vylV ? vyloz(a) : 0;
   if (vyl) G.ui.toast(`Vyloženo do skladu ${vyl}×`, 'sklad', 1);
+  for (const t of doplnVozy()) G.ui.toast(t, 'crate', 1);
   audio.sfx('steam', { vol: 0.4 });
   G.ui.banner(misto(j.kam)!.cs, jeZast(j.kam) ? 'Vlak stojí na trati. Venku je ticho' : 'Vlak stojí ve stanici');
   G.ui.hud();

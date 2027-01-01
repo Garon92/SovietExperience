@@ -156,11 +156,13 @@ if (ma('mireni')) {
   const B = await p.eval(`[...se.ui.marks.values()].filter(r => r.vi !== false && /^b(?!ed)/.test(r.m.k)).map(r => [r.m.k, r.m.p])[0]`);
   if (B) {
     const [, q] = B;
+    // myš napřed tam, kde se klikne: přejezd by pootočil hlavou
+    await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 560 });
+    await p.wait(150);
     await p.eval(
       `{ const o = se.G.e.paprsekOka(0, 0).o, dx = ${q[0]} - o.x, dz = ${q[2]} - o.z; zoci.yaw = Math.atan2(dx, dz); zoci.pit = Math.atan2(${q[1]} - 0.5 - o.y, Math.hypot(dx, dz)); zoci.klid = 0; } 1`
     );
     await p.wait(300);
-    // na místě, kde myš je: přejezd by pootočil hlavou
     await p.click(300, 560);
     await over(await az(`se.ui.cur === 'loot'`, 9000), 'kliknutím na skříň k ní dojde a otevře ji');
     await over(await az(`!(${DRZI})`, 1500), 'v otevřené skříni je myš volná');

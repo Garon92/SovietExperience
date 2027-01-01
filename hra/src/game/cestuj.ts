@@ -67,7 +67,7 @@ export { nocNaCeste } from './nebe';
 import { metrem } from './moskva-metro';
 import { oddech } from './oddech';
 import { jeZast, znamZ, zastM } from './zastavky';
-import { vyloz } from './naklad';
+import { doplnVozy, vyloz } from './naklad';
 
 /** Zná hráč tohle místo? Malá místa se musí objevit, města jsou na každé mapě. */
 export const zna = (id: string) => (jeZast(id) ? znamZ(zastM(id)!) : jeMale(id) ? !!S.zna?.includes(id) || !!S.cities[id] : znaMesto(kMestu(id)));
@@ -314,6 +314,8 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   // kdo to tak chce, tomu se doma náklad sám vyloží
   const vyl = S.vylV && c.auto && !jeSpoj(c.auto) ? vyloz(c.auto) : 0;
   if (vyl) G.vzkazy.push(`Náklad je ve skladu: ${vyl}×`);
+  // a co má vlak nebo auto vozit vždycky, to se hned zase doplní
+  G.vzkazy.push(...doplnVozy());
   if (cest) G.vzkazy.push(zaplatili(cest));
   const N = dorazil(G, c, pryc, d0, nov, true),
     dal = () => poPrijezdu(G, c, nov, N);

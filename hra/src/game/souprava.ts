@@ -261,6 +261,8 @@ export const nejdePripojit = (a: Auto, x: Auto): string => {
 export function pripojLok(a: Auto, x: Auto): number {
   const V = veStroji(x);
   for (const s of V) add(a.nak, s);
+  // co měl vozit vždycky, to má teď vozit vlak; o čem už vlak rozhodl sám, to platí
+  if (x.mit) a.mit = { ...x.mit, ...a.mit };
   (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.nad ? { nad: x.nad } : {}), ...(x.vl ? { vl: x.vl } : {}) });
   S.auta = (S.auta as Auto[]).filter(q => q !== x) as typeof S.auta;
   return V.reduce((n, s) => n + s.n, 0);

@@ -1,11 +1,13 @@
 // Náklad: odkud se dá do vlaku nebo auta nakládat, na jak dlouho mu stačí zásoby a co se doma vyloží jedním klikem.
-import { HLAD_ZA_MIN, S, cityS, has, hladK, hladV, it, jeZam, mod, radsiNe, skafV, svoje, um, volne, type St } from '../core/state';
+import { HLAD_ZA_MIN, JEN_RUKOU, S, cityS, has, hladK, hladV, it, jeZam, mod, radsiNe, skafV, svoje, um, volne, type St } from '../core/state';
+import { mn } from '../core/rod';
 import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
 import { SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { odVlaku } from '../data/mista';
 import { lahvi, naKm, POLEN, REZERVA } from './doprava';
-import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
+import { autoJm, kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
+import { drzi, kPrevozu, svych } from './dvory';
 import { porceLidi } from './domov';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
@@ -45,17 +47,88 @@ export function palivoVe(a: Auto): { i: string; n: number; km: number; bez: stri
 const jdeVzit = (s: St, k?: Kam) => !svoje(s) && !((it(s).food || k === 'batoh') && jeZam(s));
 const kolik = (L: St[], i: string, k?: Kam) => L.reduce((n, s) => n + (s.i === i && jdeVzit(s, k) ? s.n : 0), 0);
 /** Co je na cestu a doma se nevykládá: palivo do stroje, jídlo a co má hráč zamčené. */
-export const naCestuV = (a: Auto, s: St) => !!it(s).food || palivaV(a).some(q => q[0] === s.i) || jeZam(s) || svoje(s);
+const naCestuV = (a: Auto, s: St) => !!it(s).food || palivaV(a).some(q => q[0] === s.i) || jeZam(s) || svoje(s);
+/**
+ * Co se doma vyloží a kolik z které hromádky. Čemu hráč určil stálou zásobu, z toho odejde jen přebytek, ať je to palivo, nebo hřebíky.
+ * Svěřený náklad jede dál: kdyby zůstal doma, zákazník by ho nedostal.
+ */
+function kVylozeni(a: Auto): [St, number][] {
+  const zb: Record<string, number> = {};
+  return a.nak.flatMap((s): [St, number][] => {
+    const m = mit(a, s.i);
+    if (jeZam(s) || svoje(s) || (!m && naCestuV(a, s))) return [];
+    zb[s.i] ??= Math.max(0, svych(a.nak, s.i) - m);
+    const n = Math.min(s.n, zb[s.i]);
+    zb[s.i] -= n;
+    return n > 0 ? [[s, n]] : [];
+  });
+}
 /** Vyloží do skladu všechno, nebo jen to, co není na cestu. Vrátí, kolik kusů. */
 export function vyloz(a: Auto, vse = false): number {
   const kam = skladTu(a);
   if (!kam || S.vlak?.j) return 0;
   let n = 0;
-  for (const s of [...a.nak]) if (vse || !naCestuV(a, s)) n += presunVec(nakK(a), kam, s, s.n);
+  for (const [s, k] of vse ? a.nak.map((s): [St, number] => [s, s.n]) : kVylozeni(a)) n += presunVec(nakK(a), kam, s, k);
   return n;
 }
 /** Kolik kusů by se vyložilo. */
-export const kVylozeniN = (a: Auto) => (skladTu(a) ? a.nak.reduce((n, s) => n + (naCestuV(a, s) ? 0 : s.n), 0) : 0);
+export const kVylozeniN = (a: Auto) => (skladTu(a) ? kVylozeni(a).reduce((n, q) => n + q[1], 0) : 0);
+
+// ——— stálé zásoby ———
+/** Nejvíc kusů jedné věci, které se dají nastavit. */
+export const MIT_MAX = 9999;
+/** Kolik kusů téhle věci má vozidlo vždycky vézt; 0 = hráč nic neurčil. */
+export const mit = (a: Auto, i: string) => a.mit?.[i] || 0;
+export function nastavMit(a: Auto, i: string, n: number) {
+  const M = { ...a.mit };
+  n = Math.max(0, Math.min(MIT_MAX, Math.round(n) || 0));
+  if (n) M[i] = n;
+  else delete M[i];
+  if (Object.keys(M).length) a.mit = M;
+  else delete a.mit;
+}
+/** Dá se téhle věci určit stálá zásoba? Výbava, památky a to, co je v každém kusu jiné, ne. */
+export const jdeMit = (s: St) => !it(s).slot && !svoje(s) && !JEN_RUKOU.has(s.i) && s.i !== 'dopis';
+/** Co vozidlu do stálých zásob chybí. Svěřený náklad se do nich nepočítá. */
+export const chybiMit = (a: Auto): [string, number][] =>
+  Object.entries(a.mit || {}).flatMap(([i, n]): [string, number][] => (svych(a.nak, i) < n ? [[i, n - svych(a.nak, i)]] : []));
+/** Kolik kusů by se teď z domova dalo vzít. Na to, co si tam hráč nechává, se nesahá. */
+export const domaNaMit = (a: Auto, i: string) => (skladTu(a) ? kPrevozu(odVlaku(S.city), i) : 0);
+/** Doplní stálé zásoby ze skladu. Vrátí, co přibylo, co doma není a co by doma bylo, ale nevejde se to. */
+export function doplnMit(a: Auto): { L: [string, number][]; chybi: [string, number][]; plno: [string, number][] } {
+  const kam = skladTu(a),
+    L: [string, number][] = [];
+  if (kam && !S.vlak?.j)
+    for (const [i, n] of chybiMit(a)) {
+      let zb = Math.min(n, domaNaMit(a, i));
+      const chce = zb;
+      for (const s of [...nakladK(kam)]) if (zb > 0 && s.i === i && !svoje(s)) zb -= presunVec(kam, nakK(a), s, zb);
+      if (chce > zb) L.push([i, chce - zb]);
+    }
+  const zbylo = chybiMit(a),
+    jeDoma = ([i]: [string, number]) => domaNaMit(a, i) > 0;
+  return { L, chybi: zbylo.filter(q => !jeDoma(q)), plno: zbylo.filter(jeDoma) };
+}
+/** Co doplnění udělalo, jednou větou. Prázdné = nic. `vse` = říct i to, co se nedoplnilo. */
+export function rekniMit(a: Auto, r: ReturnType<typeof doplnMit>, vse = true): string {
+  const sez = (L: [string, number][]) =>
+      L.slice(0, 4)
+        .map(([i, n]) => `${it(i).cs.toLowerCase()} ${n}×`)
+        .join(', ') + (L.length > 4 ? ` a ${mn(L.length - 4, 'další', 'další', 'dalších')}` : ''),
+    o = [
+      r.L.length ? 'naloženo: ' + sez(r.L) : '',
+      vse && r.plno.length ? 'nevešlo se: ' + sez(r.plno) : '',
+      vse && r.chybi.length ? 'doma chybí: ' + sez(r.chybi) : ''
+    ].filter(Boolean);
+  return o.length ? `${autoJm(a)}, ${o.join('. ').replace(/\. ./g, x => x.toUpperCase())}` : '';
+}
+/** Doma se doplní každé vozidlo, které tu stojí: po příjezdu a znovu před cestou, protože doma mezitím mohlo přibýt. */
+export function doplnVozy(vse = true): string[] {
+  return ((S.auta || []) as Auto[]).flatMap(a => {
+    if (!a.mit || a.trasa || a.vrak || a.dil || !skladTu(a)) return [];
+    return rekniMit(a, doplnMit(a), vse) || [];
+  });
+}
 
 // ——— zásoby na cestu ———
 export type Zasoba = 'pal' | 'jidlo' | 'trat';

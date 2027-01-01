@@ -25,6 +25,13 @@ const POLE = {
     '.jma input',
     { klik: '#wn [data-nak]', po: `se.ui.cur === 'naklad'`, jmeno: `${auto}.jm` }
   ],
+  // jen číslice: písmena se do množství nedostanou, ale ani hru neřídí
+  'stálé zásoby vozu': [
+    'ui/naklad.ts',
+    `${auto}.mit = { hrebiky: 5 }; se.ui.naklad('psa'); document.querySelector('#wn [data-mt]').click()`,
+    '#wn [data-mi=hrebiky]',
+    { klik: '#wn [data-mt]', po: '!document.querySelector("#wn .nkrs")', jmeno: `String(${auto}.mit?.hrebiky)`, cisla: ['250', '40', '77'] }
+  ],
   'hledání v dílně': ['ui/dilna.ts', 'se.ui.dilna()', '#wn .hl input', {}],
   'hledání v batohu': ['ui/batoh.ts', 'se.ui.bag()', '#wn input:not([type=range])', {}],
   'hledání v zápisníku': ['ui/zapisnik.ts', `se.ui.zapisnik('veci')`, '#wn .hl input', {}],
@@ -70,7 +77,7 @@ const klav = async (p, k, vk) => {
 };
 const otisk = `JSON.stringify([se.ui.cur, se.G.mode, !!se.G.lock, se.ui.st.on, se.ui.st.tool, se.S.lampa, se.S.torch, se.S.ruka, se.S.boty, se.S.pliz, se.S.eq, se.G.me?.pliz, document.body.className, document.querySelectorAll('#wn > *').length])`;
 /** Naťuká všechno po kouskách a pokaždé porovná. Vrátí, co nesedělo. */
-async function vsechno(p, sel, zmena) {
+async function vsechno(p, sel, zmena, cisla) {
   const V = [],
     q = s => p.eval(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); return ${s}; })()`);
   await q('(i.focus(), 1)');
@@ -79,7 +86,7 @@ async function vsechno(p, sel, zmena) {
     if (!(await q(`i ? (i.focus(), i.value = '', 1) : 0`))) return [...V, 'políčko zmizelo před „' + t + '“'];
     await naber(p, t);
     const v = await q('i ? [i.value, document.activeElement === i] : null');
-    if (!v || v[0] !== t || !v[1]) V.push(`„${t}“ → ${JSON.stringify(v)}`);
+    if (!v || v[0] !== (cisla ? t.replace(/\D/g, '').slice(0, 4) : t) || !v[1]) V.push(`„${t}“ → ${JSON.stringify(v)}`);
     const po = zmena ? await p.eval(otisk) : '';
     if (po !== pred) {
       // jen to, co je jinak: celý otisk by se do výpisu nevešel a příčina by nebyla vidět
@@ -102,7 +109,7 @@ async function hra(jmena) {
     await p.eval('se.S.goals.uvod = 1; window.bezOken = 1; window.bohaty(0.62); 1');
     await p.wait(600);
     for (const jm of jmena) {
-      const [, js, sel, { klik, po, jmeno, stavba }] = POLE[jm],
+      const [, js, sel, { klik, po, jmeno, stavba, cisla }] = POLE[jm],
         otevri = async () => {
           await p.eval('document.activeElement?.blur(); se.ui.close(); 1');
           if (stavba) {
@@ -119,7 +126,7 @@ async function hra(jmena) {
         };
       try {
         await otevri();
-        const V = await vsechno(p, sel, true);
+        const V = await vsechno(p, sel, true, !!cisla);
         ok(`${jm}: všechno se napíše a nic jiného se nestane`, !V.length, V);
         if (stavba) {
           // dvůr pod políčkem vyrábí dál a lišta se překresluje: rozepsané jméno to nesmí smazat
@@ -134,8 +141,8 @@ async function hra(jmena) {
         if (!jmeno) continue;
         // Enter jméno potvrdí a okno zůstane
         for (const [k, vk, t] of [
-          ['Enter', 13, 'Santa'],
-          ['Escape', 27, 'Nina']
+          ['Enter', 13, cisla?.[0] || 'Santa'],
+          ['Escape', 27, cisla?.[1] || 'Nina']
         ]) {
           await otevri();
           const okno = await p.eval('[se.ui.cur, se.ui.st.on]+""');
@@ -149,12 +156,13 @@ async function hra(jmena) {
         // klik rovnou na jiné tlačítko: jméno se uloží a tlačítko se zmáčkne napoprvé
         await otevri();
         await p.eval(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.focus(); i.select(); return 1; })()`);
-        await naber(p, 'Unikat');
+        const u = cisla?.[2] || 'Unikat';
+        await naber(p, u);
         const b = await bod(p, klik);
         await p.click(...b);
         await p.wait(300);
         const v = await p.eval(`[${jmeno}, ${po}]`);
-        ok(`${jm}: klik jinam uloží „Unikat“ a dopadne napoprvé`, v[0] === 'Unikat' && v[1], v);
+        ok(`${jm}: klik jinam uloží „${u}“ a dopadne napoprvé`, v[0] === u && v[1], v);
       } catch (e) {
         ok(jm + ': doběhlo', false, String(e).slice(0, 300));
       }

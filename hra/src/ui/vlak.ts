@@ -697,14 +697,14 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   if (zpet) ui.zpatky(...zpet);
   e.addEventListener('change', ev => {
     const i = ev.target as HTMLInputElement;
-    if (i.tagName !== 'INPUT') return;
+    if (!i.closest('.jmv')) return;
     a.jm = i.value.replace(/[<>&"]/g, '').trim() || undefined;
     G.save();
     poKliku(() => zmena(false, false));
   });
   // jméno je hned při psaní vidět tak, jak bude na boku; Enter i Escape ho potvrdí a okno nechají otevřené
   e.addEventListener('input', ev => {
-    const az = e.querySelector('.az');
+    const az = (ev.target as HTMLElement).closest('.jmv') && e.querySelector('.az');
     if (az) az.textContent = azbuka((ev.target as HTMLInputElement).value.replace(/[<>&"]/g, '').trim());
   });
   e.addEventListener('keydown', ev => {
