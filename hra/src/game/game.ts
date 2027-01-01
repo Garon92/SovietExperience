@@ -1208,7 +1208,9 @@ export class Game {
       k = fk(b, s, f, n);
     if (c.own.includes(k)) return WARM;
     // v hale se svítí, když se v ní dělá
-    if (c.haly && patraHaly(this as any, hk(b, s)).includes(f)) return c.haly[hk(b, s)].st === 'jede' ? WARM : undefined;
+    if (c.haly && patraHaly(this as any, hk(b, s)).includes(f))
+      // bez proudu se dělá rukama při lampách
+      return c.haly[hk(b, s)].st !== 'jede' ? undefined : this.city.sviti || this.yard.halaSviti(hk(b, s)) ? WARM : 0xc8602c;
     if (this.city.vlastni) return this.city.blds[b].sv;
     if (bydli(this as any, k)) return svetloOkna(k, c.seed) ?? WARM;
     // v obsazené budově pracují tvoji lidé
@@ -1227,7 +1229,7 @@ export class Game {
   private svetlaPatra(b: number, sec: number, f: number) {
     const hala = f >= 0 && patraHaly(this as any, hk(b, sec)).includes(f) ? this.c.haly![hk(b, sec)] : undefined;
     return {
-      hala: hala && { h: hala, proud: !!this.city.sviti || (this.yard.halaNet.get(hk(b, sec)) ?? -1) >= 0 },
+      hala: hala && { h: hala, proud: !!this.city.sviti || this.yard.halaSviti(hk(b, sec)) },
       bl: blahoM(this.c.id),
       prvni: (n: number) => this.c.id === zacatek() && this.c.own[0] === fk(b, sec, f, n),
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
@@ -1278,6 +1280,7 @@ export class Game {
           !!this.c.houses[hk(F.b.id, F.sec)]?.el,
           !!this.c.houses[hk(F.b.id, F.sec)]?.tv,
           !!F.o.vytah === !!this.vytahTu(F.b.id, F.sec),
+          !!F.o.hala && (!!this.city.sviti || this.yard.halaSviti(hk(F.b.id, F.sec))),
           this.bezProudu(F.b.id, F.sec),
           this.c.benz !== 0,
           this.c.tele,
@@ -1285,6 +1288,19 @@ export class Game {
         ].join()
       : '';
   private postaveno = '';
+  private halyKlic = '';
+  private halyT = 0;
+  /** Hala se rozjela, zastavila nebo přišla o proud: její okna to zvenku ukážou samy. */
+  srovnejHaly() {
+    const H = this.c.haly;
+    if (!H || performance.now() - this.halyT < 4000) return;
+    const k = [this.c.id, ...Object.keys(H).map(q => (H[q].st === 'jede' ? (this.yard.halaSviti(q) ? 2 : 1) : 0))].join();
+    if (k === this.halyKlic) return;
+    const poprve = !this.halyKlic.startsWith(this.c.id + ',');
+    this.halyKlic = k;
+    this.halyT = performance.now();
+    if (!poprve) this.lit();
+  }
   private bylaTma = false;
   /** Proud se vrátil nebo došel sám od sebe: světla na patře to poznají hned, ne až po návratu. */
   srovnejPatro() {

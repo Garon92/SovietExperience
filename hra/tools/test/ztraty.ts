@@ -103,7 +103,10 @@ const LS = new Map<string, string>(),
   }
 };
 const KLIC = 'sovietexperience.v4',
-  chvili = (ms = 12) => new Promise(r => setTimeout(r, ms));
+  /** Počká, až doběhne i celý řetěz odložených zápisů. Po krocích: na vytíženém stroji by samotné milisekundy nestačily. */
+  chvili = async (ms = 12) => {
+    for (let i = 0; i < 12; i++) await new Promise(r => setTimeout(r, Math.ceil(ms / 12) + 1));
+  };
 async function uloziste() {
   const hlaseno: boolean[] = [];
   hook.plno = nic => void hlaseno.push(nic);

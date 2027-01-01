@@ -12,6 +12,19 @@ const JEN_STIN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: fa
 /** O kolik jsou ruce výš a dál od očí než u postavy, která míří: dole je lišta a zbraň musí být vidět. */
 const VYS = 0.13,
   PRED = 0.02;
+/** Obraz na výšku je úzký: věci jdou dál od očí, a které se drží stranou, ty i blíž ke středu, aby z nich nezbyl jen proužek u kraje. */
+const NA_VYSKU: Record<string, [kStredu: number, odOci: number]> = {};
+for (const [L, d, o] of [
+  ['sekera pacidlo hasak lopatka obusek', 0.16, 0.35],
+  // u pušek by z větší dálky byly vidět konce rukávů
+  ['brokovnice puska samopal sks svd', 0.19, 0],
+  ['ppsh rpk', 0.14, 0],
+  ['nuz obrez', 0.1, 0.05],
+  ['kuse', 0.07, 0.1],
+  ['savle', 0, 0.35],
+  ['kladivo kosa hokejka krumpac kytara', 0.1, 0.32]
+] as [string, number, number][])
+  for (const k of L.split(' ')) NA_VYSKU[k] = [d, o];
 const NIZKE = new Set<string>(['baterka', 'obrez', 'nuz', 'molotov']);
 const odriznute = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 /** Jen ta část postavy, kterou nese některá z kostí. Body sdílí s celou postavou. */
@@ -58,6 +71,7 @@ const hlavni = (a: Actor) => {
 const Y180 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI),
   v = new THREE.Vector3(),
   q = new THREE.Quaternion();
+/** z jaké celé postavy je který kus */ const celaZ = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 let R: Actor | null = null,
   maso: THREE.SkinnedMesh | null = null,
   vzhled = '',
@@ -80,7 +94,10 @@ function oblec(me: Actor) {
   const m = maso!;
   // od ramene kus dál: rukáv u krku by se před okem rozevřel jako křídlo
   const L = drzeni(me.look.hand ?? null) === 'jedna' ? RUCE.slice(0, 3) : RUCE;
-  m.geometry = cast(m.geometry, 'ruce' + L.length, (b, x, y) => L.includes(b) && Math.hypot(Math.abs(x) - 0.19, y - 1.405) > 0.17);
+  // vybírá se vždycky z celé postavy: z ruky, která zbyla po sekeře, by se ta druhá pro pušku už nevrátila
+  const G = celaZ.get(m.geometry) || m.geometry;
+  m.geometry = cast(G, 'ruce' + L.length, (b, x, y) => L.includes(b) && Math.hypot(Math.abs(x) - 0.19, y - 1.405) > 0.17);
+  celaZ.set(m.geometry, G);
   const grip = R.hand.parent;
   R.root.traverse(o => {
     const x = o as THREE.Mesh;
@@ -172,6 +189,10 @@ export function tikRuce(me: Actor, p: Pohyb, dt: number) {
   }
   // při chůzi se ruce kývou a v běhu jdou níž
   v.x += Math.sin(p.krok) * 0.012 * kyv;
+  const uzky = Math.min(1, Math.max(0, (1 - c.aspect) / 0.5));
+  const [kStredu, odOci] = NA_VYSKU[R.look.hand!] || [0, 0];
+  v.x += uzky * kStredu;
+  v.z += uzky * odOci;
   v.y -= (1 - zdvih) * 0.55 + Math.abs(Math.cos(p.krok)) * 0.016 * kyv;
   v.multiplyScalar(s).applyQuaternion(q);
   R.root.position.copy(c.position).add(v);

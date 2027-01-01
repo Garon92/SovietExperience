@@ -82,9 +82,8 @@ import {
   vCisterne,
   tece,
   zabira,
-  zHromad,
+  vlastni,
   nadNechane,
-  zNechane,
   zeZasilky,
   tuSverene
 } from './obchod';
@@ -106,6 +105,7 @@ import {
   naPraci,
   PoKoleji,
   zMist,
+  sectiRozpis,
   Pomoc,
   SPOJ,
   jeSpoj,
@@ -1154,20 +1154,47 @@ export function cimTopi(i: string, n: number, ma: (i: string) => number, nad = 0
 export function spalPalivo(i: string, n: number, a?: Auto | null): { co: [string, number][]; nad: [number, number] } {
   const nad = a?.nad || 0,
     q = cimTopi(i, n, doPece, nad);
-  for (const [x, k] of q.co) {
-    // co je svěřené, veze vůz: vlastní zásoba, která by tu zůstala ležet, jde do pece napřed
-    let zb = k;
-    if (a && !it(x).food && sverene(x))
-      for (const [l, m] of zHromad(naNadrazi(a), x, zb)) {
-        spend([l], x, m);
-        zb -= m;
-      }
-    if (zb > 0) zPoRuky(x, zb);
-  }
+  for (const [x, k] of q.co) for (const z of naCestuZ(a, x, k)) spend([z.l], x, z.n);
   // dovolení platí jen na tuhle jednu cestu
   delete S.topSv;
   if (a && i === 'kanystr') a.nad = q.nad;
   return { co: q.co, nad: [nad, q.nad] };
+}
+/** Odkud se něco na cestu vzalo: hromada, kolik, kolik z toho si tam hráč nechával, a vůz, který přitom zůstane stát. */
+export interface Zdroj {
+  l: St[];
+  n: number;
+  zasoba: number;
+  vuz?: Auto;
+}
+/**
+ * Odkud se `n` kusů na cestu vezme: z domova, z batohu a z vozu, kterým se jede. Na vozy, které tu zůstanou stát, a na to, co si
+ * hráč nechává, se sáhne, až když to nestačí, a na svěřený náklad jen s jeho dovolením.
+ */
+export function naCestuZ(a: Auto | null | undefined, i: string, n: number, L: St[][] = zKterych()): Zdroj[] {
+  const stoji = new Map(
+      autaTu()
+        .filter(x => x !== a)
+        .map(x => [x.nak, x])
+    ),
+    Z = [...new Set(L)].map(l => ({ l, n: 0, zasoba: 0, vuz: stoji.get(l) }) as Zdroj),
+    // co je ve voze, kterým se jede, to má na cestu: i jeho stálá zásoba
+    volne1 = (l: St[]) => (l === a?.nak ? vlastni(l, i) : nadNechane(l, i));
+  let zb = n;
+  const ber = (jinde: boolean, kolik: (l: St[]) => number, zasoba = false) => {
+    for (const z of Z)
+      if (!!z.vuz === jinde) {
+        const m = Math.min(zb, kolik(z.l) - z.n);
+        if (m <= 0) continue;
+        z.n += m;
+        zb -= m;
+        if (zasoba) z.zasoba += m;
+      }
+  };
+  for (const jinde of [false, true]) ber(jinde, volne1);
+  for (const jinde of [false, true]) ber(jinde, l => vlastni(l, i), true);
+  for (const jinde of [false, true]) ber(jinde, l => volne(l, i));
+  return Z.filter(z => z.n > 1e-9);
 }
 /** Co leží ve městě a do vlaku se to musí napřed přeložit. */
 const naNadrazi = (a: Auto) =>
@@ -1294,18 +1321,23 @@ export function naloz(a: Auto, L: [string, number][]) {
       }
     };
     // napřed z přebytků, na nechanou zásobu až nakonec; co se z hromady vzít nedalo, doberou ostatní
-    for (const [l, m] of zHromad(naNadrazi(a), i, n)) z(l, m);
+    for (const q of naCestuZ(a, i, n, naNadrazi(a))) z(q.l, q.n);
     for (const l of naNadrazi(a)) z(l, zb);
   }
 }
-/** Co si hráč doma nechává, a tahle cesta si to přesto vezme, protože jinak by nedojel. */
-export function zeZasoby(c: Cesta, L?: [string, number][]): [string, number][] {
+/** Čím se cesta zaplatí a odkud se to vezme. `L` = co si vlak před odjezdem naloží. */
+export function zdrojePaliva(c: Cesta, L?: [string, number][]): (Zdroj & { i: string })[] {
   const a = c.auto,
     // vlak s vagony si napřed nakládá, auto pálí rovnou, co je po ruce
-    H = L && a ? naNadrazi(a) : zKterych(),
+    H = L && a ? naNadrazi(a) : undefined,
     co: [string, number][] = L || (c.pal ? cimTopi(c.pal[0], c.sucho ? 0 : c.pal[1], doPece, a?.nad || 0).co : []);
-  return co.map(([i, n]) => [i, Math.ceil(zNechane(H, i, n))] as [string, number]).filter(q => q[1] > 0);
+  return co.flatMap(([i, n]) => naCestuZ(a, i, n, H).map(z => ({ ...z, i })));
 }
+/** Co si hráč doma nebo ve stojícím voze nechává, a tahle cesta si to přesto vezme, protože jinak by nedojel. */
+export const zeZasoby = (c: Cesta, L?: [string, number][]): [string, number][] =>
+  sectiRozpis([zdrojePaliva(c, L).map(z => [z.i, z.zasoba] as [string, number])])
+    .map(([i, n]) => [i, Math.ceil(n)] as [string, number])
+    .filter(q => q[1] > 0);
 /** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
 export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV() * naftaV() * usporaU(a.up) * palivoVl(a);
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */

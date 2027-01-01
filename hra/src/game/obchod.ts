@@ -482,6 +482,8 @@ function otoc(i: string, n: number): number {
   t[2] = Math.min(t[2], t[0]);
   return nove;
 }
+/** Drží si tuhle věc vůz ve stálých zásobách? */
+export const vozDrzi = (k: Kam, i: string) => !!(k === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(a => a.id === k))?.mit?.[i];
 /** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává, a ve voze jeho stálá zásoba. */
 export const naProdej = (kam: Kam, i: string) => {
   const v = kam === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(a => a.id === kam),
@@ -1067,31 +1069,25 @@ export const pojede = (z: Zak, a?: Auto | null) => kdeZak(z).reduce((n, q) => n 
 export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${MESTO[z.kam].cs}`;
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);
-/** Kolik věci jde z hromady vzít, aniž by se sáhlo na to, co si hráč nechává doma. */
+/** Kolik je z hromady hráčových kusů: bez těch, které patří zákazníkovi. */
+export const vlastni = (l: St[], i: string) => Math.max(0, volne(l, i) - drzi(l, i));
+/** Kolik věci jde z hromady vzít, aniž by se sáhlo na to, co si hráč nechává doma, na stálou zásobu vozu nebo na svěřený náklad. */
 export const nadNechane = (l: St[], i: string) => {
-  const v = volne(l, i),
-    k = l === S.store ? 'sklad' : l === skladMesta() ? 'mesto' : '';
-  return k ? clamp(naProdej(k, i), 0, v) : v;
+  const v = vlastni(l, i),
+    k = l === S.store ? 'sklad' : l === skladMesta() ? 'mesto' : '',
+    a = k ? null : ((S.auta || []) as Auto[]).find(a => a.nak === l);
+  return k ? clamp(naProdej(k, i) - (vlakSklad() && k === 'sklad' ? 0 : drzi(l, i)), 0, v) : a?.mit?.[i] ? clamp(naProdej(a.id, i), 0, v) : v;
 };
-/** Rozdělí `n` kusů mezi hromady: v jejich pořadí, a na nechanou zásobu až úplně nakonec. */
+/** Rozdělí `n` kusů mezi hromady: v jejich pořadí, na nechanou zásobu až potom a na svěřený náklad až úplně nakonec. */
 export function zHromad(L: St[][], i: string, n: number): [St[], number][] {
   const o = L.map(l => [l, 0] as [St[], number]);
-  for (const f of [nadNechane, volne])
+  for (const f of [nadNechane, vlastni, volne])
     for (const q of o) {
       const m = Math.min(n, f(q[0], i) - q[1]);
       if (m > 0) ((q[1] += m), (n -= m));
     }
   return o.filter(q => q[1] > 0);
 }
-/** Kolik z těch `n` kusů by padlo z nechané zásoby. */
-export const zNechane = (L: St[][], i: string, n: number) =>
-  Math.max(
-    0,
-    Math.min(
-      n,
-      L.reduce((a, l) => a + volne(l, i), 0)
-    ) - L.reduce((a, l) => a + nadNechane(l, i), 0)
-  );
 /** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
 export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
 /** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. Svěřený náklad mezi nechané nepatří nikdy. */
@@ -1465,7 +1461,7 @@ export { ZBOZI, ZB, ZBI, FRAKCE_CS, objem, obdobi, dnes, pouzij };
 export const PRES_RADIO = 0.12;
 export const mamRadio = () => um('obcRadio') && ((cityS().stations.vysilacka || 0) > 0 || autaTu().some(a => a.up.includes('radio')));
 export const dnyRadio = (mesto: string) => 1 + Math.max(1, Math.ceil(kmI(ix(S.city), ix(mesto)) / 450));
-/** Odkud se dá po rádiu prodávat a kolik: bez zamčeného a bez toho, co si hráč nechává doma. */
+/** Odkud se dá po rádiu prodávat a kolik: bez zamčeného, bez svěřeného a bez toho, co si hráč nechává doma nebo ve voze. */
 const kOdeslani = (i: string): [St[], number][] => {
   const videl = new Set<St[]>();
   return ['sklad', ...kamy().filter(k => k !== 'sklad')].map(k => {
@@ -1474,7 +1470,8 @@ const kOdeslani = (i: string): [St[], number][] => {
     if (videl.has(L)) return [L, 0];
     videl.add(L);
     const v = L.reduce((a, s) => a + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0);
-    return [L, Math.max(0, Math.floor(k === 'sklad' ? Math.min(v, naProdej(k, i)) : v))];
+    // vůz má svou stálou zásobu stejně jako domov: co neprodá trh, neprodá ani rádio
+    return [L, Math.max(0, Math.floor(Math.min(v, vlastni(L, i), naProdej(k, i))))];
   });
 };
 export const poslu = (i: string) => kOdeslani(i).reduce((a, [, n]) => a + n, 0);

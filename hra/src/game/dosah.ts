@@ -27,7 +27,7 @@ export interface Dosah {
   L: Obrys[];
   /** na co dosáhne, krátce pro lištu */ t: string;
 }
-type Y = Pick<Yard, 'y' | 'mid' | 'size' | 'rt' | 'def' | 'dojede'>;
+type Y = Pick<Yard, 'y' | 'mid' | 'size' | 'rt' | 'def' | 'dojede' | 'pulka' | 'uzelPro'>;
 /** Co by stavba druhu `k` se středem [x, z] měla v dosahu. `ja` = už stojí. */
 export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach, /** natočení, když ještě nestojí */ ot = 0): Dosah {
   const r = dosahStavby(k, !!ja?.pr?.hl),
@@ -37,7 +37,7 @@ export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach, /** nat
       const [a, b] = Y.mid(q);
       return Math.hypot(a - x, b - z);
     },
-    pul = (q: { k: string; r?: number }) => Y.size(q.k as Stavba, q.r || 0)[0] / 2,
+    pul = (q: { k: string }) => Y.pulka(q.k),
     ram = (q: Mach) => {
       const [a, b] = Y.mid(q),
         [w, h] = Y.size(q.k as Stavba, q.r);
@@ -119,13 +119,9 @@ export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach, /** nat
   }
   // stroj na proud: drát k uzlu, ze kterého ho dostane, nebo varování
   if (!ja && kwK(k) > 0) {
-    const h = pul({ k }),
-      U = kolem
-        .filter(q => uzel(q.k) && q.hp > 0)
-        .map(q => [d(q) - h - odKraje(q.k), q] as [number, Mach])
-        .sort((a, b) => a[0] - b[0]);
-    if (U[0]?.[0] < DOSAH) drat(U[0][1]);
-    else if (U.length) {
+    const u = Y.uzelPro(k, x, z);
+    if (u) drat(u);
+    else if (kolem.some(q => uzel(q.k) && q.hp > 0)) {
       t += `${t ? ' · ' : ''}<span class="no">proud sem nedosáhne, přidej sloup</span>`;
       sousedi(q => uzel(q.k), 18);
     }

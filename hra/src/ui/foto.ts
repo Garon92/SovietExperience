@@ -341,6 +341,9 @@ export function fotorezim(ui: Ui) {
   if (G.e.zOci) {
     zavriOci(G);
     G.me.a.root.visible = true;
+    // hra při focení stojí, tak se zdi a měřítko srovnají rovnou: jinak by fotka prozradila pokoje, kam hráč ještě nenahlédl
+    G.floor?.view(G.visRooms, G.curRoom, 9);
+    G.e.ppm = G.e.ppmGoal = G.basePpm() * G.zoom;
   }
   const e = G.e,
     F = G.floor,
@@ -368,9 +371,9 @@ export function fotorezim(ui: Ui) {
     K = { x: me.px, y: me.y + 0.95, z: me.pz, yaw: yaw0, pit: pit0, d: 20, f: 30, roll: 0 },
     /** ohnisko v milimetrech: kolik toho sklo vezme */ mm = () => Math.round(12 / Math.tan((K.f * Math.PI) / 360)),
     lidi = G.units.filter(u => u.side === 'druh' && u.vis && u.st !== 'mrtvy' && u.y === me.y);
-  K.d = e.h / e.ppm / 2 / Math.tan((K.f * Math.PI) / 360);
   // uvnitř stojí stěny jen vzadu: zepředu se dá chodit s kamerou, ale ne kolem dokola
   const meze = F ? { yaw: 0.72, p0: 0.26, p1: 1.36, d0: 2.2, d1: 34, dal: 6 } : { yaw: 99, p0: -0.06, p1: 1.5, d0: 2, d1: 70, dal: 16 };
+  K.d = clamp(e.h / e.ppm / 2 / Math.tan((K.f * Math.PI) / 360), meze.d0, meze.d1);
   let zal: Zal = 'film',
     film = FILMY.find(f => f.id === MINULE.film) || FILMY[0],
     ram = MINULE.ram,

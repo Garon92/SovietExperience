@@ -205,7 +205,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           : odj
             ? `<button class="kamt odkud" data-odj="${odj.id}" ${T('Odkud to brát', 'Na dvoře to tady nevyrobíš. Ukáže, kde toho mají dost a jak to nechat vozit.')}>${ic('karavana')}<em>odkud brát?</em></button>`
             : '<span></span>'
-      }<div class="kpr"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', pev ? 'Máš sjednanou pevnou cenu. Za kus dají pořád stejně.' : 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)], ...(O.zeZasilky(z.i, np) ? [['ze svěřeného nákladu', O.zeZasilky(z.i, np) + '×', -1]] : [])] as any) : T('Není co prodat', vse > O.naProdej(kam, z.i) ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : vse > mam ? 'Zbytek je svěřený náklad. Kdo ho nedoveze, platí pokutu.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? (krok === 3 ? `<small>${O.ks(np)}×</small>` : '') + '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || (pev ? 'Máš sjednanou pevnou cenu. Za kus platíš pořád stejně.' : 'Čím víc koupíš, tím dráž.'), [...pl.r, ...tiha(z.i, nk)] as any)}>${nk ? (krok === 3 ? `<small>${O.ks(nk)}×</small>` : '') + '−' + cz(ck) : 'Koupit'}</button></div></div>`;
+      }<div class="kpr"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', pev ? 'Máš sjednanou pevnou cenu. Za kus dají pořád stejně.' : 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)], ...(O.zeZasilky(z.i, np) ? [['ze svěřeného nákladu', O.zeZasilky(z.i, np) + '×', -1]] : [])] as any) : T('Není co prodat', vse > O.naProdej(kam, z.i) ? (O.vozDrzi(kam, z.i) ? 'Je to stálá zásoba vozu. Změníš ji v Nákladu.' : 'Tolik si necháváš doma. Změníš to v přehledu dvora.') : vse > mam ? 'Zbytek je svěřený náklad. Kdo ho nedoveze, platí pokutu.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? (krok === 3 ? `<small>${O.ks(np)}×</small>` : '') + '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || (pev ? 'Máš sjednanou pevnou cenu. Za kus platíš pořád stejně.' : 'Čím víc koupíš, tím dráž.'), [...pl.r, ...tiha(z.i, nk)] as any)}>${nk ? (krok === 3 ? `<small>${O.ks(nk)}×</small>` : '') + '−' + cz(ck) : 'Koupit'}</button></div></div>`;
     }).join('');
   /** Co je na výkupu vidět: věc a odkud je. */
   let V: { s: St; k: O.Kam }[] = [];
@@ -497,7 +497,10 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     // co si hráč nechává doma, to neprodá ani jeden pult; pojmenovaný kus prodává výslovně
     const kus = { ...v.s, n: Math.min(n, v.s.n, svoje(v.s) ? v.s.n : O.naProdej(v.k, v.s.i)) },
       cerne = tab === 'pult',
-      nechat = () => (tise || ui.toast(`${it(v.s).cs}: tolik si necháváš doma`, 'home', 0), 0);
+      nechat = () => (
+        tise || ui.toast(`${it(v.s).cs}: ${O.vozDrzi(v.k, v.s.i) ? 'je to stálá zásoba vozu' : 'tolik si necháváš doma'}`, 'home', 0),
+        0
+      );
     if (kus.n < 1) return nechat();
     let c: number;
     const p: O.Prodano = { s: kus, c: 0, kam: v.k, cerne };

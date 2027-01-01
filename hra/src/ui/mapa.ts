@@ -844,6 +844,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
       zas = ok ? D.zeZasoby(c, nal?.L) : [],
+      /** co se na cestu vezme z vozů, které tu zůstanou stát */ jinych = ok ? D.zdrojePaliva(c, nal?.L).filter(z => z.vuz) : [],
       /** čím se opravdu topí, když to není jen to, co má vůz v popisu */ smes = c.pal ? D.smesPaliva(c) : [],
       zCizich = smes.filter(q => q.cizi > 0),
       nahrada = smes.filter(q => q.i !== c.pal![0]),
@@ -981,8 +982,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 c.sucho
                   ? 'Na celou cestu nestačí. Vlak nezůstane stát: na zbytek se topí tím, co se u trati nasbírá, a to se vleče.'
                   : c.pal[0] === 'kanystr'
-                    ? `Kanystry ${veVete(c.auto?.t, 'z')}, ze skladu i z batohu. Co nedohoří, zůstane v nádrži.`
-                    : `Bere se ${veVete(c.auto?.t, 'z')}, ze skladu i z batohu.`,
+                    ? `Kanystry ze skladu a z batohu, potom ${veVete(c.auto?.t, 'z')}. Co nedohoří, zůstane v nádrži.`
+                    : `Napřed ze skladu a z batohu, potom ${veVete(c.auto?.t, 'z')}.`,
                 [
                   [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : c.sucho ? 'bylo by třeba' : 'spálí', kusu(c.sucho?.n ?? c.pal[1])],
                   ...(c.sucho ? [['zdrží to', jak(c.sucho.dni)] as [string, string]] : []),
@@ -1025,6 +1026,22 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 'Z toho, co přebývá, by to na cestu nestačilo.',
                 zas.map(([i, n]) => [`${it(i).cs}, co si necháváš`, kusu(n)] as [string, string])
               )}>${ic('home')}<span>ze zásoby</span><b>${kusu(zas.reduce((n, q) => n + q[1], 0))}×</b></div>`
+            : ''
+        }
+        ${
+          jinych.length
+            ? `<div ${T(
+                'Z vozu, který tu zůstane',
+                'Ve skladu, v batohu ani ve voze, kterým jedeš, toho na cestu není dost.',
+                jinych.map(
+                  z =>
+                    [`${O.autoJm(z.vuz!)}: ${it(z.i).cs.toLowerCase()}`, `−${kusu(Math.round(z.n * 10) / 10)}`, z.zasoba ? -1 : 0] as [
+                      string,
+                      string,
+                      number
+                    ]
+                )
+              )}>${ic('truck')}<span>z jiného vozu</span><b>${kusu(Math.round(jinych.reduce((n, z) => n + z.n, 0) * 10) / 10)}×</b></div>`
             : ''
         }
         ${
@@ -1416,7 +1433,7 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
             : []
         )}>${k.n ? `Koupit ${k.n < n ? k.n + '× ' : ''}${cz(k.c)}` : 'Nemají'}</button><button class="bt" data-p="${i}" style="min-height:34px" ${m < n ? 'disabled' : ''} ${T(
           'Prodat deset beden',
-          m < n && vse > m ? 'Zbytek máš zamčený, nebo si ho necháváš doma.' : 'Peníze přijdou, až to dojede.',
+          m < n && vse > m ? 'Zbytek máš zamčený, svěřený, nebo si ho necháváš doma či ve voze.' : 'Peníze přijdou, až to dojede.',
           [
             ['třeba', n],
             [vse > m ? 'můžeš poslat' : 'máš', m, m < n ? -1 : 0]

@@ -944,7 +944,7 @@ export class Yard {
         tr: [...tr],
         rb: !slysiPisne(m.k)
           ? []
-          : RB.filter(q => q.m !== m && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) <= ROZHLAS.r + this.size(m.k, m.r)[0] / 2).map(q => q.m),
+          : RB.filter(q => q.m !== m && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) <= ROZHLAS.r + this.pulka(m.k)).map(q => q.m),
         b: 0,
         k: 1,
         use: o?.use || 0,
@@ -1370,6 +1370,22 @@ export class Yard {
   /** Má hotová věc kudy pryč? */
   maKam = (r: Rt, i: string) => r.outs.length > 0 || (r.tr.length > 0 && TEKUTE.includes(i));
   // ——— elektřina ———
+  /** O kolik dřív než ve středu stroje drát i písnička končí: podle delší strany, aby ho pouhé otočení nikdy neodpojilo. */
+  pulka(k: string) {
+    return Math.max(...this.size(k, 0)) / 2;
+  }
+  /** Zdroj nebo sloup, ze kterého stroj se středem [x, z] dostane proud. Náhled při stavění i hotová síť se ptají tady. */
+  uzelPro(k: string, x: number, z: number, N = this.y.m.filter(m => uzel(m.k) && m.hp > 0)): Mach | undefined {
+    const hs = this.pulka(k);
+    let u: Mach | undefined,
+      bd = DOSAH;
+    for (const q of N) {
+      const [a, c] = this.mid(q),
+        d = Math.hypot(a - x, c - z) - hs - (zdroj(q.k) ? 1 : 0.5);
+      if (d < bd) ((bd = d), (u = q));
+    }
+    return u;
+  }
   private grid() {
     const N = this.y.m.filter(m => uzel(m.k) && m.hp > 0),
       P = N.map(m => this.mid(m)),
@@ -1407,17 +1423,8 @@ export class Yard {
         continue;
       }
       if (!kw) continue;
-      const [x, z] = this.mid(m),
-        hs = this.size(m.k, m.r)[0] / 2;
-      let b = -1,
-        bd = 1e9;
-      P.forEach(([a, c], i) => {
-        const d = Math.hypot(a - x, c - z) - hs - (zdroj(N[i].k) ? 1 : 0.5);
-        if (d < DOSAH && d < bd) {
-          bd = d;
-          b = i;
-        }
-      });
+      const u = this.uzelPro(m.k, ...this.mid(m), N),
+        b = u ? N.indexOf(u) : -1;
       if (b >= 0) {
         r.net = id.get(f(b))!;
         this.wires.push([N[b].id, m.id, 1, 0]);
@@ -2879,15 +2886,36 @@ export class Yard {
     }
     return x;
   }
+  /** Kolik z proudu, co hala chce, do ní opravdu teče: 0 až 1. Samotný sloup u vchodu ještě nic nedává. Když stojí, je to to, co by dostala. */
+  halaProud(k: string, h: Hala): number {
+    const N = this.nets[this.halaNet.get(k) ?? -1];
+    if (!N || !h.n) return 0;
+    const t = this.tridaH(h);
+    if (h.st === 'jede' && N.n[t] > 0) return N.s[t];
+    let zb = N.have + N.aku + (t === 2 ? N.nab : 0);
+    for (let q = 0; q <= t; q++) zb -= N.n[q];
+    return Math.max(0, Math.min(1, zb / (HALA.kw * h.n)));
+  }
+  /** kdy do haly naposled tekl proud */ private halaKdy = new Map<string, number>();
+  /** Svítí se v hale? Když zdroj jen na chvilku vynechá, světla kvůli tomu neblikají. */
+  halaSviti(k: string): boolean {
+    const h = this.c.haly?.[k];
+    if (!h) return false;
+    if (this.mereno && this.halaProud(k, h) > 0.05) this.halaKdy.set(k, S.t);
+    const byl = this.halaKdy.get(k);
+    if (byl !== undefined) return S.t >= byl && S.t - byl < 4;
+    // po načtení ještě není změřeno: rozhodne, jestli do sítě vůbec něco dává proud
+    const n = this.halaNet.get(k) ?? -1;
+    return !this.mereno && n >= 0 && this.y.m.some(m => this.rt.get(m)?.net === n && m.hp > 0 && ((m.e || 0) > 0 || this.vykon(m) > 0));
+  }
   /** Jak rychle hala jede: patra krát ruce krát proud. 1 = jeden stroj na dvoře. */
   halaTempo(k: string, h: Hala) {
-    const n = this.halaNet.get(k) ?? -1;
     return (
       (h.n + halaV()) *
       0.8 *
       (1 + silaN('n_tempo')) *
       (HALA.bez + (HALA.plna - HALA.bez) * rukyHal(this.c)) *
-      (RUCNE + (1 - RUCNE) * (n >= 0 ? this.nets[n].s[this.tridaH(h)] : 0))
+      (RUCNE + (1 - RUCNE) * this.halaProud(k, h))
     );
   }
   /** Měření dvora na dálku: haly jen berou proud a hlásí svoje tempo, dávky za ně počítá den po dni skutečný sklad. */

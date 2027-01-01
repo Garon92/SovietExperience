@@ -358,6 +358,8 @@ export function halaOkno(ui: Ui, k: string) {
       // stav platí pro právě vybraný výrobek, ne pro ten, na kterém dvůr naposledy stál
       stav = h && R ? Y.stavHaly(k, h) : '',
       n = Y.nets[Y.halaNet.get(k) ?? -1],
+      /** sloup u vchodu stojí, ale proud do něj neteče, nebo ho je málo */ chybiKw =
+        h && n ? Math.round(HALA.kw * h.n * (1 - Y.halaProud(k, h))) : 0,
       // náboje se dělají po krabičkách, hráč všude vidí kusy
       tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n * vKrabici(R.out) : 0,
       st = !h
@@ -403,7 +405,7 @@ export function halaOkno(ui: Ui, k: string) {
                   [
                     ['pater', String(h.n)],
                     ['ruce', ruce < 1 ? `${Math.round(ruce * 100)} %, chce to víc lidí u strojů` : 'plná směna'],
-                    ['proud', n && h ? Math.round(n.s[Y.tridaH(h)] * 100) + ' %' : 'chybí sloup u vchodu']
+                    ['proud', n && h ? Math.round(Y.halaProud(k, h) * 100) + ' %' : 'chybí sloup u vchodu']
                   ]
                 )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
               : ''
@@ -429,7 +431,7 @@ export function halaOkno(ui: Ui, k: string) {
             ubude ? [['v domě ubude místo pro', mn(ubude, 'člověka', 'lidi', 'lidí')]] : []
           )}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>`
         : `<small>${(h?.n || 0) >= HALA.max ? 'Víc pater hala nemá.' : patra.every(q => q === 'hala') ? 'Hala je v celém domě.' : 'Všude se bydlí. Oprav další vchod, lidé se tam přestěhují.'}</small>`
-    }<button class="bt sm" data-dvur="1" ${T('Stavět na dvoře', 'Stroje a pásy se staví venku před domem.')}>${ic('pas')}Stavět venku</button></div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
+    }<button class="bt sm" data-dvur="1" ${T('Stavět na dvoře', 'Stroje a pásy se staví venku před domem.')}>${ic('pas')}Stavět venku</button></div>${h ? `<div class="mono sm">${n ? (chybiKw ? `Sloup je připojený, chybí ${chybiKw} kW` : `bere ${HALA.kw * h.n} kW`) : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
     if (s !== sig && !e.matches(':active')) {
       sig = s;
       prekresli(e, s);

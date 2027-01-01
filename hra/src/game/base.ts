@@ -1896,6 +1896,7 @@ export class Hra extends Dvur {
     if (this.mode === 'volno' && !this.lock && !this.ui.cur) {
       srovnejSvetla(this);
       this.srovnejPatro();
+      this.srovnejHaly();
     }
     // na kolejích tma nikoho nedohoní
     if (naVlaku() || !smiNoc()) return;
