@@ -188,8 +188,8 @@ const PODOBY: Partial<Record<RT, Podoba[]>> = {
   ],
   navstevy: [
     ['prepazka°| prepazka', 'zidle', 'zidle', 'zidle', 'telefon', 'nastenka @NW', 'lavicka'],
-    ['stul 0 1; zidle 0 0; zidle 0 2 2', 'stul 0 1; zidle 0 0; zidle 1 2 2', 'mriz', 'lavicka', 'hodiny_zed @NW'],
-    ['mriz', 'mriz', 'lavice_cekarna', 'lavice_cekarna', 'telefon', 'kvetina', 'kresby @NW']
+    ['stul 0 1; zidle 0 0; zidle 0 2 2', 'stul 0 1; zidle 0 0; zidle 1 2 2', 'nastenka @NW', 'lavicka', 'hodiny_zed @NW'],
+    ['prepazka°| prepazka', 'zidle', 'zidle', 'lavice_cekarna', 'lavice_cekarna', 'telefon', 'kvetina', 'kresby @NW']
   ],
   pradelna: [
     ['pracka 0 0; pracka 1 0?; pracka 2 0? @NW', 'susak', 'susak', 'zehlici', 'kybliky', 'latky'],

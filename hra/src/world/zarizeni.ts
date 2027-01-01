@@ -412,10 +412,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     m(0.7, () => P('kamna_plech', { on: true }));
   },
   zbrojnice({ N, P }) {
-    N('stojan_zbrani', 2, { walls: 'NW' });
+    N('stojan_zbrani', 2, { walls: 'NW' }) || P('stojan_zbrani', { walls: 'ES' });
     N('bedna_munice', 3);
-    P('skrinky', { walls: 'NW' });
-    P('mriz');
+    P('skrinky', { walls: 'NW' }) || P('skrinky', { walls: 'ES' });
   },
   jidelna_v({ M, N, P }) {
     M('stul_dlouhy', 4, 2, { okraj: 1, n: 4 });
@@ -446,10 +445,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('radiotocka', { walls: 'NW' });
   },
   cela({ N, P }) {
-    N('pricna', 2, { walls: 'NW' });
     P('umyvadlo', { walls: 'NW' });
+    N('pricna', 2, { walls: 'NWE' });
     P('zachod');
-    P('mriz');
   },
   skladiste_v({ N, r }) {
     N('regal', 4, { walls: 'NW' });
@@ -664,7 +662,6 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('lampa_operacni', { mid: true, on: sv });
     P('pult', { walls: 'NW', on: sv });
     P('stul_lab');
-    N('mriz', 2);
     P('sut');
   },
   // ——— důl ———

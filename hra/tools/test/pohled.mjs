@@ -1,11 +1,13 @@
 // Pohled shora se musí přepnout tlačítkem i klávesou všude, kde je tlačítko vidět: v bytě, venku, při stavění, zařizování i v boji.
-//   node tools/build.mjs --robot && node tools/test/pohled.mjs [byt|ulice|stavba|zarid|zaridulici|boj|nahled…]
+//   node tools/build.mjs --robot && node tools/test/pohled.mjs [byt|fotka|ulice|stavba|zarid|zaridulici|boj|nahled…]
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
   ven = 'se.G.floor && se.G.exit()',
   KDE = {
     byt: ['', '!!se.G.floor'],
+    // kdo si prohlédl pohlednici, tomu hra vyfotila záběr šikmo: pohled mu to zamknout nesmí
+    fotka: [`window.fotka = 0; se.T.POH.obrazTehdy(se.G, se.T.POHLEDY.find(q => se.S.cities[q.m])?.id || se.T.POHLEDY[0].id).then(u => (window.fotka = u ? 1 : -1))`, '!!se.G.floor && window.fotka === 1'],
     zarid: [`se.ui.cmd('zarid')`, 'se.ui.zar.on'],
     ulice: ['', '!se.G.floor', ven],
     stavba: [`se.ui.cmd('stavba')`, 'se.ui.st.on', ven],

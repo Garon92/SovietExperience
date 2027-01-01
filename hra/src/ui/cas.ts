@@ -39,13 +39,13 @@ function rokPas(): string {
       n[0].toUpperCase() + n.slice(1),
       o === ted ? `Dnes je ${dn}. den ze ${TYDEN}.` : `Přijde ${zaDni(za)}, trvá ${TYDEN} dní.`,
       [
-        ['teplota', `${st(D.od)} až ${st(D.do)} °C`],
+        ['teplota', `${st(D.od)} až ${st(D.do)}°`],
         ...(o === ted ? [['dnes světlo', dnesSvetlo()] as [string, string]] : []),
         ['den trvá', delkaDne(D.svetlo)],
         ['cesty', D.cesty],
         ['pole', D.pole, D.pole === 'stojí' ? -1 : D.pole === 'dají víc' ? 1 : 0],
         ...(D.led ? [['řeky', 'zamrzlé'] as [string, string]] : []),
-        ...(D.tuzsi ? [['tužší než první zima', `o ${String(D.tuzsi).replace('.', ',')} °C`, -1] as [string, string, number]] : [])
+        ...(D.tuzsi ? [['tužší než první zima', `o ${String(D.tuzsi).replace('.', ',')}°`, -1] as [string, string, number]] : [])
       ],
       o === ted ? 'teď' : ''
     )}>${ic(i)}<b>${n}</b><i>${Array.from({ length: TYDEN }, (_, k) => `<u class="${o === ted ? (k + 1 < dn ? 'by' : k + 1 === dn ? 'dn' : '') : ''}"></u>`).join('')}</i></div>`;
@@ -90,7 +90,7 @@ export function casOkno(ui: Ui) {
               : 'venku, na vlastní riziko',
           -1
         ];
-  let h = den ? 1 : clamp(doRana, 0.5, 12);
+  let h = 1;
   const w = ui.win('rest', `<div class="cas"></div>`),
     e = w.querySelector('.cas') as HTMLElement;
   /** Jak na tom hráč bude: jídlo, voda, teplo a odpočinek po čekání nebo po spánku. */
@@ -99,6 +99,21 @@ export function casOkno(ui: Ui) {
     return [j, v, t, S.nrg + nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)].map(v =>
       clamp(v, 0, 100)
     );
+  };
+  /** Za jak dlouho bude spáč úplně odpočatý: po pěti minutách, ať nezaspí ani chvíli navíc. */
+  const do100 = () => {
+    const bylo = h;
+    // půlením: od půl hodiny do šestnácti hodin je to po pěti minutách osm pokusů
+    let a = 6,
+      b = 16 * 12;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      h = m / 12;
+      if (potom(true)[3] < 99.5) a = m + 1;
+      else b = m;
+    }
+    h = bylo;
+    return a / 12;
   };
   const cisla = () => {
     const a = potom(false),
@@ -154,10 +169,13 @@ export function casOkno(ui: Ui) {
     ${rokPas()}
     <div class="cash"><b>${trva(h)}</b><span>teď ${hodCs(S.t)}, potom ${hodCs(S.t + h * 60)}</span></div>
     <input type="range" min=".5" max="16" step=".5" value="${h}" aria-label="Jak dlouho">
-    <div class="casc">${chip('hodina', 1)}${den ? chip('do večera', doVecera) : ''}${chip('do rána', doRana)}${chip('8 hodin', 8)}</div>
+    <div class="casc">${plny ? chip(`${ic('moon')}na 100`, plny) : ''}${chip('hodina', 1)}${den ? chip('do večera', doVecera) : ''}${chip('do rána', doRana)}${chip('8 hodin', 8)}</div>
     <div class="casu">${cisla()}</div>
     <div class="casd" style="display:contents">${dole()}</div>`;
   };
+  // okno se otevře rovnou na tom, co hráč nejspíš chce: vyspat se akorát do plna
+  const plny = S.nrg < 99.5 ? do100() : 0;
+  h = plny || 1;
   draw();
   const nastav = (n: number) => {
     h = clamp(n, 0.5, 16);

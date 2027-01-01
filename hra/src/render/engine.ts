@@ -697,8 +697,9 @@ export class Engine {
     return p.addScaledVector(DIR, -t);
   }
   /** Kamera se skloní nad hlavu nebo zpátky. Živá mapa, pohlednice a filmové záběry počítají s šikmým pohledem a mají ho hned. */
-  private sklon(dt: number) {
-    const hned = this.sikmo || !!this.reziser || !!this.oko,
+  private sklon(dt: number, cela: boolean) {
+    // `sikmo` platí jen pro ten jeden snímek na fotku: i kdyby ho někdo zapomněl vrátit, hráčův pohled tím nezamkne
+    const hned = (this.sikmo && cela) || !!this.reziser || !!this.oko,
       cil = hned ? 0 : this.shora;
     if (this.sklonK === cil && !hned) return;
     let k = hned ? 0 : this.sklonK + (cil - this.sklonK) * (1 - Math.exp(-dt * 7));
@@ -747,7 +748,7 @@ export class Engine {
       this.mood = mixMood(this.mFrom, this.mTo, this.mT);
       if (this.mT >= 1) this.mood = this.mTo;
     }
-    this.sklon(dt);
+    this.sklon(dt, cela);
     const m = this.mood,
       k = 1 - Math.exp(-dt * 5.5);
     this.target.lerp(this.goal, k);

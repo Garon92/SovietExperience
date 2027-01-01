@@ -25,7 +25,7 @@ const PRAH: Record<string, number> = {
 };
 const CISLO: Record<string, [string, string]> = {
   arm: ['ochrana', ''],
-  heat: ['teplo', ''],
+  heat: ['teplo', '°'],
   chlad: ['v horku', ''],
   cap: ['nosnost', 'kg'],
   ochr: ['proti záření', '%'],
@@ -103,7 +103,7 @@ export function rozdily(s: St, od: St, q?: Crew): Rozdil[] {
     const m = k.startsWith('m:') ? (k.slice(2) as Mod) : undefined,
       p = m ? prahM(m) : PRAH[k],
       [cs, j] = m ? MOD[m] : CISLO[k];
-    L.push({ cs, o: m ? hodnota(m, a - b) : sg(a - b) + (j ? ' ' + j : ''), v: (a - b) / p });
+    L.push({ cs, o: m ? hodnota(m, a - b) : sg(a - b) + (j === '°' ? j : j && ' ' + j), v: (a - b) / p });
   }
   if (!q) L.push(...latka(s, od));
   return L.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));

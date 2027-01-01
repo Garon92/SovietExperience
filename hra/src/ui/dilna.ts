@@ -33,7 +33,7 @@ const zlepsi = (a: any, b: any): [string, string][] =>
   [
     a.dmg && ['rána', `${a.dmg[0]}–${a.dmg[1]} → ${b.dmg[0]}–${b.dmg[1]}`],
     a.arm && ['ochrana', dvoj(a.arm, 1) + ' → ' + dvoj(b.arm, 1)],
-    a.heat && ['teplo', dvoj(a.heat, 1) + ' → ' + dvoj(b.heat, 1)],
+    a.heat && ['teplo', dvoj(a.heat, 1) + ' → ' + dvoj(b.heat, 1) + '°'],
     a.cap && ['nosnost', a.cap + ' → ' + b.cap + ' kg']
   ].filter(Boolean) as [string, string][];
 /** Čemu sednou díly, jedním slovem. */

@@ -164,7 +164,7 @@ export function kolem(G: Game, kde: Kde) {
     const k = z.zn[0];
     if (o.length > 4) break;
     if ((n[k] = (n[k] || 0) + 1) > (k === 'neon' || k === 'hodiny' || k === 'ohen' ? 1 : 2)) continue;
-    const vid = G.lvl.los([me.x, me.z], [Math.floor(z.x), Math.floor(z.z)]);
+    const vid = G.lvl.los([me.x, me.z], [Math.floor(z.x), Math.floor(z.z)], true);
     o.push({ id: z.id, k, v: v * (vid ? 1 : 0.62), pan: strana(G, z.x, z.z), tlum: vid ? 0 : F ? 0.55 : 0.4 });
   }
   // co nemá místo, je všude: průvan v prázdném domě, kapky ve sklepě, tání z okapů
@@ -287,7 +287,7 @@ export function krokCizi(G: Game, u: Unit) {
   if (d > dal || (!lidsky && R.ch(0.5))) return;
   const ted = performance.now(),
     [zv, v, r] = KROK[povrch(G, u.x, u.z)],
-    vid = G.lvl.los([me.x, me.z], [u.x, u.z]),
+    vid = G.lvl.los([me.x, me.z], [u.x, u.z], true),
     vol = v * (1 - d / dal) ** 1.5 * (lidsky ? 0.24 : 0.13) * (u.side === 'druh' ? 0.6 : 1) * (vid ? 1 : 0.75);
   // dav je slyšet jako dupot, ne jako každá noha zvlášť; blíž má přednost
   if (ted - posledni[0] < 80 && vol < posledni[1] * 1.4) return;

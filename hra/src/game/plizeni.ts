@@ -69,6 +69,10 @@ function zpozorni(G: Game, u: Unit, x: number, z: number, jdi: boolean) {
   u.t = 0;
 }
 const nevi = (G: Game, u: Unit) => !!u.foe && u.side === 'zly' && u.st !== 'mrtvy' && !u.raid && !u.rec && !(u.honi > 0) && !G.klidny(u);
+/** Přes mříž si hráče všimne až na polovinu dálky: kdo sedí v cele, kouká mezi pruty do šera. */
+export const SKRZ_MRIZ = 0.5;
+export const skrzMriz = (G: { lvl: Game['lvl']; me: { x: number; z: number } }, u: { x: number; z: number }) =>
+  G.lvl.mrize && G.lvl.zaMrizi([u.x, u.z], [G.me.x, G.me.z]) ? SKRZ_MRIZ : 1;
 /** Hráč došlápl: kdo to slyšel? Za zdí je slyšet míň, kdo běží, za tím se přijdou podívat. */
 export function slysiKrok(G: Game) {
   const me = G.me,
@@ -80,7 +84,7 @@ export function slysiKrok(G: Game) {
     const sl = u.foe.slepy ? 1.75 : 1,
       d = Math.hypot(u.px - me.px, u.pz - me.pz);
     if (d > r * sl) continue;
-    const vid = G.lvl.los([u.x, u.z], [me.x, me.z]);
+    const vid = G.lvl.los([u.x, u.z], [me.x, me.z], true);
     if (d > r * sl * (vid ? 1 : 0.62) || !nevi(G, u)) continue;
     // přikrčeného zblízka zaslechne jen občas
     if (!R.ch(sl > 1 ? (me.pliz ? 0.3 : 0.9) : me.run ? 0.55 : me.pliz ? 0.12 : 0.2)) continue;
@@ -93,7 +97,7 @@ export function slysiRanu(G: Game, x: number, z: number, r: number): number {
   let n = 0;
   for (const u of G.units) {
     if (!nevi(G, u) || umim.uspany(u)) continue;
-    if (Math.hypot(u.x - x, u.z - z) > r * (G.lvl.los([u.x, u.z], [x, z]) ? 1 : 0.75)) continue;
+    if (Math.hypot(u.x - x, u.z - z) > r * (G.lvl.los([u.x, u.z], [x, z], true) ? 1 : 0.75)) continue;
     zpozorni(G, u, x, z, true);
     n++;
   }
@@ -109,7 +113,7 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
   const me = G.me,
     d = Math.hypot(x - me.x, z - me.z);
   if (G.mode !== 'volno' || G.lock || G.scena || performance.now() < hozeno) return null;
-  if (d > 14 || !G.lvl.in(x, z) || !G.lvl.los([me.x, me.z], [x, z])) {
+  if (d > 14 || !G.lvl.in(x, z) || !G.lvl.los([me.x, me.z], [x, z], true)) {
     G.ui.toast('Tam nedohodíš', 'x', -1);
     return null;
   }
@@ -131,7 +135,7 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
     for (const u of G.units) {
       if (!nevi(G, u)) continue;
       const a = Math.hypot(u.x - x, u.z - z);
-      if (a > zvuk * (G.lvl.los([u.x, u.z], [x, z]) ? 1 : 0.7)) continue;
+      if (a > zvuk * (G.lvl.los([u.x, u.z], [x, z], true) ? 1 : 0.7)) continue;
       zpozorni(G, u, x, z, true);
       n++;
     }
@@ -151,9 +155,9 @@ export function plizFrame(G: Game, dt: number) {
   for (const u of G.units) {
     if (u.slys > 0) u.slys -= dt;
     if (!u.foe || u.side !== 'zly' || (!me.pliz && !u.pozor)) continue;
-    const see = me.pliz && G.mode === 'volno' && !G.lock && !G.scena && !G.uvod && G.vnima(u) ? G.kamVidi(u) : 0,
+    const see = me.pliz && G.mode === 'volno' && !G.lock && !G.scena && !G.uvod && G.vnima(u) ? G.kamVidi(u) * skrzMriz(G, u) : 0,
       d = Math.hypot(u.px - me.px, u.pz - me.pz);
-    if (see && d <= see + 0.3 && !(u.honi > 0) && G.lvl.los([u.x, u.z], [me.x, me.z])) {
+    if (see && d <= see + 0.3 && !(u.honi > 0) && G.lvl.los([u.x, u.z], [me.x, me.z], true)) {
       const pred = u.pozor;
       u.pozor += dt * (0.32 + 1.25 * (1 - d / (see + 0.3))) * (me.moving ? 1.25 : 0.7);
       if (pred < 0.4 && u.pozor >= 0.4 && u.slys <= 0) zpozorni(G, u, me.x, me.z, false);

@@ -169,6 +169,7 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
     mood: pred.mood,
     oko: pred.oko,
     reziser: pred.reziser,
+    sikmo: pred.sikmo,
     film: pred.film
   });
   q.mT = pred.mT;

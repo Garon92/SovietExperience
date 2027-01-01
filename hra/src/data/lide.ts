@@ -292,7 +292,7 @@ export const RYSY: Rys[] = [
     ic: 'cold',
     p: {},
     rec: ['Mně je zima i v červenci.', 'Nemáš deku navíc?'],
-    t: 'Pod −10 °C dělá o pětinu pomaleji, dokud nemá teplý kabát.',
+    t: 'Pod −10° dělá o pětinu pomaleji, dokud nemá teplý kabát.',
     ne: ['otuzily']
   },
   {

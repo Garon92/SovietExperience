@@ -53,7 +53,7 @@ async function krok(F: Fight) {
     H = L.filter(u => u.plan?.t === 'hod')
       .map(u => ({ ...u.plan!, h: ITEMS[u.foe!.hod || 'molotov'].hod! }))
       .filter(p => !chrani[p.h]),
-    hori = (x: number, z: number) => H.some(p => vzd(p, x, z) <= DOSAH_HODU[p.h] && G.lvl.los([p.x, p.z], [x, z]));
+    hori = (x: number, z: number) => H.some(p => vzd(p, x, z) <= DOSAH_HODU[p.h] && G.lvl.los([p.x, p.z], [x, z], true));
   if (hori(me.x, me.z)) {
     const q = kam(F, F.ap, (x, z, c) => (hori(x, z) ? null : c));
     if (q) return F.click(...q);
@@ -102,7 +102,7 @@ async function krok(F: Fight) {
     const u = cile.sort((a, b) => a.dist(me) - b.dist(me))[0],
       R = d.rng || ITEMS.pistole.rng!,
       q =
-        kam(F, F.ap - cena, (x, z, c) => (vzd(u, x, z) <= R && vzd(u, x, z) > 2 && !hori(x, z) && G.lvl.los([x, z], [u.x, u.z]) ? c : null)) ||
+        kam(F, F.ap - cena, (x, z, c) => (vzd(u, x, z) <= R && vzd(u, x, z) > 2 && !hori(x, z) && G.lvl.los([x, z], [u.x, u.z], true) ? c : null)) ||
         kam(F, F.ap, (x, z, c) => (hori(x, z) || vzd(u, x, z) < 2 || vzd(u, x, z) >= vzd(u, me.x, me.z) - 0.5 ? null : vzd(u, x, z) + c * 0.05));
     if (q) return F.click(...q);
   }

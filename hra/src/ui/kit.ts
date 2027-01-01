@@ -245,7 +245,7 @@ export const facts = (s: St, q?: Crew): string[] => {
   if (d.rng && d.rng > 2) o.push(`dostřel ${q && dostrelDruha(d) < d.rng ? `${dostrelDruha(d)} z ${d.rng}` : d.rng} m`);
   if (zasekne(s) >= 1) o.push(`zaseknutí ${q ? 0 : Math.round(zasekne(s))} %`);
   if (d.arm) o.push('ochrana ' + String(d.arm).replace('.', ','));
-  if (d.heat) o.push('teplo ' + sg(d.heat));
+  if (d.heat) o.push(`teplo ${sg(d.heat)}°`);
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
   for (const [, t, v] of coUdela(s)) o.push(`${t} ${sg(v)}`);

@@ -23,7 +23,7 @@ export const JMENA: Jmeno[] = [
       o.noise = 1;
     }
   }),
-  J('ledovka', 'sekera', 'Ledovka', `od ${LEDOVKA_OD} °C bije dvojnásob`.replace('-', '−'), 'sever jakut'),
+  J('ledovka', 'sekera', 'Ledovka', `od ${LEDOVKA_OD}° bije dvojnásob`.replace('-', '−'), 'sever jakut'),
   J('dedova', 'savle', 'Dědova šaška', 'každý padlý vrátí 4 akce', 'jih kavkaz'),
   J('posledni', 'revolver', 'Poslední slovo', 'poslední náboj vždycky sedne', 'jih ukraj'),
   J('hladove', 'pacidlo', 'Hladové páčidlo', 'otevře každé dveře napoprvé', 'ural stred', { kapsa: 1 }),

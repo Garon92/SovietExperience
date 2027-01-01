@@ -99,7 +99,7 @@ const JMK: Record<string, P2> = {
   kazach: [48.2, 68],
   asie: [39.9, 61.5]
 };
-const mrz = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n) + ' °C';
+const mrz = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n) + '°';
 /** Jak dlouho: do hodiny na minuty, do dvou dnů na hodiny, dál na dny. Hodí se i za „za“. */
 export const jak = (d: number) =>
   d * 1440 < 59.5 ? `${Math.max(1, Math.round(d * 1440))} min` : d < 2 ? `${Math.round(d * 24)} h` : dni(Math.round(d));
@@ -1050,7 +1050,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           [
             [c.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(c.mraz)],
             ...(c.vuz != null ? [['ve vagonech', mrz(c.vuz)] as [string, string]] : []),
-            ['oblečení', '+' + Math.round(mod('heat'))],
+            ['oblečení', `+${Math.round(mod('heat'))}°`],
             // když lokomotiva nestačí, přikládá se uvnitř i do kamen
             ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
               ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]

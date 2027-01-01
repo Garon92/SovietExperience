@@ -109,7 +109,7 @@ const cisla = (): [string, number, string][] => [
   ['zdraví', maxHp(), ''],
   ['akce', maxAp(), ''],
   ['ochrana', Math.round(mod('arm')), ''],
-  ['teplo', Math.round(mod('heat')), ''],
+  ['teplo', Math.round(mod('heat')), '°'],
   ['přesnost', Math.round(mod('hit')), ' %'],
   ['kritický', Math.round(mod('crit')), ' %'],
   ['úhyb', Math.round(mod('dodge')), ' %'],
@@ -484,7 +484,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       ted
         .map(([n, a, j], i) => {
           const d = jine ? jine[i][1] - a : 0;
-          return `<div>${n}<b>${j === ' %' && a > 0 ? '+' : ''}${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</b></div>`;
+          return `<div>${n}<b>${j === ' %' && a > 0 ? '+' : ''}${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}${j === '°' ? j : ''}</i>` : ''}</b></div>`;
         })
         .join('') +
       `<div style="grid-column:1/3;border:0" data-tip="Venku|Za jak dlouho ti pod širým nebem dojde první potřeba. Potom začne ubývat zdraví.|v oblečení nemrzneš do=${String(Math.round(16 - mod('heat'))).replace('-', '−')}°;tady teď=${tadyTeplo(G)}|">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:var(--zle)' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:var(--t3)">a pak ${pak}</i>`}</b></div>`;

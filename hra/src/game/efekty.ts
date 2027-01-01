@@ -113,7 +113,7 @@ export class Efekty {
         const k = i < 0 ? t : i / n,
           x = ax + dx * k,
           z = az + dz * k;
-        if (Math.hypot(x - o.x, z - o.z) < o.r * 0.9 && this.G.lvl.los([o.x, o.z], [Math.round(x), Math.round(z)])) return true;
+        if (Math.hypot(x - o.x, z - o.z) < o.r * 0.9 && this.G.lvl.los([o.x, o.z], [Math.round(x), Math.round(z)], true)) return true;
       }
       return false;
     });
@@ -146,7 +146,7 @@ export class Efekty {
     o.position.set((u.px + x) / 2, this.G.lvl.y + 0.97, (u.pz + z) / 2);
     o.rotation.y = Math.atan2(x - u.px, z - u.pz);
     o.scale.z = Math.max(0.01, Math.hypot(x - u.px, z - u.pz));
-    o.visible = !c || (c.st !== 'mrtvy' && this.G.lvl.los([u.x, u.z], [c.x, c.z]));
+    o.visible = !c || (c.st !== 'mrtvy' && this.G.lvl.los([u.x, u.z], [c.x, c.z], true));
   }
   zrusPlan(u: Unit) {
     zahod(this.plany.get(u));

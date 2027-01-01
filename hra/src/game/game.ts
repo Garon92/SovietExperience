@@ -193,7 +193,7 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
-import { plizFrame, slysiKrok, slysiRanu, zvoni } from './plizeni';
+import { plizFrame, skrzMriz, slysiKrok, slysiRanu, zvoni } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost, zacatek } from './sila';
@@ -2318,7 +2318,7 @@ export class Game {
         const x = Math.round(ox + ((tx - ox) * i) / steps),
           z = Math.round(oz + ((tz - oz) * i) / steps);
         if (!L.in(x, z)) return;
-        if (!L.los([px, pz], [x, z])) {
+        if (!L.los([px, pz], [x, z], true)) {
           V[L.i(x, z)] = Math.max(V[L.i(x, z)], L.kind === 'ulice' ? 1 : 0);
           return;
         }
@@ -3071,7 +3071,7 @@ export class Game {
       // přikrčeného si všímají postupně, to hlídá plížení
       if (this.me.pliz && !u.raid) continue;
       const see = this.kamVidi(u);
-      if (see && d <= see && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+      if (see && d <= see * skrzMriz(this, u) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z], true)) {
         // za plotem nebo za zastavěnými dveřmi: jen kouká, dokud k hráči nevede cesta
         if (u.marny && !this.lvl.path([u.x, u.z], [this.me.x, this.me.z], { boj: true, shut: u.foe!.ai !== 'smecka', max: 5000 })) continue;
         u.marny = false;
@@ -3173,7 +3173,7 @@ export class Game {
     // v kouři hráče nevidí ani ten, kdo za ním už běží: doběhne tam, kde ho viděl naposled, a nechá toho
     const skryt = (S.stats.kourdo || 0) > S.t;
     let dal = u.honi > 0 && d < F.see * 2.6 && (u.spi || 0) <= S.t && !(skryt && !u.path.length);
-    if (dal && !skryt && this.naDosah(u) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+    if (dal && !skryt && this.naDosah(u) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z], true)) {
       u.honi = 0;
       u.path = [];
       this.alarm(u);
@@ -3830,7 +3830,7 @@ export class Game {
     const F = this.floor!;
     F.setDoor(d, open);
     this.c.doors[d.id] = open ? 1 : 2;
-    dvereZvuk(F.b.kind, { vol: how === 'pacidlo' ? 1 : 0.6, dovnitr: d.kind === 'byt', f: F.f });
+    dvereZvuk(d.mriz ? 'veznice' : F.b.kind, { vol: how === 'pacidlo' ? 1 : 0.6, dovnitr: d.kind === 'byt', f: F.f });
     if (d.kind === 'byt' && open) {
       const h = this.house(F.b.id, F.sec),
         mine = this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
@@ -4335,7 +4335,7 @@ export class Game {
       if (d && !d.open && (d.kind === 'vnitrni' || this.mine(d))) {
         this.floor.setDoor(d, true);
         this.c.doors[d.id] = 1;
-        dvereZvuk(this.floor.b.kind, { vol: 0.35, dovnitr: d.kind === 'byt', f: this.floor.f });
+        dvereZvuk(d.mriz ? 'veznice' : this.floor.b.kind, { vol: 0.35, dovnitr: d.kind === 'byt', f: this.floor.f });
         this.look2();
       }
     }
@@ -4394,7 +4394,7 @@ export class Game {
     let ruka = 0.6;
     if (this.floor && T) {
       let r = 1;
-      while (r < 20 && this.lvl.los([me.x, me.z], [Math.floor(me.px + fx * r), Math.floor(me.pz + fz * r)])) r++;
+      while (r < 20 && this.lvl.los([me.x, me.z], [Math.floor(me.px + fx * r), Math.floor(me.pz + fz * r)], true)) r++;
       if (r === 1) ruka = 0.2;
       tl.distance = lerp(tl.distance || 6, r + 2.4, 0.25);
       e.torchStop = lerp(Math.min(e.torchStop, 20), Math.max(0.05, r - 0.5 - ruka), 0.25);

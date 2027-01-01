@@ -466,6 +466,29 @@ for (const venku of [false, true])
       `okno Čas ${venku ? 'venku' : 'doma'}, ${h} h: slíbilo ${V}, po spánku ${P.map(Math.round)}`
     );
   }
+// samo nabídne spánek přesně do plného odpočinku: ani o čtvrt hodiny víc
+for (const venku of [false, true])
+  for (const nrg of [5, 40, 88, 100]) {
+    const { G } = nova();
+    if (venku) Object.assign(G, { floor: null, isHome: () => false });
+    Object.assign(S, { warm: 80, nrg, food: 90, water: 90, hp: maxHp() });
+    const ok = { innerHTML: '' };
+    casOkno({ G, win: () => ({ querySelector: () => ok, addEventListener: bez }) } as any);
+    const h = +ok.innerHTML.match(/value="([\d.]+)"/)![1],
+      slib = +ok.innerHTML
+        .split('class="casu">')[1]
+        .match(/<b>(\d+)<\/b>/g)![3]
+        .slice(3, -4);
+    if (nrg === 100) {
+      over(h === 1, `odpočatý: okno Čas nabízí ${h} h`);
+      continue;
+    }
+    over(slib === 100 || h === 16, `okno Čas samo nabízí ${h} h a odpočinek ${slib}`);
+    const kus = (x: number) => okno(G, x)[3];
+    over(h <= 0.5 || kus(h - 0.25) < 100, `okno Čas nabízí o čtvrt hodiny víc, než je potřeba (${h} h)`);
+    await G.sleep(h);
+    over(S.nrg > 97, `po nabídnutém spánku ${h} h je odpočinek ${Math.round(S.nrg)}`);
+  }
 for (const id of ['vorkuta', 'baku'])
   for (let d = 1; d <= 28; d++) {
     if (!MESTO[id]) continue;

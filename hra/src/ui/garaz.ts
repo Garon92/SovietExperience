@@ -149,7 +149,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
               : snehem(t, up) + ' rychlosti.' + (um('rizSnih') && A.kudy === 'silnice' ? ' Sníh ani bahno ti nevadí.' : '')
         ],
         D.spotreba(t, up),
-        ['cold', 'teplo', '+' + (A.teplo + teploU(up)), 'O kolik stupňů míň mrzneš na cestě.'],
+        ['cold', 'teplo', `+${A.teplo + teploU(up)}°`, 'O kolik stupňů míň mrzneš na cestě.'],
         ['people', 'míst', String(A.mist), 'Kolik lidí se vejde, i s tebou.'],
         [
           'wrench',

@@ -10,7 +10,8 @@ import { clamp } from '../core/state';
 import { Bld, FH } from './panelak';
 import { RT, Tpl, runs, hasWindow } from './plan';
 import { paprsky, svitDoMistnosti, denniTik, type Okno } from './paprsky';
-import { Box, Level, P2, Door, E_WALL, E_SHUT, E_OPEN, E_WIN, E_LOCK } from './level';
+import { Box, Level, P2, Door, E_WALL, E_SHUT, E_OPEN, E_WIN, E_LOCK, E_MRIZ } from './level';
+import { kresliMriz, mrizoveKridlo, mrizoveOkno, ROZESTUP, zaMrizi } from './mrize';
 import type { Pamet } from '../game/pamet';
 import { addProp, PROPS, PropKind, LIGHTS } from './props';
 import { entU } from './estate';
@@ -344,6 +345,10 @@ export class Floor {
   private mr: WMat[] = [];
   private mw: WMat[] = [];
   /** čela vagonů: materiál zvlášť, aby šla snížit sama */ private mc: Record<number, WMat> = {};
+  /** mříže cely: je skrz ně vidět, a tak se před hráčem neřežou jako zeď. Klíč je cela, `ch` chodba před ní */ private mz: Record<
+    number,
+    { m: WMat; ch: number }
+  > = {};
   private leaf = new Map<Door, { o: THREE.Object3D; a: number }>();
   keep = new Set<number>();
   cur = -1;
@@ -470,8 +475,9 @@ export class Floor {
         const c = at(x, z),
           n = at(x, z - 1),
           w = at(x - 1, z);
-        if (c !== n && !this.volne.has(c + n)) L.setEdge(x, z, 'N', E_WALL);
-        if (c !== w && !this.volne.has(c + w)) L.setEdge(x, z, 'W', E_WALL);
+        if (c !== n && !this.volne.has(c + n)) L.setEdge(x, z, 'N', zaMrizi(t.map[c], t.map[n]) ? E_MRIZ : E_WALL);
+        if (c !== w && !this.volne.has(c + w)) L.setEdge(x, z, 'W', zaMrizi(t.map[c], t.map[w]) ? E_MRIZ : E_WALL);
+        L.mrize ||= L.edge(x, z, 0, -1) === E_MRIZ || L.edge(x, z, -1, 0) === E_MRIZ;
         if (t.map[c] === 'skala' || t.map[c] === 'p_zem') L.solid[L.i(x, z)] = 1;
         // nad dírou v podlaze je vidět na druhou stranu, jen se přes ni nechodí
         if (t.map[c] === 'v_dira') L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 1;
@@ -544,6 +550,7 @@ export class Floor {
           open: false,
           lock: 0
         };
+      if (zaMrizi(t.map[a], t.map[c])) d.mriz = L.mrize = true;
       L.doors.push(d);
       this.keep.add(L.i(e.x, e.z));
       this.keep.add(L.i(e.side === 'N' ? e.x : e.x - 1, e.side === 'N' ? e.z - 1 : e.z));
@@ -929,7 +936,7 @@ export class Floor {
     for (let i = 0; i < (dx ? h : w); i++) {
       const X = dx ? (dx > 0 ? x + w - 1 : x) : x + i,
         Z = dz ? (dz > 0 ? z + h - 1 : z) : z + i;
-      T.push(L.in(X + dx, Z + dz) && L.edge(X, Z, dx, dz) !== E_WALL && L.edge(X, Z, dx, dz) !== E_WIN ? L.i(X + dx, Z + dz) : -1);
+      T.push(L.in(X + dx, Z + dz) && ![E_WALL, E_WIN, E_MRIZ].includes(L.edge(X, Z, dx, dz)) ? L.i(X + dx, Z + dz) : -1);
     }
     return T;
   }
@@ -1908,7 +1915,8 @@ export class Floor {
       door = '#5a3d26',
       /** vlak nemá omítku ani cihly: boky, čela a přechody kreslí plášť */ vlak = this.b.kind === 'souprava',
       plast = new GB(5),
-      cela: Record<number, GB> = {};
+      cela: Record<number, GB> = {},
+      mriz: Record<number, { g: GB; ch: number }> = {};
     const wall = (g: GB, R: Room | undefined, x: number, z: number, s: 'N' | 'W', e: number, outer: boolean) => {
       g.push().t(s === 'N' ? x : x, y, s === 'N' ? z : z + 1);
       if (s === 'W') g.ry(Math.PI / 2);
@@ -2001,6 +2009,20 @@ export class Floor {
           }
         }
       };
+      const [ux, uz] = s === 'N' ? [1, 0] : [0, -1],
+        dv = L.mrize ? L.doors.find(d => d.mriz && d.x === x && d.z === z && d.side === s) : undefined;
+      if (e === E_MRIZ || dv) {
+        // kraj mříže dostane sloupek, uprostřed běží pruty dál
+        const dal = (k: number) => L.in(x + ux * k, z + uz * k) && L.edge(x + ux * k, z + uz * k, s === 'N' ? 0 : -1, s === 'N' ? -1 : 0) === E_MRIZ;
+        g.pop();
+        const K = this.kdeMriz(x, z, s),
+          q = (mriz[K.cela] ||= { g: new GB(K.cela + 5), ch: K.ch }).g;
+        q.push().t(x, y, s === 'N' ? z : z + 1);
+        if (s === 'W') q.ry(Math.PI / 2);
+        kresliMriz(q, (zf + zb) / 2, H, !!dv, dal(-1), dal(1), m);
+        q.pop();
+        return;
+      }
       const back = (a: number, b: number, y0: number, y1: number) => {
         g.quad([b, y0, zb], [a, y0, zb], [a, y1, zb], [b, y1, zb], '#050505', { j: 0 });
       };
@@ -2105,7 +2127,8 @@ export class Floor {
           // u dvojokna visí závěs jen po krajích
           const vedle = (k: number) => (s === 'N' ? L.in(x + k, z) && L.edge(x + k, z, 0, -1) : L.in(x, z - k) && L.edge(x, z - k, -1, 0)) === E_WIN;
           zaves(Q, g, S, zf, r, !vedle(-1), !vedle(1));
-        } else if (r.ch(0.6)) {
+        } else if (T === 'cela') mrizoveOkno(g, zf);
+        else if (r.ch(0.6)) {
           const c = r.pick(['#7a4a3a', '#6d7a5a', '#a09470', '#5c6a7a']);
           Q(g, 0.02, 0.7, 0.24, 2.5, zf + 0.05, c, [0.7, 0.8, 1, 0.9]);
           Q(g, 0.8, 0.7, 0.98, 2.5, zf + 0.05, c, [0.8, 0.7, 0.9, 1]);
@@ -2324,6 +2347,13 @@ export class Floor {
         add(cela[R.id], mc);
       }
     }
+    for (const [id, q] of Object.entries(mriz)) {
+      const m = wmat({ grunge: 0.7, double: true, key: 'mriz', ...ROZESTUP });
+      m.u.uDim.value = 0.05;
+      m.u.uCutY.value = y + 0.62;
+      this.mz[+id] = { m, ch: q.ch };
+      add(q.g, m);
+    }
     if (this.hala) dilyHaly(this, this.hala, id => this.mr[id]);
     const mo = wmat({
       grunge: 0.9,
@@ -2363,6 +2393,7 @@ export class Floor {
                     ? ['#5a2e1c', '#4a2a1a', '#3a2c20', '#4b3324'][hash(d.id) % 4]
                     : ['#5c3a24', '#4a4f3a', '#6b4a30', '#3f3a3c', '#6d2f26'][hash(d.id) % 5];
       g.at(0.43, 0.02, 0, g => {
+        if (d.mriz) return mrizoveKridlo(g, hash(d.id));
         g.box(0.86, 2.02, 0.05, c, { ao: 0.15 });
         if (d.kind === 'byt' && bl === 4) return kozenka(g, c);
         for (const [a, b] of [
@@ -2381,7 +2412,7 @@ export class Floor {
         g.at(0.34, 0.98, 0.05, g => g.box(0.05, 0.05, 0.05, '#a8a08a'));
         g.at(0.3, 0.99, 0.075, g => g.box(0.13, 0.025, 0.02, '#a8a08a'));
       });
-      const m = add(g, this.mc[d.a] || this.mw[d.a])!;
+      const m = add(g, (d.mriz && this.mz[this.kdeMriz(d.x, d.z, d.side).cela]?.m) || this.mc[d.a] || this.mw[d.a])!;
       const o = new THREE.Group();
       o.add(m);
       this.root.add(o);
@@ -2390,6 +2421,12 @@ export class Floor {
       o.rotation.y = base + (d.open ? 1.75 : 0);
       this.leaf.set(d, { o, a: base });
     }
+  }
+  /** Která cela a která chodba stojí po stranách téhle mříže. */
+  private kdeMriz(x: number, z: number, s: 'N' | 'W') {
+    const a = this.room(x, z)!,
+      b = this.room(s === 'N' ? x : x - 1, s === 'N' ? z - 1 : z)!;
+    return /^chodba/.test(a.type) ? { cela: b.id, ch: a.id } : { cela: a.id, ch: b.id };
   }
   private sk(x: number, z: number) {
     return this.room(x, z)?.type === 'skala';
@@ -2502,6 +2539,12 @@ export class Floor {
       }
       if (this.pr[i]) svitDoMistnosti(this.pr[i], i === cur ? (boj ? 0.55 : 1) : v ? 0.5 : 0);
     });
+    for (const id in this.mz) {
+      const { m, ch } = this.mz[id],
+        c = this.rooms[+id];
+      m.u.uDim.value = Math.max(this.mw[+id].u.uDim.value, this.mw[ch].u.uDim.value);
+      m.u.uCutY.value = lerp(m.u.uCutY.value, y + (c.seen || this.rooms[ch].seen ? 2.64 : 0.62), k);
+    }
     for (const [d, l] of this.leaf) l.o.rotation.y = lerp(l.o.rotation.y, l.a + (d.open ? 1.75 : 0), k);
     for (const l of this.lamps) l.on = vlak || vis.has(l.room);
     this.cur = cur;

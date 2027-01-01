@@ -13,12 +13,12 @@ export const VYZ: Record<string, string> = {
   'dávek bez přebití': 'Jeden útok spolkne víc nábojů. V závorce je, kolik se jich vejde do zásobníku.',
   'na ledu': 'V mrazu se na ulici při běhu klouže a pád stojí celý tah.',
   ochrana: 'O kolik je menší každá rána, kterou dostaneš.',
-  teplo: 'Čím víc, tím větší zimu na sobě vydržíš.',
+  teplo: 'O kolik stupňů větší zimu na sobě vydržíš.',
   nosnost: 'O kolik víc uneseš.',
   tichost: 'Čím víc, tím později si tě všimnou.',
   'proti záření': 'Kolik záření tahle věc zadrží.',
   hluk: 'Hlasitá rána přivolá další. Míň je líp.',
-  'zásek v mrazu': 'Šance, že venku pod −18 °C zbraň místo výstřelu selže.',
+  'zásek v mrazu': 'Šance, že venku pod −18° zbraň místo výstřelu selže.',
   zásek: 'Přičítá se k šanci, že zbraň selže. Zanedbaná selhává sama od sebe.',
   krvácení: 'Šance, že zasažený bude krvácet.',
   váha: 'Co táhneš s sebou.',
@@ -51,7 +51,7 @@ export function cisla(a: any, b: any): Cislo[] {
   if (b.mag && (b.use || 1) > 1) ra('dávek bez přebití', `${davek(b)} (${b.mag} nábojů)`, davek(b) - davek(a), 1);
   else if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
   if (n(b.arm) || n(a.arm)) ra('ochrana', dvoj(n(b.arm), 1), n(b.arm) - n(a.arm), 1);
-  if (n(b.heat) || n(a.heat)) ra('teplo', dvoj(n(b.heat), 1), n(b.heat) - n(a.heat), 1);
+  if (n(b.heat) || n(a.heat)) ra('teplo', dvoj(n(b.heat), 1) + '°', n(b.heat) - n(a.heat), 1, '°');
   if (n(b.cap) || n(a.cap)) ra('nosnost', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1, ' kg');
   if (b.slot === 'nohy') ra('na ledu', b.led ? 'drží' : 'kloužou', 0, 1);
   if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);

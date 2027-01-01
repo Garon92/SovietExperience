@@ -272,7 +272,7 @@ export async function vykopat(G: Game) {
       u.st !== 'mrtvy' &&
       u.cin !== 'spi' &&
       u.dist(G.me) < 16 &&
-      G.lvl.los([u.x, u.z], [G.me.x, G.me.z])
+      G.lvl.los([u.x, u.z], [G.me.x, G.me.z], true)
   );
   if (w) {
     G.ui.float(w.head, R.pick(['Nech je spát!', 'Hyeno!', 'Že se nestydíš!']), '#a9d2ff');
@@ -748,7 +748,7 @@ const vsimne = () =>
   1.6 + S.dov.tic / 30 + (stranka('sest') ? 2.5 : 0) + (S.a.ste >= 6 ? 0.6 : 0) + (povol('veteran') ? 1.2 : 0) + (S.torch ? 0.4 : 0);
 export function hledejPasti(G: Game) {
   for (const p of G.skryte)
-    if (!p.vidi && Math.hypot(p.x - G.me.x, p.z - G.me.z) <= vsimne() && G.lvl.los([G.me.x, G.me.z], [p.x, p.z])) {
+    if (!p.vidi && Math.hypot(p.x - G.me.x, p.z - G.me.z) <= vsimne() && G.lvl.los([G.me.x, G.me.z], [p.x, p.z], true)) {
       p.vidi = 1;
       const m = model(p.t);
       m.position.set(p.x + 0.5, G.lvl.y + 0.01, p.z + 0.5);

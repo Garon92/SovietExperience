@@ -573,7 +573,7 @@ const CISLO: Record<string, Mod> = {
   ticho: 'quiet'
 };
 /** Z čeho je číslo složené: kdo k němu kolik přidal. */
-const dily = (n: string): Row[] => zdroje(CISLO[n]).map(([k, v]): Row => [k, sg(v), v > 0 ? 1 : -1]);
+const dily = (n: string): Row[] => zdroje(CISLO[n]).map(([k, v]): Row => [k, sg(v) + (n === 'teplo' ? '°' : ''), v > 0 ? 1 : -1]);
 const stats = (n: string): Row[] => [...dily(n), ...navic(n)];
 /** Co číslo znamená v praxi. */
 const navic = (n: string): Row[] =>
@@ -669,7 +669,7 @@ const vyroba = (k: Stavba, t: Tip): T => {
     else r.push(['1× ' + it(q.in[0][0]).cs.toLowerCase(), `proud na ${q.t} s`]);
   if (d.kw) r.push([d.kw > 0 ? 'chce proud' : k === 'akumulator' ? 'dá až' : 'dává proud', Math.abs(d.kw) + ' kW', d.kw > 0 ? 0 : 1]);
   if (d.kw && d.kw > 0 && umi.length) r.push(['bez proudu', `jede na ${RUCNE * 100} %`]);
-  if (d.mraz) r.push(['zamrzá pod', `${d.mraz} °C`.replace('-', '−')]);
+  if (d.mraz) r.push(['zamrzá pod', `${d.mraz}°`.replace('-', '−')]);
   for (const [i, n] of cenaStroje(k as any)) {
     const h = t.G.count(i);
     r.push(['stojí ' + it(i).cs.toLowerCase(), `${n} (máš ${h})`, h >= n ? 1 : -1]);

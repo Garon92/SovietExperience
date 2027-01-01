@@ -6,7 +6,8 @@ export const E_NONE = 0,
   E_SHUT = 2,
   E_OPEN = 3,
   E_WIN = 4,
-  E_LOCK = 5;
+  E_LOCK = 5,
+  /** mříž: neprojde se, ale vidět a střílet skrz ni jde */ E_MRIZ = 6;
 export interface Box {
   id: string;
   /** pod čím ji znaly starší hry */ bylo?: string;
@@ -37,6 +38,7 @@ export interface Door {
   brick?: boolean;
   rung?: number;
   no?: number;
+  /** mřížové: i zavřenými je vidět */ mriz?: boolean;
 }
 export class Level {
   solid: Uint8Array;
@@ -46,6 +48,7 @@ export class Level {
   boxes: Box[] = [];
   doors: Door[] = [];
   id = '';
+  /** je tu někde mříž */ mrize = false;
   constructor(
     public kind: 'ulice' | 'patro',
     public ox: number,
@@ -302,21 +305,29 @@ export class Level {
    * Přímá viditelnost mezi dlaždicemi (zdi a zavřené dveře ji ruší, okna a nízké věci ne).
    * Čára po dlaždicích vede odsud tam jinudy než zpátky, proto se zkusí obě: kdo vidí mě, toho vidím i já.
    */
-  los(a: P2, b: P2): boolean {
+  los(a: P2, b: P2, /** i skrz mříž: pohled, střela a zvuk ano, ruka a krok ne */ skrz = false): boolean {
     // kudy se dá protáhnout, tudy se dá i dosáhnout
     const dx = b[0] - a[0],
       dz = b[1] - a[1];
     if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && this.skvira(a[0], a[1], dx, dz)) return true;
-    return this.paprsek(a, b) || this.paprsek(b, a);
+    return this.paprsek(a, b, skrz) || this.paprsek(b, a, skrz);
   }
-  private paprsek(a: P2, b: P2): boolean {
+  /** Stojí mezi nimi jen mříž? */
+  zaMrizi(a: P2, b: P2): boolean {
+    return this.mrize && !this.los(a, b) && this.los(a, b, true);
+  }
+  private paprsek(a: P2, b: P2, skrz: boolean): boolean {
     let [x, z] = a;
     const dx = Math.abs(b[0] - x),
       dz = Math.abs(b[1] - z),
       sx = b[0] > x ? 1 : -1,
       sz = b[1] > z ? 1 : -1;
     let e = dx - dz;
-    const see = (v: number) => v === E_NONE || v === E_OPEN || v === E_WIN,
+    const see = (X: number, Z: number, p: number, q: number) => {
+        const v = this.edge(X, Z, p, q);
+        if (v === E_NONE || v === E_OPEN || v === E_WIN) return true;
+        return skrz && this.mrize && (v === E_MRIZ || (v !== E_WALL && !!this.doorAt(X, Z, p, q)?.mriz));
+      },
       tall = (X: number, Z: number) => this.in(X, Z) && this.solid[this.i(X, Z)] && !this.low[this.i(X, Z)];
     // krok navíc by znamenal, že cíl neleží na dlaždici, a čára by ho nikdy netrefila
     for (let n = dx + dz + 2; x !== b[0] || z !== b[1];) {
@@ -325,10 +336,10 @@ export class Level {
         mx = e2 > -dz,
         mz = e2 < dx;
       if (mx && mz) {
-        const p = see(this.edge(x, z, sx, 0)) && see(this.edge(x + sx, z, 0, sz)) && !tall(x + sx, z),
-          q = see(this.edge(x, z, 0, sz)) && see(this.edge(x, z + sz, sx, 0)) && !tall(x, z + sz);
+        const p = see(x, z, sx, 0) && see(x + sx, z, 0, sz) && !tall(x + sx, z),
+          q = see(x, z, 0, sz) && see(x, z + sz, sx, 0) && !tall(x, z + sz);
         if (!p && !q) return false;
-      } else if (mx ? !see(this.edge(x, z, sx, 0)) : !see(this.edge(x, z, 0, sz))) return false;
+      } else if (mx ? !see(x, z, sx, 0) : !see(x, z, 0, sz)) return false;
       if (mx) {
         e -= dz;
         x += sx;
