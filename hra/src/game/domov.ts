@@ -54,7 +54,7 @@ import { spravStroje } from './yard';
 import { jeDum } from '../world/domy';
 import { maRys, odhal } from './lide';
 import { zapis } from './denik';
-import { denUceni, krokUcne } from './uceni';
+import { denUceni, krokUcne, uciNekoho } from './uceni';
 /** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
 export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
 /** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené a svěřené nechají být a Břečku taky. */
@@ -95,7 +95,7 @@ export const praceTed = (q: Crew, c: City = bydli(q)): string => (q.job === 'pes
 /** Naučil se něco líp než svou práci? Doma pak dělá to. Koho hráč postavil za pult nebo k hrnci, ten tam zůstane. Vrátí, jestli změnil práci. */
 export function jinaPrace(q: Crew): boolean {
   const n = naCo(q.dov);
-  if (!q.dov || q.uci || q.vyuc === q.job || q.job === 'prodava' || q.job === 'vari' || n === q.job) return false;
+  if (!q.dov || q.uci || q.vyuc === q.job || uciNekoho(q) || q.job === 'prodava' || q.job === 'vari' || n === q.job) return false;
   if ((q.dov[PRACED[n]] || 0) <= (q.dov[PRACED[q.job]] || 0)) return false;
   q.job = n;
   return true;

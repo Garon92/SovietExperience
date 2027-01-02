@@ -1,5 +1,6 @@
 // Okno rampy: co raketě chybí, kterou družici poslat a tlačítko Start.
 import type { Ui } from './ui';
+import { S } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
@@ -7,6 +8,7 @@ import type { DruzId, Druz } from '../data/raketa';
 import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import * as K from '../game/raketa';
+import { wait } from '../game/units';
 import { bezSverenych } from '../game/obchod';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
@@ -20,7 +22,7 @@ import { filmStartu } from '../world/film';
 export const RAKCSS = `
 .rkw{width:min(1120px,calc(100vw - 40px))}.rkt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
 .rkt .rfo{position:relative;border-radius:4px;overflow:hidden;background:radial-gradient(circle at 50% 78%,#5b4a2a,var(--p3) 58%,var(--p1));box-shadow:inset 0 0 0 1px var(--l2);min-height:468px;display:flex;align-items:flex-end;justify-content:center}.rkt .rfo img{width:100%;height:100%;object-fit:contain;object-position:50% 100%}.rkt .rfo .n{position:absolute;left:14px;top:11px;font:400 20px 'Russo One';color:var(--t1);text-shadow:0 2px 8px #000}.rkt .rfo .n small{display:block;font:15px 'PT Mono';color:var(--t2)}
-.rkt .pr2{display:flex;flex-direction:column;gap:12px;min-width:0}.rkt h2{font-size:27px;color:var(--t1);margin-right:52px}
+.rkt .pr2{position:relative;display:flex;flex-direction:column;gap:12px;min-width:0}.rkt .rsn{position:absolute;right:56px;top:0}.rkt h2{font-size:27px;color:var(--t1);margin-right:52px}
 .rkt .nk{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.rkt .nk>div{display:grid;grid-template-columns:58px 1fr;gap:2px 11px;align-items:center;padding:8px 11px;border-radius:4px;background:#0000002e;box-shadow:inset 0 0 0 1px #ffffff14}.rkt .nk .im{width:58px;height:58px;grid-row:1/4}.rkt .nk b{font:400 17px 'Russo One';color:var(--t1);line-height:1.1}.rkt .nk span{font:17px 'PT Mono';color:var(--zle)}.rkt .nk .ok span{color:var(--dobre)}.rkt .nk .li{height:7px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.rkt .nk .li i{display:block;height:100%;background:#e0a83c}.rkt .nk .ok .li i{background:#a9c85a}
 .rkt .dz{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.rkt .dz button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 6px 11px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);text-align:center;cursor:pointer}.rkt .dz button:hover{filter:brightness(1.18)}.rkt .dz button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .rkt .dz img{width:100%;height:158px;object-fit:contain}.rkt .dz b{font:400 16px 'Russo One';color:var(--t1)}.rkt .dz small{font:16px 'PT Sans Narrow';font-weight:700;color:var(--dobre);white-space:nowrap}.rkt .dz .pi{display:flex;gap:4px}.rkt .dz .pi i{width:12px;height:6px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l3)}.rkt .dz .pi i.on{background:#e0b64c;box-shadow:none}
@@ -72,7 +74,7 @@ export function raketaOkno(ui: Ui) {
       lze = tu && START.some(([i, n]) => K.chybi(i, n) > 0 && bezSverenych(i) > 0),
       d = DRUZICE.find(z => z.id === vyb)!;
     e.innerHTML = `<div class="rfo"><div class="n">Kosmodrom<small>${MESTO[x.m].cs}</small></div><img alt="" src="${fotoRampy(ui, K.dilu())}"></div>
-    <div class="pr2"><h2>${q.n ? `Start ${q.n + 1}` : 'První start'}</h2>
+    <div class="pr2"><h2>${q.n ? `Start ${q.n + 1}` : 'První start'}</h2>${S.sni ? `<button class="tb rsn" data-foto>${ic('foto')}Snímek z družice</button>` : ''}
     <div class="nk">${START.map(([i, n]) => {
       const m = q.dano[i] || 0;
       return `<div class="${m >= n ? 'ok' : ''}" ${T(ITEMS[i].cs, ITEMS[i].hint || '', [
@@ -118,6 +120,7 @@ export function raketaOkno(ui: Ui) {
       audio.sfx('click', { vol: 0.6 });
       return kresli();
     }
+    if (q('[data-foto]')) return ui.snimek();
     if ((b = q('[data-n]'))) {
       if (!b.disabled && K.navezRaketu(G)) ui.hud();
       return kresli();
@@ -132,7 +135,8 @@ export function raketaOkno(ui: Ui) {
 async function start(ui: Ui, id: DruzId) {
   const G = ui.G,
     d = DRUZICE.find(z => z.id === id)!,
-    pred = K.druhu(id);
+    pred = K.druhu(id),
+    mel = !!S.sni;
   // nová úroveň za start počká, až film skončí
   document.body.classList.add('kino');
   const v = K.odpal(G, id);
@@ -144,4 +148,9 @@ async function start(ui: Ui, id: DruzId) {
   ui.hud();
   ui.banner(v.n === 1 ? 'Svaz je zase ve vesmíru' : `${d.cs} družice krouží`, zisk.join(' · ').replace(/<\/?b>/g, ''));
   audio.sfx('potlesk', { vol: 0.6 });
+  // družice pošle, co vidí: poprvé se snímek ukáže sám, jen počká, až hráč dočte, co se otevřelo dřív
+  if (mel || !S.sni) return;
+  await wait(2600);
+  for (let i = 0; i < 240 && (G.mode !== 'volno' || ui.cur || G.lock); i++) await wait(500);
+  if (G.mode === 'volno' && !ui.cur && !G.lock) ui.snimek('prvni');
 }

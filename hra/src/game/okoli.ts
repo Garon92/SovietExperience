@@ -177,7 +177,7 @@ export function oblecDomov(c: City, E: Estate) {
       return p && [p[0], p[1], 0];
     },
     dej = (klic: string, k: string, p: [number, number, number] | null, on: boolean) => {
-      if (p) E.props[pridej(E, k, p[0], p[1], p[2], { on })].okl = klic;
+      if (p) E.props[pridej(E, k, p[0], p[1], p[2], { on, schr: klic })].okl = klic;
     };
   // Vagon s prvními sousedy stojí dřív než všechno ostatní, ať pěšiny vedou k jeho schůdkům, a ne skrz něj.
   // Přijel po staré vlečce: z jedné strany je zarážka, na druhé koleje mizí v trávě. Prázdný tu zůstane, dokud ho hráč nerozebere.

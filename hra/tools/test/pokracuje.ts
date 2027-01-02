@@ -118,7 +118,7 @@ for (const k of KRAJE_SVAZU) {
   over(svoje(k.id, 't_').length === 1 && svoje(k.id, 'k_').length === 1, `${k.id}: u trati nic svého`);
   for (const [pre, auto] of [
     ['t_', SPOJ()],
-    ['k_', { id: 'vl', t: 'vlak', up: [], k: [], stav: 100 }]
+    ['k_', { id: 'vl', t: 'vlak', up: [], nak: [], k: [], stav: 100 }]
   ] as [string, any][]) {
     const { G } = nova(M[0].id, 31);
     naCeste({ ...KOUPE, kam: M[1].id, km: 300, h: 5, auto } as any, undefined, undefined, M[0].id, 0.1);
@@ -140,7 +140,7 @@ over(krajovych / losu > 0.12 && krajovych / losu < 0.45, `krajových příhod je
 // kraj se pozná podle toho, kudy se právě jede
 {
   const { G } = nova('samarkand', 33);
-  const auto = { id: 'vl', t: 'vlak', up: [], k: [], stav: 100 } as any;
+  const auto = { id: 'vl', t: 'vlak', up: [], nak: [], k: [], stav: 100 } as any;
   const videl = (k: number) => {
     naCeste({ ...KOUPE, kam: 'murmansk', km: 4000, h: 50, auto } as any, undefined, undefined, 'samarkand', k);
     const o = new Set<string>();

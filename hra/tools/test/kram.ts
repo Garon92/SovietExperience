@@ -197,6 +197,31 @@ for (const [l, lidi] of [
   console.log(`${KRAMY[l - 1].cs}: nejvíc vynese ×${nej[0]} (${Math.round(nej[1])} ₽ denně)`);
   if (nej[0] < 0.9 || nej[0] > 1.6) chyba(`${KRAMY[l - 1].cs}: nejvýhodnější cena je ×${nej[0]}`);
 }
+// v Oděvech visí i džíny a kupují se; ostatní cennosti tam nikdo nehledá. Ve smíšeném zboží a ve Starožitnostech zůstaly cenností
+{
+  const k = svet(2, 70);
+  const prodano = (obor: string | undefined, i: string) => {
+    let n = 0;
+    k.obor = obor;
+    for (let s = 0; s < 400; s++) {
+      const r = rng(s * 7 + 1);
+      k.Z = [mk(i, 5)];
+      const v = K.vyber(k, K.prani(k, r), r);
+      if (typeof v !== 'string') n++;
+    }
+    return n;
+  };
+  const O = { odev: prodano('odev', 'dziny'), starina: prodano('starina', 'dziny'), smes: prodano(undefined, 'dziny') };
+  if (O.odev < 40) chyba(`v Oděvech se džíny neprodávají (${O.odev} ze 400)`);
+  if (O.starina < 40 || !O.smes) chyba(`džíny se neprodávají jinde: ${JSON.stringify(O)}`);
+  if (prodano('odev', 'vonavka')) chyba('v Oděvech se prodává voňavka');
+  k.obor = 'odev';
+  if (!K.doOboru(k, 'dziny') || K.doOboru(k, 'vonavka')) chyba('do oboru Oděvy patří něco jiného');
+  k.Z = [mk('dziny', 20)];
+  if (K.regaly(k).some(x => x && x !== 'odev')) chyba('džíny v Oděvech leží na cizím regálu');
+  k.obor = undefined;
+  if (K.regaly(k).some(x => x && x !== 'cennost')) chyba('džíny ve smíšeném zboží nejsou mezi cennostmi');
+}
 void rng;
 void LIDE_K;
 console.log(zle ? `chyb: ${zle}` : 'krám v pořádku');

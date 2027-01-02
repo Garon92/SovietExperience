@@ -19,6 +19,7 @@ export interface VydS {
   b?: string;
   /** který výtisk už hráč četl: 1 první, 2 druhý */ r: number;
   /** okno, kterým se liší */ o?: string;
+  /** ten dům na fotce: kolik pater má který vchod. Poslední výtisk si hráč přečte i ve vlaku nebo v jiném městě */ v?: number[];
   /** kde za ním stojí svíčka: dlaždice, natočení a přesné místo */ p?: [number, number, number, number, number];
   /** dveře toho bytu: kdo za nimi byl, nechal je otevřené */ dv?: string;
   /** 0 čte, 1 ví které okno, 2 svíčka hoří, 3 noviny leží doma, 4 konec */ k: 0 | 1 | 2 | 3 | 4;
@@ -115,9 +116,17 @@ function vyberOkno(G: Game): Pick<VydS, 'o' | 'p' | 'dv'> | null {
 export function oknoVydani(G: Game): string | undefined {
   const V = S.vyd!;
   if (!V.o) Object.assign(V, vyberOkno(G) || {});
+  const b = V.o && !V.v && V.m === G.c.id ? G.city?.blds[+V.o.split('/')[0]] : undefined;
+  if (b?.tpl) V.v = b.tpl.map((_, s) => b.top?.[s] ?? b.floors);
   return V.o;
 }
-/** Otevřel výtisk. */
+/** Kolik pater má který vchod domu na fotce. */
+export const dumNaFotce = (): number[] => {
+  const V = S.vyd!,
+    [, s, f] = V.o!.split('/').map(Number);
+  return V.v || Array.from({ length: s + 1 }, () => f + 2);
+};
+/** Otevřel výtisk. Poslední až ve chvíli, kdy ho má opravdu před sebou. */
 export function cetl(n: 1 | 2 | 3) {
   const V = S.vyd!;
   if (n === 3) {

@@ -36,7 +36,7 @@ import type { Bld } from '../world/panelak';
 import { R } from '../core/rng';
 import { misto } from '../data/mista';
 import { mn } from '../core/rod';
-import { znamDum } from './misto';
+import { dojdiK, znamDum } from './misto';
 import { dejUc, zrusUc } from './ucinky';
 import { cvic } from './vyvoj';
 import { hod as kostka } from '../core/stesti';
@@ -61,7 +61,7 @@ import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
 import { spoluhraci } from './karty';
 import { moznostiDruh, odpovezDruh } from './druh';
-import { jezdiTu } from './linka';
+import { jezdiTu, kdeStavi, staviTu } from './linka';
 import { chceRetez } from './retez';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
@@ -499,14 +499,28 @@ const lavice = (cs: string, dny = () => 0.1): VecV => ({
 const NEJEDE = ['Šest hodin. Nikde nic.', 'Šest. Zase nejel.', 'V jízdním řádu stojí šestá. Na silnici nikdo.'];
 /** Kolik minut zbývá do šesté, ranní nebo večerní. */
 const doSesti = () => Math.ceil(((18 - (hour() % 12)) % 12 || 12) * 60);
-/** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. Kde autobus opravdu jezdí, tam i tři hodiny. */
-const predSestou = () => doSesti() <= (S.cities[S.city]?.linka ? 180 : 48);
+/** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. Kde autobus opravdu staví, tam i tři hodiny. */
+const predSestou = (p: Put) => doSesti() <= (staviTu(cityS(), p) ? 180 : cityS().linka ? 90 : 48);
 /** Zastávka: kdo na ní vydrží do šesti, ten se aspoň dozví, jak to s autobusem je. */
 // chvilka na lavičce nesmí zabrat místo tomu, kdo si pak počká do šesti
 const zastavkaV: VecV = Object.assign(
   lavice('Posadit se na zastávce', () => (doSesti() < 200 ? 0.01 : 0.1)),
-  { jinak: () => (predSestou() ? DO_SESTI : undefined) }
+  { jinak: (p: Put) => (predSestou(p) ? (cityS().linka && !staviTu(cityS(), p) ? STAVI_JINDE : DO_SESTI) : undefined) }
 );
+/** Město svůj autobus má, ale na téhle zastávce nestaví: čekat tu by bylo marné. */
+const STAVI_JINDE: VecV = {
+  cs: 'Třináctka staví jinde',
+  ic: 'bus',
+  t: 'Na téhle zastávce nestaví. Klik tě dovede na tu správnou.',
+  min: 0,
+  dny: 0,
+  hned: G => {
+    const z = kdeStavi(G);
+    if (z) dojdiK(G, [Math.floor(z[0]), Math.floor(z[1])]);
+    else G.ui.toast('Teď nejezdí: v cestě něco stojí', 'bus', -1);
+  },
+  f: () => {}
+};
 const DO_SESTI: VecV = {
   cs: 'Počkat do šesti',
   ic: 'clock',

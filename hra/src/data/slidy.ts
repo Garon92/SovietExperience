@@ -204,7 +204,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         ic: 'meat',
-        t: 'Sedí pod keřem a hýbe jen nosem.',
+        t: 'Krčí se u země a hýbe jen nosem.',
         o: [
           V('Vystřelit', 'gun', 78, { t: 'Čistě.', loot: 'zverina', n: 2, xp: 18 }, { t: 'Kličkoval. Kulka ne.' }, { strel: 1 } as Partial<Vol>),
           V(
@@ -581,7 +581,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         ic: 'people',
-        t: 'Kluk sedí na schodech a slepici drží za křídla. „Máma stůně.“',
+        t: 'Kluk dřepí u země a slepici drží za křídla. „Máma stůně.“',
         o: [
           V(
             'Dát mu k ní mouku',
@@ -597,7 +597,7 @@ export const SLIDY: Slida[] = [
       },
       {
         ic: 'dog',
-        t: 'Pod schody spí liška. Slepice sedí vedle ní a kouká.',
+        t: 'Liška spí stočená do klubíčka. Slepice sedí vedle ní a kouká.',
         o: [
           V('Nechat je být', 'eye', 100, { t: 'Nikdo ti to neuvěří.', nrg: 12, xp: 15 }),
           V(
@@ -624,7 +624,7 @@ export const SLIDY: Slida[] = [
     kon: [
       {
         ic: 'water',
-        t: 'Pod sudem na dešťovku stojí smaltovaná miska. Pije z ní zajíc.',
+        t: 'V prachu stojí smaltovaná miska s vodou. Pije z ní zajíc.',
         o: [
           V('Dolít misku', 'water', 100, { t: 'Neutekl. Jen chvíli počkal, až odejdeš.', nrg: 14, xp: 30 }),
           V(
@@ -700,6 +700,7 @@ export interface Stin {
   w: number;
   krok: Krok;
   /** co hráč uslyší nebo uvidí jako první */ t: string;
+  /** totéž, když neleží sníh */ leto?: string;
   ic: string;
   zvuk: string;
   /** kdo to je; bez něj je to někdo, kdo se bojí promluvit */ foe?: [string, number];
@@ -711,6 +712,7 @@ export const STINY: Stin[] = [
     w: 10,
     krok: 'boty',
     t: 'Sníh za tebou křupe. Vždycky o krok později',
+    leto: 'Někdo jde za tebou. Vždycky o krok později',
     ic: 'boots',
     zvuk: 'step_snow',
     foe: ['lupic', 1],

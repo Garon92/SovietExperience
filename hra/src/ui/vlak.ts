@@ -44,7 +44,9 @@ import {
   planSestavy,
   postavSestavu,
   pripojOdstaveny,
-  rozdil,
+  coZmeni,
+  vymenaVozu,
+  vypisVag,
   sestavy,
   ulozSestavu,
   vylozPred,
@@ -366,7 +368,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     return `<div class="ses">${sestavy()
       .map((V, i) => {
         const p = planSestavy(a, V),
-          R = rozdil(a, V),
+          Z = vymenaVozu(a, V),
           ch = p.chybi[0],
           jinde = ch && odstavene().find(o => o.v === ch && o.kde !== a.kde),
           ne =
@@ -380,7 +382,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
                     : p.vyloz
                       ? `Napřed vylož ${mn(p.vyloz, 'bednu', 'bedny', 'beden')}`
                       : '');
-        return `<div class="se1 ${i === ted ? 'on' : ''}"><button class="sep" data-ses="${i}" ${ne || i === ted ? 'disabled' : ''} ${T(V.map(jmenoVag).join(', '), i === ted ? 'Takhle vlak zrovna jede.' : ne || 'Přestaví vlak. Co v sestavě není, zůstane stát tady.')}>${vozy(V)}<b>${mn(V.length, 'vagon', 'vagony', 'vagonů')}</b><small class="${ne ? 'z' : ''}">${i === ted ? 'zapřažená' : ne || R.join(' · ') || 'jen jiné pořadí'}</small></button><button class="bt uz" data-sesx="${i}" ${T('Smazat sestavu', 'Vagony zůstanou, kde jsou. Zapomene se jen složení.')}>${ic('x')}</button></div>`;
+        return `<div class="se1 ${i === ted ? 'on' : ''}"><button class="sep" data-ses="${i}" ${ne || i === ted ? 'disabled' : ''} ${T(V.map(jmenoVag).join(', '), i === ted ? 'Takhle vlak zrovna jede.' : ne || (Z.pryc.length ? `Na koleji tu zůstane: ${vypisVag(Z.pryc)}.` : 'Přestaví vlak, nic tu nezůstane.') + (Z.sem.length ? ` Připojí: ${vypisVag(Z.sem)}.` : ''))}>${vozy(V)}<b>${mn(V.length, 'vagon', 'vagony', 'vagonů')}</b><small class="${ne ? 'z' : ''}">${i === ted ? 'zapřažená' : ne || coZmeni(a, V)}</small></button><button class="bt uz" data-sesx="${i}" ${T('Smazat sestavu', 'Vagony zůstanou, kde jsou. Zapomene se jen složení.')}>${ic('x')}</button></div>`;
       })
       .join('')}${
       sestavy().length < MAX_SESTAV || nu

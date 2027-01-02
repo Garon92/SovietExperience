@@ -212,6 +212,19 @@ export class Dvur extends Game {
     const ma = (i: string) => has(S.inv, i) + has(S.store, i) > 0 || Object.values(S.eq).some(s => s?.i === i);
     return { min, nrg, ne: strom && !ma('sekera') && !ma('pila') ? 'Na strom to chce sekeru nebo pilu' : S.nrg < nrg ? 'Na úklid nemáš sílu' : '' };
   }
+  /** Co ve věci z ulice leží, jde do skladu, než věc zmizí. Vrátí, co to bylo. */
+  vysyp(p: Prop): [string, number][] {
+    const { x, z } = propBox(p),
+      b = this.city.lvl.boxes.find(q => q.kind === p.k && q.x === x && q.z === z),
+      L: [string, number][] = [];
+    if (!b) return L;
+    for (const s of this.c.boxes[b.id] || this.roll(b)) {
+      add(S.store, s);
+      L.push([s.i, s.n]);
+    }
+    this.c.boxes[b.id] = [];
+    return L;
+  }
   /** Uklidí věci ze dvora. Co z nich zbude i co v nich leželo, jde do skladu. Do `zaz` zapíše, jak to vzít zpátky. */
   uklid(I: number[], zaz?: Uklizeno[]): boolean {
     const P = I.map(i => ({ i, p: this.city.props[i] })).filter(q => q.p && !q.p.off),
@@ -225,20 +238,11 @@ export class Dvur extends Game {
     S.nrg = clamp(S.nrg - c.nrg, 0, 100);
     if (P.some(q => !STROMY.has(q.p.k))) audio.sfx('wreck', { vol: 0.6 });
     for (const { i, p } of P) {
-      const { x, z } = propBox(p),
-        b = this.city.lvl.boxes.find(q => q.kind === p.k && q.x === x && q.z === z),
-        L: [string, number][] = [...(zbudeP(p) || [])];
-      // co hráč přivezl z cest, to se na prkna nerozebírá: jen se to přestěhuje kus dál
-      if (p.dar) L.length = 0;
+      const L: [string, number][] = [...(zbudeP(p) || [])];
+      // dárek z cest se jen přestěhuje kus dál
       const vzal = [...L];
       for (const [k, n] of L) add(S.store, mk(k, n));
-      if (b) {
-        for (const s of this.c.boxes[b.id] || this.roll(b)) {
-          add(S.store, s);
-          L.push([s.i, s.n]);
-        }
-        this.c.boxes[b.id] = [];
-      }
+      L.push(...this.vysyp(p));
       const zpet = this.dropProp(i);
       if (zpet && !p.dar) zaz?.push({ i, cs: PROPS[p.k].cs, vzal, nrg: praceUklidu(p)[1], zpet });
       L.slice(0, 6).forEach(([k, n], j) => setTimeout(() => this.ui.float([p.x, 1.2, p.z], `+${n} ${ITEMS[k].cs}`, '#f0dca0'), j * 180));

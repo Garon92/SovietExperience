@@ -183,13 +183,11 @@ const potes = (a: Auto) => {
   if (n) for (const q of S.parta) q.mood = Math.min(3, q.mood + n);
 };
 /** Co ve skleníku do rána dozraje. */
-export const uroda = (a?: Auto): [string, number][] => {
-  const z = soucetV(a?.vag, 'zel');
-  return ([['okurky', Math.ceil(z / 2)], ['brambory', Math.floor(z / 2)]] as [string, number][]).filter(q => q[1] > 0); // prettier-ignore
-};
+export const uroda = (a?: Auto, z = soucetV(a?.vag, 'zel')): [string, number][] =>
+  ([['okurky', Math.ceil(z / 2)], ['brambory', Math.floor(z / 2)]] as [string, number][]).filter(q => q[1] > 0); // prettier-ignore
 /** Kde hráč není, tam na něj jedna zralá přepravka počká; víc jich se do skleníku nevejde. */
 export function zrajeBezHrace(jede?: Auto | null) {
-  for (const a of (S.auta || []) as Auto[]) if (a !== jede && !a.trasa && uroda(a).length) a.zral = 1;
+  for (const a of (S.auta || []) as Auto[]) if (a !== jede && !a.trasa) a.zral = Math.max(a.zral || 0, soucetV(a.vag, 'zel')) || undefined;
 }
 /** Ráno ve vlaku před snídaní: co ve skleníku dozrálo, to se sní nebo naloží. Do plného vlaku se nevejde nic navíc. */
 export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void): number[] {
@@ -215,7 +213,7 @@ export function prevezmiUrodu(a: Auto): string {
   if (!a.zral) return '';
   let zbylo = 0;
   const c: [string, number, number][] = [];
-  for (const [i, n] of uroda(a)) {
+  for (const [i, n] of uroda(a, a.zral)) {
     const v = Math.min(n, vejde('sklad', i));
     if (v) (pribude(S.store, i, v, 10), c.push([i, 0, v]));
     zbylo += n - v;

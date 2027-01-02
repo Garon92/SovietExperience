@@ -352,15 +352,26 @@ export const PRIH_Z: Record<string, PrihZ> = {
         cs: '„A co sis přál?“',
         ic: 'conv',
         p: 100,
-        ok: { t: '„Aby shora někdo řekl, jestli ještě někde svítí.“ Řekneš mu všechno. Dlouho kývá.', food: 20, warm: 40, xp: 20, z: { svetla: 2 } }
+        ok: {
+          t: '„Aby shora někdo řekl, jestli ještě někde svítí.“ Řekneš mu všechno. Dlouho kývá.',
+          food: 20,
+          warm: 40,
+          xp: 20,
+          z: { svetla: 2, kas: 1 }
+        }
       },
       {
         cs: 'Dát mu svůj odznak',
         ic: 'star',
         p: 100,
-        ok: { t: 'Připne si ho na kožich a zapřáhne. „Teď jsem tam byl taky.“', food: 20, warm: 40, pov: { k: 12 } }
+        ok: { t: 'Připne si ho na kožich a zapřáhne. „Teď jsem tam byl taky.“', food: 20, warm: 40, pov: { k: 12 }, z: { kas: 2 } }
       },
-      { cs: 'Usnout vsedě', ic: 'sleep', p: 100, ok: { t: 'Zdá se ti, že nic neváží. Vzbudí tě kohout.', food: 20, warm: 45, nrg: 35, h: 1 } }
+      {
+        cs: 'Usnout vsedě',
+        ic: 'sleep',
+        p: 100,
+        ok: { t: 'Zdá se ti, že nic neváží. Vzbudí tě kohout.', food: 20, warm: 45, nrg: 35, h: 1, z: { kas: 3 } }
+      }
     ]
   }
 };

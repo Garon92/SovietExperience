@@ -9,6 +9,7 @@ import { zPoRuky } from './doprava';
 import { dohotov } from './vyzkum';
 import { skladDoma } from './svet';
 import { frakce } from './moc';
+import { vyfotZvrchu } from './snimek';
 import { zapis } from './denik';
 import { povest } from './rezie';
 import { cvic } from './vyvoj';
@@ -68,6 +69,7 @@ export function odpal(G: Hra, id: DruzId): { n: number; stupen: number } | null 
   frakce(G, 'vedci', q.n === 1 ? 20 : 8);
   // vědecká družice zlevní i to, co se právě zkoumá: co už je hotové, je hotové hned
   dohotov();
+  vyfotZvrchu();
   zapis('raketa', `Start ${q.n}: ${d.cs.toLowerCase()} družice`);
   G.checkGoals();
   G.save();

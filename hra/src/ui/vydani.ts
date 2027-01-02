@@ -6,7 +6,7 @@ import { hash, rng } from '../core/rng';
 import { misto } from '../data/mista';
 import { azbuka } from '../data/tuning';
 import { adresa } from '../game/adresa';
-import { cetl, naselOkno, oknoVydani } from '../game/vydani';
+import { cetl, dumNaFotce, naselOkno, oknoVydani } from '../game/vydani';
 import { audio } from '../audio/audio';
 import { ic } from './kit';
 import { T } from './rozhovor';
@@ -22,12 +22,12 @@ export const VYDCSS = `
 `;
 const INK = '#26221b';
 /** Fotka domu v noci, rastrem. `sviti` = okno, které na ní svítí, `kdo` = někdo pod ním stojí. */
-function fotka(G: Hra, o: string, sviti: boolean, kdo: boolean): string {
-  const [B, s0, f0, n0] = o.split('/').map(Number),
-    b = G.city.blds[B],
+function fotka(o: string, sviti: boolean, kdo: boolean): string {
+  const [, s0, f0, n0] = o.split('/').map(Number),
+    D = dumNaFotce(),
     r = rng(hash(o + 'foto')),
-    n = b.tpl.length,
-    P = Math.max(...b.tpl.map((_, s) => b.top?.[s] ?? b.floors)),
+    n = D.length,
+    P = Math.max(...D),
     W = 66,
     w = Math.min(15, (W - 8) / n),
     h = Math.min(7.4, 38 / P),
@@ -37,7 +37,7 @@ function fotka(G: Hra, o: string, sviti: boolean, kdo: boolean): string {
   // zasněžená zem, holý strom a dům
   for (let i = 0; i < 7; i++) O.push(`<ellipse cx="${r.f(8, 70)}" cy="${r.f(dno, dno + 5)}" rx="${r.f(4, 11)}" ry=".7" fill="#cfc6ae"/>`);
   for (let s = 0; s < n; s++) {
-    const p = b.top?.[s] ?? b.floors,
+    const p = D[s],
       x = x0 + s * w,
       y = dno - p * h - 1.6;
     O.push(
@@ -71,15 +71,15 @@ function fotka(G: Hra, o: string, sviti: boolean, kdo: boolean): string {
 }
 const SLOVA = 'ДОМ СВЕТ ОКНО СНЕГ УЛИЦА ВЧЕРА ЗИМА ХЛЕБ ТЕПЛО ПОЕЗД ДОРОГА ВЕЧЕР ТИШИНА ПИСЬМО ГОРОД МОРОЗ ЛАМПА СОСЕД УТРО РАДИО'.split(' ');
 /** Jedna stránka: název, fotka a sloupce, které se z té dálky nedají přečíst. */
-function strana(G: Hra, n: 1 | 2 | 3, o: string, kruh: boolean): string {
+export function strana(n: 1 | 2 | 3, o: string, kruh: boolean): string {
   const r = rng(hash(S.vyd!.m + 'strana')),
     mes = azbuka(misto(S.vyd!.m)?.cs || ''),
     [s, f, q] = o.split('/').slice(1).map(Number),
-    b = G.city.blds[+o.split('/')[0]],
-    w = Math.min(15, 58 / b.tpl.length),
-    P = Math.max(...b.tpl.map((_, i) => b.top?.[i] ?? b.floors)),
+    D = dumNaFotce(),
+    w = Math.min(15, 58 / D.length),
+    P = Math.max(...D),
     h = Math.min(7.4, 38 / P),
-    cx = 6 + (66 - w * b.tpl.length) / 2 + s * w + (q === 1 ? w * 0.225 : w * 0.775),
+    cx = 6 + (66 - w * D.length) / 2 + s * w + (q === 1 ? w * 0.225 : w * 0.775),
     cy = 74 - (f + 1) * h + h * 0.5,
     sl: string[] = [];
   for (let c = 0; c < 4; c++)
@@ -92,7 +92,7 @@ function strana(G: Hra, n: 1 | 2 | 3, o: string, kruh: boolean): string {
 <text x="39" y="14" text-anchor="middle" font-family="'Russo One'" font-size="12.5" fill="${INK}" textLength="${n === 3 ? 62 : 52}" lengthAdjust="spacingAndGlyphs">${n === 3 ? 'СЕГОДНЯ' : 'ЗАВТРА'}</text>
 <path d="M6 17h66M6 23.6h66" stroke="${INK}" stroke-width=".5"/><g font-family="'PT Sans Narrow'" font-size="4" fill="${INK}"><text x="6" y="21.8">${mes}</text><text x="72" y="21.8" text-anchor="end">№ ${S.vyd!.k >= 2 && S.vyd!.d ? S.vyd!.d + 1 : dayN() + 1}${n === 3 ? '' : n === 1 ? ' · I' : ' · II'}</text></g>
 <text x="39" y="26.9" text-anchor="middle" font-family="'PT Sans Narrow'" font-size="2.6" fill="#57503f" letter-spacing=".5">${r.shuf(SLOVA).slice(0, 5).join(' ')}</text>
-${fotka(G, o, n !== 1, n === 3)}<rect x="6" y="28" width="66" height="52" fill="url(#vyr)" pointer-events="none"/><rect x="6" y="28" width="66" height="52" fill="none" stroke="${INK}" stroke-width=".4" pointer-events="none"/>
+${fotka(o, n !== 1, n === 3)}<rect x="6" y="28" width="66" height="52" fill="url(#vyr)" pointer-events="none"/><rect x="6" y="28" width="66" height="52" fill="none" stroke="${INK}" stroke-width=".4" pointer-events="none"/>
 ${kruh ? `<ellipse class="vkr" cx="${cx}" cy="${cy}" rx="${w * 0.3 + 1.6}" ry="${h * 0.5 + 1.2}" transform="rotate(-7 ${cx} ${cy})"/>` : ''}${sl.join('')}</svg></div>`;
 }
 export function vydaniOkno(ui: Ui, n: 1 | 2 | 3) {
@@ -100,16 +100,17 @@ export function vydaniOkno(ui: Ui, n: 1 | 2 | 3) {
     V = S.vyd;
   if (!V) return;
   const prvni = n === 3 && V.k === 3;
-  cetl(n);
+  if (n !== 3) cetl(n);
   const o = oknoVydani(G as never);
   if (!o) return void ui.toast('Písmo se rozmazalo. Přečíst se nedá nic', 'note', -1);
   audio.sfx('paper');
   const oba = n !== 3 && V.r === 3,
-    adr = adresa(G as never, o, true),
+    // kde to je, ukáže plán jen ve městě, kde ten dům stojí
+    adr = oba ? adresa(G as never, o, true) : '',
     kresli = () => {
       const e = ui.win(
         'vydani',
-        `<div class="vydn ${oba ? '' : 'jeden'}">${oba ? strana(G, 1, o, V.k > 0) + strana(G, 2, o, V.k > 0) : strana(G, n, o, false)}</div><div class="vydp">${
+        `<div class="vydn ${oba ? '' : 'jeden'}">${oba ? strana(1, o, V.k > 0) + strana(2, o, V.k > 0) : strana(n, o, false)}</div><div class="vydp">${
           !oba
             ? ''
             : V.k
@@ -134,6 +135,7 @@ export function vydaniOkno(ui: Ui, n: 1 | 2 | 3) {
     };
   kresli();
   if (prvni) {
+    cetl(3);
     G.xp(40);
     G.moodNow(2.4);
   }

@@ -1,8 +1,10 @@
 // Lidé doma si předávají, co umí: učeň se vyučí, zůstane u práce a mistr může jít. A vlastní hlídka podrží světlo jinde.
 import { over, konec, nova, osoba } from './svet';
 import { S, dayN } from '../../src/core/state';
-import { denDoma, hlidkuji, jinaPrace } from '../../src/game/domov';
-import { doUceni, dniUceni, mistri, zUceni } from '../../src/game/uceni';
+import { denDoma, hlidkuji, jinaPrace, PRACED, uciSe } from '../../src/game/domov';
+import { dejPraci, doUceni, dniUceni, krokUcne, mistri, mistrU, procStoji, svojePrace, zUceni } from '../../src/game/uceni';
+import { kPultu, prodavaci } from '../../src/game/kram';
+import { delaCo } from '../../src/ui/lidi';
 import { denVyprav } from '../../src/game/vyprava';
 import { odolnost, posily, vyjezd, naOkraji } from '../../src/game/tma';
 import { kmCesty } from '../../src/game/doprava';
@@ -86,5 +88,131 @@ const DEN = (G: any, N: string[]) => {
     over(hlidkuji(c).length === 3 && N.some(x => /zpátky z hlídky/.test(x)), 'vrátí se na svoje místa a hráč to ví');
     over(odolnost(cil.m, cil.k).p >= Math.min(94, P + 12), `město se to naučilo napořád (${P} → ${odolnost(cil.m, cil.k).p})`);
   }
+}
+// ——— kdo odskočí k pultu, lehne nebo odjede, tomu se učení ani řemeslo neztratí ———
+const PRACE = Object.keys(PRACED).filter(p => !['hleda', 'prodava', 'vari'].includes(p));
+const novyKram = (G: any) =>
+  (S.kram = {
+    m: G.c.id,
+    p: [20, 20, 0],
+    l: 1,
+    jm: 'ЗАРЯ',
+    b: 0,
+    Z: [],
+    c: {},
+    d: {},
+    t: S.t,
+    pov: 75,
+    D: [],
+    dn: [0, 0, 0, 0],
+    den: dayN(),
+    ch: {},
+    pr: {},
+    ob: [],
+    dl: []
+  } as any);
+const klid = (...L: any[]) => L.forEach(q => ((q.ver = 60), (q.mood = 1)));
+for (const p of PRACE)
+  for (const jak of ['nic', 'zaskok', 'mistruPultu', 'mistrLezi', 'mistrPryc', 'ucenLezi']) {
+    const { G } = nova('vorkuta', 4242),
+      c = G.c,
+      d = PRACED[p];
+    (c.stations as any).truhlik = 1;
+    const m = osoba(G, 1, { job: p, dov: { [d]: 72 }, ver: 49, rysy: [] }),
+      q = osoba(G, 2, { job: 'hleda', dov: { [d]: 6, zam: 34 }, ver: 49, rysy: [] }),
+      k = novyKram(G);
+    c.crew = [m, q];
+    for (let i = 0; i < 500; i++) S.store.push({ i: 'tusonka', n: 1 } as any);
+    const v = mistri(q, c).find(x => x.m === m && x.p === p);
+    over(v && !v.umi, `${p}: mistr se nabízí`);
+    doUceni(q, m, p);
+    const slib = dniUceni(q, m, p, uciSe(q));
+    over(krokUcne(q, c) > 1 && mistrU(q, c) === m && !procStoji(q, c), `${p}: učí se`);
+    let stalo = 0;
+    const stoji = (co: string) => {
+      over(krokUcne(q, c) === 1 && !mistrU(q, c) && procStoji(q, c), `${p}, ${co}: učení stojí a je řečeno proč`);
+      over(delaCo(G, q).includes(co === 'ucenLezi' ? 'Stůně' : procStoji(q, c)), `${p}, ${co}: karta to ukáže`);
+      const b = q.dov![d]!;
+      for (let i = 0; i < 3; i++) {
+        klid(m, q);
+        // doktor doma by nemoc zkrátil
+        for (const x of [m, q]) if (x.zran) x.zran = S.t + 1440 * 3;
+        DEN(G, []);
+        stalo++;
+      }
+      over(q.dov![d]! - b < 2.6 && q.uci?.u === m.id, `${p}, ${co}: mezitím se skoro nic nenaučí (${(q.dov![d]! - b).toFixed(1)})`);
+    };
+    if (jak === 'zaskok') {
+      kPultu(k, q);
+      over(prodavaci(k)[0] === q, `${p}: stojí u pultu`);
+      stoji(jak);
+      kPultu(k, q);
+    } else if (jak === 'mistruPultu') {
+      kPultu(k, m);
+      stoji(jak);
+      over(!mistri(osoba(G, 9, { job: 'hleda', dov: { zam: 20 }, rysy: [] }), c).some(x => x.m === m), `${p}: od pultu neučí`);
+      kPultu(k, m);
+      over(m.job === p, `${p}: mistr se vrátil ke svému (${m.job})`);
+    } else if (jak === 'mistrLezi') {
+      m.zran = S.t + 1440 * 3.2;
+      stoji(jak);
+    } else if (jak === 'mistrPryc') {
+      m.vyp = 'trasa';
+      stoji(jak);
+      delete m.vyp;
+    } else if (jak === 'ucenLezi') {
+      q.zran = S.t + 1440 * 3.2;
+      stoji(jak);
+    }
+    if (m.zran) m.zran = 0;
+    if (q.zran) q.zran = 0;
+    over(q.job === p && krokUcne(q, c) > 1, `${p}, ${jak}: učení jde dál (${q.job})`);
+    let dni = 0;
+    while (q.uci && dni < 60) (klid(m, q), dni++, DEN(G, []));
+    over(q.vyuc === p && q.job === p && dni <= slib + 1 && dni >= slib - 2 - stalo, `${p}, ${jak}: slíbeno ${slib} dní, trvalo ${dni}`);
+    // vyučený si od pultu odskočí a je zase u řemesla, i když umí něco líp
+    q.dov!.zam = 95;
+    kPultu(k, q);
+    kPultu(k, q);
+    over(q.job === p && svojePrace(q) === p, `${p}, ${jak}: vyučený se vrátil k ${q.job}`);
+    // vyučit ho znovu nejde, a tak ani nahnat věrnost
+    const pred = [q.ver, m.ver];
+    over(!mistri(q, c).some(x => x.p === p), `${p}: vyučený se znovu neučí`);
+    over(q.ver === pred[0] && m.ver === pred[1], 'věrnost stojí');
+    zUceni(q);
+    over(q.job === 'hleda' && !q.vyuc, `${p}: pustit ho jde k tomu, co umí nejlíp (${q.job})`);
+    // umí to dost: dostane práci hned, bez učení a bez odměny
+    const u = mistri(q, c).find(x => x.p === p);
+    if (u) {
+      over(u.umi, `${p}: kdo to umí, toho nikdo neučí`);
+      const ver = q.ver;
+      dejPraci(q, p);
+      over(q.job === p && !q.uci && q.ver === ver && !jinaPrace(q), `${p}: dělá to hned`);
+      klid(m, q);
+      const N: string[] = [];
+      DEN(G, N);
+      over(!N.some(x => /vyučen/.test(x)), `${p}: o vyučení se nemluví`);
+    }
+  }
+// ——— mistr je ten, kdo tu práci opravdu dělá, ne ten nejlepší, který odjel ———
+for (const pryc of ['trasa', 'pan', 'hlidka', 'lezi', 'pult']) {
+  const { G } = nova('vorkuta', 4242),
+    c = G.c,
+    k = novyKram(G),
+    naj = osoba(G, 1, { job: 'opravuje', dov: { mec: 90 }, rysy: [] }),
+    dr = osoba(G, 3, { job: 'opravuje', dov: { mec: 61 }, rysy: [] }),
+    q = osoba(G, 2, { job: 'hleda', dov: { mec: 10, zam: 34 }, rysy: [] });
+  c.crew = [naj, dr, q];
+  over(mistri(q, c)[0]?.m === naj, 'když jsou doma oba, učí lepší');
+  if (pryc === 'lezi') naj.zran = S.t + 4000;
+  else if (pryc === 'pult') kPultu(k, naj);
+  else naj.vyp = pryc;
+  over(mistri(q, c)[0]?.m === dr, `${pryc}: učí ten, kdo tu je`);
+  // mistr, od kterého se někdo učí, si jinou práci nenajde
+  doUceni(q, dr, 'opravuje');
+  dr.dov!.str = 99;
+  over(!jinaPrace(dr) && dr.job === 'opravuje', 'mistr u učně zůstane');
+  zUceni(q);
+  over(jinaPrace(dr), 'bez učně už jít může');
 }
 konec();

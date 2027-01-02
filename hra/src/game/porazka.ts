@@ -61,7 +61,9 @@ function coBylo(G: Hra): Porazka {
     return {
       id: cim === 'mraz' || cim === 'hlad' ? cim : 'rany',
       cs: Z('Probudil', 'Probudila') + ' ses na zadní sedačce',
-      t: `${zn.jm} tě ${zn.f ? 'poznala' : 'poznal'}. Na lístku místo částky stojí: Srovnáno.`,
+      t: zn.za
+        ? `${zn.jm} tě ${zn.f ? 'naložila' : 'naložil'}. Na lístku místo částky stojí: ${zn.za}, srovnáno.`
+        : `${zn.jm} tě ${zn.f ? 'poznala' : 'poznal'}. Na lístku místo částky stojí: Srovnáno.`,
       ic: 'truck',
       L: [['bag', 'Nic ti nechybí']],
       o: []

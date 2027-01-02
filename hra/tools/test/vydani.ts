@@ -8,6 +8,7 @@ import { jeByty, jeDum, obytny } from '../../src/world/domy';
 import { fk, hk } from '../../src/game/klice';
 import { uvidelVyjev } from '../../src/game/vyjevy';
 import * as V from '../../src/game/vydani';
+import { strana } from '../../src/ui/vydani';
 
 const verejne = (G: any) =>
   G.city.blds.filter((b: any) => !obytny(b) && !jeByty(b) && !jeDum(b) && b.vez == null && b.stanic == null && V.S_NOVINAMI.has(b.kind));
@@ -153,6 +154,25 @@ for (const poradi of [
   V.denVydani(G, N);
   V.denVydani(G, N);
   over(N.length === 1 && (Y.k as number) === 3, 'ráno doma něco zašustí, jednou');
+  // poslední výtisk si přečte ve vlaku i v jiném městě, kde ten dům nestojí: na fotce je pořád on a okno svítí
+  const B0 = G.city.blds[b],
+    oken = B0.tpl.reduce((a: number, _: any, i: number) => a + 2 * (B0.top?.[i] ?? B0.floors), 0),
+    tisk = (n: 1 | 2 | 3) => strana(n, o, false),
+    doma = tisk(3),
+    mesto = G.city;
+  over(doma.split('class="vok"').length - 1 === oken, `na fotce je ${doma.split('class="vok"').length - 1} oken z ${oken}`);
+  over(doma.split('#f6efd6').length === 2 && tisk(1).split('#f6efd6').length === 1, 'okno svítí jen tam, kde má');
+  for (const jinde of [nova('vorkuta', 42).G.city, { blds: [] }, { blds: [{ floors: 1 }] }]) {
+    S.vyd = Y;
+    G.city = jinde as any;
+    over(V.oknoVydani(G) === o && tisk(3) === doma, 'jinde je na fotce jiný dům');
+  }
+  // a kdo má rozečteno ze starší verze, ten ji dočte taky
+  const v0 = Y.v;
+  delete Y.v;
+  over(tisk(3).split('#f6efd6').length === 2, 'bez uloženého domu fotka spadne nebo nesvítí');
+  Y.v = v0;
+  G.city = mesto;
   const ma = S.inv.filter(q => q.i === 'noviny').reduce((a, q) => a + q.n, 0);
   V.cetl(3);
   V.cetl(3);

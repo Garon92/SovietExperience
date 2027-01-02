@@ -218,7 +218,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         ...Object.entries(OBORY)
       ]
         .map(([id, o]) => {
-          const mimo = id ? k.Z.filter(s => !OBORY[id].kat.includes(it(s).cat)).length : 0;
+          const mimo = id ? k.Z.filter(s => !OBORY[id].kat.includes(K.katK(id, s.i))).length : 0;
           return `<button class="${(k.obor || '') === id ? 'on' : ''}" data-obor="${id}" ${T(
             o.cs,
             id

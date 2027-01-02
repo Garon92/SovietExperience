@@ -16,6 +16,8 @@ export const OKNA = {
   // dva výtisky vedle sebe, na mobilu pod sebou; pod nimi adresa a tlačítko
   noviny: `(() => { const c = se.G.city, e = c.entries.find(e => c.blds[e.b].floors > 2 && c.blds[e.b].tpl); se.S.vyd = { m: se.G.c.id, a: 'x', r: 3, k: 1, o: e.b + '/' + e.sec + '/1/1', p: [0, 0, 0, 0, 0], dv: 'x' }; se.ui.vydani(2); })()`,
   novinyjedny: `(() => { const c = se.G.city, e = c.entries.find(e => c.blds[e.b].floors > 2 && c.blds[e.b].tpl); se.S.vyd = { m: se.G.c.id, a: 'x', r: 3, k: 4, o: e.b + '/' + e.sec + '/1/1', p: [0, 0, 0, 0, 0], dv: 'x' }; se.ui.vydani(3); })()`,
+  // první snímek s kroužkem a všemi třemi tlačítky
+  snimek: `se.S.sni = { d: 61, sv: ['vorkuta', 'omsk'], dom: 'vorkuta' }, (se.S.svit ||= {}).bratsk = 1, (se.S.kasym = { m: 'karaganda~n.orbita', o: 1 }), se.ui.snimek('prvni')`,
   domov: 'se.ui.base()',
   lide: `se.ui.base('lide')`,
   vchody: `se.ui.base('domy')`,

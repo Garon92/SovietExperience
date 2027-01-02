@@ -12,7 +12,7 @@ import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
 import { hodinyUlice, urodaUlice, vratTelefon } from './venku';
-import { horiDal, pamatujVybrane, rozdelal, vratZRuky, type VecU } from './mojeulice';
+import { bezRetezu, horiDal, pamatujVybrane, rozdelal, vratZRuky, type VecU } from './mojeulice';
 import { VYROBIT, cenaKusu } from '../data/nabytek';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
@@ -73,6 +73,7 @@ import { lampyLinky, naTrase, tikLinka, usadBus } from './linka';
 import { lampyRetezu, tikRetez } from './retez';
 import { kruhy, tikStinu } from './stiny';
 import { tikKroku } from './krok';
+import { usadKasyma } from './kasym';
 import { Floor, Flat, Put, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
 import { planUlic } from '../world/props-obchod';
 import { prepravka } from './paluba';
@@ -235,6 +236,7 @@ const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocar
 export interface UI {
   /** zítřejší noviny (ui/vydani.ts) */ vydani(n: 1 | 2 | 3): void;
   /** třetí krok společného tance (ui/krok.ts) */ krok(q: Crew): void;
+  /** snímek z družice (ui/snimek.ts) */ snimek(kdy?: 'prvni' | 'dnes'): void;
   vyklid(): void;
   /** obraz se stmívá: značky míst nemají svítit do tmy */ tma(on: boolean): void;
   hud(): void;
@@ -1026,7 +1028,11 @@ export class Game {
       const n: VecU | undefined = parez ? ['parez', ul[1], ul[2], ul[3], ul[4], 1, ul[6]] : undefined;
       this.c.ulice = this.c.ulice!.flatMap(q => (q !== ul ? [q] : n ? [n] : []));
       if (n) p.ul = n;
-      else znovu = pamatujVybrane(this.c, druh, this.c.venku?.['u:' + ul[6]]);
+      else {
+        const vybr = pamatujVybrane(this.c, druh, this.c.venku?.['u:' + ul[6]]),
+          retez = bezRetezu(this.c, ul[6]);
+        znovu = () => (vybr(), retez());
+      }
     } else if (p.okl) (this.c.okoli ||= {})[p.okl] = 0;
     else if (!p.hl && !p.sta && !p.sez) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
     if (this.base0) {
@@ -1475,6 +1481,7 @@ export class Game {
     usadVystavu(this as any);
     usadVenku(this, this.street);
     usadUCaje(this, this.street);
+    usadKasyma(this);
     partaNaDvore(this, this.street);
     this.poSvetlici();
     this.jednou();

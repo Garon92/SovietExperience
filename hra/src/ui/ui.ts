@@ -54,6 +54,8 @@ import { uVeciTu } from '../game/uveci';
 import { vydaniTu } from '../game/vydani';
 import { vydaniOkno } from './vydani';
 import { krokOkno } from './krok';
+import { snimekOkno } from './snimek';
+import { znackyKasym } from '../game/kasym';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
@@ -480,6 +482,10 @@ export class Ui extends Panels implements UI {
   }
   hud() {
     this.dirty = true;
+  }
+  /** Noční Svaz, jak ho vyfotila družice. */
+  snimek(kdy?: 'prvni' | 'dnes') {
+    snimekOkno(this, kdy);
   }
   /** Po společném tanci: vymyslet třetí krok. */
   krok(q: Crew) {
@@ -1708,6 +1714,7 @@ export class Ui extends Panels implements UI {
             return L;
           })
         );
+      o.push(...(znackyKasym(G as any) as Mk[]));
       o.push(...(znackaVagonu(G as any, D) as Mk[]));
       const hz = znacka(G as any),
         hs = hz && G.city.spots.find(s => (s.t as string) === 'hlas');

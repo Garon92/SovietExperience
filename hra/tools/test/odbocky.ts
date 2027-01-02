@@ -5,11 +5,12 @@ import { CITIES } from '../../src/data/cities';
 import { DRUHY, NA_SMEROVCE, jeMale, kMestu, misto } from '../../src/data/mista';
 import { azbuka } from '../../src/data/tuning';
 import { TAHY } from '../../src/world/dominanty';
-import { cestuj, dorazil, objev, zna } from '../../src/game/cestuj';
+import { cestuj, dorazil, nove, objev, zna } from '../../src/game/cestuj';
 import * as D from '../../src/game/doprava';
-import { ZAJIZDKA, jdeOdbocit, naDalsi, odbocka, pakKam, zastavCestou } from '../../src/game/odbocky';
+import { ZAJIZDKA, jdeOdbocit, nabidniOdb, naDalsi, odbocka, pakKam, zastavCestou } from '../../src/game/odbocky';
 import { kmM } from '../../src/game/vzdalenosti';
 import { SPOJ } from '../../src/game/koleje';
+
 import { auto, konec, nova, over } from './svet';
 
 const OD = ['vorkuta', 'jakutsk', 'tula', 'kyjev', 'samarkand', 'irkutsk', 'saratov', 'tbilisi'].filter(id => misto(id)),
@@ -109,6 +110,131 @@ over(zastavek > 20, `zkoušených zastávek jen ${zastavek}`);
   S.pak = { z: S.city, kam: 'neexistuje' };
   over(pakKam() === undefined, 'neznámý cíl shodí mapu');
   delete S.pak;
+}
+// kdo cestou zastavil a jede dál, tomu se další zajížďka nenabízí; směrovku u silnice ale uvidí
+{
+  let dalsi = 0;
+  for (const [n, od] of OD.entries()) {
+    const { G } = nova(od, 70 + n);
+    zasob();
+    for (const c of CITIES.filter(c => c.id !== od && kmM(od, c.id) < 700)) {
+      const o = odbocka(G, D.planCesty(G, c.id, null, od));
+      if (!o) continue;
+      const bylo = S.city;
+      S.cities[o.id] ||= nove(o.id);
+      S.city = o.id;
+      const z = D.planCesty(G, c.id, null, o.id);
+      if (odbocka(G, z)) {
+        over(!!nabidniOdb(G, z), `${o.id}: jinam se má zastávka nabídnout`);
+        S.pak = { z: o.id, kam: c.id };
+        over(!nabidniOdb(G, z), `${o.id} → ${c.id}: po zastávce se nabízí další`);
+        over(!!odbocka(G, z), `${o.id} → ${c.id}: zmizela i směrovka`);
+        delete S.pak;
+        dalsi++;
+      }
+      S.city = bylo;
+    }
+  }
+  over(dalsi > 3, `na trasách není žádné druhé místo (${dalsi})`);
+}
+// spřežení: maso je zároveň krmení i jídlo. Na oba úseky zbyde psům, lidem se počítá jen to ostatní a nic se nenaloží dvakrát
+{
+  let psu = 0,
+    dosly = 0;
+  const KDE = ['sklad', 'batoh', 'sáně'] as const;
+  for (const [n, od] of OD.entries())
+    for (const kde of KDE)
+      for (const [masa, konzerv] of [
+        [3, 12],
+        [6, 4],
+        [14, 0],
+        [2, 30]
+      ]) {
+        const { G } = nova(od, 40 + n);
+        S.t = 720;
+        S.food = S.water = S.warm = S.nrg = 100;
+        const A = auto('sane', 'v', od);
+        A.up = [];
+        S.auta = [A];
+        S.inv = [];
+        S.store = [];
+        add(kde === 'sklad' ? S.store : kde === 'batoh' ? S.inv : A.nak, mk('maso', masa));
+        if (konzerv) add(S.store, mk('tusonka', konzerv));
+        for (const m of CITIES.filter(c => c.id !== od && kmM(od, c.id) < 500).slice(0, 14)) {
+          const c = D.planCesty(G, m.id, A);
+          if (c.ne || !c.pal || c.pal[2] < c.pal[1]) continue;
+          const o = odbocka(G, c);
+          if (!o) continue;
+          psu++;
+          const N = naDalsi(o),
+            K = new Map<any, number>(),
+            kdo = `${od} → ${m.id} přes ${o.id}, ${masa} masa (${kde}) a ${konzerv} konzerv`;
+          for (const [, s, k] of N.L) K.set(s, (K.get(s) || 0) + k);
+          over(
+            [...K].every(([s, k]) => k <= s.n),
+            `${kdo}: z jedné hromádky se bere dvakrát`
+          );
+          const treba = o.tam.pal![1] + o.dal.pal![1];
+          over(!!N.ne || treba <= masa, `${kdo}: krmení je ${masa} z ${treba}, a přesto jde zastavit`);
+          over(o.cela.mam <= Math.max(0, masa - treba) + konzerv, `${kdo}: krmení se počítá i lidem`);
+          if (N.ne) continue;
+          // celá cesta opravdu: psi dostanou na obou úsecích svoje a karta řekla pravdu o jídle
+          const Z = JSON.stringify([S.inv, S.store, A.nak]),
+            ceka = o.cela;
+          over(zastavCestou(o) === '', `${kdo}: nejde zastavit`);
+          const c1 = D.planCesty(G, o.id, A);
+          over(!c1.ne && !!c1.pal && c1.pal[2] >= c1.pal[1], `${kdo}: na první úsek není krmení`);
+          const dom = S.store,
+            ma = () => [S.inv, dom, A.nak].flat().reduce((x, s) => x + (it(s).food ? s.n : 0), 0),
+            a0 = ma();
+          over(cestuj(G, c1) === 'ok', `${kdo}: nevyjede`);
+          A.st = 90;
+          const c2 = D.planCesty(G, m.id, A);
+          over(!c2.ne && !!c2.pal && c2.pal[2] >= c2.pal[1], `${kdo}: na druhý úsek zbylo krmení ${c2.pal}`);
+          const snedl = a0 - ma();
+          over(snedl <= c1.pal![1] + c1.jidlo, `${kdo}: na prvním úseku zmizelo ${snedl}`);
+          // kdo měl podle karty jídla dost, ten ho má i na druhém úseku
+          if (ceka.mam >= ceka.jidlo) {
+            dosly++;
+            over(c2.mam >= c2.jidlo, `${kdo}: karta slíbila jídlo na obě, na druhý úsek je ${c2.mam} z ${c2.jidlo}`);
+          }
+          // zpátky, ať další cíl začíná stejně
+          const [i, s, k] = JSON.parse(Z);
+          S.inv = i;
+          S.store = s;
+          A.nak = k;
+          A.kde = od;
+          S.city = od;
+          S.food = S.water = S.warm = S.nrg = 100;
+          S.hp = 100;
+          S.t = 720;
+          delete S.pak;
+          delete S.pout;
+          for (const id of Object.keys(S.cities)) if (jeMale(id)) delete S.cities[id];
+        }
+      }
+  over(psu > 60 && dosly > 20, `spřežení zkoušeno jen ${psu}×, s dost jídlem ${dosly}×`);
+}
+// co karta ukáže, když se hráč rozhodne zastavit: součet obou úseků, ne přímá cesta
+{
+  let R = 0;
+  for (const [n, od] of OD.entries()) {
+    const { G } = nova(od, 90 + n);
+    zasob();
+    S.auta = [auto('uaz', 'v', od)];
+    for (const m of CITIES.filter(c => c.id !== od && kmM(od, c.id) < 700)) {
+      const c = D.planCesty(G, m.id, S.auta[0] as any),
+        o = odbocka(G, c);
+      if (!o) continue;
+      R++;
+      over(o.cela.km === o.tam.km + o.dal.km, `${m.id}: kilometry nesedí`);
+      over(D.minutCesty(o.cela) === D.minutCesty(o.tam) + D.minutCesty(o.dal), `${m.id}: čas ${D.minutCesty(o.cela)}`);
+      over(o.cela.jidlo === o.tam.jidlo + o.dal.jidlo, `${m.id}: jídlo nesedí`);
+      over(Math.abs(o.cela.pal![1] - o.tam.pal![1] - o.dal.pal![1]) < 0.06, `${m.id}: palivo ${o.cela.pal}`);
+      over(o.cela.kam === m.id, `${m.id}: jiný cíl`);
+    }
+  }
+  over(R > 40, `porovnáno jen ${R} cest`);
 }
 // do malého místa, po kolejích, po vodě ani cizím vlakem se neodbočuje
 {

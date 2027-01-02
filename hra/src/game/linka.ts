@@ -6,7 +6,7 @@ import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Estate, Prop } from '../world/estate';
 import type { P2 } from '../world/level';
-import { S, clamp, sviti } from '../core/state';
+import { S, clamp, it, sviti } from '../core/state';
 import type { City } from '../core/state';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
@@ -62,8 +62,8 @@ const sesta = () => Math.floor((S.t - 360 + PRED) / 720);
 /** Kolik minut je do šesté (záporné) nebo po ní. */
 const odSeste = () => ((((S.t - 360 + PRED) % 720) + 720) % 720) - PRED;
 
-/** Vrak autobusu, ze kterého se dá nový vůz složit levněji. */
-export const vrakBusu = (E: Estate): number => E.props.findIndex(p => (p.k as string) === 'autobus' && !p.off);
+/** Vrak autobusu, ze kterého se dá nový vůz složit levněji. Dárek z cest ani kulisa příběhu to není. */
+export const vrakBusu = (E: Estate): number => E.props.findIndex(p => (p.k as string) === 'autobus' && !p.off && !p.dar && !p.hl && !p.sl && !p.sta);
 /** Z čeho se vůz složí. Kde stojí starý autobus, tam se bere z něj. */
 export const cenaLinky = (E: Estate): [string, number][] =>
   vrakBusu(E) >= 0
@@ -85,7 +85,11 @@ function zastavkaL(c: City, E: Estate): Prop | undefined {
   const z = c.linka?.z;
   return z && E.props.find(p => jeZastavka(p) && Math.hypot(p.x - z[0], p.z - z[1]) < 0.6);
 }
-export const staviTu = (c: City, p: { x: number; z: number }) => !!c.linka && Math.hypot(p.x - c.linka.z[0], p.z - c.linka.z[1]) < 0.6;
+/** Staví linka u téhle zastávky? Když k té vybrané cesta zarostla, staví jinde, a platí to, kde opravdu staví. */
+export const staviTu = (c: City, p: { x: number; z: number }): boolean => {
+  const z = c.linka && (N?.T && N.E.props.includes(p as Prop) ? N.T.z : c.linka.z);
+  return !!z && Math.hypot(p.x - z[0], p.z - z[1]) < 0.6;
+};
 function trasaL(c: City, E: Estate): Trasa | null {
   if (!c.linka) return null;
   const p = zastavkaL(c, E);
@@ -120,6 +124,11 @@ export function procNejede(G: Game): string {
 }
 /** Jezdí tu autobus? Kdo na něj čeká do šesti, ten se dočká. */
 export const jezdiTu = (G: Game) => !!G.c.linka && N?.E === G.city && !procNejede(G);
+/** Kde linka opravdu staví. */
+export const kdeStavi = (G: { c: City; city: Estate }): P2 | null => {
+  const T = G.c.linka ? (N?.E === G.city ? N.T : trasaL(G.c, G.city)) : null;
+  return T && [T.z[0], T.z[1]];
+};
 
 /** Co ještě chybí, než linka vyjede: prázdné = nic. */
 export function chybiLince(c: City, E: Estate, T: Trasa | null): string {
@@ -136,7 +145,12 @@ export function obnovLinku(G: Hra, p: Prop): boolean {
   const v = vrakBusu(E),
     r = makeNpc('ridic13', hash('ridic13' + S.seed + G.c.id));
   zaplatRozpis(cenaLinky(E));
-  if (v >= 0) G.dropProp(v);
+  if (v >= 0) {
+    // co ve vraku leželo, to se nesešrotuje s ním
+    const L = G.vysyp(E.props[v]);
+    if (L.length) G.ui.toast(`Z vraku do skladu: ${L.map(([i, n]) => `${it(i).cs} ${n}×`).join(', ')}`, 'bag', 1);
+    G.dropProp(v);
+  }
   G.c.linka = { d: Math.floor(S.t / 1440), z: [p.x, p.z], jm: r.name };
   zapis('bus', `Třináctka zase jezdí. Řídí ji ${r.name}`);
   G.xp(Math.round(160 * (1 + S.lvl * 0.1)));
@@ -492,6 +506,12 @@ function prvniJizda(G: Game, n: Linka) {
   G.view.reveal(x, z, 24);
   G.ui.banner('Linka 13', 'Řídí ' + G.c.linka!.jm);
 }
+/** Co dá půlhodina u okna. Na lístku stojí „aspoň 70“ tepla, a to platí i v mrazu. */
+export function kolecko(G: { pass(min: number, o: never): void }) {
+  G.pass(30, { rest: true } as never);
+  S.nrg = clamp(S.nrg + 6, 0, 100);
+  S.warm = Math.max(70, S.warm);
+}
 /** Hráč nastoupí a veze se kolem města. Cestou si odpočine, ohřeje se a něco zaslechne. */
 export function projedSe(G: Game) {
   const n = N;
@@ -511,9 +531,7 @@ export function projedSe(G: Game) {
       if (G.city !== E || G.floor) return;
       // bez nájezdu se jelo celé kolo, s ním se vystoupilo hned na první zastávce
       if (!G.rd) {
-        G.pass(30, { rest: true } as never);
-        S.nrg = clamp(S.nrg + 6, 0, 100);
-        if (S.warm < 70) S.warm = Math.min(70, S.warm + 30);
+        kolecko(G);
         G.ui.toast((G as unknown as Hra).drb(false), 'bus', 1);
       }
       const q = vedle(n, { px: 0, pz: 0, x: Math.floor(n.T!.z[0]), z: Math.floor(n.T!.z[1]) });

@@ -1,6 +1,6 @@
 // Odbočky: malé místo, které hráč ještě nezná a které leží skoro po cestě. Na kartě cesty ho ukáže starý atlas, u silnice k němu vede směrovka.
 // Zastavit se dá jen dobrovolně a předem, nikdy se to neplete do jízdy. Kdo projede, tomu místo zůstane na mapě.
-import { S, add, clamp, it, kg, maxKg, take, um, volne } from '../core/state';
+import { S, add, clamp, it, jeZam, kg, maxKg, take, um, volne } from '../core/state';
 import { hash } from '../core/rng';
 import { AUT } from '../data/auta';
 import { CITIES, dLon } from '../data/cities';
@@ -9,7 +9,7 @@ import { azbuka } from '../data/tuning';
 import { objem } from '../data/zbozi';
 import type { Hra } from './base';
 import { zna } from './cestuj';
-import { jeSpoj, kusu, minutCesty, naJidlo, planCesty, type Cesta } from './doprava';
+import { jeSpoj, kusu, minutCesty, naJidlo, nedojede, planCesty, type Cesta } from './doprava';
 import { zKterych } from './koleje';
 import { vlastnich } from './dvory';
 import { kmM } from './vzdalenosti';
@@ -25,6 +25,7 @@ export interface Odbocka {
   min: number;
   /** cesta sem a odsud do původního cíle */ tam: Cesta;
   dal: Cesta;
+  /** obě dohromady, bez pobytu: tohle ukáže karta, když se hráč rozhodne zastavit */ cela: Cesta;
 }
 const usek = (a: string, b: string) => [kMestu(a), kMestu(b)].sort().join('|');
 /** Vzdušná čára ve stupních: jen na hrubé síto, pro které by skutečná cesta byla zbytečně drahá. */
@@ -57,6 +58,23 @@ export const jdeOdbocit = (c: Cesta, od = S.city): boolean =>
   (!c.auto || AUT[c.auto.t].kudy === 'silnice') &&
   kMestu(od) !== kMestu(c.kam) &&
   !S.pout?.includes(usek(od, c.kam));
+/** Cesta se zastávkou jako jedna: kilometry, čas, palivo i jídlo jsou součet obou úseků. */
+function spojeno(c: Cesta, tam: Cesta, dal: Cesta): Cesta {
+  const pal: Cesta['pal'] = tam.pal && dal.pal ? [tam.pal[0], Math.round((tam.pal[1] + dal.pal[1]) * 10) / 10, tam.pal[2]] : c.pal,
+    // co sežere spřežení na druhém úseku, to už nikdo nesní
+    krm = dal.pal && it(dal.pal[0]).food ? dal.pal[1] : 0;
+  return {
+    ...c,
+    km: tam.km + dal.km,
+    den: (minutCesty(tam) + minutCesty(dal)) / 1440,
+    zk: undefined,
+    pal,
+    jidlo: tam.jidlo + dal.jidlo,
+    mam: Math.max(0, tam.mam - krm),
+    mraz: Math.min(tam.mraz, dal.mraz),
+    zima: Math.max(tam.zima, dal.zima)
+  };
+}
 /** Která odbočka patří k téhle cestě. */
 export function odbocka(G: Hra, c: Cesta, od = S.city): Odbocka | null {
   if (!jdeOdbocit(c, od)) return null;
@@ -70,10 +88,12 @@ export function odbocka(G: Hra, c: Cesta, od = S.city): Odbocka | null {
       min = minutCesty(tam) + minutCesty(dal) - minutCesty(c);
     if (tam.ne || dal.ne || tam.voda || dal.voda || km > ZAJIZDKA.km || min > ZAJIZDKA.min) continue;
     if (c.pal && (tam.pal?.[1] || 0) + (dal.pal?.[1] || 0) - c.pal[1] > Math.max(ZAJIZDKA.pal, c.pal[1] * 0.05)) continue;
-    return { id: m.id, m, k: clamp(a / (a + b), 0.2, 0.8), km: Math.max(0, km), min: Math.max(0, min), tam, dal };
+    return { id: m.id, m, k: clamp(a / (a + b), 0.2, 0.8), km: Math.max(0, km), min: Math.max(0, min), tam, dal, cela: spojeno(c, tam, dal) };
   }
   return null;
 }
+/** Co nabídne karta cesty. Kdo už jednou zastavil a jede dál tam, kam měl namířeno, ten jede v klidu: další místo mu jen ukáže směrovka. */
+export const nabidniOdb = (G: Hra, c: Cesta): Odbocka | null => (c.kam === pakKam() ? null : odbocka(G, c));
 /** Co se na zbytek cesty vezme s sebou: z domova ani z jiných vozů se od zastávky už nic nevytáhne. */
 export interface NaDalsi {
   L: [odkud: any[], kus: any, n: number][];
@@ -85,31 +105,37 @@ export function naDalsi(o: Odbocka): NaDalsi {
     moje = [S.inv, ...(a ? [a.nak] : [])],
     jinde = [...new Set(zKterych())].filter(l => !moje.includes(l)),
     L: NaDalsi['L'] = [],
-    V = new Map<string, number>();
+    V = new Map<string, number>(),
+    /** kolik z které hromádky už jde s sebou: dvakrát se táž věc nenabídne */ vzato = new Map<any, number>(),
+    zbyva = (s: any) => s.n - (vzato.get(s) || 0);
   let misto = a ? volnoNa(a, '') : maxKg() - kg(),
     chybi = '';
   const vaha = (i: string) => (a ? objem(i) : it(i).kg || 0.01),
     vezmi = (l: any[], s: any, n: number): number => {
-      const v = Math.min(n, Math.floor(misto / vaha(s.i) + 1e-6));
+      const v = Math.min(n, zbyva(s), Math.floor(misto / vaha(s.i) + 1e-6));
       if (v <= 0) return 0;
       L.push([l, s, v]);
+      vzato.set(s, (vzato.get(s) || 0) + v);
       V.set(s.i, (V.get(s.i) || 0) + v);
       misto -= v * vaha(s.i);
       return v;
     };
   // palivo: první úsek se zaplatí napřed z domova, druhý už jen z toho, co jede s hráčem
-  const i = o.tam.pal?.[0];
+  const i = o.tam.pal?.[0],
+    /** táhnou zvířata: krmení je zároveň jídlo a nesmí se počítat dvakrát */ krmi = !!i && !!it(i).food,
+    krmeni = krmi ? (o.tam.pal?.[1] || 0) + (o.dal.pal?.[1] || 0) : 0;
   if (i) {
     let zb = (o.tam.pal?.[1] || 0) + (o.dal.pal?.[1] || 0) - (i === 'kanystr' ? a?.nad || 0 : 0) - moje.reduce((n, l) => n + volne(l, i), 0);
     for (const l of jinde)
-      for (const s of l.filter(s => s.i === i)) {
+      for (const s of l.filter(s => s.i === i && !(krmi && jeZam(s)))) {
         if (zb <= 1e-6) break;
         zb -= vezmi(l, s, Math.min(Math.ceil(zb - 1e-6), s.n, Math.max(0, Math.floor(nadNechane(l, i)))));
       }
-    if (zb > 1e-6) chybi = 'Na cestu dál by nezbylo palivo';
+    if (zb > 1e-6) chybi = krmi ? 'Na cestu dál by nezbylo krmení' : 'Na cestu dál by nezbylo palivo';
   }
-  // jídlo: od nejlevnějšího, stejně jako se na cestě jí
-  let zb = o.tam.jidlo + o.dal.jidlo - moje.reduce((n, l) => n + porci(l), 0);
+  // jídlo: od nejlevnějšího, stejně jako se na cestě jí. Co je pro zvířata, to lidem nezbude
+  const nalozene = krmi ? V.get(i!) || 0 : 0;
+  let zb = o.tam.jidlo + o.dal.jidlo - Math.max(0, moje.reduce((n, l) => n + porci(l), 0) + nalozene - krmeni);
   for (const [l, s, n] of jinde
     .flatMap(l => {
       const v = vlastnich(l);
@@ -117,10 +143,10 @@ export function naDalsi(o: Odbocka): NaDalsi {
     })
     .sort((x, y) => it(x[1]).val - it(y[1]).val)) {
     if (zb <= 0) break;
-    zb -= vezmi(l, s, Math.min(zb, n));
+    zb -= vezmi(l, s, Math.min(zb, n - (vzato.get(s) || 0)));
   }
-  if (zb > 0 && o.tam.jidlo + o.dal.jidlo <= o.tam.mam) chybi ||= a ? 'Jídlo na cestu dál se do vozu nevejde' : 'Jídlo na cestu dál neuneseš';
-  return { L, V: [...V], ne: chybi || undefined };
+  if (zb > 0 && o.cela.jidlo <= o.cela.mam) chybi ||= a ? 'Jídlo na cestu dál se do vozu nevejde' : 'Jídlo na cestu dál neuneseš';
+  return { L, V: [...V], ne: chybi || nedojede(o.cela) || undefined };
 }
 const porci = (l: any[]) => {
   const v = vlastnich(l);
@@ -132,7 +158,8 @@ export function zastavCestou(o: Odbocka): string {
   if (N.ne) return N.ne;
   const kam = o.tam.auto?.nak || S.inv;
   for (const [l, s, n] of N.L) add(kam, take(l, s, n)!);
-  S.pak = { z: o.id, kam: o.dal.kam };
+  const p = o.dal.pal;
+  S.pak = { z: o.id, kam: o.dal.kam, ...(p && it(p[0]).food ? { krm: [p[0], p[1]] as [string, number] } : {}) };
   return '';
 }
 /** Kam měl hráč původně namířeno, když se tu jen zastavil. */

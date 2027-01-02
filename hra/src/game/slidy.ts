@@ -407,6 +407,8 @@ let KUDY: P2[] = [],
   /** kdo čekal u vchodu, když se hráč schoval */ POTOM: { q: Stin; mesto: string } | null = null,
   /** ke které hře to všechno patří */ hra: object | null = null;
 export const stin = () => ST;
+/** Čím je slyšet krok: ve sněhu křupe, jinak ne. */
+const krokV = () => (snih() ? 'step_snow' : 'step_floor');
 const pryc = (G: Hra, u: Unit) => {
   if (u.st === 'mrtvy') return;
   G.units = G.units.filter(o => o !== u);
@@ -433,11 +435,11 @@ export function zacniStin(G: Hra, id?: string): boolean {
   zrusUc('stopa');
   const k = P[0],
     pan = clamp(strana(k[0] - G.me.px, k[1] - G.me.pz) / 14, -0.9, 0.9);
-  for (let i = 0; i < 4; i++) setTimeout(() => ST?.q === q && audio.sfx('step_snow', { vol: 0.22 + i * 0.12, pan }), i * 620);
+  for (let i = 0; i < 4; i++) setTimeout(() => ST?.q === q && audio.sfx(krokV(), { vol: 0.22 + i * 0.12, pan }), i * 620);
   setTimeout(() => {
     if (ST?.q !== q) return;
-    audio.sfx(q.zvuk as any, { vol: 0.35, pan });
-    G.ui.toast(q.t, q.ic, -1);
+    audio.sfx(q.zvuk === 'step_snow' ? krokV() : (q.zvuk as any), { vol: 0.35, pan });
+    G.ui.toast((!snih() && q.leto) || q.t, q.ic, -1);
   }, 1900);
   return true;
 }
@@ -463,7 +465,8 @@ function tikStinu(G: Hra) {
     POTOM = null;
     if (o.mesto === S.city && G.mode === 'volno') {
       const T = G.view.trail;
-      for (let i = 0; i < 16; i++)
+      // kdo čekal u vchodu, ten sníh udupal; v prachu po něm zbude jen to, co je v hlášce
+      for (let i = 0; i < 16 && snih(); i++)
         T.stamp(
           x + 0.5 + R.f(-1.6, 1.6),
           z + 0.5 + R.f(0.6, 2.6),
@@ -524,10 +527,11 @@ function tikStinu(G: Hra) {
       });
     return;
   }
-  if (KUDY.length < 40 || G.mode !== 'volno' || G.lock || G.ui.cur || G.scena || dayN() < 4 || !snih() || zuri() || storm() > 0.4) return;
+  if (KUDY.length < 40 || G.mode !== 'volno' || G.lock || G.ui.cur || G.scena || dayN() < 4 || zuri() || storm() > 0.4) return;
   const ceka2 = S.uc.some(u => u.id === 'stopa'),
     noc = hour() >= 17 || hour() < 7;
-  if (jeDomov(G.c) && !ceka2) return;
+  // mimo zimu jde po hráči jen ten, kdo na něj opravdu čeká
+  if (!ceka2 && (!snih() || jeDomov(G.c))) return;
   if (S.t - (S.stats.stin ?? -9999) < (ceka2 ? 6 : 40) * 60 || G.units.some(u => u.vis && u.foe && !u.pritel && u.st !== 'mrtvy')) return;
   if (R.ch(ceka2 ? 0.05 : noc ? 0.016 : 0.006)) zacniStin(G);
 }

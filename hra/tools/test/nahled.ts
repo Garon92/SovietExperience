@@ -128,7 +128,7 @@ for (const d of JIDLO)
   a.nak = [];
   const U = P.uroda(a).reduce((n, q) => n + q[1], 0);
   for (let d = 0; d < 4; d++) P.sklizenVeVlaku([], () => 0);
-  over(a.zral === 1 && !a.nak.length, 'skleník beze mě: nic nečeká');
+  over(a.zral! > 0 && !a.nak.length, 'skleník beze mě: nic nečeká');
   S.vlak = { a: a.id } as any;
   vlakU(a, 'vorkuta');
   S.store = a.nak;

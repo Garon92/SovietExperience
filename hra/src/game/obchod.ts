@@ -315,7 +315,7 @@ export interface Auto {
   };
   vyb?: number;
   ves?: City;
-  /** ve skleníku visí jedna zralá přepravka: počká, až se hráč vrátí na palubu */ zral?: 1;
+  /** zralá přepravka ze skleníku čeká, až se hráč vrátí na palubu: kolik v ní je, ať se vlak mezitím přestaví jakkoliv */ zral?: number;
   /** u kterého zátarasu vlak stojí a na které straně */ zs?: { z: string; s: number };
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
 }

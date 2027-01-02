@@ -134,14 +134,15 @@ function coJe(id: string): { cs: string; ic: string; dar: [string, string] } | n
   const v = vel(id);
   return v?.dar[0] ? { cs: v.cs, ic: v.ic, dar: darHlasu(id)! } : null;
 }
-const DARY = new WeakMap<Estate, { n: number; L: { id: string; x: number; z: number; w: number; h: number }[] }>();
+const DARY = new WeakMap<Estate, { n: number; L: { p: Prop; x: number; z: number; w: number; h: number }[] }>();
 /** Dárek, na který hráč ukazuje: co to je a po kom to zbylo. */
 export function darPod(E: Estate, x: number, z: number) {
   let m = DARY.get(E);
-  if (!m || m.n !== E.props.length) DARY.set(E, (m = { n: E.props.length, L: E.props.flatMap(p => (p.dar ? [{ id: p.dar, ...propBox(p) }] : [])) }));
-  const q = m.L.find(b => x >= b.x && z >= b.z && x < b.x + b.w && z < b.z + b.h),
-    v = q && !E.props.some(p => p.dar === q.id && p.off) && coJe(q.id);
-  return v ? { ...q, v } : null;
+  if (!m || m.n !== E.props.length) DARY.set(E, (m = { n: E.props.length, L: E.props.flatMap(p => (p.dar ? [{ p, ...propBox(p) }] : [])) }));
+  // kdo dárek přenesl, má ve městě i jeho staré místo: platí jen to, které stojí
+  const q = m.L.find(b => !b.p.off && x >= b.x && z >= b.z && x < b.x + b.w && z < b.z + b.h),
+    v = q && coJe(q.p.dar!);
+  return v ? { id: q.p.dar!, x: q.x, z: q.z, w: q.w, h: q.h, v } : null;
 }
 /** Je z věci vidět aspoň kousek? Velká památka se nesmí odmlčet jen proto, že její roh stojí za domem. */
 export function vidiKus(G: { sees(u: { x: number; z: number }): boolean }, b: { x: number; z: number; w: number; h: number }): boolean {
@@ -199,15 +200,13 @@ export function postavDary(c: City, E: Estate) {
     }
     if (!p) continue;
     [d.x, d.z, d.m, d.ry] = [p[0], p[1], c.id, ry];
-    const i = pridej(E, k, p[0], p[1], ry, { on: true }),
-      Q = propBox(E.props[i]);
+    // je to památka, ne skříň plná věcí
+    const i = pridej(E, k, p[0], p[1], ry, { on: true, schr: '' });
     E.props[i].dar = d.id;
     // pro svoje boty si lidé chodí: každé čtyři dny je na šňůře o jeden pár míň, poslední dva tu zůstanou
     if (k === 'snura_bot') E.props[i].txt = String(Math.max(2, PARU - Math.floor((dayN() - (d.od ??= dayN())) / 4)));
     // led od Bajkalu netaje ani v létě
     if (E.props[i].k === 'ledove_bloky') E.props[i].txt = 'netaje';
-    // je to památka, ne skříň plná věcí
-    E.lvl.boxes = E.lvl.boxes.filter(b => !(b.kind === k && b.x === Q.x && b.z === Q.z));
   }
 }
 /** Hráč dárek odklidil kvůli stavbě. Nezmizí, příště bude stát kus dál. */

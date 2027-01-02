@@ -96,5 +96,20 @@ for (let n = 0; n < 200; n++) {
   over(kolikParty() === s - VAG[sp].d.parta!, `místa v partě ${s} → ${kolikParty()}`);
   over(!Q.rozdil(a, ['sluzba']).length, 'stejná souprava má rozdíl');
 }
+// „jen jiné pořadí“ je to jen tehdy, když žádný vůz neodejde ani nepřibude
+{
+  const ID = VAGONY.map(v => v.id);
+  for (const x of [null, ...ID])
+    for (const y of [null, ...ID]) {
+      const M = ['sluzba', 'nakladni', ...(x ? [x] : [])],
+        V = ['sluzba', ...(y ? [y] : []), 'nakladni'],
+        a = vlak(M),
+        t = Q.coZmeni(a, V),
+        Z = Q.vymenaVozu(a, V);
+      over((t === 'jen jiné pořadí') === (x === y), `${x} → ${y}: ${t}`);
+      over(x === y || (Z.pryc.join() === (x || '') && Z.sem.join() === (y || '')), `${x} → ${y}: odejde ${Z.pryc}, přijde ${Z.sem}`);
+      over(t && !/undefined|NaN/.test(t) && t.length < 80, `${x} → ${y}: ${t}`);
+    }
+}
 void G;
 konec();

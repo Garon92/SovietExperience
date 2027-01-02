@@ -49,7 +49,7 @@ export const POHCSS = `
 .pvh>em{position:absolute;left:0;right:0;bottom:100%;margin-bottom:9px;display:none;font:400 15px 'Russo One';color:var(--zar2);text-shadow:0 1px 5px #000;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.pvh.tady>em{display:flex;animation:pve 1.1s infinite alternate}.pvh>em svg{font-size:21px}@keyframes pve{to{transform:translateY(-4px)}}#ui.stavba .pvh,.uvtma .pvh{display:none}
 .pvs{position:fixed;inset:0;z-index:40;display:grid;place-items:center;cursor:pointer}.pvx{position:relative;transition:transform 1s cubic-bezier(.3,.7,.25,1),opacity .6s}.pvx>i{position:absolute;inset:0;box-shadow:0 0 0 13px #efe6cf,0 16px 60px 14px #000c;border-radius:1px;transition:box-shadow .5s}.pvx>img{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s}.pvx>img.on{opacity:1}.pvx>img.mizi{transition:opacity 1.7s ease-in}
 .pvx.te{position:absolute}.pvs>b{position:absolute;bottom:calc(var(--vh)*14);font:400 27px 'Russo One';color:var(--t0);text-shadow:0 2px 14px #000,0 0 4px #000;letter-spacing:.05em;max-width:92vw;text-align:center;text-wrap:balance;opacity:0;transition:opacity .6s}.pvs.po>b{opacity:1}.pvs.po .ta{transform:translate(-27%,-4%) rotate(-4deg) scale(.55)}.pvs.po .te{transform:translate(27%,2%) rotate(3deg) scale(.55)}@media(max-width:620px){.pvs>b{font-size:20px}.pvs.po .ta{transform:translate(-23%,-5%) rotate(-4deg) scale(.5)}.pvs.po .te{transform:translate(23%,3%) rotate(3deg) scale(.5)}}.pvs.pryc>*{transition:transform .5s ease-in,opacity .45s;opacity:0}.pvs.pryc .pvx{transform:translate(-60%,90%) rotate(-24deg) scale(.14)}
-@media(max-width:760px){.pvag{grid-template-columns:1fr}.pmo .pvar{grid-template-columns:repeat(4,1fr)}.pvb{padding:14px 14px 12px}.pvb>p{font-size:17px;padding-right:12px}.pvz{width:58px;height:70px}.pvz small{display:none}.pvu{transform:scale(.68) rotate(-17deg);right:22px;top:16px}.pvb>div{gap:13px;padding-left:12px}.pvr{flex-wrap:wrap;justify-content:center}.pvh{width:96px;bottom:calc(150px + var(--sb))}.pvh.tady{width:150px}}
+@media(max-width:760px){.pva .hl{flex-wrap:wrap;gap:8px}.pva .hl h2{width:calc(100% - 50px)}.pvag{grid-template-columns:1fr}.pmo .pvar{grid-template-columns:repeat(4,1fr)}.pvb{padding:14px 14px 12px}.pvb>p{font-size:17px;padding-right:12px}.pvz{width:58px;height:70px}.pvz small{display:none}.pvu{transform:scale(.68) rotate(-17deg);right:22px;top:16px}.pvb>div{gap:13px;padding-left:12px}.pvr{flex-wrap:wrap;justify-content:center}.pvh{width:96px;bottom:calc(150px + var(--sb))}.pvh.tady{width:150px}}
 `;
 const BARVY = ['#8c3b2e', '#35607a', '#4d6b3a', '#7a5a2a', '#6a4470', '#2f6b66'],
   /** Krajové jméno do vysvětlivek a nadpisů. */ kraj = (k: string) => KRAJ[k]?.cs || 'Moskva';
@@ -186,7 +186,7 @@ export function pohAlbum(ui: Ui) {
     },
     ho = ui.win(
       'album',
-      `<div class="pva"><div class="hl"><h2>${ic('foto')} POHLEDNICE</h2><button class="tb on">${ic('pohlednice')}Pohlednice</button><button class="tb" data-moje>${ic('fotak')}Moje fotky</button><span ${T(
+      `<div class="pva"><div class="hl"><h2>${ic('foto')} POHLEDNICE</h2><button class="tb on">${ic('pohlednice')}Pohlednice</button><button class="tb" data-moje>${ic('fotak')}Moje fotky</button>${S.sni ? `<button class="tb" data-sni>${ic('raketa')}Z družice</button>` : ''}<span ${T(
         'Nalezené a vyfocené',
         '',
         [
@@ -204,6 +204,7 @@ export function pohAlbum(ui: Ui) {
   ho.addEventListener('click', ev => {
     ev.stopPropagation();
     if ((ev.target as HTMLElement).closest('[data-moje]')) return void fotky(ui);
+    if ((ev.target as HTMLElement).closest('[data-sni]')) return ui.snimek();
     const b = (ev.target as HTMLElement).closest('[data-p]') as HTMLElement | null;
     if (!b) return;
     audio.sfx('paper', { vol: 0.5 });

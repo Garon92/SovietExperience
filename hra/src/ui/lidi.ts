@@ -39,7 +39,7 @@ import { PROBL } from '../data/problemy';
 import { proud } from '../game/stanice';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
 import { kdyVstane, naCo, platny, praceTed, seProudem, PRACED, jobsCs, uciSe, zakazniku } from '../game/domov';
-import { dniUceni, doUceni, mistri, mistrU, U_MISTRA, zUceni } from '../game/uceni';
+import { dejPraci, dniUceni, doUceni, mistri, mistrU, procStoji, U_MISTRA, zUceni } from '../game/uceni';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, slibNe, ukolOd, vUkolech } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, clenove, jidloVypravy, kolikVyprav, nebezpeci, slibena, vysli, doNavratu, navratPo } from '../game/vyprava';
@@ -146,25 +146,30 @@ function uceni(q: Crew): string {
     dni = (x: Crew, p: string) => mn(dniUceni(q, x, p, uciSe(q)), 'den', 'dny', 'dní');
   if (q.uci)
     return `<span class="stj"><button class="bt sm g" data-uc="0" ${T(
-      m ? `Učí se: ${m.name}` : 'Učení čeká na mistra',
-      m
-        ? 'Pak tu práci zvládne i bez něj a mistr může jít s tebou.'.replace('bez něj', m.f ? 'bez ní' : 'bez něj')
-        : 'Mistr není doma. Až se vrátí, půjde to dál.',
+      m ? `Učí se: ${m.name}` : 'Učení stojí',
+      m ? 'Pak tu práci zvládne i bez něj a mistr může jít s tebou.'.replace('bez něj', m.f ? 'bez ní' : 'bez něj') : procStoji(q) + '.',
       m ? [['vyučení za', dni(m, q.uci.p), 1]] : [],
       'Dalším klikem učení skončí.'
     )}>${ic('book')}${m ? `Učí ${q.f ? 'ji' : 'ho'} ${k(m)}` : 'Učení stojí'}</button></span>`;
-  const L = mistri(q).slice(0, 3);
-  return L.length
-    ? `<span class="stj">${L.map(
-        ({ m, p }) =>
-          `<button class="bt sm" data-uc="${p}:${m.id}" ${T(
-            `Naučit ${PAK[p]}`,
-            `Bude dělat totéž co ${m.name} a naučí se to ${U_MISTRA}× rychleji. Potom u té práce zůstane.`,
-            [
-              ['umí teď', Math.round(q.dov?.[PRACED[p]] || 0)],
-              ['vyučení za', dni(m, p), 1]
-            ]
-          )}>${ic(JOBS[p][1])}Naučit ${PAK[p]}</button>`
+  const L = mistri(q).slice(0, 3),
+    // vyučený se svého řemesla drží: kdo umí něco líp, toho jde pustit k tomu
+    lip = q.vyuc && q.job === q.vyuc && naCo(q.dov) !== q.vyuc ? naCo(q.dov) : '';
+  return L.length || lip
+    ? `<span class="stj">${
+        lip
+          ? `<button class="bt sm" data-uc="0" ${T(`Pustit ${PAK[lip]}`, 'Teď zůstává u řemesla, které se tu naučil[|a]. Klikem půjde dělat to, co umí nejlíp.'.replace('[|a]', q.f ? 'a' : ''), [['umí', Math.round(q.dov?.[PRACED[lip]] || 0)]])}>${ic(JOBS[lip][1])}Pustit ${PAK[lip]}</button>`
+          : ''
+      }${L.map(({ m, p, umi }) =>
+        umi
+          ? `<button class="bt sm" data-uc="${p}:${m.id}" ${T(`Ať jde ${PAK[p]}`, 'Umí to dost, učit se nemusí. U té práce pak zůstane.', [['umí teď', Math.round(q.dov?.[PRACED[p]] || 0)]])}>${ic(JOBS[p][1])}Ať jde ${PAK[p]}</button>`
+          : `<button class="bt sm" data-uc="${p}:${m.id}" ${T(
+              `Naučit ${PAK[p]}`,
+              `Bude dělat totéž co ${m.name} a naučí se to ${U_MISTRA}× rychleji. Potom u té práce zůstane.`,
+              [
+                ['umí teď', Math.round(q.dov?.[PRACED[p]] || 0)],
+                ['vyučení za', dni(m, p), 1]
+              ]
+            )}>${ic(JOBS[p][1])}Naučit ${PAK[p]}</button>`
       ).join('')}</span>`
     : '';
 }
@@ -646,7 +651,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     if ((x = f('[data-uc]'))) {
       const [p, ...u] = x.dataset.uc!.split(':'),
         m = mistri(q).find(y => y.m.id === u.join(':') && y.p === p);
-      if (m) doUceni(q, m.m, p);
+      if (m?.umi) dejPraci(q, p);
+      else if (m) doUceni(q, m.m, p);
       else zUceni(q);
       audio.sfx('paper', { vol: 0.5 });
       G.save();

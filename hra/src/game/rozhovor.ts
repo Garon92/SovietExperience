@@ -323,6 +323,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   }
   // parta je plná: hráč vybere, kdo novému uvolní místo, nebo ho pošle napřed domů
   if (sub === 'misto') {
+    if (vede(G, u)) return o;
     const plat = c.prani === 'prace' ? 0 : n.hot.plat || 0,
       a = plat || c.prani === 'prace' ? undefined : ochota(n, 'nabor'),
       off = n.hot.nabor && !plat ? 'dnes už ne' : plat > S.rub ? `máš jen ${Math.floor(S.rub)} ₽` : undefined;
@@ -361,7 +362,9 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   }
   // hlavní nabídka
   const kam = kamNovy(),
-    plna = kam !== 'parta' && zaKoho().length > 0,
+    // kdo se stará o ostatní, ten s hráčem neodejde, ani kdyby mu někdo uvolnil místo
+    stara = vede(G, u),
+    plna = !stara && kam !== 'parta' && zaKoho().length > 0,
     kamPujde =
       kam === 'parta'
         ? 'Půjde rovnou s tebou.'
@@ -528,9 +531,9 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       t: `Hodina a ${cenaUceni(c, v)} ₽. Má ${Math.round(v)}, ty ${Math.floor(S.dov[d])}.`
     });
   o.push({ id: '>tlak', cs: 'Přitlačit', ic: 'fist', sub: 'tlak', zl: true, t: 'Pohrozit, vyprosit něco, sáhnout do kapsy.' });
-  // kdo se stará o ostatní, ten s hráčem neodejde
-  const jak = vede(G, u);
-  if (jak) for (const q of o) if (['nabrat', 'plat', 'pozvat'].includes(q.id)) q.off = jak;
+  // ani domů na druhý konec Svazu: bez něj by se tu zhaslo
+  if (stara)
+    for (const q of o) if (['nabrat', 'plat', 'pozvat', 'taj:slibit'].includes(q.id) || (q.id === 'slib' && c.prani === 'domu')) q.off = stara;
   return [...uMista(G, u), ...o];
 }
 /** Proč se do party nemůže nikdo přidat. */
@@ -1017,7 +1020,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   const zaK = id.startsWith('misto:') ? zaKoho().find(x => x.q.id === id.slice(6)) : undefined;
   if (id === 'nabrat' || id === 'plat' || zaK) {
     const plat = id === 'plat' || (!!zaK && !!n.hot.plat && c.prani !== 'prace');
-    if (m?.off) return { t: rekni('ne', f) };
+    if (m?.off || vede(G, u)) return { t: rekni('ne', f) };
     n.hot.nabor = 1;
     cvic('vel', 24, 'nabor');
     const ok = plat || c.prani === 'prace' || hod(m?.p ?? 50, 'nabor').ok;

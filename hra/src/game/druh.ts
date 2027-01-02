@@ -8,6 +8,7 @@ import { audio } from '../audio/audio';
 import { CO_POMUZE, DALSI, DAREK, JAK_JE, NAZOR, POSEZENI, type JakMu } from '../data/druh';
 import { MESTO } from '../data/cities';
 import { misto, odVlaku } from '../data/mista';
+import { mestoNaSnimku, slovoKeSnimku, ukazat } from './snimek';
 import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
 import { PRN } from '../data/lide';
@@ -355,6 +356,18 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
         ic: 'pot',
         t: 'Naučí tě jedno jídlo, které ještě neumíš.',
         off: k.rec ? 'víc jich nezná' : (q.dov?.var || 0) < 25 && (q.vek || 30) < 50 && (q.ver ?? 50) < 45 ? 'až ti bude víc věřit' : undefined
+      });
+    if (S.sni)
+      o.push({
+        id: 'snimek',
+        cs: 'Ukázat snímek z družice',
+        ic: 'foto',
+        t: k.sni === 1 && ukazat(k) ? 'Teď už tam jeho město svítí.'.replace('jeho', q.f ? 'její' : 'jeho') : 'Bude hledat svoje město.',
+        off: ukazat(k)
+          ? undefined
+          : k.sni === 1
+            ? 'její město tam pořád není'.replace('její', q.f ? 'její' : 'jeho')
+            : 'už ho viděl' + (q.f ? 'a' : '')
       });
     const nov = cerstva(q.name);
     o.push({
@@ -717,6 +730,13 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     cvic('var', 20, 'recept' + q.id);
     audio.sfx('paper');
     return { t: rukopis(), pozn: ['Nový recept: ' + j, ...zajem], ok: true };
+  }
+  if (id === 'snimek') {
+    if (!S.lide[q.id] || !ukazat(k)) return { t: rec(DALSI.vic) };
+    const jak = mestoNaSnimku(k),
+      m = misto(k.mesto)?.cs || '';
+    k.sni = jak === 'tma' ? 1 : 2;
+    return { t: veta(slovoKeSnimku(q.id, jak, m), q.f), pozn: pridej(q, jak === 'sviti' ? 8 : 3, jak === 'tma' ? -0.1 : 0.6), ok: jak !== 'tma' };
   }
   if (id === 'novina') {
     const z = maRys(q, 'zvedavy');

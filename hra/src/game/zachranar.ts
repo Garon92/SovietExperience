@@ -11,6 +11,7 @@ export interface Zachraneny {
   /** kdy mu hráč pomohl */ d: number;
   /** už se zase potkali na silnici */ vid?: 1;
   /** už hráče vytáhl taky: jsou si kvit */ uz?: 1;
+  /** pomohl mu ten, kdo tu velel předtím */ za?: string;
 }
 /** Víc lidí najednou nikomu nedluží. */
 export const NEJVIC = 3;
@@ -19,7 +20,8 @@ export const coDluzi = (s: Pick<Save, 'zachr'> = S): Zachraneny[] => (s.zachr ||
 /** Uvízlého potká každý, kdo by mu uměl pomoct, aspoň jednou. Kdo je Záchranář, ten znovu a znovu. */
 export const smiPomoct = () =>
   cesta('zachranar')
-    ? coDluzi().length < NEJVIC && dayN() - Math.max(-9, ...(S.zachr || []).map(z => z.d)) >= 4
+    ? // kdo má jediný život, tomu dluh nikdo neoplatí: pomáhat může pořád
+      (S.tvrdy || coDluzi().length < NEJVIC) && dayN() - Math.max(-9, ...(S.zachr || []).map(z => z.d)) >= 4
     : !S.zachr?.length && Math.max(S.dov.riz, S.dov.var, S.dov.lec) >= 40;
 /** Pomohl mu. Vrátí větu do výsledku příhody. */
 export function vytahl(c?: { id: string; name: string; f: boolean }): string | void {
@@ -31,7 +33,7 @@ export function vytahl(c?: { id: string; name: string; f: boolean }): string | v
     S.zachr.splice(Math.max(0, i), 1);
   }
   zapis('truck', `Na silnici ${S.zena ? 'jsem pomohla' : 'jsem pomohl'}: ${c.name}`);
-  return `${c.name} ti dluží: po jedné prohře tě odveze`;
+  return S.tvrdy ? `${c.name} si tě bude pamatovat` : `${c.name} ti dluží: po jedné prohře tě odveze`;
 }
 /** Potkali se znovu: teď je to on, kdo někoho tahá ven. */
 export function potkej(): string | void {

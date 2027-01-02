@@ -345,11 +345,11 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number, min = 
   if (v.odkud?.dar) {
     if (!d) return false;
     Object.assign(d, { x, z, ry, m: c.id, muj: 1 });
-    G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true, txt: v.txt })]));
+    G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true, txt: v.txt, schr: '' })]));
     p!.dar = d.id;
   } else if (v.odkud?.klic) {
     (c.okoli ||= {})[v.odkud.klic] = [x, z, ry];
-    G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true })]));
+    G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true, schr: v.odkud!.klic })]));
     p!.okl = v.odkud.klic;
   } else {
     const q: VecU = [v.k, x, z, ry, v.seed, v.mest || 0, v.id || cisloU(c)];
@@ -401,20 +401,31 @@ export const rozebratNe = (v: VRuceU): string =>
             ? 'Tím uhlím se topí'
             : '';
 /** Co by zbylo z věci, která stojí na ulici. */
-export const zbudeP = (p: { k: string; ul?: Prop['ul']; okl?: string }): [string, number][] | undefined =>
-  p.okl === 'vagon' ? ZBUDE_VAGON : p.ul && !p.ul[5] ? cenaU(p.k) : UKLID[p.k];
+export const zbudeP = (p: { k: string; ul?: Prop['ul']; okl?: string; dar?: string }, c?: City): [string, number][] | undefined =>
+  // co hráč přivezl z cest, to se na prkna nerozebírá
+  p.dar ? UKLID[p.k] && [] : p.okl === 'vagon' ? ZBUDE_VAGON : p.ul && !p.ul[5] ? sRetezem(p.ul[6], cenaU(p.k), c) : UKLID[p.k];
 /** Jde věc ze dvora uklidit? Co patří na stavbu, zůstane stát. Vrátí, co z ní zbude. */
 export const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 /** Co by z věci zbylo. */
 export const zbudeU = (v: VRuceU): [string, number][] =>
   v.odkud?.dar ? [] : v.mest ? UKLID[v.k] || [] : v.odkud?.klic ? UKLID[v.k] || [] : sRetezem(v.id, cenaU(v.k));
 /** Na raketě visí světelný řetěz: rozebere se s ní. */
-const sRetezem = (id: number | undefined, L: [string, number][]): [string, number][] =>
-  id && S.cities[S.city]?.retez === id ? [...L, ...CENA_RETEZU] : L;
+const sRetezem = (id: number | undefined, L: [string, number][], c: City | undefined = S.cities[S.city]): [string, number][] =>
+  id && c?.retez === id ? [...L, ...CENA_RETEZU] : L;
+/** Věc z ulice je pryč: s raketou zmizel i řetěz a na další se dá pověsit nový. Vrátí krok zpět. */
+export function bezRetezu(c: City, id: number | undefined): () => void {
+  if (!id || c.retez !== id) return () => {};
+  delete c.retez;
+  return () => {
+    // mezitím visí jiný: tenhle se vrátí do skladu
+    if (c.retez) for (const [i, n] of CENA_RETEZU) add(S.store, mk(i, n));
+    else c.retez = id;
+  };
+}
 /** Rozebere, co drží: materiál je zpátky ve skladu. */
 export function rozeberU(G: G, v: VRuceU): [string, number][] {
   const L = zbudeU(v);
-  if (v.id && v.id === G.c.retez) delete G.c.retez;
+  bezRetezu(G.c, v.id);
   if (v.odkud?.klic) (G.c.okoli ||= {})[v.odkud.klic] = 0;
   delete G.c.vruceU;
   pamatujVybrane(G.c, v.k, v.id ? G.c.venku?.['u:' + v.id] : v.vybrana);

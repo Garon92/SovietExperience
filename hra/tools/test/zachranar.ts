@@ -1,9 +1,10 @@
 // Cesta Záchranář: otevře ji kterákoliv ze tří dovedností, uvízlých je na silnici dost a každý z nich po jedné prohře odveze.
-import { kusy, S } from '../../src/core/state';
-import { CESTY } from '../../src/data/postava';
+import { dayN, kusy, S } from '../../src/core/state';
+import { CESTY, POV } from '../../src/data/postava';
 import { SIT } from '../../src/data/situace';
 import { cestaJde } from '../../src/game/vyvoj';
-import { naCeste, vyber, smi } from '../../src/game/rezie';
+import { kontext, naCeste, vyber, smi } from '../../src/game/rezie';
+import { predej } from '../../src/game/stafeta';
 import { planCesty } from '../../src/game/doprava';
 import { porazka } from '../../src/game/porazka';
 import { coDluzi, NEJVIC, smiPomoct, vytahl, potkej } from '../../src/game/zachranar';
@@ -89,4 +90,59 @@ const podil = (d: Partial<typeof S.dov>, cesta: boolean) => {
 const [nic, umi, jde] = [podil({}, false), podil({ var: 60 }, false), podil({ lec: 60 }, true)];
 console.log(`uvízlý na silnici: ${[nic, umi, jde].map(x => (x * 100).toFixed(1) + ' %').join(' / ')}`);
 over(!nic && umi > 0.01 && jde > umi * 1.8, 'četnost');
+// ——— co má s sebou: příhoda se nabídne právě tehdy, když jde i zaplatit, ať jídlo leží kdekoli
+{
+  const o = SIT.find(s => s.id === 'c_zavej')!,
+    varit = o.o.find(v => v.ic === 'pot')!;
+  for (const mesto of ['tula', 'irkutsk', 'vorkuta', 'samarkand'])
+    for (const kde of ['batoh', 'vůz', 'doma'] as const)
+      for (const n of [1, 2, 20]) {
+        const { G } = nova(mesto, 4242) as any;
+        S.t = 720;
+        S.cls = 'kuchar';
+        S.dov.var = 55;
+        S.dov.riz = S.dov.lec = 15;
+        S.cesty = ['zachranar'];
+        S.auta = [auto('uaz', 'v', mesto)];
+        const A = S.auta[0];
+        S.inv = kde === 'batoh' ? [kusy('tusonka', n)] : [];
+        S.store = kde === 'doma' ? [kusy('tusonka', n)] : [];
+        A.nak = kde === 'vůz' ? [kusy('tusonka', n)] : [];
+        naCeste({ auto: A, cs: '', ic: 'truck', kam: 'kaluga', den: 0.5 } as any);
+        const k = kontext(G, 'cesta'),
+          jde = smi(varit, G, 'cesta').ok,
+          ma = kde !== 'doma' && n >= 2;
+        over(k.jidla === (kde === 'doma' ? 0 : n), `${mesto}, ${kde}: na cestě má ${k.jidla} z ${n}`);
+        over(jde === ma, `${mesto}, ${kde}, ${n}: uvařit ${jde ? 'jde' : 'nejde'}`);
+        over(k.jidla >= 2 === jde, `${mesto}, ${kde}, ${n}: nabídka a tlačítko se rozcházejí`);
+        over(k.ma('tusonka', n) === (kde !== 'doma'), `${mesto}, ${kde}: věc ${kde === 'doma' ? 'nechaná doma je' : 's sebou není'} po ruce`);
+        naCeste(null);
+        over(kontext(G, 'noc').jidla === (kde === 'vůz' ? 0 : n), `${mesto}, ${kde}: doma se počítá jinak než dřív`);
+      }
+}
+// ——— jediný život: dluh nemá kdo oplatit, tak ho nikdo neslibuje a pomáhat jde dál
+{
+  nova('tula', 4242);
+  S.tvrdy = 1 as any;
+  S.cesty.push('zachranar');
+  for (let i = 0; i < 6; i++) {
+    S.t += 5 * 1440;
+    over(smiPomoct(), `${i + 1}. záchrana: nikdo další neuvízne`);
+    over(!/prohř/.test(String(vytahl({ id: 'x' + i, name: 'Jana', f: true }))), 'slibuje odvoz, který nepřijde');
+  }
+}
+// ——— kdo převezme dům, toho řidič nepozná: dluží tomu předtím
+{
+  nova('tula', 4242);
+  vytahl({ id: 'x1', name: 'Jana', f: true });
+  const drive = S.name,
+    n = predej({ cls: 'hornik', name: 'Boris', zena: false, tvar: {}, rod: 'sever', str: [], a: { ...(POV as any).hornik.a } } as any, S);
+  over(n.zachr?.length === 1 && n.zachr[0].za === drive, 'dluh ztratil, komu patří');
+  const { G } = nova('tula', 4242) as any;
+  S.zachr = n.zachr;
+  S.hp = 0;
+  const p = porazka(G);
+  over(p.t.includes(drive) && !/pozna/.test(p.t), `řidič poznal někoho, koho nikdy neviděl: ${p.t}`);
+}
+void dayN;
 konec();

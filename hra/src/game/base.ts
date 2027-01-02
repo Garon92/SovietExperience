@@ -107,6 +107,7 @@ import { JOBF, FOES } from '../data/rules';
 import { pouzijVec } from './pouziti';
 import * as drob from './drobnosti';
 import { mluvVez, smiSchody } from './moskva-vez';
+import { mluvKasym } from './kasym';
 import { doMetra, mluvMetro } from './moskva-metro';
 import * as umim from './umim';
 import { vezmi, koristZ } from './umim';
@@ -2282,7 +2283,7 @@ export class Hra extends Dvur {
   // ——— lidé ———
   talk(u: Unit, run = false) {
     const muj = mujClovek(u);
-    if (u.st === 'mrtvy' || (!u.npc && !muj) || mluvZac(this as any, u) || mluvVez(this, u) || mluvMetro(this, u)) return;
+    if (u.st === 'mrtvy' || (!u.npc && !muj) || mluvZac(this as any, u) || mluvKasym(this, u) || mluvVez(this, u) || mluvMetro(this, u)) return;
     // kdo volal z rádia, ten nejdřív řekne, proč
     if (mluviHlas(u)) return void this.act([[u.x, u.z]], true, () => void otevriHlas(this), run);
     // voják, hlídka za nájezdu ani ten, koho právě táhnou pryč, na řeč čas nemá

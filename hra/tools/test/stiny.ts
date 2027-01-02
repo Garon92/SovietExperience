@@ -1,6 +1,6 @@
 // Světlo pod lampou je vidět zdálky a kdo jím projde, z toho je stín. Je to jen obraz: kdo koho vidí, se nemění.
 import { S } from '../../src/core/state';
-import { jeVidet, koho, kruhy, stinOd } from '../../src/game/stiny';
+import { CLOVEK, jeVidet, koho, kruhy, stinOd, tvarStinu } from '../../src/game/stiny';
 import { konec, nova, over } from './svet';
 
 let stinu = 0,
@@ -71,6 +71,30 @@ for (const id of ['tula', 'vorkuta', 'jakutsk', 'irkutsk', 'murmansk', 'samarkan
   }
 over(!zdi, `světlo je vidět přes zeď (${zdi}×)`);
 over(stinu > 100 && ulic > 30, `málo případů: ${stinu} stínů v ${ulic} ulicích`);
+// zvíře nevrhá stín stojícího člověka: je nízký, krátký a má vlastní obrys
+{
+  const lvl = { in: () => true, i: () => 0, solid: [0], low: [0] } as any,
+    l = { x: 0, y: 6.7, z: 0, int: 60 },
+    telo = (kind: string, height: number) => ({ a: { look: { kind }, height } }) as any;
+  for (const k of ['clovek', 'najemnik']) over(tvarStinu(telo(k, 1.8)) === CLOVEK, `${k}: má lidský stín`);
+  for (const [k, h] of [
+    ['krysa', 0.2],
+    ['kocka', 0.4],
+    ['pes', 0.7],
+    ['vlk', 0.85],
+    ['medved', 1.14],
+    ['jelen', 1.42]
+  ] as const) {
+    const t = tvarStinu(telo(k, h));
+    over(!!t.zvire && t.v < CLOVEK.v, `${k}: stín člověka`);
+    for (const d of [1, 2.5, 4, 5.3]) {
+      const s = stinOd({ lvl } as any, [l], d, 0, t),
+        c = stinOd({ lvl } as any, [l], d, 0);
+      over(!!s && !!c, `${k}: ${d} m od lampy bez stínu`);
+      if (s && c) over(s.d < c.d * 0.95 && s.d >= 0.5, `${k}: ${d} m od lampy je stín dlouhý ${s.d}, člověka ${c.d}`);
+    }
+  }
+}
 const u = (o: object) => ({ vis: false, st: 'klid', side: 'zly', skryt: false, ...o }) as any;
 over(koho(0 as any, u({})), 'cizí za dohledem');
 for (const o of [{ vis: true }, { st: 'mrtvy' }, { side: 'druh' }, { skryt: true }]) over(!koho(0 as any, u(o)), `bez stínu: ${JSON.stringify(o)}`);

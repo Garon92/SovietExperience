@@ -37,7 +37,8 @@ import { najdiMisto, pridej } from '../world/pridane';
 import type { P2 } from '../world/level';
 import { PROPS, propBox, type PropKind } from '../world/props';
 import { nasobek, naCenu, obrat } from './obchod';
-import { naCo, platny } from './domov';
+import { platny } from './domov';
+import { svojePrace } from './uceni';
 import { lezi, zdravy } from './parta';
 import { oken } from './obyvatele';
 import { drzi, kPrevozu, vlastnich } from './dvory';
@@ -132,8 +133,10 @@ const jeNoc = (t: number) => {
   const h = (t % 1440) / 60;
   return h < OD || h >= DO;
 };
+/** Kam věc v krámě patří. Džíny jsou jinde cennost, ale v Oděvech visí mezi kalhotami. */
+export const katK = (obor: string | undefined, i: string): string => (obor === 'odev' && i === 'dziny' ? 'odev' : ITEMS[i].cat);
 /** Nese tahle věc do oboru, na který se krám dal? Ve smíšeném zboží patří na regál všechno. */
-export const doOboru = (k: Kram, i: string) => !oborK(k) || oborK(k)!.kat.includes(ITEMS[i].cat);
+export const doOboru = (k: Kram, i: string) => !oborK(k) || oborK(k)!.kat.includes(katK(k.obor, i));
 /** Kolik druhů zboží z oboru vůbec existuje: malý obor nemusí mít plný univermag, aby v něm bylo z čeho vybírat. */
 const druhuOboru = (o: Obor) => Object.keys(ITEMS).filter(i => o.kat.includes(ITEMS[i].cat) && ITEMS[i].val > 0).length;
 /** Jaký díl lidí shání něco z oboru. */
@@ -200,7 +203,10 @@ export function mistoKramu(G: Hra, l: 1 | 2 | 3, od?: P2): P2 | null {
 export function regaly(k: Kram): string[] {
   const n = [4, 8, 14][k.l - 1],
     W: Record<string, number> = {};
-  for (const s of k.Z) W[it(s).cat] = (W[it(s).cat] || 0) + 1 + Math.min(2, s.n / 12);
+  for (const s of k.Z) {
+    const c = katK(k.obor, s.i);
+    W[c] = (W[c] || 0) + 1 + Math.min(2, s.n / 12);
+  }
   const K = Object.keys(W).sort((a, b) => W[b] - W[a]),
     // prázdný krám má prázdné regály, plný všechny; mezi tím se plní od prvního
     plno = Math.min(n, Math.ceil((k.Z.length / DK(k).mist) * n * 1.6)),
@@ -557,8 +563,10 @@ export function vystrida(k: Kram): Crew | undefined {
   const L = uPultu(k);
   return L.length < mistUPultu(k) ? undefined : L.findLast(q => q.zas) || L.at(-1);
 }
+/** Od pultu zpátky: učeň k mistrovi, vyučený ke svému řemeslu, ostatní k tomu, co umí nejlíp. */
 const odPultu = (q: Crew) => {
-  q.job = naCo(q.dov, 'obc');
+  q.job = svojePrace(q, 'obc');
+  delete q.pred;
   delete q.zas;
 };
 /** Pošle od pultu ty, na které tam nezbylo místo: záskok za toho, kdo se uzdravil, nebo když je krám menší. */
@@ -572,6 +580,7 @@ export function kPultu(k: Kram, q: Crew) {
   const ven = vystrida(k);
   if (ven) odPultu(ven);
   if (stunou(k).length) q.zas = 1;
+  q.pred = q.job;
   q.job = 'prodava';
 }
 /** Víc lidí u pultu obslouží víc zákazníků, než stihnou odejít: za každého dalšího o pětinu. */
@@ -612,7 +621,7 @@ export function prani(k: Kram, r: Rng, d = druhR(k, r)): Prani {
     if (W.material) W.material *= 1.3;
   }
   // lidé vědí, co krám vede: za tím, co tu nikdy nebylo, chodí méně
-  for (const c in W) if (!k.Z.some(s => it(s).cat === c)) W[c] *= 0.45;
+  for (const c in W) if (!k.Z.some(s => katK(k.obor, s.i) === c)) W[c] *= 0.45;
   const bohatost = (0.75 + 0.25 * k.l) * (1 + Math.min(0.8, byva(k) / 90));
   // v noci u okénka a u lovců se na cenu nehledí
   const och = (vNoci(k) && jeNoc(k.t) ? 1.5 : k.obor === 'lov' ? 1.2 : 1) * 1.07;
@@ -625,7 +634,7 @@ const NARAZ: Record<string, number> = { jidlo: 4, leky: 2, material: 14, naboje:
 export const proDite = (s: St) => ITEMS[s.i].val < 30 && !OPIJE.has(s.i);
 /** Co si z regálů vybere: [věc, kusů], nebo proč nic. */
 export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas' | 'drahe' | 'chude' {
-  const L = k.Z.filter(s => it(s).cat === p.cat && (p.d !== 'dite' || proDite(s)));
+  const L = k.Z.filter(s => katK(k.obor, s.i) === p.cat && (p.d !== 'dite' || proDite(s)));
   if (!L.length) return 'nemas';
   const J = L.filter(s => kratK(k, s) <= p.och);
   if (!J.length) return 'drahe';

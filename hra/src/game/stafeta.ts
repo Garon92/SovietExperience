@@ -164,6 +164,8 @@ const SVET: Record<keyof Save, 0 | 1> = {
   odst: 1,
   drahy: 1,
   vyd: 1,
+  sni: 1,
+  kasym: 1,
   zachr: 1,
   sest: 1,
   expres: 1,
@@ -258,6 +260,8 @@ export function predej(p: Pas, old: Save): Save {
       if (old[k as keyof Save] !== undefined) n[k] = old[k as keyof Save];
       else if (k === 'auta' || k === 'dluhy') delete n[k];
     }
+  // komu se na silnici pomohlo, ten dluží domu. Nového člověka ale ještě neviděl
+  for (const z of n.zachr || []) z.za ??= old.name;
   auta.forEach((a, i) => (n.auta ||= []).push({ ...a, id: 'a' + Date.now().toString(36) + (i || '') }));
   for (const d of dluhy) (n.dluhy ||= []).push({ ...d, do: d.do + dayN(old.t) - 1 });
   // dobrá pověst se s novým člověkem nesčítá, špatná ano

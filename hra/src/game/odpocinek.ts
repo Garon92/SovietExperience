@@ -226,34 +226,44 @@ export function ukaz(G: Game, p: Put, s?: ReturnType<typeof souper>): () => void
   }
   // protihráč stojí naproti, na parketu tančí naproti; kdo přišel z domu, ten po partii zase odejde
   let druhy: Unit | undefined, pryc: (() => void) | undefined;
-  if (p.k === ('tanecni' as string) && s?.u) {
-    const u = (druhy = s.u),
-      q: P2 = [u.x, u.z],
-      ry = u.ry;
+  /** Přišel z kusu dál: po tu dobu stojí doopravdy u hráče, jinak by ho tma schovala. Potom se vrátí, a kdyby tam nebyl vidět, zůstane opodál. */
+  const prisel = (u: Unit, X: number, Z: number) => {
+    const q: P2 = [u.x, u.z],
+      ry = u.ry,
+      videt = G.sees(u),
+      misto = (volne: boolean): P2 | undefined => {
+        let n: P2 | undefined,
+          nd = 9;
+        for (let z = Math.floor(Z) - 3; z <= Z + 3; z++)
+          for (let x = Math.floor(X) - 3; x <= X + 3; x++) {
+            const d = Math.hypot(x + 0.5 - X, z + 0.5 - Z);
+            if (d < nd && G.sees({ x, z }) && (!volne || (G.lvl.free(x, z) && !G.units.some(o => o !== u && o.x === x && o.z === z))))
+              ((nd = d), (n = [x, z]));
+          }
+        return n;
+      },
+      tu = misto(false);
     u.path = [];
+    if (tu) u.at(...tu);
+    u.vis = true;
     pryc = () => {
       u.cin = undefined;
-      u.at(...q);
+      u.at(...((!videt && misto(true)) || q));
       u.ry = u.tr = ry;
+      u.vis = G.sees(u);
       u.klidne();
     };
+  };
+  if (p.k === ('tanecni' as string) && s?.u) {
+    const m = M.kde(0);
+    prisel((druhy = s.u), ...bod(p, -m.x, -m.z));
   }
   if (p.k === 'stul_pingpong' && s) {
     const str = tam[0] < 0 ? 1 : -1,
       [x, z] = bod(p, str * 1.95, 0),
       T: P2 = [Math.floor(x), Math.floor(z)];
-    if (s.u) {
-      const u = (druhy = s.u),
-        q: P2 = [u.x, u.z],
-        ry = u.ry;
-      u.path = [];
-      pryc = () => {
-        u.cin = undefined;
-        u.at(...q);
-        u.ry = u.tr = ry;
-        u.klidne();
-      };
-    } else if (s.q) {
+    if (s.u) prisel((druhy = s.u), x, z);
+    else if (s.q) {
       const u = (druhy = G.npc(
         { id: s.q.id, por: s.q.por, name: s.q.name, hired: true, trait: 'hodny', known: true, goods: [], line: '', mood: 1 },
         T,

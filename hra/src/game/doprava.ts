@@ -1004,7 +1004,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     vari = !!auto && variPoRozjezdu(auto, pal),
     jim = naVlaku() && auto ? (s: St) => sniSe(auto, s, vari) : naJidlo,
     cizich = sver(s => !!it(s).food),
-    mam = Math.max(0, kusu(porce.filter(jim)) - sver(jim) - krmeni(pal, porce, auto)),
+    mam = Math.max(0, kusu(porce.filter(jim)) - sver(jim) - krmeni(pal, porce, auto) - krmeniDal(kam, auto, pal)),
     zamc = kusu(porce.filter(jeZam)) - sver(jeZam),
     brec = kusu(porce.filter(s => !jeZam(s) && radsiNe(s)));
   const mraz = mrazNa(den > 0.6),
@@ -1653,9 +1653,20 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   stat('km', c.km);
   void G;
 }
-/** Porce na cestu: nejdřív to nejlevnější, konzervy a dobroty zůstanou. */
+/** Kolik krmení jede s hráčem na zastávku a zvířata ho sežerou až cestou z ní: to se ještě nejí. */
+function krmeniDal(kam: string, a: Auto | null, pal?: Cesta['pal']): number {
+  const k = S.pak?.z === kam && S.city !== kam && S.pak.krm;
+  if (!k) return 0;
+  const moje = [S.inv, ...(a ? [a.nak] : [])],
+    veze = moje.reduce((n, l) => n + kusu(bezCizich(l).filter(s => s.i === k[0] && naJidlo(s))), 0),
+    // co padne už na první úsek
+    ted = pal?.[0] === k[0] ? naCestuZ(a, k[0], Math.min(pal[1], pal[2])).reduce((n, z) => n + (moje.includes(z.l) ? z.n : 0), 0) : 0;
+  return clamp(k[1], 0, Math.max(0, veze - ted));
+}
+/** Porce na cestu: nejdřív to nejlevnější, konzervy a dobroty zůstanou. Krmení na druhý úsek zůstane zvířatům. */
 function jidloNaCestu(c: Cesta) {
-  let n = Math.min(c.jidlo, c.mam);
+  let n = Math.min(c.jidlo, c.mam),
+    krm = krmeniDal(c.kam, c.auto);
   const L = [S.inv, ...(c.auto && c.auto.nak !== S.store ? [c.auto.nak] : []), S.store];
   const f = L.flatMap(l => {
     const v = vlastnich(l);
@@ -1663,7 +1674,13 @@ function jidloNaCestu(c: Cesta) {
   }).sort((a, b) => it(a[1]).val - it(b[1]).val);
   for (const [l, s, je] of f) {
     if (n <= 0) break;
-    const m = Math.min(n, je);
+    let m = Math.min(n, je);
+    if (krm && s.i === S.pak!.krm![0] && l !== S.store) {
+      const necha = Math.min(krm, je);
+      krm -= necha;
+      m = Math.min(m, je - necha);
+      if (m <= 0) continue;
+    }
     take(l, s, m);
     n -= m;
   }

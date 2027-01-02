@@ -22,7 +22,7 @@ import { mistaKSezeni } from '../../src/game/cinnost';
 import { smi, ucin } from '../../src/game/rezie';
 import { mk, add, dayN } from '../../src/core/state';
 import { jeZena } from '../../src/data/jmena';
-import { nova, over, konec } from './svet';
+import { nova, osoba, over, konec } from './svet';
 
 const DRUHY = ['dopis', 'zabij', 'oprav', 'byt', 'parta'],
   VSE = Object.keys(MISTA) as DruhMista[];
@@ -221,6 +221,23 @@ VSE.forEach((m, i) => {
   over(!moznosti(G, u).find(q => q.id === 'mistoL')?.off, `${m}: druhý den to nejde: ${moznosti(G, u).find(q => q.id === 'mistoL')?.off}`);
   // kdo to vede, s hráčem neodejde
   for (const q of moznosti(G, u)) if (['nabrat', 'plat', 'pozvat'].includes(q.id)) over(!!q.off, `${m}: ${q.cs} jde, i když má na starosti ostatní`);
+  // ani když je parta plná a někdo by mu uvolnil místo
+  {
+    const bylo = S.parta;
+    S.parta = Array.from({ length: 9 }, (_, i) => osoba(G, 60 + i, { ver: 50 }));
+    const M = moznosti(G, u);
+    over(
+      M.some(q => q.cs === 'Pojď se mnou' || q.id === 'nabrat' || q.id === 'plat'),
+      `${m}: nábor z nabídky zmizel`
+    );
+    for (const q of M)
+      if (['nabrat', 'plat', 'pozvat', '>misto'].includes(q.id)) over(!!q.off && q.id !== '>misto', `${m}: při plné partě jde ${q.id}`);
+    over(!moznosti(G, u, 'misto').length, `${m}: nabízí se výměna za parťáka`);
+    const pred = S.parta.length;
+    odpovez(G, u, 'misto:' + S.parta[0].id);
+    over(S.parta.length === pred && !!V.vede(G, u), `${m}: místo přišlo o toho, kdo ho vede`);
+    S.parta = bylo;
+  }
   // druhé rozhodnutí
   while (!V.ceka(v) && S.t < ted + 40 * 1440) S.t += 1440;
   over(dayN() - v.t === 9, `${m}: druhé rozhodnutí přišlo za ${dayN() - v.t} dní`);

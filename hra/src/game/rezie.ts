@@ -187,7 +187,8 @@ export function kontext(G: Hra, kde: Kde): Kon {
   const c = G.c,
     cesta = kde === 'cesta',
     m = !cesta && jeMale(S.city) ? misto(S.city) : MESTO[S.city.split(/[~#]/)[0]],
-    B = maDomov(c) ? G.city.blds[c.base.b] : null;
+    B = maDomov(c) ? G.city.blds[c.base.b] : null,
+    /** z čeho se dá brát: na cestě jen z batohu a z vozu, kterým se jede. Stejně to počítá i tlačítko */ po = cesta ? dosah(kde, G) : zasoby();
   return {
     den: dayN(),
     noc: G.night() > 0.5,
@@ -204,7 +205,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     studna: !cesta && !!S.studny?.includes(S.city),
     proud: proud(c) > 1,
     // na cestě hraje jen to, co je s sebou: rádio v batohu, nebo v kabině
-    radio: cesta ? motor() || maVec('radio', 1, dosah(kde, G)) : (c.stations.vysilacka || 0) > 0 || maVec('radio'),
+    radio: cesta ? motor() || maVec('radio', 1, po) : (c.stations.vysilacka || 0) > 0 || maVec('radio'),
     kamna: (c.stations.kamna || 0) > 0,
     vchodu: B?.tpl.length || 0,
     nahore: !B || c.base.floor >= B.floors - 1,
@@ -214,19 +215,17 @@ export function kontext(G: Hra, kde: Kde): Kon {
     tag: t => !!m?.tags?.includes(t as any),
     mraz: temp() < -4,
     rok: obdobi(),
-    ma: (i, n = 1) => maVec(i, n),
+    ma: (i, n = 1) => maVec(i, n, po),
     lidi: uToho(kde, G),
     s: S.parta,
     okna: oken(c),
     stroju: G.yard?.y.m.length || 0,
     auto: cesta && cim() === 'silnice' && motor(),
     pal: (cesta && CESTA?.auto && AUT[CESTA.auto.t].pali?.[0]) || '',
-    jidla: zasoby()
-      .flat()
-      .reduce((a, s) => a + (it(s).food ? s.n : 0), 0),
+    jidla: ks(vyberJidla(po, 1e9)),
     rub: S.rub,
     vorKlid: prizen('vor') >= 2,
-    boty: [...Object.values(S.eq), ...zasoby().flat()].some(s => !!s && it(s).slot === 'nohy')
+    boty: [...Object.values(S.eq), ...po.flat()].some(s => !!s && it(s).slot === 'nohy')
   };
 }
 /** Co hráči právě chybí. */

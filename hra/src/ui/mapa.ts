@@ -41,7 +41,7 @@ import * as D from '../game/doprava';
 import * as O from '../game/obchod';
 import * as TR from '../game/trasy';
 import { nalezV, objev, zna } from '../game/cestuj';
-import { druhOdb, naDalsi, odbocka, pakKam, zastavCestou, type Odbocka } from '../game/odbocky';
+import { druhOdb, nabidniOdb, naDalsi, odbocka, pakKam, zastavCestou, type Odbocka } from '../game/odbocky';
 import { procSem, sem } from '../game/stehovani';
 import { VELIKOST, fakta, stitky } from './omeste';
 import { SLOVA, vybavaTam } from '../game/sila';
@@ -861,7 +861,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         vybral && auto && c.auto !== auto ? P.find(q => q.auto === auto) : undefined,
       /** plavba do vnitrozemí nemá délku ani spotřebu: jen důvod, proč nejde */ bezCesty =
         !!c.ne && !!c.auto && !c.pres && ['voda', 'koleje'].includes(AUT[c.auto.t].kudy),
-      dop = D.dopad(c),
+      primo = D.dopad(c),
       riz = rizika(c),
       { bdi, spi: prospi } = silaVeVoze(c.auto?.vag, c.den * 1440),
       sv = svezou(id, c.auto),
@@ -875,7 +875,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       dok = malo || c.sucho ? D.dokupit(G, c) : null,
       dokP = dok && zapl(dok.cena),
       kusu = (n: number) => String(n).replace('.', ','),
-      smrt = dop.hp >= S.hp,
+      smrt = primo.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
       /** co veze zavazadlový vůz osobního vlaku */ spolu = D.jeSpoj(c.auto) ? D.veVoze() : [],
       nal = N.get(c),
@@ -883,14 +883,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       cestuji = D.zaCestujici(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
-      /** neznámé místo skoro po cestě: ze starého atlasu, než se vyjede */ odb = ok && !naVlaku() ? odbocka(G, c) : null,
+      /** neznámé místo skoro po cestě: ze starého atlasu, než se vyjede */ odb = ok && !naVlaku() ? nabidniOdb(G, c) : null,
       odbN = odb && naDalsi(odb),
-      /** jak dlouho bude cesta opravdu trvat, ve dnech */ trva = D.minutCesty(c) / 1440,
+      /** co ukazují čísla: kdo se cestou zastaví, tomu platí oba úseky dohromady */ cc = odb && zastavi && !odbN!.ne ? odb.cela : c,
+      dop = cc === c ? primo : D.dopad(cc),
+      /** jak dlouho bude cesta opravdu trvat, ve dnech */ trva = D.minutCesty(cc) / 1440,
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
-      zas = ok ? D.zeZasoby(c, nal?.L) : [],
-      /** co se na cestu vezme z vozů, které tu zůstanou stát */ jinych = ok ? D.zdrojePaliva(c, nal?.L).filter(z => z.vuz) : [],
-      /** čím se opravdu topí, když to není jen to, co má vůz v popisu */ smes = c.pal ? D.smesPaliva(c) : [],
+      zas = ok ? D.zeZasoby(cc, nal?.L) : [],
+      /** co se na cestu vezme z vozů, které tu zůstanou stát */ jinych = ok ? D.zdrojePaliva(cc, nal?.L).filter(z => z.vuz) : [],
+      /** čím se opravdu topí, když to není jen to, co má vůz v popisu */ smes = cc.pal ? D.smesPaliva(cc) : [],
       zCizich = smes.filter(q => q.cizi > 0),
       nahrada = smes.filter(q => q.i !== c.pal![0]),
       /** topí se jen náhražkou, třeba dřevem místo uhlí: počítá se tedy v ní */ jenJine =
@@ -975,9 +977,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               [
                 ['zajížďka', `+${cz(odb.km)} km`],
                 ['na cestě navíc', `${odb.min} min`],
+                ['budeš tam', kdyBude(D.minutCesty(odb.tam) / 1440)],
                 ...odbN!.V.map(([i, n]) => [`naloží se ${it(i).cs.toLowerCase()}`, `${n}×`] as [string, string])
               ]
-            )}>${ic(druhOdb(odb).ic)}<span>${zastavi && !odbN!.ne ? 'Cestou zastavíš' : 'Cestou zastavit'}</span><small>${druhOdb(odb).cs.toLowerCase()}${zastavi ? '' : `, +${Math.max(1, odb.min)} min`}</small></button>`
+            )}>${ic(druhOdb(odb).ic)}<span>${zastavi && !odbN!.ne ? 'Cestou zastavíš' : 'Cestou zastavit'}</span><small>${druhOdb(odb).cs.toLowerCase()}, ${zastavi && !odbN!.ne ? kdyBude(D.minutCesty(odb.tam) / 1440) : `+${Math.max(1, odb.min)} min`}</small></button>`
           : ''
       }${
         dol.length
@@ -1001,19 +1004,19 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       <div class="uk ${bezCesty ? 'nic' : ''}">
         <div class="cel" ${T(
           'Vzdálenost a rychlost',
-          c.pres && c.pres.length > 2
+          cc.pres && cc.pres.length > 2
             ? 'Přes: ' +
-                c.pres
+                cc.pres
                   .slice(1, -1)
                   .map(q => misto(q)!.cs)
                   .join(', ')
             : '',
-          [...((c.rych || []) as any[]), ...(c.ne ? [] : [['přijedeš', kdyBude(trva, true), 1]])],
-          c.ne ? '' : 'Když tě cestou nic nezdrží.'
-        )}>${ic('clock')}<span>${cz(c.km)} km, ${jak(c.ne ? c.den : trva)}</span><b>${c.ne ? '' : kdyBude(trva)}</b></div>
-        <div class="${c.jidlo > c.mam ? 'z' : ''}" ${T('Jídlo na cestu', c.jidlo > c.mam ? 'Dorazíš o hladu.' : 'Vezme se to nejlevnější.', [
-          ['třeba kusů', c.jidlo],
-          ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
+          [...((cc.rych || []) as any[]), ...(cc.ne ? [] : [['přijedeš', kdyBude(trva, true), 1]])],
+          cc.ne ? '' : 'Když tě cestou nic nezdrží.'
+        )}>${ic('clock')}<span>${cz(cc.km)} km, ${jak(cc.ne ? cc.den : trva)}</span><b>${cc.ne ? '' : kdyBude(trva)}</b></div>
+        <div class="${cc.jidlo > cc.mam ? 'z' : ''}" ${T('Jídlo na cestu', cc.jidlo > cc.mam ? 'Dorazíš o hladu.' : 'Vezme se to nejlevnější.', [
+          ['třeba kusů', cc.jidlo],
+          ...(cc.lidi > 1 ? [['jí z toho', mn(cc.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
           ...(setriParta() ? [['parta ušetří', `−${setriParta()} % jídla`] as [string, string]] : []),
           ...(zPravidel('eat')
             ? [
@@ -1025,14 +1028,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               ]
             : []),
           ...(mod('jidlo') >= 1 ? [['každé tě víc zasytí', `+${Math.round(mod('jidlo'))} %`] as [string, string]] : []),
-          ['máš', c.mam],
+          ['máš', cc.mam],
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
-          ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
-          ...(c.cizich ? [['svěřené zůstane', c.cizich] as [string, number]] : []),
-          ...(c.brec ? [['Břečka se nepočítá', c.brec] as [string, number]] : []),
-          ...(c.navic ? [['svařák a syrové si sám od sebe nikdo nevezme', c.navic] as [string, number]] : []),
+          ...(cc.zamc ? [['zamčené zůstane', cc.zamc] as [string, number]] : []),
+          ...(cc.cizich ? [['svěřené zůstane', cc.cizich] as [string, number]] : []),
+          ...(cc.brec ? [['Břečka se nepočítá', cc.brec] as [string, number]] : []),
+          ...(cc.navic ? [['svařák a syrové si sám od sebe nikdo nevezme', cc.navic] as [string, number]] : []),
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
-        ])}>${ic('food')}<span>jídlo</span><b>${c.mam}/${c.jidlo}</b></div>
+        ])}>${ic('food')}<span>jídlo</span><b>${cc.mam}/${cc.jidlo}</b></div>
         ${
           sv.jede.length + sv.ceka.length + sv.jinde.length
             ? `<div class="${sv.ceka.length + sv.jinde.length ? 'z' : ''}" ${T(
@@ -1054,31 +1057,31 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${
-          c.jizdne != null
-            ? `<div ${T('Jízdenka', 'Platí pro celou partu.')}>${ic('coin')}<span>jízdenka</span><b>${c.jizdne ? cz(c.jizdne) + ' ₽' : 'zadarmo'}</b></div>`
+          cc.jizdne != null
+            ? `<div ${T('Jízdenka', 'Platí pro celou partu.')}>${ic('coin')}<span>jízdenka</span><b>${cc.jizdne ? cz(cc.jizdne) + ' ₽' : 'zadarmo'}</b></div>`
             : ''
         }
         ${
-          c.pal
-            ? `<div class="${malo || c.sucho ? 'z' : ''}" ${T(
-                it(c.pal[0]).cs,
-                c.sucho
+          cc.pal
+            ? `<div class="${malo || cc.sucho ? 'z' : ''}" ${T(
+                it(cc.pal[0]).cs,
+                cc.sucho
                   ? 'Na celou cestu nestačí. Vlak nezůstane stát: na zbytek se topí tím, co se u trati nasbírá, a to se vleče.'
-                  : c.pal[0] === 'kanystr'
-                    ? `Kanystry ze skladu a z batohu, potom ${veVete(c.auto?.t, 'z')}. Co nedohoří, zůstane v nádrži.`
-                    : `Napřed ze skladu a z batohu, potom ${veVete(c.auto?.t, 'z')}.`,
+                  : cc.pal[0] === 'kanystr'
+                    ? `Kanystry ze skladu a z batohu, potom ${veVete(cc.auto?.t, 'z')}. Co nedohoří, zůstane v nádrži.`
+                    : `Napřed ze skladu a z batohu, potom ${veVete(cc.auto?.t, 'z')}.`,
                 [
-                  [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : c.sucho ? 'bylo by třeba' : 'spálí', kusu(c.sucho?.n ?? c.pal[1])],
-                  ...(c.sucho ? [['zdrží to', jak(c.sucho.dni)] as [string, string]] : []),
-                  ['máš', kusu(c.pal[2])],
+                  [cc.pal[0] === 'kanystr' ? 'spálí kanystrů' : cc.sucho ? 'bylo by třeba' : 'spálí', kusu(cc.sucho?.n ?? cc.pal[1])],
+                  ...(cc.sucho ? [['zdrží to', jak(cc.sucho.dni)] as [string, string]] : []),
+                  ['máš', kusu(cc.pal[2])],
                   // místo uhlí i dřevo: je vidět, co opravdu shoří a kolik toho je
                   ...(nahrada.length ? smes.map(q => [`shoří ${it(q.i).cs.toLowerCase()}`, kusu(q.n)] as [string, string]) : []),
                   ...zCizich.map(q => ['z toho svěřené', kusu(q.cizi), -1] as [string, string, number]),
-                  ...(it(c.pal[0]).food && O.poRuce(c.pal[0]) > c.pal[2]
-                    ? [['zamčené zůstane', O.poRuce(c.pal[0]) - c.pal[2]] as [string, number]]
+                  ...(it(cc.pal[0]).food && O.poRuce(cc.pal[0]) > cc.pal[2]
+                    ? [['zamčené zůstane', O.poRuce(cc.pal[0]) - cc.pal[2]] as [string, number]]
                     : []),
-                  ...(c.auto?.nad ? [['z toho v nádrži', kusu(c.auto.nad)] as [string, string]] : []),
-                  ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || []),
+                  ...(cc.auto?.nad ? [['z toho v nádrži', kusu(cc.auto.nad)] as [string, string]] : []),
+                  ...(nal?.L.filter(q => q[0] === cc.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || []),
                   ...(zbyde
                     ? [
                         [
@@ -1090,7 +1093,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                     : [])
                 ],
                 nal?.ne || undefined
-              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${smes.length > 1 ? 'topivo' : it(nahrada[0]?.i || c.pal[0]).cs.toLowerCase()}</span><b>${jenJine ? `${kusu(D.doPece(jenJine.i))}/${kusu(jenJine.n)}` : `${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}`}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
+              )}>${ic(cc.pal[0] === 'uhli' ? 'uhli' : cc.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${smes.length > 1 ? 'topivo' : it(nahrada[0]?.i || cc.pal[0]).cs.toLowerCase()}</span><b>${jenJine ? `${kusu(D.doPece(jenJine.i))}/${kusu(jenJine.n)}` : `${kusu(cc.pal[2])}/${kusu(cc.sucho?.n ?? cc.pal[1])}`}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
             : ''
         }
         ${
@@ -1128,47 +1131,47 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${
-          c.auto?.dal?.kam === id && c.auto.dal.cest
+          cc.auto?.dal?.kam === id && cc.auto.dal.cest
             ? `<div ${T('Cestující', cestuji ? 'Čekají ve vlaku, až dojedeš, kam původně mířil. Zaplatí v cíli.' : 'Místo ve vagonech teď zabírají tvoji lidé, tak vystoupili.', cestuji ? [['čeká jich', cestuji[0]]] : [])}>${ic('people')}<span>jízdné</span><b>${cestuji ? '+' + cz(cestuji[1]) + ' ₽' : '–'}</b></div>`
-            : c.cest?.mist
+            : cc.cest?.mist
               ? `<div ${T(
                   'Cestující',
-                  c.cest.n ? 'Po opravené trati s tebou jedou lidé a zaplatí za místo ve vagonech.' : 'Odtud ani tam nikdo nejede.',
+                  cc.cest.n ? 'Po opravené trati s tebou jedou lidé a zaplatí za místo ve vagonech.' : 'Odtud ani tam nikdo nejede.',
                   [
-                    ['volných lůžek', c.cest.mist],
-                    ['pojede jich', c.cest.n]
+                    ['volných lůžek', cc.cest.mist],
+                    ['pojede jich', cc.cest.n]
                   ]
-                )}>${ic('people')}<span>jízdné</span><b>${c.cest.rub ? '+' + cz(c.cest.rub) + ' ₽' : '–'}</b></div>`
+                )}>${ic('people')}<span>jízdné</span><b>${cc.cest.rub ? '+' + cz(cc.cest.rub) + ' ₽' : '–'}</b></div>`
               : ''
         }
-        <div class="${c.zima > 6 ? 'z' : ''}" ${T(
+        <div class="${cc.zima > 6 ? 'z' : ''}" ${T(
           'Zima na cestě',
-          c.vuz != null
-            ? c.zima
+          cc.vuz != null
+            ? cc.zima
               ? 'Na takový mráz lokomotiva nestačí. Pomůže topení ve vagonech.'
               : 'Ve vagonech topí lokomotiva.'
-            : c.zima
+            : cc.zima
               ? 'Bez tepla ubývá zdraví.'
               : 'Vydržíš v tom, co máš.',
           [
-            [c.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(c.mraz)],
-            ...(c.vuz != null ? [['ve vagonech', mrz(c.vuz)] as [string, string]] : []),
+            [cc.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(cc.mraz)],
+            ...(cc.vuz != null ? [['ve vagonech', mrz(cc.vuz)] as [string, string]] : []),
             ['oblečení a výdrž', `+${Math.round(vBotach(() => mod('heat')) - zPravidel('heat'))}°`],
             ...(zPravidel('heat') ? [[`tvoje domy, ${misto(zde)!.cs}`, `+${Math.round(zPravidel('heat'))}°`, 1] as [string, string, number]] : []),
             // když lokomotiva nestačí, přikládá se uvnitř i do kamen
-            ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
-              ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]
+            ...(cc.vuz != null && cc.vuz < 14 && uvnitr(c)
+              ? [['kamna k tomu spálí', Math.ceil((cc.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]
               : []),
-            ...(c.zima
+            ...(cc.zima
               ? ([
-                  ['chybí', mn(c.zima, 'stupeň', 'stupně', 'stupňů')],
+                  ['chybí', mn(cc.zima, 'stupeň', 'stupně', 'stupňů')],
                   ['stojí tě', dop.mraz + ' zdraví']
                 ] as [string, string][])
               : [])
           ]
-        )}>${ic('cold')}<span>${mrz(c.mraz)}</span><b>${c.zima ? (dop.mraz ? '−' + dop.mraz + ' ♥' : 'zima') : c.vuz != null ? 'v teple' : 'dobré'}</b></div>
+        )}>${ic('cold')}<span>${mrz(cc.mraz)}</span><b>${cc.zima ? (dop.mraz ? '−' + dop.mraz + ' ♥' : 'zima') : cc.vuz != null ? 'v teple' : 'dobré'}</b></div>
         ${
-          c.ne
+          cc.ne
             ? ''
             : // kdo jede uvnitř, tomu o síle rozhodne, jestli si cestou lehne
               naVlaku() || uvnitr(c)
@@ -1179,7 +1182,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 ])}>${ic('nrg')}<span>odpočinek</span><b>${bdi === Math.round(S.nrg) ? bdi : 'podle spánku'}</b></div>`
               : `<div class="${dop.nrg < 20 ? 'z' : ''}" ${T(
                   'Odpočinek',
-                  c.den < 0.4
+                  cc.den < 0.4
                     ? dop.nrg < 20
                       ? 'Dojedeš, ale únava tě dožene: při běhu ti brzo dojdou síly. Radši se napřed vyspi.'
                       : 'Cesta unaví, ale nikdy úplně.'

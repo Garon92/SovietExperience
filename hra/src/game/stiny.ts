@@ -13,6 +13,13 @@ const TMA = 0.55,
   /** hlava postavy */ VYSKA = 1.75,
   SILA = 0.62;
 type Lampa = { x: number; y: number; z: number; int: number };
+/** Jak vysoko a jak dlouhé to je. Zvíře je nízké a jeho stín je u země. */
+export type Tvar = { v: number; zvire?: boolean };
+export const CLOVEK: Tvar = { v: VYSKA };
+export const tvarStinu = (u: Pick<Unit, 'a'>): Tvar => {
+  const k = u.a?.look?.kind;
+  return !k || k === 'clovek' || k === 'najemnik' ? CLOVEK : { v: clamp(u.a.height || 0.7, 0.18, 1.5), zvire: true };
+};
 export interface Stin {
   /** směr od lampy */ dx: number;
   dz: number;
@@ -30,7 +37,7 @@ function lampa(L: Lampa[], x: number, z: number): Lampa | null {
   return n;
 }
 /** Jaký stín by vrhal: kam, jak dlouhý a kde ho zastaví zeď. */
-export function stinOd(G: Pick<Game, 'lvl'>, L: Lampa[], x: number, z: number): Stin | null {
+export function stinOd(G: Pick<Game, 'lvl'>, L: Lampa[], x: number, z: number, { v, zvire }: Tvar = CLOVEK): Stin | null {
   const l = lampa(L, x, z);
   if (!l) return null;
   const d = Math.hypot(x - l.x, z - l.z);
@@ -39,14 +46,14 @@ export function stinOd(G: Pick<Game, 'lvl'>, L: Lampa[], x: number, z: number): 
   const dx = (x - l.x) / d,
     dz = (z - l.z) / d,
     // trochu delší než doopravdy, aby se dal na dálku přečíst
-    cely = clamp((1.7 * VYSKA * d) / Math.max(0.6, l.y - VYSKA), 1.9, 6);
+    cely = clamp((1.7 * v * d) / Math.max(0.6, l.y - v), zvire ? 0.55 + v * 0.5 : 1.9, 6);
   let k = 0.3;
   for (; k < cely; k += 0.3) {
     const X = Math.floor(x + dx * k),
       Z = Math.floor(z + dz * k);
     if (!G.lvl.in(X, Z) || (G.lvl.solid[G.lvl.i(X, Z)] && !G.lvl.low[G.lvl.i(X, Z)])) break;
   }
-  return k < 1 ? null : { dx, dz, d: Math.min(k, cely) };
+  return k < Math.min(1, cely) ? null : { dx, dz, d: Math.min(k, cely) };
 }
 /**
  * Dlaždice, které v noci svítí zdálky: kruh pod lampou, na který je odsud vidět. Klíč je dlaždice, hodnota jak jasně.
@@ -131,10 +138,50 @@ function obrys(): THREE.CanvasTexture {
   g.fillRect(0, 0, 96, 256);
   return (tex = new THREE.CanvasTexture(c));
 }
+let texZ: THREE.CanvasTexture | null = null;
+/** Něco nízkého na čtyřech nohách, z boku: dole nohy, nad nimi hřbet, vpravo hlava. Co to je, se z něj nepozná. */
+function obrysZ(): THREE.CanvasTexture {
+  if (texZ) return texZ;
+  const c = document.createElement('canvas');
+  c.width = 192;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000';
+  g.filter = 'blur(4px)';
+  const cara = (w: number, ...b: number[]) => {
+    g.lineWidth = w;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(b[0], b[1]);
+    for (let i = 2; i < b.length; i += 2) g.lineTo(b[i], b[i + 1]);
+    g.stroke();
+  };
+  for (const [x, k] of [
+    [48, -5],
+    [62, 4],
+    [118, -4],
+    [131, 5]
+  ])
+    cara(9, x, 62, x + k, 122);
+  cara(36, 54, 54, 92, 58, 126, 52);
+  cara(20, 132, 46, 150, 32);
+  cara(16, 152, 32, 170, 38);
+  cara(8, 42, 46, 24, 54, 16, 70);
+  g.filter = 'none';
+  g.globalCompositeOperation = 'destination-in';
+  const s = g.createLinearGradient(0, 0, 0, 128);
+  s.addColorStop(0, '#0009');
+  s.addColorStop(0.6, '#000d');
+  s.addColorStop(1, '#000');
+  g.fillStyle = s;
+  g.fillRect(0, 0, 192, 128);
+  return (texZ = new THREE.CanvasTexture(c));
+}
 interface Kus {
   m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   a: number;
   s: Stin;
+  t: Tvar;
   /** má být vidět */ chce: boolean;
 }
 const KUSY = new WeakMap<object, Map<Unit, Kus>>();
@@ -153,7 +200,8 @@ export function tikStinu(G: Game, dt: number) {
   if (jde && nove)
     for (const u of G.units) {
       if (!koho(G, u) || Math.hypot(u.px - G.me.px, u.pz - G.me.pz) > DOSAH + 7) continue;
-      const s = stinOd(G, G.city.lamps, u.px, u.pz);
+      const t = tvarStinu(u),
+        s = stinOd(G, G.city.lamps, u.px, u.pz, t);
       if (!s || !jeVidet(G, s, u.px, u.pz)) continue;
       chce.add(u);
       obarvi(u, true);
@@ -163,10 +211,11 @@ export function tikStinu(G: Game, dt: number) {
         const m = new THREE.Mesh(
           PLOCHA,
           new THREE.MeshBasicMaterial({
-            map: obrys(),
+            map: t.zvire ? obrysZ() : obrys(),
             color: 0x000000,
             transparent: true,
             opacity: 0,
+            side: THREE.DoubleSide,
             depthWrite: false,
             polygonOffset: true,
             polygonOffsetFactor: -2,
@@ -175,7 +224,7 @@ export function tikStinu(G: Game, dt: number) {
         );
         m.renderOrder = 3;
         G.e.scene.add(m);
-        M.set(u, { m, a: 0, s, chce: true });
+        M.set(u, { m, a: 0, s, t, chce: true });
       }
     }
   for (const [u, k] of M) {
@@ -194,6 +243,10 @@ export function tikStinu(G: Game, dt: number) {
     // při chůzi se stín kývá ze strany na stranu
     const jdu = u.path.length ? Math.sin(performance.now() / 170) * 0.05 : 0;
     k.m.rotation.y = Math.atan2(-k.s.dx, -k.s.dz) + jdu;
-    k.m.scale.set(0.95 + k.s.d * 0.09, 1, k.s.d);
+    if (k.t.zvire) {
+      // z boku je vidět celé, zepředu jen úzké; hlava míří tam, kam jde
+      const bok = Math.sin(u.ry - k.m.rotation.y);
+      k.m.scale.set((bok < 0 ? -1 : 1) * k.t.v * (0.75 + Math.abs(bok) * 1.1), 1, k.s.d);
+    } else k.m.scale.set(0.95 + k.s.d * 0.09, 1, k.s.d);
   }
 }

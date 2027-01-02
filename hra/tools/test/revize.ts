@@ -14,6 +14,7 @@ import { hledany, vUkolech } from '../../src/game/ukoly';
 import { zaplat } from '../../src/game/rezie';
 import { VYS, volby, vysli } from '../../src/game/vysilani';
 import { rng } from '../../src/core/rng';
+import { soucetV } from '../../src/data/vagony';
 import { auto, boj, kolej, konec, nova, over, pocet } from './svet';
 
 SPD.sim = true;
@@ -136,11 +137,35 @@ for (const cim of ['pesky', 'uaz']) {
   over(!a.zral, 'úroda čeká dřív, než dozrála');
   const d = S.t;
   C.cestuj(G, D.planCesty(G, 'moskva', u));
-  over(S.t - d > 1440 && a.zral === 1, `po ${((S.t - d) / 1440).toFixed(1)} dnech cesty přepravka ${a.zral ? 'čeká' : 'nečeká'}`);
+  over(S.t - d > 1440 && a.zral! > 0, `po ${((S.t - d) / 1440).toFixed(1)} dnech cesty přepravka ${a.zral ? 'čeká' : 'nečeká'}`);
+}
+// co uzrálo, to čeká: přestavba vlaku úrodu z minulé noci nezdvojí ani neztratí
+{
+  const V = (n: number) => ['sluzba', 'nakladni', ...Array(n).fill('sklenik')],
+    kusu = (n: number) => P.uroda({ vag: V(n) } as any).reduce((x, q) => x + q[1], 0);
+  for (let noc = 0; noc < 4; noc++)
+    for (let pak = 0; pak < 4; pak++) {
+      const { G, a } = kolej('vorkuta', V(noc));
+      G.ui.toast = () => {};
+      P.zrajeBezHrace();
+      a.vag = V(pak);
+      const T: string[] = [];
+      G.ui.toast = (t: string) => T.push(t);
+      J.nastup(G, a);
+      const ma = ['okurky', 'brambory'].reduce((n, i) => n + pocet(S.store, i), 0);
+      over(ma === kusu(noc), `skleníků přes noc ${noc}, při nástupu ${pak}: naloží se ${ma}, dozrálo ${kusu(noc)}`);
+      over(!T.some(t => /není ji kam/.test(t)) && T.some(t => /dozrálo/.test(t)) === noc > 0, `skleníků ${noc} → ${pak}: ${T.join(' / ')}`);
+      over(!a.zral, 'přepravka je jen jedna');
+      // další noc už podle toho, co veze teď
+      S.vlak = undefined;
+      P.zrajeBezHrace();
+      P.zrajeBezHrace();
+      over((a.zral || 0) === soucetV(V(pak), 'zel'), `druhá noc: ${a.zral}`);
+    }
 }
 for (const misto of ['prázdno', 'kousek', 'plno']) {
   const { G, a } = kolej('vorkuta', ['sluzba', 'sklenik']);
-  a.zral = 1;
+  P.zrajeBezHrace();
   const U = P.uroda(a),
     chce = U.reduce((n, q) => n + q[1], 0);
   if (misto !== 'prázdno') {

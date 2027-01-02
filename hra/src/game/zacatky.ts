@@ -629,6 +629,8 @@ export const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async jurta(G) {
     prih(G, 'o_jurta', () => {
+      // co si stařec přál a co si od hráče nechal, to se hodí, až bude mít hráč co ukázat
+      S.kasym = { m: S.city, o: (S.prolog!.z.kas || 1) as 1 | 2 | 3 };
       const L = [...objevU(S.prolog!.d, 3 + (S.prolog!.z.svetla || 0))].map(m => m.cs);
       if (L.length) S.prolog!.pr = 'Shora jsi {viděl|viděla}: ' + L.join(', ');
       dal(G, { nic: true });

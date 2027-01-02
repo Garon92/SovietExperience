@@ -9,6 +9,7 @@ import {
   chybiLince,
   hnedBus,
   kamBusem,
+  kolecko,
   LIDI_LINKY,
   obnovLinku,
   procNejede,
@@ -22,6 +23,9 @@ import {
 import { lakaU } from '../../src/game/mojeulice';
 import { postav } from '../../src/game/svet';
 import { dropProp } from '../../src/world/estate';
+import { najdiMisto, pridej } from '../../src/world/pridane';
+import { propBox } from '../../src/world/props';
+import { delat } from '../../src/game/venku';
 
 // trasa je hladká, nikde se neotáčí na místě a nevede zdí
 function trasa(E: any, T: Trasa, kde: string) {
@@ -55,6 +59,8 @@ const clovek = (G: any, id: string, x: number, z: number): any => {
   u.goto = (p: any[]) => p?.length && !u.hluchy && u.at(...(p[p.length - 1] as [number, number]));
   return u;
 };
+let vraku = 0,
+  jinde = 0;
 let jezdi = 0,
   tras = 0;
 const MESTA = ['vorkuta', 'tula', 'jakutsk', 'norilsk', 'saratov', 'bratsk', 'tomsk', 'kazan', 'omsk', 'perm'];
@@ -78,6 +84,25 @@ for (const [m, sem] of [4, 11, 23].flatMap(x => MESTA.map(m => [m, x] as [string
   over(/Lidí/.test(chybiLince(G.c, E, t2)), 'bez řidiče linka nevyjede');
   G.c.lidi = LIDI_LINKY;
   over(/materiál/i.test(chybiLince(G.c, E, t2)), 'bez dílů linka nevyjede');
+  // dárek z cest ani kulisa příběhu není vrak: nerozebere se a cenu nesníží
+  const vrak = vrakBusu(E),
+    cena0 = JSON.stringify(cenaLinky(E)),
+    q0 = najdiMisto(E, 'autobus', p.x, p.z, { max: 80 }),
+    cizi = ['dar', 'hl', 'sl', 'sta'].map((z, j) => {
+      const i = pridej(E, 'autobus', (q0?.[0] ?? 20) + j, q0?.[1] ?? 20, 0, { on: true, schr: '' });
+      (E.props[i] as any)[z] = z === 'dar' || z === 'sl' ? 'pobalti5' : true;
+      return i;
+    });
+  E.props.unshift(...cizi.map(i => E.props[i]));
+  over(vrakBusu(E) === (vrak < 0 ? -1 : vrak + 4) && JSON.stringify(cenaLinky(E)) === cena0, `${m}/${sem}: cizí autobus se na díly nepočítá`);
+  over(!(trasaU(E, p)?.pr || []).some(i => i < 4), `${m}/${sem}: ani se neuklízí z cesty`);
+  E.props.splice(0, 4);
+  for (const i of cizi) dropProp(E, i);
+  // co hráč ve vraku nechal, to s ním nezmizí
+  const V = E.props[vrak],
+    bV = V && E.lvl.boxes.find((q: any) => q.kind === 'autobus' && q.x === propBox(V).x && q.z === propBox(V).z);
+  if (bV) G.c.boxes[bV.id] = [{ i: 'obvaz', n: 7 } as any];
+  const obv = pocet(S.store, 'obvaz');
   const pred = lakaU(G.c),
     C = cenaLinky(E);
   over(vrakBusu(E) < 0 || C[0][1] === 14, 'se starým autobusem je to levnější');
@@ -103,6 +128,26 @@ for (const [m, sem] of [4, 11, 23].flatMap(x => MESTA.map(m => [m, x] as [string
     C.every(([i]) => !pocet(S.store, i)),
     'zaplatí se právě cena'
   );
+  if (bV) {
+    over(pocet(S.store, 'obvaz') === obv + 7, `${m}/${sem}: věci z vraku jsou ve skladu`);
+    vraku++;
+  }
+  // čeká se jen tam, kde opravdu staví
+  S.t = Math.floor(S.t / 1440) * 1440 + 17 * 60;
+  for (const q of E.props.filter(jeZastavka)) {
+    const d = delat(q as any)!,
+      tady = q === p;
+    over(
+      d.cs === (tady ? 'Počkat do šesti' : 'Třináctka staví jinde'),
+      `${m}/${sem}: na zastávce ${Math.round(q.x)},${Math.round(q.z)} stojí ${d.cs}`
+    );
+    if (tady) continue;
+    let kam: any;
+    d.hned!({ ...G, c: G.c, city: E, floor: null, around1: (x: number, z: number) => (kam = [x, z]), act() {} } as any, 0);
+    over(kam && Math.hypot(kam[0] - p.x, kam[1] - p.z) < 1.5, `${m}/${sem}: odtud dovede ke správné zastávce (${kam})`);
+    jinde++;
+  }
+  S.t = Math.floor(S.t / 1440) * 1440 + 12 * 60;
   over(lakaU(G.c) > pred, 'sousedů přibývá rychleji');
   // jízda: nahluchlý chodec, parťák i hráč stojí v silnici. Kamera se nesmí rozjet, ta se zkouší jinde
   SPD.sim = false;
@@ -145,4 +190,19 @@ for (const [m, sem] of [4, 11, 23].flatMap(x => MESTA.map(m => [m, x] as [string
 over(tras > 8, `tras je jen ${tras}`);
 over(jezdi > 3, `jezdí jen v ${jezdi} městech`);
 void projedSe;
+over(vraku > 0 && jinde > 0, `vraků ${vraku}, jiných zastávek ${jinde}`);
+// kolečko kolem města: slíbené teplo platí v každém mrazu
+for (const m of ['bratsk', 'norilsk', 'jakutsk', 'vorkuta', 'tula', 'soci'])
+  for (const [den, teplo] of [
+    [29, 25],
+    [60, 5],
+    [200, 60],
+    [29, 96]
+  ]) {
+    const { G } = nova(m, 4242);
+    S.t = den * 1440 + 18 * 60;
+    S.warm = teplo;
+    kolecko(G);
+    over(S.warm >= 70 && S.warm <= 100, `${m} den ${den}: po jízdě je teplo ${S.warm.toFixed(1)}`);
+  }
 konec();

@@ -1,6 +1,6 @@
 // Společný tanec: kdo z hráčových lidí je poblíž, tančí s ním. Sám tančí jako dřív, jedním kliknutím a za totéž.
 import { S, dayN } from '../../src/core/state';
-import { domluv, gesto, KROKY, tanecnik, tikKroku } from '../../src/game/krok';
+import { domluv, gesto, KROKY, tanecnik, tikKroku, zdravi } from '../../src/game/krok';
 import { VENKU_D } from '../../src/game/venku';
 import { konec, nova, osoba, over } from './svet';
 
@@ -45,6 +45,28 @@ setTimeout(() => {
     G.floor = {};
     G.units = [a];
     over(!tanecnik(G), 'parket je venku');
+    // pozdrav: na dvoře i v bytě, kdekoli se ten den potkají poprvé, a jen jednou
+    for (const k of Object.keys(KROKY) as (keyof typeof KROKY)[]) {
+      const q = osoba(G, 7, { ver: 50, mood: 0, krok: k, krokD: dayN() - 1 }) as any;
+      G.c.crew = [q];
+      const dvur = { ...clovek(1, 2), crew: q, id: q.id } as any,
+        byt = { ...clovek(1, 2), crew: undefined, id: q.id, npc: { hired: true, id: q.id } } as any,
+        cizi = { ...byt, id: 'nikdo' };
+      over(zdravi(dvur) && zdravi(byt), `${k}: doma ani na dvoře nepozdraví`);
+      over(!zdravi(cizi), 'zdraví někdo, kdo k hráči nepatří');
+      for (const x of [{ vis: false }, { cin: 'spi' }, { st: 'mrtvy' }, { path: [[1, 1]] }, { stune: 1 }])
+        over(!zdravi({ ...byt, ...x }), `zdraví i ${JSON.stringify(x)}`);
+      q.krokD = dayN();
+      over(!zdravi(dvur) && !zdravi(byt), `${k}: týž den zdraví podruhé`);
+      q.krokD = 0;
+      S.parta = [q];
+      over(!zdravi(byt), 'kdo jde s hráčem, zdravit nemusí');
+      S.parta = [];
+      // kdo sedí doma, s tím se krok domluví stejně
+      G.units = [byt];
+      domluv(G, q, k);
+      over(q.krok === k && q.krokD === dayN(), `${k}: doma se nedomluví`);
+    }
     void gesto;
     void tikKroku;
     void S;

@@ -89,9 +89,33 @@ export function rozdil(a: Auto, V: string[]): string[] {
       [lidi(V) - lidi(M), 'člověk v partě', 'lidé v partě', 'lidí v partě'],
       [soucetV(V, 'cest') - soucetV(M, 'cest'), 'cestující', 'cestující', 'cestujících'],
       [soucetV(V, 'zel') - soucetV(M, 'zel'), 'zelenina denně', 'zeleniny denně', 'zeleniny denně'],
-      [nejV(V, 'odp') - nejV(M, 'odp'), 'odpočinek za hodinu', 'odpočinku za hodinu', 'odpočinku za hodinu']
+      [nejV(V, 'odp') - nejV(M, 'odp'), 'odpočinek za hodinu', 'odpočinku za hodinu', 'odpočinku za hodinu'],
+      [soucetV(V, 'nadrz') - soucetV(M, 'nadrz'), 'bedna na tekutiny', 'bedny na tekutiny', 'beden na tekutiny']
     ];
   return R.filter(([n]) => n).map(([n, ...t]) => (n > 0 ? '+' : '−') + mn(Math.abs(n), ...t));
+}
+/** Které vozy odjedou na kolej a které se připojí. */
+export function vymenaVozu(a: Auto, V: string[]): { pryc: string[]; sem: string[] } {
+  const bez = (A: string[], B: string[]) => {
+    const Z = [...B];
+    return A.filter(v => (Z.includes(v) ? (Z.splice(Z.indexOf(v), 1), false) : true));
+  };
+  return { pryc: bez(a.vag || [], V), sem: bez(V, a.vag || []) };
+}
+/** Co přestavba na tuhle sestavu udělá. „Jen jiné pořadí“ je to, jen když žádný vůz neodejde ani nepřibude. */
+export function coZmeni(a: Auto, V: string[]): string {
+  const R = rozdil(a, V),
+    { pryc, sem } = vymenaVozu(a, V);
+  return (
+    R.join(' · ') ||
+    (pryc.length && sem.length
+      ? `${vypisVag(pryc)} → ${vypisVag(sem)}`
+      : pryc.length
+        ? `bez: ${vypisVag(pryc)}`
+        : sem.length
+          ? `navíc ${vypisVag(sem)}`
+          : 'jen jiné pořadí')
+  );
 }
 export const jmenoVag = (v: string) => VAG[v]?.cs || v;
 /** Vagony slovy: „Skleník, 2× Nákladní vůz“. */

@@ -95,6 +95,7 @@ export interface Clovek {
   /** odešel zraněný: do kdy se léčí, ať je kdekoliv */ zran?: number;
   /** odešel po svých, ale potlučený: kolik mu zbývalo z plného zdraví a kdy to bylo */ rana?: [number, number];
   /** recept už prozradil */ rec?: 1;
+  /** snímek z družice viděl: 1 = jeho město na něm nesvítilo */ sni?: 1 | 2;
   /** co se přihodilo, když u toho hráč nebyl: [co, den, už to od něj slyšel, s kým] */ os?: [string, number, 0 | 1, string];
   /** den, kdy ulehl s horečkou */ nem?: number;
   /** chodí s lupiči; má stánek; má miminko */ gang?: 1;
@@ -148,6 +149,7 @@ export interface Crew {
   hp?: number;
   /** zraněný do */ zran?: number;
   /** u pultu jen zaskakuje za toho, kdo stůně */ zas?: 1;
+  /** co dělal, než šel k pultu: tam se pak vrátí */ pred?: string;
   xp?: number;
   kraj?: string;
   fr?: string;
@@ -978,7 +980,11 @@ export interface Save {
   /** zavřené krámy v bývalých domovech: město → krám */ kramy?: Record<string, import('../game/kram').Kram>;
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
   /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
-  /** hráč se cestou zastavil: kde, a kam měl namířeno */ pak?: { z: string; kam: string };
+  /** hráč se cestou zastavil: kde, a kam měl namířeno */ pak?: {
+    z: string;
+    kam: string;
+    /** krmení na druhý úsek: cestou na zastávku ho nikdo nesní */ krm?: [string, number];
+  };
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];
   prace?: { typ: string; k: string; do: number; od?: number }[];
   /** koupená auta z nabídek, ať se neobjeví znovu */ koupA?: string[];
@@ -988,6 +994,8 @@ export interface Save {
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
   /** komu hráč pomohl na silnici (game/zachranar.ts) */ zachr?: import('../game/zachranar').Zachraneny[];
   /** zítřejší noviny (game/vydani.ts) */ vyd?: import('../game/vydani').VydS;
+  /** první snímek z družice (game/snimek.ts) */ sni?: import('../game/snimek').SnimekS;
+  /** kdo čeká na místě přistání (game/kasym.ts) */ kasym?: import('../game/kasym').KasymS;
   /** malá místa, odkud už hráčovo letadlo jednou vzlétlo: tam zase sedne */ drahy?: string[];
   /** odpojené vagony, které stojí na nádraží */ odst?: { v: string; kde: string; n?: string }[];
   /** uložená složení vlaku */ sest?: string[][];

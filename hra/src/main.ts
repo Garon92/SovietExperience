@@ -178,6 +178,7 @@ import { ZAC } from './data/zacatky';
 import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYDCSS } from './ui/vydani';
+import { SNIMEKCSS } from './ui/snimek';
 import { VYSCSS } from './ui/moskva-vystava';
 import { vyplatVystavu } from './game/moskva-vystava';
 import * as POH from './game/pohlednice';
@@ -232,6 +233,7 @@ st.textContent =
       PRISCSS +
       POHCSS +
       VYDCSS +
+      SNIMEKCSS +
       VYSCSS +
       ZPRCSS +
       DILCSS +

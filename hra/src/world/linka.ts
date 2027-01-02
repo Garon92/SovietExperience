@@ -35,7 +35,8 @@ export function mrizka(E: Estate) {
     for (let z = Math.max(0, Math.floor(z0)); z < Math.min(h, z1); z++)
       for (let x = Math.max(0, Math.floor(x0)); x < Math.min(w, x1); x++) silnice[z * w + x] = 1;
   E.props.forEach((p, i) => {
-    if (p.off || !ODKLID.has(p.k)) return;
+    // dárek z cest, kulisa příběhu a stavba zůstanou stát: autobus je musí objet
+    if (p.off || !ODKLID.has(p.k) || p.dar || p.hl || p.sl || p.sta) return;
     const q = obrys(p);
     for (let z = q[1]; z <= q[3]; z++)
       for (let x = q[0]; x <= q[2]; x++) if (x >= 0 && z >= 0 && x < w && z < h && solid[z * w + x]) cim.set(z * w + x, i);

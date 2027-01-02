@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import type { Game } from './game';
 import { pridej } from './druh';
 import { pamatuj } from './lide';
-import { zdravy } from './parta';
+import { mujClovek, zdravy } from './parta';
 import { Z } from './zoci';
 import { SPD, type Unit } from './units';
 
@@ -17,10 +17,15 @@ export const KROKY: Record<Krok, [string, string]> = {
 /** S kým se dá na parketu tančit: kdo z hráčových lidí je poblíž, zdravý a vzhůru. */
 export function tanecnik(G: Pick<Game, 'units' | 'me' | 'floor'>): { u: Unit; q: Crew; jm: string } | null {
   if (G.floor) return null;
-  const u = G.units
-    .filter(u => u.crew && u.st !== 'mrtvy' && !u.stune && u.cin !== 'spi' && zdravy(u.crew) && u.dist(G.me) < 12)
-    .sort((a, b) => a.dist(G.me) - b.dist(G.me))[0];
-  return u ? { u, q: u.crew!, jm: u.crew!.name.split(' ')[0] } : null;
+  const jde = (u: Unit) => {
+      const q = mujClovek(u);
+      return !!q && zdravy(q);
+    },
+    u = G.units
+      .filter(u => u.st !== 'mrtvy' && !u.stune && u.cin !== 'spi' && jde(u) && u.dist(G.me) < 12)
+      .sort((a, b) => a.dist(G.me) - b.dist(G.me))[0],
+    q = mujClovek(u);
+  return q ? { u, q, jm: q.name.split(' ')[0] } : null;
 }
 /** Dotančili. Stojí to stejně jako hudba u stolu a stejně to potěší. */
 export function potesil(q: Crew) {
@@ -64,10 +69,17 @@ export function gesto(u: Unit, k: Krok, ja = false) {
 export function domluv(G: Game, q: Crew, k: Krok) {
   q.krok = k;
   q.krokD = dayN();
-  const u = G.units.find(u => u.crew === q);
+  const u = G.units.find(u => mujClovek(u) === q);
   gesto(G.me, k, true);
   if (u) setTimeout(() => (u.face(G.me.x, G.me.z), gesto(u, k)), 700);
   setTimeout(() => (gesto(G.me, k, true), u && gesto(u, k)), 2000);
+}
+/** Dluží hráči dnešní pozdrav a je zrovna vidět? Kdo jde celý den s hráčem, ten ho zdravit nemusí. */
+export function zdravi(u: Unit): boolean {
+  const q = mujClovek(u);
+  return (
+    !!q?.krok && q.krokD !== dayN() && u.vis && !u.path.length && !u.stune && u.cin !== 'spi' && u.st !== 'mrtvy' && zdravy(q) && !S.parta.includes(q)
+  );
 }
 let ceka = 0;
 /** Koho hráč dnes potkal poprvé a mají společný krok, ten ho jím pozdraví. Hráč odpoví, když zrovna stojí. */
@@ -77,22 +89,10 @@ export function tikKroku(G: Game, dt: number) {
   if (G.mode !== 'volno' || G.lock || G.ui.cur || G.scena || !G.me) return;
   const h = hour();
   if (h < 6) return;
-  const u = G.units.find(
-    u =>
-      u.crew?.krok &&
-      u.crew.krokD !== dayN() &&
-      u.vis &&
-      !u.path.length &&
-      !u.stune &&
-      u.cin !== 'spi' &&
-      u.st !== 'mrtvy' &&
-      zdravy(u.crew) &&
-      // kdo jde celý den s hráčem, ten ho zdravit nemusí
-      !S.parta.includes(u.crew) &&
-      Math.hypot(u.px - G.me.px, u.pz - G.me.pz) < 7
-  );
+  // na dvoře i v bytě je to tentýž člověk: kdo pozdravil venku, doma už podruhé nezdraví
+  const u = G.units.find(u => zdravi(u) && Math.hypot(u.px - G.me.px, u.pz - G.me.pz) < 7);
   if (!u) return;
-  const q = u.crew!;
+  const q = mujClovek(u)!;
   q.krokD = dayN();
   u.face(G.me.x, G.me.z);
   setTimeout(() => gesto(u, q.krok!), 350);

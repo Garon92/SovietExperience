@@ -114,7 +114,19 @@ export function najdiMisto(
   return null;
 }
 /** Přidá věc: zabere místo, zapne lampu, dá se prohledat. Vrací její pořadí. */
-export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { on?: boolean; sta?: boolean; txt?: string } = {}): number {
+export function pridej(
+  E: Estate,
+  k: string,
+  x: number,
+  z: number,
+  ry = 0,
+  o: {
+    on?: boolean;
+    sta?: boolean;
+    txt?: string;
+    /** pod čím si schránka pamatuje obsah, i když se věc přestěhuje; '' = prohledat nejde */ schr?: string;
+  } = {}
+): number {
   const d = PROPS[k as PropKind] as PropDef,
     p: Prop = {
       k: k as PropKind,
@@ -135,9 +147,9 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
   if (o.on) svetlo(E, p);
   // co k městu přibylo, se pozná podle místa: v pořadí by po něm klíč zdědilo něco jiného
   // do vagonu, kde se bydlí, se po kapsách nechodí
-  if (d.box && !stavi && !/^byd/.test(o.txt || ''))
+  if (d.box && !stavi && o.schr !== '' && !/^byd/.test(o.txt || ''))
     L.boxes.push({
-      id: ['u', k, x.toFixed(1), z.toFixed(1)].join('@'),
+      id: ['u', k, ...(o.schr ? [o.schr] : [x.toFixed(1), z.toFixed(1)])].join('@'),
       bylo: 'u' + L.boxes.length,
       kind: k as PropKind,
       cs: k === 'hrob' && o.txt ? 'Hrob: ' + o.txt : d.cs,
@@ -146,7 +158,7 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
       w,
       d: h,
       tbl: d.box,
-      seed: p.seed,
+      seed: o.schr ? (hash(k + o.schr) % 1e9) + 1 : p.seed,
       h: d.h
     });
   return E.props.length - 1;
