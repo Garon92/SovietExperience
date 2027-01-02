@@ -82,3 +82,11 @@ export function presSebe() {
     }
   return [...o];
 }
+/** Stálé lišty kolem obrazu: každé tlačítko a ukazatel musí být na obrazovce celý. Značky ve světě smí ven, ty se hýbou s kamerou. */
+export function listy() {
+  return [...document.querySelectorAll('#ui :is(.nb, .ib, .sl, .clk, .bars, .mini, .gl)')]
+    .filter(e => !e.closest('#wn, .mk') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+    .map(e => [e, e.getBoundingClientRect()])
+    .filter(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+    .map(([e, r]) => `${(e.textContent || e.className).trim().slice(0, 20)} ${[r.left, r.right, r.top, r.bottom].map(Math.round).join(' ')}`);
+}

@@ -223,6 +223,6 @@ export const PRISCSS = `
 .std{display:grid;gap:8px;padding:6px 10px 12px;margin-bottom:4px}.std p{margin:0;font:16px/1.3 'PT Sans Narrow';color:var(--t1)}.std .bt.big{width:100%;justify-content:center;font-size:18px;padding:10px}
 .str{display:grid;grid-template-columns:24px auto 1fr auto;gap:9px;align-items:center;padding:7px 10px;border-radius:4px;background:#0003;font:16px 'PT Sans Narrow';color:var(--t1)}.str>svg{font-size:20px;color:var(--zar)}.str b{font-weight:400}.str small{font:15px 'PT Sans Narrow';color:var(--t2)}
 .str u{height:5px;border-radius:3px;background:#0006;overflow:hidden}.str u i{display:block;height:100%;background:var(--zar)}
-.obp2{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;width:100%;text-align:left;padding:13px 16px;margin-bottom:9px;border-radius:5px}.obp2>svg{font-size:34px;color:var(--t2)}.obp2 b{display:block;font:400 20px 'PT Sans Narrow';color:var(--t0)}.obp2 small{font:16px 'PT Sans Narrow';color:var(--t2)}
+.obp2{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;width:100%;text-align:left;padding:13px 16px;margin-bottom:9px;border-radius:5px}.obp2>svg{font-size:34px;color:var(--t2)}.obp2 b{display:block;font:400 20px 'PT Sans Narrow';color:var(--t0)}.obp2 small{font:16px 'PT Sans Narrow';color:var(--t2)}@media(max-width:480px){.obp2{grid-template-columns:34px minmax(0,1fr);gap:10px}.obp2>:nth-child(3){grid-column:2;justify-self:start}}
 @media(max-width:760px){.stp .stl2{left:6px;right:6px;width:auto;top:auto;height:46vh}}
 `;

@@ -3,7 +3,7 @@
 import { open } from '../drive.mjs';
 import path from 'node:path';
 import { OKNA, stavba } from './okna-seznam.mjs';
-import { neklikne, poPismenkach, presSebe } from './okna-dosah.mjs';
+import { listy, neklikne, poPismenkach, presSebe } from './okna-dosah.mjs';
 const K = path.join(import.meta.dirname, '../..'),
   chci = process.argv.slice(2);
 /** Co se v okně roluje dolů a přitom i do strany: řádek je širší než telefon. Pásy, které se do strany posouvat mají, dolů nerolují; strom výzkumu smí oboje. */
@@ -103,6 +103,10 @@ const projdi = async ([w, h, pismo]) => {
       if (!(V[0] < V[1] && V[1] < V[2])) vada('písmo', V.join(' / '));
     }
     await p.eval(`(() => { se.ui.close(); se.ui.menu(); document.querySelector('#wn [data-u="${pismo}"]').click(); return 1; })()`);
+    await p.eval('se.ui.close(); 1');
+    await p.wait(250);
+    const H = await zmer(listy);
+    if (H.length) vada('lišty', `mimo obrazovku: ${H.slice(0, 4).join(' · ')}`);
     for (const [n, js] of Object.entries(OKNA)) {
       if (chci.length && !chci.includes(n)) continue;
       await p
