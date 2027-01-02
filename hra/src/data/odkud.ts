@@ -1,7 +1,7 @@
 // Kde se která věc bere. Počítá se rovnou z kořisti, receptů, strojů a trhu, takže se s hrou nikdy nerozejde.
 import { KRAJOVA, JEN_Z } from './krajove';
 import { ITEMS, LOOT } from './items';
-import { um } from '../core/state';
+import { S, cityS, um } from '../core/state';
 import { RECEPTY, Recept, VENKU_BERE, nutne, zbude } from './kraft';
 import { STAVBY, Lozisko, Rec } from './vyroba';
 import { ZBOZI } from './zbozi';
@@ -88,6 +88,8 @@ export interface Zdroj {
   /** jak se to dělá: najít, vyrobit… */ jak: string;
   cs: string;
   r?: Recept;
+  /** stroj to umí jen v těchhle krajích */ kr?: string[];
+  /** a tady, kde hráč je, to neumí */ jinde?: boolean;
 }
 /** Co stojí skoro v každém domě nebo ulici. Rada „hledej v kostele“ je k ničemu, když je to i v kuchyni. */
 const BEZNE = new Set(
@@ -140,11 +142,17 @@ const V = { ...FOES, ...NEPRATELE } as Record<string, { cs: string; stroj?: 1; b
 const vse = new Map<string, Zdroj[]>();
 /** Všechny cesty k věci, nejsnazší první. */
 export function odkudJe(i: string): Zdroj[] {
-  const u = UMENI[i];
+  const u = UMENI[i],
+    kraj = (S && cityS()?.kraj) || '',
+    Z = zdroje(i).map(z =>
+      z.kr && !z.kr.includes(kraj) ? { ...z, cs: `${z.cs} (tady ne, ${z.kr.length > 1 ? 'třeba' : 'jen'} ${KRAJ[z.kr[0]].v})`, jinde: true } : z
+    );
+  // napřed co jde tady, teprve potom co by šlo v jiném kraji
+  if (Z.some(z => z.jinde)) Z.sort((a, b) => +!!a.jinde - +!!b.jinde);
   // co na recept padne a co si postava připraví sama, to záleží na jejích schopnostech
   return [
     ...(u && um(u[0]) ? [{ ic: u[2], jak: 'ráno', cs: u[1] }] : []),
-    ...zdroje(i).map(z =>
+    ...Z.map(z =>
       z.r
         ? {
             ...z,
@@ -174,12 +182,13 @@ function zdroje(i: string): Zdroj[] {
     for (const r of (STAVBY[k as 'pec']!.recs || []) as Rec[])
       if (r.out === i || r.b?.[0] === i) {
         if (r.h) H.add(r.h as Lozisko);
-        else
-          Z.push({
-            ic: STAVBY[k as 'pec']!.ic,
-            jak: 'na dvoře',
-            cs: male(STAVBY[k as 'pec']!.cs) + (r.in.length ? ': ' + r.in.map(n => male(ITEMS[n[0]].cs)).join(', ') : '')
-          });
+        else {
+          const cs = male(STAVBY[k as 'pec']!.cs) + (r.in.length ? ': ' + r.in.map(n => male(ITEMS[n[0]].cs)).join(', ') : ''),
+            uz = Z.find(z => z.jak === 'na dvoře' && z.cs === cs);
+          // stejný stroj ze stejných surovin je jedna cesta, i když má v každém kraji vlastní postup
+          if (uz) uz.kr = uz.kr && r.kr ? [...new Set([...uz.kr, ...r.kr])] : undefined;
+          else Z.push({ ic: STAVBY[k as 'pec']!.ic, jak: 'na dvoře', cs, ...(r.kr ? { kr: [...r.kr] } : {}) });
+        }
       }
   if (H.size) Z.push({ ic: 'lopata', jak: 'kopeš', cs: [...H].map(h => HALDU[h]).join(', ') });
   const R = Object.keys(ITEMS).filter(x => zbude(x).some(n => n[0] === i));
@@ -272,7 +281,8 @@ const JINDE: Record<string, Zdroj> = {
 };
 /** Dvě nejsnazší cesty do řádku vysvětlivky. Kde má výroba svůj vlastní řádek, tam se vynechá. */
 export const odkudKratce = (i: string, bezDvora = false): string => {
-  const Z = odkudJe(i).filter(z => !bezDvora || !['na dvoře', 'kopeš'].includes(z.jak));
+  const V = odkudJe(i).filter(z => !bezDvora || !['na dvoře', 'kopeš'].includes(z.jak)),
+    Z = V.some(z => !z.jinde) ? V.filter(z => !z.jinde) : V;
   return Z.slice(0, 2)
     .map(z =>
       z.jak === 'vyrobíš'

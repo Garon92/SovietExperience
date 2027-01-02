@@ -20,6 +20,7 @@ import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
 import { jeMale, obecM } from '../data/mista';
 import { maDomov, domov } from './svet';
 import { domuPrijde } from './osady';
+import { MIN_ZEBRIK } from './adresa';
 import { clovekTady } from './people';
 import { castice } from './zivot';
 import { dejUc, rozsvit, zrusUc } from './ucinky';
@@ -207,8 +208,8 @@ export function mistoU(F: Floor, k: string): P2 | null {
         L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
   return L.sort((p, q) => dal(p) - dal(q))[0] || null;
 }
-/** Čím se odsud dá vylézt: schody do sklepa a poklopy, které už povolily. Od nejbližšího; počítá se i s cestou nahoře až k `kam`. */
-export function vylezyDole(G: Hra, kam?: P2): { i: number; at: P2; p: P2; d: number }[] {
+/** Čím se odsud dá vylézt: schody do sklepa a poklopy, které už povolily. Od nejbližšího; počítá se i s cestou nahoře až k `kam`, tak jak vedou ulice. */
+export function vylezyDole(G: Hra, kam?: P2): { i: number; at: P2; p: P2; d: number; /** cesta dole až k němu */ c: P2[] }[] {
   const F = G.floor,
     pz = pzTady();
   if (!podMestem(F) || !pz) return [];
@@ -221,9 +222,23 @@ export function vylezyDole(G: Hra, kam?: P2): { i: number; at: P2; p: P2; d: num
       u = m && mistoU(F!, 'z' + i);
     if (u) L.push({ i, at: u, p: [Math.round(m[0]), Math.round(m[1]) + 1] });
   }
+  const U = G.city.lvl,
+    cil: P2 | null = kam ? [Math.floor(kam[0]), Math.floor(kam[1])] : null,
+    K = cil && L.length > 1 && U.in(...cil) ? U.mine(() => U.kroky(...cil)) : null,
+    nahore = (p: P2) => {
+      if (!kam) return 0;
+      let n = -1;
+      // nad poklopem může stát věc: pak se počítá od pole vedle
+      for (let d = 0; K && n < 0 && d < 9; d++) {
+        const [x, z] = [p[0] + ((d + 1) % 3) - 1, p[1] + ((Math.floor(d / 3) + 1) % 3) - 1];
+        if (U.in(x, z)) n = K[U.i(x, z)];
+      }
+      // kam se po ulici dojít nedá (stojí tam věc), tam rozhodne vzdušná čára
+      return n >= 0 ? n : Math.hypot(kam[0] - p[0], kam[1] - p[1]) + (K ? 400 : 0);
+    };
   return L.flatMap(q => {
     const c = q.at[0] === od[0] && q.at[1] === od[1] ? [] : F!.lvl.path(od, q.at, { near: false });
-    return c ? [{ ...q, d: c.length + (kam ? Math.hypot(kam[0] - q.p[0], kam[1] - q.p[1]) : 0) }] : [];
+    return c ? [{ ...q, c, d: c.length + nahore(q.p) }] : [];
   }).sort((a, b) => a.d - b.d);
 }
 /** Kde na ulici by hráč byl, kdyby teď vylezl nejkratší cestou. Venku je to přímo jeho místo. */
@@ -231,6 +246,17 @@ export function naUliciBy(G: Hra): P2 {
   const F = G.floor;
   if (!F) return [G.me.px, G.me.pz];
   return vylezyDole(G)[0]?.p || G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out || [G.me.x, G.me.z];
+}
+/** Kudy se odsud vyjde na ulici, když se půjde k `kam`: cesta dole, jestli po žebříku, a kde se hráč nahoře objeví. */
+export interface Odchod {
+  p: P2;
+  dole: P2[];
+  zebrik: boolean;
+}
+/** Tentýž východ, kterým pak hráč opravdu vyleze, ať plán města neslibuje jinou cestu. */
+export function odchod(G: Hra, kam?: P2): Odchod {
+  const v = vylezyDole(G, kam)[0];
+  return v ? { p: v.p, dole: v.c, zebrik: v.i >= 0 } : { p: naUliciBy(G), dole: [], zebrik: false };
 }
 export function opustPodz(/** jen se překresluje, hráč tu zůstává */ prekresli = false) {
   const q = D;
@@ -613,7 +639,7 @@ export function vylez(G: Hra, i: number) {
     if (G.night() < 0.45) S.torch = false;
     G.naUlici([Math.round(m[0]), Math.round(m[1]) + 1], 0.4);
     G.lit();
-    G.pass(poprve ? 6 : 2);
+    G.pass(poprve ? 6 : MIN_ZEBRIK);
     if (poprve) {
       G.xp(Math.round(30 * (1 + S.lvl * 0.08)));
       G.ui.toast('Poklop povolil. Odteď tudy jde i dolů', 'podzemi', 1);

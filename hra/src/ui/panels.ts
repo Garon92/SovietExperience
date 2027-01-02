@@ -1328,9 +1328,9 @@ export class Panels {
       LZ = H.length ? `Teď smíš stavět i tady: ${H.map(h => LOZ_CS[h.k].toLowerCase()).join(', ')}.<br>` : '';
     const e = this.win(
       'captured',
-      `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2>${rec ? `<p style="text-align:center;margin:8px 0 2px;font:italic 19px 'PT Sans Narrow';color:#a9d2ff">„${rec}“</p>` : ''}<div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit? Pomáhá ti to jen v tomhle městě.</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
+      `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2>${rec ? `<p style="text-align:center;margin:8px 0 2px;font:italic 19px 'PT Sans Narrow';color:#a9d2ff">„${rec}“</p>` : ''}<div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit? Pomáhá v tomhle městě a na cestě odsud.</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
         r =>
-          `<button class="pp ${r.id === G.c.houses[k]?.my ? 'plati' : ''}" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${pravidloT(G.c.houses[k] || {}, r).join('<br>')}</small>${uz(r.id)}</button>`
+          `<button class="pp ${r.id === G.c.houses[k]?.my ? 'plati' : ''}" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${pravidloT(G.c.houses[k] || {}, r, G.c).join('<br>')}</small>${uz(r.id)}</button>`
       ).join('')}</div>`,
       { x: again }
     );

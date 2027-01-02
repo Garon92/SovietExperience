@@ -51,7 +51,7 @@ import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
 import { vejde, vejdeLehce } from './obchod';
 import { klicVenku } from './mojeulice';
-import { naUliciBy } from './podzemi';
+import { naUliciBy, vylezyDole } from './podzemi';
 import { JDOU } from '../world/hodiny';
 import { odpracuj } from './prace';
 import { jeVidet, souper, ukaz, vystup } from './odpocinek';
@@ -1379,13 +1379,19 @@ let KR: { L: unknown; h: number; n: Int32Array } | null = null;
 /** Kolik kroků je odsud na kterou dlaždici ulice; -1 = tam se nedojde. */
 function poleKroku(G: Hra): Int32Array {
   const L = G.city.lvl,
-    [a, b] = naUliciBy(G),
-    x = Math.floor(a),
-    z = Math.floor(b);
-  let h = L.i(x, z);
+    // z podzemí vede ven víc východů: ke každému místu se počítá ten, od kterého je nejblíž, i s cestou dole
+    V = vylezyDole(G),
+    Z: [P2, number][] = V.length ? V.map(v => [v.p, Math.round(v.d)]) : [[naUliciBy(G), 0]];
+  let h = 7;
+  for (const [[a, b], d] of Z) h = (h * 31 + L.i(Math.floor(a), Math.floor(b)) * 64 + d) | 0;
   // mapa se mění stavěním i ledem na řece: počítá se znovu, jen když je opravdu jiná
   for (let i = 0; i < L.solid.length; i++) h = (h * 31 + L.solid[i] * 2 + (L.soft?.[i] || 0)) | 0;
-  if (KR?.L !== L || KR.h !== h) KR = { L, h, n: L.mine(() => L.kroky(x, z)) };
+  if (KR?.L !== L || KR.h !== h) {
+    const n = new Int32Array(L.solid.length).fill(-1);
+    for (const [[a, b], d] of Z)
+      L.mine(() => L.kroky(Math.floor(a), Math.floor(b))).forEach((k, i) => k >= 0 && (n[i] < 0 || k + d < n[i]) && (n[i] = k + d));
+    KR = { L, h, n };
+  }
   return KR.n;
 }
 /** Kolik kroků je přímo na tu dlaždici, třeba přede dveře. -1 = nedojde tam. */

@@ -50,7 +50,7 @@ import { domov } from '../game/svet';
 import { daSeBydlet } from '../game/stehovani';
 import { tamHtml } from './tam';
 import { trasa } from '../game/adresa';
-import { naUliciBy } from '../game/podzemi';
+import { odchod } from '../game/podzemi';
 import { doDomu, domuPak } from '../game/misto';
 const bytovy = (B?: Bld) => !!B && (obytny(B) || jeDum(B));
 /** Pět věcí, na kterých záleží, jestli někdo přijde. */
@@ -303,7 +303,7 @@ function pravidloRadek(k: string, my?: string): string {
   const r = MYRULES.find(x => x.id === my);
   return `<button class="obpr ${r ? '' : 'nic'}" data-h="${k}" ${T(
     r ? 'Pravidlo domu' : 'Dům bez pravidla',
-    r ? 'Platí jen v tomhle městě a s ostatními domy se sčítá.' : 'Vyber, co tu bude platit. Pomáhá v celém městě.',
+    r ? 'Platí v tomhle městě a na cestě odsud. S ostatními domy se sčítá.' : 'Vyber, co tu bude platit. Pomáhá v celém městě a na cestě odsud.',
     [],
     r ? 'Klik: změnit.' : 'Klik: vybrat.'
   )}>${ic(r?.ic || 'rule')}<b>${r ? r.cs : 'Bez pravidla'}${r ? `<small>${bonusyT(r.m).join(', ')}</small>` : ''}</b><span>${r ? 'Změnit' : 'Vybrat'}</span></button>`;
@@ -312,7 +312,7 @@ function pravidloRadek(k: string, my?: string): string {
 function pravidlaMesta(c: City): string {
   const L = MYRULES.map(r => [r, Object.values(c.houses).filter(h => h.my === r.id).length] as const).filter(q => q[1]);
   if (L.reduce((a, q) => a + q[1], 0) < 2) return '';
-  return `<div class="obpm" ${T('Pravidla ve městě', 'Co dávají všechny tvoje domy dohromady. Platí jen tady.')}>${L.map(
+  return `<div class="obpm" ${T('Pravidla ve městě', 'Co dávají všechny tvoje domy dohromady. Platí tady a na cestě odsud.')}>${L.map(
     ([r, n]) => `<span>${ic(r.ic)}<b>${r.cs}</b><i>${n}×</i><em>${bonusyT(r.m, n).join(', ')}</em></span>`
   ).join('')}</div>`;
 }
@@ -329,7 +329,8 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
     F = G.floor,
     uvnitr = F?.b.id === b && F.sec === s,
     en = G.city.entries.find(e => e.b === b && e.sec === s),
-    dvoje = uvnitr || !en ? '' : tamHtml(G as any, trasa(G as any, naUliciBy(G as any), en.out), 'sm');
+    od = en && odchod(G, en.out),
+    dvoje = uvnitr || !en ? '' : tamHtml(G as any, trasa(G as any, od!.p, en.out), 'sm', od);
   return `<div class="cd pp obk ${plno ? 'sv' : ''}" data-karta="${k}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma || uvnitr ? `<small>${doma ? 'tady bydlíš' : 'tady jsi'}</small>` : ''}</h3>${h?.mine ? pravidloRadek(k, h.my) : ''}${
     byt ? `<div class="obos">${oprava(ui, k, 'el')}${oprava(ui, k, 'top')}</div>` : ''
   }<p>${

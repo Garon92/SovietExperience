@@ -9,7 +9,7 @@ import { SEFOVE } from '../data/nepratele';
 import type { Vol } from '../data/events';
 import { obecM } from '../data/mista';
 import { IX, kmI } from './svaz';
-import { kmM } from './doprava';
+import { kmCesty } from './doprava';
 import { cisla, hlavniZ, zaznamy } from './moc';
 import { sviti as trhSviti } from './obchod';
 import { domov, maDomov } from './svet';
@@ -250,7 +250,7 @@ export function posily(G: Hra): Vol[] {
           ic: 'map',
           p: 100,
           // i z vesnice, zastávky nebo z vlaku je to kus cesty
-          vp: Math.round(IX[obecM(S.city)] !== undefined ? kmI(IX[obecM(S.city)], IX[m]) : kmM(S.city, m)) + ' km',
+          vp: kmCesty(S.city, m) + ' km',
           ok: { t: 'Do té doby musíš stát u vypínače.', po: () => G.ui.map('zeme', m) }
         },
     { cs: 'Nechat to na nich', ic: 'end', p: 100, vp: slovoT(jiste ? 100 : odolnost(m, h.k).p), ok: { t: 'Sedí tam u lamp a čekají.' } }

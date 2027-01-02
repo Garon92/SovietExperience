@@ -25,7 +25,11 @@ import {
   dnes,
   pouzij,
   STROP_VYROBY,
-  kPraci
+  kPraci,
+  kg,
+  maxKg,
+  vahaKs,
+  vahaS
 } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, nutne, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
@@ -43,6 +47,7 @@ import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
 import { autaTu, autoJm, vejde, vlakSklad } from './obchod';
+import { HROMADKA } from './odlozene';
 import { AUT } from '../data/auta';
 /** Pro kterou dílnu se zrovna počítá, když v ní hráč nestojí: co leží v jejím skladu a co v ní stojí, to se nemusí shánět. */
 let naDalku: string | null = null;
@@ -223,6 +228,27 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
   }
   return { kroky, chybi: Object.entries(chybi), pol: Object.entries(pol), pal: Object.entries(pal), bezPal };
 }
+/** Co po výrobě zbude z polotovarů: dělají se po várkách a poslední nemusí padnout celá. */
+function zbydePol(Z: Rozpis): [string, number][] {
+  const mam: Record<string, number> = {},
+    cil = Z.kroky.at(-1)?.[0].out;
+  for (const [q, n] of Z.kroky) {
+    for (const [i, m] of nutne(q)) mam[i] = Math.max(0, (mam[i] || 0) - m * n);
+    mam[q.out] = (mam[q.out] || 0) + q.n * n;
+  }
+  return Object.entries(mam).filter(([i, n]) => i !== cil && n > 0);
+}
+/** Jak těžký bude batoh, až bude hotovo, a kolik hotových kusů už hráč neunese. Doma jde všechno do skladu: null. */
+export function batohPo(G: Hra, r: Recept, k: number, Z = rozpis(G, r, k)): { kg: number; zem: number } | null {
+  if (G.isHome()) return null;
+  const kusy = padneKusy(G, Z),
+    pryc = ubude(Z).reduce((a, [i, n]) => a + (ITEMS[i].slot ? 0 : vahaKs(i) * n), 0) + kusy.reduce((a, s) => a + vahaS(s), 0),
+    po = kg() - pryc + zbydePol(Z).reduce((a, [i, n]) => a + vahaKs(i) * n, 0),
+    v = vahaKs(r.out),
+    n = r.n * k,
+    m = v ? clamp(Math.floor((maxKg() * 1.25 - po) / v + 1e-6), 0, n) : n;
+  return { kg: po + m * v, zem: n - m };
+}
 /** Kolikrát to teď jde vyrobit, i s polotovary. */
 export function nejvic(G: Hra, r: Recept, strop = 50): number {
   if (!['', 'chybí suroviny'].includes(brani(G, r))) return 0;
@@ -352,7 +378,16 @@ const DOVM: Record<Misto, Dov> = { ruce: 'mec', ponk: 'mec', sici: 'mec', lekar:
 let plnoT = -1e4;
 /** Co z práce vzniklo: doma do skladu, jinde do batohu. Do plného vlaku se nic nenacpe, zbytek zůstane u hráče. */
 export function uloz(G: Hra, s: St) {
-  if (!G.isHome()) return void add(S.inv, s);
+  if (!G.isHome()) {
+    // jinde do batohu, kolik hráč unese; přes to už nic nepřibude, zbytek leží u nohou jako každá odložená věc
+    const n = clamp(vejde('batoh', s.i, s), 0, s.n);
+    if (n > 0) add(S.inv, { ...s, n });
+    if (n >= s.n) return;
+    G.drop(G.me.x, G.me.z, [{ ...s, n: s.n - n }], HROMADKA);
+    if (performance.now() - plnoT > 1500) G.ui.toast('Víc neuneseš, zbytek leží u tebe na zemi', 'weight', -1);
+    plnoT = performance.now();
+    return;
+  }
   const n = Math.min(s.n, vejde('sklad', s.i));
   if (n > 0) add(S.store, { ...s, n });
   if (n >= s.n) return;

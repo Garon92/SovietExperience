@@ -238,6 +238,12 @@ export function nejvys(b: Bld, sec = 0): number {
   while (f < top && maSchody(b, sec, f) && maSchody(b, sec, f + 1)) f++;
   return f;
 }
+/** Kolik podlaží se dá opravdu projít. Kde je dům vyšší než jeho patra, tam jde strop přízemí až nahoru. */
+export function podlazi(b: Bld, sec = 0): string {
+  const n = nejvys(b, sec) + 1,
+    venku = b.top?.[sec] ?? b.floors;
+  return n === 1 && venku > 1 ? 'Vysoké přízemí' : `${n} podlaží`;
+}
 /** Patro, které se musí vyčistit, aby budova byla hráčova. */
 export const cilPatro = (b: Bld, sec = 0) => {
   // moskevské metro patří lidem, co v něm žijí: žádný správce, nedá se zabrat

@@ -25,7 +25,7 @@ import { castka, sDluhem, zapl } from './platba';
 import { vazne } from '../game/odjinud';
 import { odjinudOkno } from './odjinud';
 import { UPR } from '../data/dilna';
-import { kmI } from '../game/svaz';
+import { cimTam, denPrijezdu, kudyTam } from '../game/kudytam';
 import { kmCesty } from '../game/doprava';
 import { dluznik, kdeBydli } from '../game/dluznik';
 const cz = (v: number) => O.cz(v);
@@ -87,7 +87,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     krok = O.autaTu().length || O.naUctu() >= 150 ? 1 : 0;
   audio.scene('trade');
   const kolik = (ks: number, max: number) => clamp(krok === 0 ? 1 : krok === 1 ? ks : krok === 2 ? ks * 10 : max, 0, max),
-    kde = (m: string) => (m === obecM(S.city) ? 'tady' : `${MESTO[m].cs}, ${cz(Math.round(kmI(O.ix(S.city), O.ix(m)) / 10) * 10)} km`),
+    kde = (m: string) => (m === obecM(S.city) ? 'tady' : `${MESTO[m].cs}, ${cz(kmCesty(S.city, m))} km`),
     kamJm = (k: O.Kam) => {
       const j = O.kamJm(k),
         L = O.kamy().filter(q => O.kamJm(q) === j);
@@ -366,9 +366,12 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       // u převozu platí, co je naložené: co zůstalo ve skladu, to hráč tam nedoveze
       leziZ = moje && !tu && (z.typ === 'odvoz' || z.typ === 'tajny') ? O.kdeZak(z) : null,
       nalozeno = leziZ?.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) ?? 0,
+      // převoz se vyplatí, jen když se tam dá dojet včas: kdy tam hráč nejdřív bude, ví hra dřív, než si ho vezme
+      prij = !tu && (z.typ === 'odvoz' || z.typ === 'tajny') ? denPrijezdu(z.kam) : 0,
+      pozde = prij > z.do,
       popis =
         z.typ === 'odvoz' || z.typ === 'tajny'
-          ? `${kde(z.kam)} · ${leziZ ? (nalozeno < z.n ? `<span style="color:var(--zle)">naloženo ${nalozeno}/${z.n}</span> · ` : `naloženo ${z.n} · `) : moje ? `${Math.min(ma, z.n)}/${z.n} · ` : ''}${zb < 0 ? 'pozdě' : doDni(zb)}`
+          ? `${kde(z.kam)} · ${leziZ ? (nalozeno < z.n ? `<span style="color:var(--zle)">naloženo ${nalozeno}/${z.n}</span> · ` : `naloženo ${z.n} · `) : moje ? `${Math.min(ma, z.n)}/${z.n} · ` : ''}${zb < 0 ? 'pozdě' : doDni(zb)}${pozde ? ` · <span style="color:var(--zle)">dorazíš ${prij}. den, pozdě</span>` : ''}`
           : `${moje ? (tu ? '' : kde(z.kam) + ' · ') + `${Math.min(ma, z.n)}/${z.n}` : 'sežeň ' + (S.zena ? 'sama' : 'sám')} · ${doDni(zb)}${z.typ === 'staly' ? ` · ${(z.x || 0) + 1}. ze ${z.kolik}` : ''}`;
     return `<div class="zak" ${T(
       { dovoz: 'Shání se tu', odvoz: 'Převoz', staly: 'Stálý odběr', tajny: 'Tajný náklad' }[z.typ],
@@ -382,6 +385,12 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         ['zadal', z.kdo],
         ...(!moje && O.cenaNab(z) > z.cena ? [['z toho lepší ceny', `+${cz(O.cenaNab(z) - z.cena)} ₽`, 1]] : []),
         ...(leziZ || []).map(q => [q.jm, q.n + '×', q.nalozeno ? 1 : -1]),
+        ...(prij
+          ? [
+              ['nejpozději', z.do + '. den'],
+              ['dorazíš ' + cimTam(kudyTam(z.kam))[1], prij + '. den', pozde ? -1 : 1]
+            ]
+          : []),
         ['pokuta', cz(z.pok) + ' ₽', -1]
       ] as any
     )}><div class="it">${im(z.i)}<i class="n">${z.n}</i></div><b>${ITEMS[z.i].cs}${z.typ === 'tajny' ? ' ' + ic('secret') : ''}</b><small>${popis}</small>${

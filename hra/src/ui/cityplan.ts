@@ -11,12 +11,13 @@ import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import type { Tip } from './tip';
 import { mista, dojdi, keDverim, znamDum, Misto } from '../game/misto';
-import { naUliciBy } from '../game/podzemi';
+import { naUliciBy, odchod } from '../game/podzemi';
+import { podlazi } from '../game/obsazeni';
 import { IC } from './icons.gen';
 import { hori } from '../world/hori';
 import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV, ucelDomu } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { cilePodleVchodu, kdeCil, minutChuze, napis, radkyCilu } from '../game/adresa';
+import { cilePodleVchodu, kdeCil, minutChuze, napis, radkyCilu, trasa } from '../game/adresa';
 import { coDa } from '../game/vynosy';
 import { jmenoCasti, doCastiJak, doCasti, JakCast } from '../game/cestuj';
 import { kamMestem } from '../game/moskva';
@@ -668,7 +669,8 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     };
   /** Karta ložiska: co se tu kope, jestli sem dosáhne rypadlo a cesta tam. */
   const infoL = (n: Naloziste) => {
-    const dvoje = tamHtml(G, cestaK(G, me, n.h));
+    const od = odchod(G, [n.h.x + 1, n.h.z + 1]),
+      dvoje = tamHtml(G, cestaK(G, od.p, n.h), '', od);
     card = el(
       `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(n.ic)}${n.cs}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">Jedno kopání: ${KOPANI[
         n.h.k
@@ -697,11 +699,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       B = C.blds[en.b],
       h = G.c.houses[hk(en.b, en.sec)],
       own = G.c.own.filter(o => o.startsWith(en.b + '/' + en.sec + '/')).length,
-      // vlastními zábranami hráč projde
-      p = C.lvl.mine(() => C.lvl.path([Math.floor(me[0]), Math.floor(me[1])], en.out, { near: false })),
-      t = p ? minutChuze(G, p) * 2 : 0,
+      // z podzemí se počítá ten východ, kterým hráč opravdu vyleze
+      od = odchod(G, en.out),
+      p = trasa(G, od.p, en.out),
+      t = p?.length ? minutChuze(G, p, false, od) * 2 : 0,
       [m, why] = venkuVydrzi(),
-      fl = B.top?.[en.sec] ?? B.floors,
       title = jmenoDomu(B, en.sec),
       proc = cileU(en)
         .map(
@@ -709,13 +711,13 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
             `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:var(--zle)">${ic(q.ic)}<span><b>${kdeCil(G, q)}</b> · ${q.cs}</span></div>`
         )
         .join(''),
-      dvoje = tamHtml(G, p),
+      dvoje = tamHtml(G, p, '', od),
       tam = dvoje ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px">${dvoje}</div>` : '',
       venku = `<div style="font:14px 'PT Sans Narrow';color:${t > m * 0.8 ? 'var(--zle)' : 'var(--dobre)'}">Venku vydržíš ${m > 6000 ? 'dlouho' : hhmm(m)} (${why})</div>`;
     card = el(
       !K.get(en.b)
         ? `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px">Neznámý dům</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${t ? `Tam a zpět ${hhmm(t)}` : 'Stojíš u něj.'}</div>${proc}${venku}${tam}</div>`
-        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : neznamy(G, en.b, en.sec)}${own ? `<br>Tvoje okna: ${own}` : ''}${B.stanic != null ? '<br>Schody dolů do metra' : `<br>${fl} podlaží${hloubkaV(B, en.sec) ? `, ${hloubkaV(B, en.sec)} pod zemí` : ''}`}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(ucelDomu(B), G.c) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(ucelDomu(B), G.c)}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
+        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : neznamy(G, en.b, en.sec)}${own ? `<br>Tvoje okna: ${own}` : ''}${B.stanic != null ? '<br>Schody dolů do metra' : `<br>${podlazi(B, en.sec)}${hloubkaV(B, en.sec) ? `, ${hloubkaV(B, en.sec)} pod zemí` : ''}`}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(ucelDomu(B), G.c) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(ucelDomu(B), G.c)}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
     );
     host.parentElement!.append(card);
     card.addEventListener('click', ev => {
@@ -834,7 +836,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         ? {
             ic: ic(ikonaDomu(q)),
             h: jmenoDomu(q, b?.sec),
-            s: `${q.top?.[b?.sec ?? -1] ?? q.floors} podlaží`,
+            s: podlazi(q, b?.sec),
             p: q.id === G.c.base.b ? 'Tady bydlíš.' : 'Svítí ta okna, která vidíš i z ulice.',
             r: b ? radkyCilu(G, cileU(b)) : [],
             d: b ? 'Klik: jak je to daleko, co tam platí a cesta tam.' : ''

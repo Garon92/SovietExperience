@@ -13,6 +13,7 @@ import { HROMADKA } from './odlozene';
 import { kdeSidli } from './obsazeni';
 import { blato } from './pravidla';
 import { spech } from './plizeni';
+import type { Odchod } from './podzemi';
 type Kde = [number, number, number, number];
 /** Co stín najde, když má celý vchod prohledaný. */
 export const SCHOVKA = 'Schovka ve zdi';
@@ -35,6 +36,9 @@ export function adresa(G: Game, k: string, byt = true): string {
 /** Kolik minut stojí jeden krok venku a kolik v běhu. */
 export const MIN_KROK = 0.42;
 export const MIN_BEH = 0.28;
+/** Kolik minut stojí krok pod střechou a pod zemí a kolik vylézt po žebříku. */
+export const MIN_DOMA = 0.15;
+export const MIN_ZEBRIK = 2;
 /** Kolik herních minut uteče za vteřinu na dvoře, kde běží stroje. */
 export const MIN_DVUR = 0.5;
 type Pole = [number, number];
@@ -56,7 +60,7 @@ export interface Chuze {
  * Co stojí dojít těmihle poli: minuty a síly. Na ulici se platí za krok, na dvoře, kde běží stroje, ubíhá čas podle hodin.
  * Běží se, jen dokud na to má hráč sílu a není přetížený.
  */
-export function odhadChuze(G: Game, L: Pole[], beh = false): Chuze {
+export function odhadChuze(G: Game, L: Pole[], beh = false, /** kudy se na ulici teprve vyjde */ od?: Odchod): Chuze {
   const dvur = G.yard?.live() ? G.yard : null,
     svizne = beh && tihne(true) > tihne() * 1.1;
   const unava = G.tok()[3] || 0,
@@ -64,7 +68,14 @@ export function odhadChuze(G: Game, L: Pole[], beh = false): Chuze {
   let sil = S.nrg,
     t = 0,
     dojdou = false,
-    [px, pz] = [G.me.x, G.me.z];
+    [px, pz] = G.floor ? L[0] || [0, 0] : [G.me.x, G.me.z];
+  // pod zemí je krok krátký a po žebříku se leze chvíli
+  for (const _ of od?.dole || []) {
+    const dt = MIN_DOMA * (G.plizi ? 1.5 : 1);
+    t += dt;
+    sil -= dt * unava + silaKroku(1, svizne && sil > SILA_BEH, nes);
+  }
+  if (od?.zebrik) ((t += MIN_ZEBRIK), (sil -= MIN_ZEBRIK * unava));
   for (const [x, z] of L) {
     const bezi = svizne && sil > SILA_BEH,
       bl = blato(G, x, z),
@@ -79,7 +90,7 @@ export function odhadChuze(G: Game, L: Pole[], beh = false): Chuze {
   }
   return { min: t, sil: Math.max(0, S.nrg - sil), dojdou };
 }
-export const minutChuze = (G: Game, L: Pole[], beh = false) => odhadChuze(G, L, beh).min;
+export const minutChuze = (G: Game, L: Pole[], beh = false, od?: Odchod) => odhadChuze(G, L, beh, od).min;
 /** Proč běh teď nepomůže; '' = pomůže. */
 export const procNeBeh = () => (S.nrg <= SILA_BEH ? 'Nemáš na běh síly.' : tihne(true) > tihne() * 1.1 ? '' : 'Neseš toho moc, běh by nepřidal.');
 /** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */

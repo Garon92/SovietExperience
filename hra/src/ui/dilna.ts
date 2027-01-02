@@ -6,7 +6,7 @@ import { trva } from './cas';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
-import { S, St, it, clamp, jeZam, has, hodCs, volneBonusy } from '../core/state';
+import { S, St, it, clamp, jeZam, has, hodCs, kg, maxKg, tihne, volneBonusy } from '../core/state';
 import { Item, ITEMS, QN } from '../data/items';
 import { ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
 import { T } from './rozhovor';
@@ -234,7 +234,10 @@ export function oknoDilna(
     /** Co várka spolkne a jak dlouho potrvá. Polotovary si berou suroviny, které na kartě nejsou, a tady musí být vidět. */
     davka = (r: Recept, k: number) => {
       const Z = D.rozpis(G, r, k),
-        P = D.padnePosledni(G, r, Z);
+        P = D.padnePosledni(G, r, Z),
+        // mimo domov jde všechno do batohu: kolik v něm bude, se ví dřív, než se do toho hráč pustí
+        B = D.batohPo(G, r, k, Z),
+        brzdi = B ? Math.round((1 - tihne(true, B.kg - kg()) / 1.65) * 100) : 0;
       return T(
         `Vyrobit ${ks(k * r.n)}`,
         (Z.pol.length ? 'Cestou dodělá: ' + Z.pol.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') + '.' : '') +
@@ -242,7 +245,10 @@ export function oknoDilna(
         [
           ['potrvá', potrva(D.minut(Z))],
           ...D.ubude(Z).map(([i, n]) => [ITEMS[i].cs.toLowerCase(), `${n} z ${D.kolik(G, i)}`, P.includes(i) ? -1 : 0] as [string, string, number]),
-          ...(Z.pal.length ? [['z toho do kamen', doKamen(Z)] as [string, string]] : [])
+          ...(Z.pal.length ? [['z toho do kamen', doKamen(Z)] as [string, string]] : []),
+          ...(B ? [['batoh potom', `${Math.round(B.kg)}/${maxKg()} kg`, brzdi ? -1 : 0] as [string, string, number]] : []),
+          ...(brzdi ? [['rychlost', `−${brzdi} %`, -1] as [string, string, number]] : []),
+          ...(B?.zem ? [['neuneseš, zůstane na zemi', `${B.zem}×`, -1] as [string, string, number]] : [])
         ]
       );
     },
@@ -346,7 +352,7 @@ export function oknoDilna(
         X = D.dily(s),
         a = it(s),
         nove =
-          rezim === 'dil' && mat
+          rezim === 'dil' && mat && mat !== X[dil]
             ? D.poVymene(G, s, dil, mat)
             : rezim === 'uprava' && upr && !(s.up || []).includes(upr)
               ? { ...s, up: [...(s.up || []), upr] }

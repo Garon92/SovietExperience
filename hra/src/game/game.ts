@@ -51,7 +51,7 @@ import {
 } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
-import { adresatN, MIN_BEH, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
+import { adresatN, MIN_BEH, MIN_DOMA, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
@@ -3147,7 +3147,7 @@ export class Game {
     }
     const bl = F ? 1 : blato(this, u.x, u.z),
       sily = S.nrg > SILA_BEH;
-    if (!this.flowing) this.pass((F ? 0.15 : (run ? MIN_BEH : MIN_KROK) * bl) * (u.pliz ? 1.5 : 1));
+    if (!this.flowing) this.pass((F ? MIN_DOMA : (run ? MIN_BEH : MIN_KROK) * bl) * (u.pliz ? 1.5 : 1));
     // kolik to bere síly, říká předem i nabídka Dojít a Běžet
     S.nrg = clamp(S.nrg - silaKroku(bl, run), 0, 100);
     if (!F) ctvrtTady(this as any);

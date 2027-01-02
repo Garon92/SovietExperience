@@ -40,7 +40,7 @@ import {
   vel,
   oMoskve
 } from '../game/hlasy';
-import { kmM } from '../game/doprava';
+import { kmCesty } from '../game/doprava';
 import { cz } from '../game/obchod';
 import { mamQ, zRukyJde } from '../game/rezie';
 import { nejlip, zarucQ } from '../game/odmeny';
@@ -292,7 +292,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         tady = jeTu(h),
         rz = souperZa(h),
         D = DRUHYH[w.d],
-        km = kmM(S.city, m),
+        km = kmCesty(S.city, m),
         pot = w.trasa && !tady ? potkani(w) : null,
         ch = tady ? [] : chteji(h),
         sem = pot?.m === S.city,
@@ -371,7 +371,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         mluvi = odkud(),
         zp = zpravyJdou(st);
       doE.innerHTML = `<button class="nmo ${chyceno?.k === 'moskva' ? 'on' : ''}" data-mo ${T('Moskva', oMoskve())}>${ic('vysilac')}<b>МОСКВА</b><small>${
-        S.city === 'moskva' ? 'tady' : cz(kmM(S.city, 'moskva')) + ' km'
+        S.city === 'moskva' ? 'tady' : cz(kmCesty(S.city, 'moskva')) + ' km'
       }</small></button><button class="ib ${zp ? 'vola' : ''}" data-zp ${zp ? '' : 'disabled'} ${T(
         'Zprávy',
         zp

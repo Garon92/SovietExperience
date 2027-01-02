@@ -24,7 +24,9 @@ interface Ucinek extends Cislo {
 /** Šance šperháku na zámek téhle třídy; 0 = trezor. Stejné body jako `lockRozpis` a `trezorRozpis` ve hře. */
 const zamek = (trida: 0 | 1 | 2 | 3) => () =>
   clamp((trida ? 66 - trida * 26 : 16) + Math.round(mod('lock')) + (has(S.inv, 'paklice') ? 12 : 0), 5, trida ? 97 : 95);
-const doma = (): City | undefined => S.cities[domov()];
+const doma = (): City | undefined => KDE || S.cities[domov()];
+/** Město, kterého se změna týká, když to není domov: vchod v osadě brání osadu. */
+let KDE: City | undefined;
 export const UCINEK: Record<Mod, Ucinek> = {
   kg: { t: 'Uneseš víc, než tě náklad zpomalí.', n: 'nosnost', j: ' kg', f: maxKg },
   hp: { t: 'Vydržíš víc ran.', n: 'zdraví', j: '', f: maxHp },
@@ -127,10 +129,13 @@ export function potom(m: Mod, v: number): string {
 /** Dá tahle karta zvyku hráči ještě něco? Která s žádným číslem nehne, ta se nenabízí. */
 export const uzitecny = (p: Perk) => !!p.t || (Object.entries(p.m) as [Mod, number][]).some(([m, v]) => hne(m, f => kdyby(m, v, f)));
 /** Pravidlo vchodu: co s hráčem opravdu udělá, i když už podobných platí víc. */
-export function pravidloT(h: { my?: string }, r: { id: string; m: Partial<Record<Mod, number>> }): string[] {
-  const my = h.my;
+export function pravidloT(h: { my?: string }, r: { id: string; m: Partial<Record<Mod, number>> }, c?: City): string[] {
+  const my = h.my,
+    osada = !!c && c.id !== domov(),
+    jm = (u: Cislo) => (osada && u === UCINEK.def ? 'obrana osady' : u.n);
   return (Object.entries(r.m) as [Mod, number][]).map(([m, v]) => {
     try {
+      if (osada) KDE = c;
       h.my = undefined;
       const x = hne(m, f => {
           h.my = r.id;
@@ -140,8 +145,9 @@ export function pravidloT(h: { my?: string }, r: { id: string; m: Partial<Record
         }),
         u = x?.u || UCINEK[m],
         j = u.j.replace(' ', '\u00a0');
-      return x ? `${u.n} ${x.a}\u00a0→\u00a0${x.b}${j}` : `${u.n} ${kolik(m, u)}${j}, ${Math.abs(v) < 1 ? 'skoro stejně' : 'víc to nejde'}`;
+      return x ? `${jm(u)} ${x.a}\u00a0→\u00a0${x.b}${j}` : `${jm(u)} ${kolik(m, u)}${j}, ${Math.abs(v) < 1 ? 'skoro stejně' : 'víc to nejde'}`;
     } finally {
+      KDE = undefined;
       h.my = my;
     }
   });

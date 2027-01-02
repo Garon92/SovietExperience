@@ -1,5 +1,6 @@
 // Zápisník: co mám rozdělané, co se stalo, katalog všech věcí a čísla za celou cestu.
 import { pohAlbum } from './pohlednice';
+import { denPrijezdu } from '../game/kudytam';
 import { novych } from '../game/pohlednice';
 import { rozsviceno } from '../game/obyvatele';
 import { ohni } from '../core/rod';
@@ -335,11 +336,12 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
           .map(z => {
             // u převozu platí, co je naložené: co zůstalo ve skladu, to s hráčem nepojede
             const K = z.kam !== obecM(S.city) && (z.typ === 'odvoz' || z.typ === 'tajny') ? kdeZak(z) : null,
-              lezi = K?.filter(q => !q.nalozeno).map(q => `${cz(q.n)} ${q.jm}`) || [];
+              lezi = K?.filter(q => !q.nalozeno).map(q => `${cz(q.n)} ${q.jm}`) || [],
+              prij = K ? denPrijezdu(z.kam) : 0;
             return radek({
               ic: im(z.i),
               b: zakJm(z),
-              t: `${lezi.length ? `<span style="color:var(--zle)">nenaloženo: ${lezi.join(' · ')}</span> · ` : ''}${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
+              t: `${lezi.length ? `<span style="color:var(--zle)">nenaloženo: ${lezi.join(' · ')}</span> · ` : ''}${prij > z.do ? `<span style="color:var(--zle)">dorazíš ${prij}. den, pozdě</span> · ` : ''}${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
               ma: K ? K.reduce((a, q) => a + (q.nalozeno ? q.n : 0), 0) : naZak(z.i, z),
               maCs: K ? 'naloženo' : 'hotovo',
               n: z.n,

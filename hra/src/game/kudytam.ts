@@ -102,6 +102,8 @@ export function kudyTam(m: string): Zapis {
 export const dnyTam = (m: string) => kudyTam(m).den;
 /** Expres jezdí obden: podle něj se lhůty nedávají, jen ten, kdo ho chytne, má náskok. */
 export const dnyBezExpresu = (m: string) => kudyTam(m).bez ?? kudyTam(m).den;
+/** Kolikátého dne tam hráč nejdřív bude. */
+export const denPrijezdu = (m: string) => Math.floor(S.t / 1440 + kudyTam(m).den) + 1;
 /** Čím by se tam jelo: ikona a slovo. */
 export const cimTam = (k: Kudy): [string, string] =>
   k.t === 'spoj'

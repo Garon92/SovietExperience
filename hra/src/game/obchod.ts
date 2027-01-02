@@ -7,6 +7,7 @@ import { maDomov, jeDomov, domov, domovMesto } from './svet';
 import { drzi, nadZasobu, preloz, rozdeleno, sverene, svych } from './dvory';
 import { misto, jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
+import { kmBezne } from './vzdalenosti';
 import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem, STACI } from '../data/zbozi';
@@ -971,8 +972,20 @@ export function nabidky(): Zak[] {
     pop = MESTO[S.city].pop,
     kolik = 3 + (pop > 2 ? 1 : 0) + (pop > 3 ? 1 : 0) + (povestM() > 25 ? 1 : 0),
     dist = silnice(),
-    okoli = [...Array(N).keys()].filter(b => b !== a && dist[a * N + b] < dosah);
-  if (!okoli.length) for (let b = 0; b < N; b++) if (b !== a) okoli.push(b);
+    // daleko je to po cestě, ne vzdušnou čarou: přes moře a kolem Kaspiku je to o hodně dál
+    C = new Map<number, { km: number; dni: number }>(),
+    cesta = (b: number) => C.get(b) || (C.set(b, kmBezne(CITIES[a].id, CITIES[b].id, kap < 3 ? 100 : 420)), C.get(b)!),
+    okoli = [...Array(N).keys()].filter(b => b !== a && dist[a * N + b] < dosah && cesta(b).km < dosah);
+  // kdo je od všeho daleko, toho posílají k nejbližším sousedům, ne na druhý konec Svazu
+  if (!okoli.length)
+    okoli.push(
+      ...[...Array(N).keys()]
+        .filter(b => b !== a)
+        .sort((p, q) => dist[a * N + p] - dist[a * N + q])
+        .slice(0, 16)
+        .sort((p, q) => cesta(p).km - cesta(q).km)
+        .slice(0, 6)
+    );
   let pokus = 0;
   while (L.length < kolik && pokus++ < 20) {
     const typ = r.w<Zak['typ']>({ dovoz: 40, odvoz: 40, staly: pop > 2 && kap > 6 ? 14 : 0, tajny: S.lvl > 3 ? 12 : 4 }),
@@ -987,8 +1000,8 @@ export function nabidky(): Zak[] {
       const b = Math.max(1, Math.round(kap * r.f(0.3, 0.9) * (typ === 'staly' ? 0.5 : 1))),
         n = Math.max(3, Math.round((b * q.z.ks) / 5) * 5),
         // nejbližší místo, kde se to dá rozumně koupit
-        zdroj = okoli.filter(o => x.m[o * M + ZBI[q.z.id]] < q.m * 0.8).sort((p, s) => dist[a * N + p] - dist[a * N + s])[0] ?? okoli[0],
-        km = dist[a * N + zdroj],
+        zdroj = okoli.filter(o => x.m[o * M + ZBI[q.z.id]] < q.m * 0.8).sort((p, s) => cesta(p).km - cesta(s).km)[0] ?? okoli[0],
+        { km, dni } = cesta(zdroj),
         cena = zaokr(n * ITEMS[q.z.i].val * Math.max(1.15, q.m) * 1.22 + 25 + km * 0.05 * b ** 0.8);
       L.push({
         id,
@@ -997,7 +1010,7 @@ export function nabidky(): Zak[] {
         n,
         z: obecM(S.city),
         kam: obecM(S.city),
-        do: d + Math.ceil((km / (kap < 3 ? 100 : 420)) * 2.4) + 4,
+        do: d + Math.ceil(dni * 2.4) + 4,
         cena,
         pok: zaokr(cena * 0.3),
         kdo,
@@ -1013,7 +1026,7 @@ export function nabidky(): Zak[] {
         i = taj ? r.pick(['morfium', 'naboje762', 'propustka', 'granat', 'dolary', 'ikona', 'cip']) : q.z.i,
         b = Math.max(1, kap * r.f(0.3, 0.95)),
         n = taj ? Math.max(1, Math.round(Math.min(b, 6) / Math.max(0.05, objem(i)) / 5)) : Math.max(3, Math.round((b * q.z.ks) / 5) * 5),
-        km = dist[a * N + kam],
+        { km, dni } = cesta(kam),
         hodn = n * ITEMS[i].val,
         cena = zaokr((22 + 0.1 * km * (taj ? Math.min(b, 6) : b) ** 0.78) * (taj ? 2.3 : 1) + (taj ? hodn * 0.25 : hodn * 0.06));
       L.push({
@@ -1023,7 +1036,7 @@ export function nabidky(): Zak[] {
         n,
         z: obecM(S.city),
         kam: CITIES[kam].id,
-        do: d + Math.ceil((km / (kap < 3 ? 100 : 420)) * 1.6) + 2,
+        do: d + Math.ceil(dni * 1.6) + 2,
         cena,
         // kdo náklad cestou prodá, nesmí na tom vydělat
         pok: zaokr(hodn * Math.max(1.2, ITEMS[i].zb ? x.m[kam * M + ZBI[ITEMS[i].zb!]] * 1.3 : 1.2) + 20),

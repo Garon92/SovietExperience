@@ -2004,6 +2004,9 @@ export function odkud(m: Mod): [string, number][] {
   for (const [k, n] of L) o.set(k, (o.get(k) || 0) + n);
   return [...o].filter(x => Math.abs(x[1]) >= 0.05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
+/** Kolik z bonusu dělají pravidla vlastních domů ve městě, kde hráč je. Platí i na cestě odsud, v cíli už ne. */
+export const zPravidel = (m: Mod): number =>
+  Object.values(cityS()?.houses || {}).reduce((a, h) => a + ((h.my && MYRULES.find(r => r.id === h.my)?.m[m]) || 0), 0);
 /** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň v ruce, to jí nepomůže */ naprazdno = false): number {
   const Z = ZDROJE?.m === m ? ZDROJE.L : null,

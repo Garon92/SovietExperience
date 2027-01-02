@@ -17,7 +17,7 @@ import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
 import { bod, hlasPod, ikona, mistoH, poPristavech, poTrati, vrstvy } from '../map/kresba';
 import type { Vrstvy } from '../map/kresba';
-import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, vBotach, sviti, kdeSviti } from '../core/state';
+import { S, it, clockS, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, vBotach, sviti, kdeSviti, zPravidel, hladK, kdyby } from '../core/state';
 import { zijeProblem, hodnost, svitiSvaz } from '../game/moc';
 import { CITIES, MEST_SVAZU } from '../data/cities';
 import { adresaDopisu, postaDo } from '../game/posta';
@@ -995,6 +995,15 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ['třeba kusů', c.jidlo],
           ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
           ...(setriParta() ? [['parta ušetří', `−${setriParta()} % jídla`] as [string, string]] : []),
+          ...(zPravidel('eat')
+            ? [
+                [`tvoje domy, ${misto(zde)!.cs}`, `−${Math.round(100 - (100 * hladK()) / kdyby('eat', -zPravidel('eat'), hladK))} % hladu`, 1] as [
+                  string,
+                  string,
+                  number
+                ]
+              ]
+            : []),
           ...(mod('jidlo') >= 1 ? [['každé tě víc zasytí', `+${Math.round(mod('jidlo'))} %`] as [string, string]] : []),
           ['máš', c.mam],
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
@@ -1124,7 +1133,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           [
             [c.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(c.mraz)],
             ...(c.vuz != null ? [['ve vagonech', mrz(c.vuz)] as [string, string]] : []),
-            ['oblečení', `+${Math.round(vBotach(() => mod('heat')))}°`],
+            ['oblečení a výdrž', `+${Math.round(vBotach(() => mod('heat')) - zPravidel('heat'))}°`],
+            ...(zPravidel('heat') ? [[`tvoje domy, ${misto(zde)!.cs}`, `+${Math.round(zPravidel('heat'))}°`, 1] as [string, string, number]] : []),
             // když lokomotiva nestačí, přikládá se uvnitř i do kamen
             ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
               ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / vydrzi(G as any, 'uhli')) + ' uhlí'] as [string, string]]
@@ -1196,7 +1206,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               .map(z => {
                 const veze = z.typ === 'odvoz' || z.typ === 'tajny' ? O.pojede(z, c.auto, spolu) : z.n,
                   zbyde = veze < z.n ? O.kdeZak(z).filter(q => q.L !== S.inv && q.L !== c.auto?.nak && !spolu.some(a => a.nak === q.L)) : [];
-                return `<span ${veze < z.n ? 'style="color:var(--zle)"' : ''} ${T('Zakázka', O.zakJm(z) + (veze < z.n ? (veze ? '. Celý náklad s tebou teď nejede.' : '. Náklad s tebou teď nejede.') : ''), [['do dne', z.do], ...zbyde.map(q => [q.jm, q.n + '×', -1] as [string, string, number])])}>${ic('papir')}${im(z.i)}${veze < z.n ? veze + '/' : ''}${z.n}×</span>`;
+                // včas, nebo s pokutou: totéž, co čeká na konci téhle cesty
+                const den = c.ne ? 0 : dayN(S.t + D.minutCesty(c)),
+                  pozde = den > z.do;
+                return `<span ${veze < z.n || pozde ? 'style="color:var(--zle)"' : ''} ${T('Zakázka', O.zakJm(z) + (pozde ? '. Dorazíš pozdě a zaplatíš pokutu.' : '') + (veze < z.n ? (veze ? '. Celý náklad s tebou teď nejede.' : '. Náklad s tebou teď nejede.') : ''), [['nejpozději', z.do + '. den'], ...(den ? [['dorazíš', den + '. den', pozde ? -1 : 1] as [string, string, number]] : []), ...(pozde ? [['pokuta', cz(z.pok) + ' ₽', -1] as [string, string, number]] : []), ...zbyde.map(q => [q.jm, q.n + '×', -1] as [string, string, number])])}>${ic('papir')}${im(z.i)}${veze < z.n ? veze + '/' : ''}${z.n}×${pozde ? ` pozdě, −${cz(z.pok)} ₽` : ''}</span>`;
               })
               .join('')}</div>`
           : ''

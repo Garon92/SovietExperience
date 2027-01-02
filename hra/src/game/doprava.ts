@@ -134,121 +134,15 @@ import { EXPRES, expresem, jeExpres } from './expres';
 import { zastM } from '../data/zastavky';
 import type { ZatarS } from '../core/state';
 import { odpracuj, stranou } from './prace';
+import { kamPluje, kmM, mimoCesty, PAROM, poSouse, privozMezi, RAMPA, type Kus } from './vzdalenosti';
+export { kmCesty, kmM, mimoCesty, poSouse } from './vzdalenosti';
 
-// ——— vzdálenosti ———
-const RAD = Math.PI / 180;
 /** Kolik toho řidič spálí proti ostatním: dovednost, výbava, lehká noha. */
 export const naftaV = () => Math.max(0.25, 1 + mod('nafta') / 100) * (um('rizNafta') ? 0.5 : 1);
-/** Po silnici mezi dvěma místy, i malými. */
-export function kmM(a: string, b: string): number {
-  const A = misto(a),
-    B = misto(b);
-  if (!A || !B || a === b) return 0;
-  const q = Math.sin(((B.lat - A.lat) * RAD) / 2) ** 2 + Math.cos(A.lat * RAD) * Math.cos(B.lat * RAD) * Math.sin(((B.lon - A.lon) * RAD) / 2) ** 2;
-  return Math.max(4, Math.round(2 * 6371 * Math.asin(Math.min(1, Math.sqrt(q))) * 1.25));
-}
 /** Kde má An-2 na čem dosednout: letiště, louka u vesnice, pole, step nebo rovný kus silnice. */
 const ROVINA = new Set(['letiste', 'vesnice', 'kolchoz', 'jurty', 'bavlna', 'solivar', 'raketa', 'benzinka', 'konvoj', 'vraky']);
 /** Sedne tam letadlo? Mezi stromy, skály a domy jen s uměním Mimo cesty. */
 export const sedneTam = (id: string) => !jeMale(id) || um('rizTeren') || ROVINA.has(DRUH[(misto(id) as Male)?.typ]?.id);
-/** Kdo umí jezdit mimo cesty, má to po souši blíž. Totéž číslo platí pro odhad, jízdu i cíle. */
-export const mimoCesty = (km: number) => (um('rizTeren') ? Math.round(km * 0.8) : km);
-/** Středem Kaspiku: kudy po silnici ani pěšky nevede nic. Zeměpisná délka a šířka od severního břehu na jih. */
-const KASPIK: [number, number][] = [
-    [49.9, 46.75],
-    [50.6, 44.6],
-    [50.75, 42.2],
-    [51.4, 40.3],
-    [51.7, 36.4]
-  ],
-  /** kde jezdí přívoz: přes Kaspik, na Sachalin, na Kurily a na Novou zemi */ PRIVOZY: [string, string][] = [
-    ['baku', 'krasnovodsk'],
-    ['sovetskaja-gavan', 'juzno-sachalinsk'],
-    ['nikolajevsk-na-amuru', 'ocha'],
-    ['juzno-sachalinsk', 'juzno-kurilsk'],
-    ['archangelsk', 'belusja-guba'],
-    ['amderma', 'belusja-guba']
-  ],
-  /** kudy se Kaspik objede po severním břehu */ BREH = ['astrachan', 'gurjev'],
-  /** města, ke kterým z pevniny po silnici nic nevede */ OSTROV: Record<string, string> = {
-    'juzno-sachalinsk': 'sachalin',
-    'alexandrovsk-sachalinskij': 'sachalin',
-    ocha: 'sachalin',
-    'juzno-kurilsk': 'kurily',
-    'belusja-guba': 'novazeme'
-  },
-  /** přívoz za den ujede tolik kilometrů a na rampě se chvíli čeká */ PAROM = 420,
-  RAMPA = 0.08;
-/** Jak se té plavbě říká v rozpisu cesty. */
-const kamPluje = ({ a, b }: { a: string; b: string }) =>
-  ({ sachalin: 'na Sachalin', kurily: 'na Kurily', novazeme: 'na Novou zemi' })[OSTROV[b]] || (OSTROV[a] ? 'na pevninu' : 'Baku – Krasnovodsk');
-/** Jezdí mezi těmi dvěma přístavy přívoz? */
-const privozMezi = (a: string, b: string) => PRIVOZY.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
-const krizi = (a: string, b: string) => {
-  const A = misto(a)!,
-    B = misto(b)!,
-    s = (p: [number, number], q: [number, number], r: [number, number]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])),
-    P: [number, number] = [A.lon, A.lat],
-    Q: [number, number] = [A.lon + dLon(A.lon, B.lon), B.lat];
-  return KASPIK.some((x, i) => i > 0 && s(P, Q, KASPIK[i - 1]) !== s(P, Q, x) && s(KASPIK[i - 1], x, P) !== s(KASPIK[i - 1], x, Q));
-};
-/** Dostane se tam po zemi? Místa kolem města patří ke stejnému břehu jako ono. */
-const suchou = (a: string, b: string) => a === b || (OSTROV[kMestu(a)] === OSTROV[kMestu(b)] && !krizi(a, b));
-/** Kus cesty mezi dvěma místy: kolik kilometrů a jestli na palubě. */
-type Kus = { a: string; b: string; km: number; voda: boolean };
-type PoSousi = { km: number; voda: number; L?: string[]; /** z čeho se cesta skládá, po pořadí */ U?: Kus[] };
-/** Nejkratší spojení každého přístavu s každým: po zemi, kde to jde, a jinak přívozem. Přístavy se nehýbou, stačí to jednou. */
-let spojPr: { Q: string[]; D: number[][]; K: Kus[][][] } | null = null;
-function pristavy() {
-  if (spojPr) return spojPr;
-  const Q = [...new Set([...PRIVOZY.flat(), ...BREH])],
-    K: Kus[][][] = Q.map(a =>
-      Q.map(b =>
-        a === b
-          ? []
-          : suchou(a, b)
-            ? [{ a, b, km: kmM(a, b), voda: false }]
-            : // po vodě je to rovnou
-              privozMezi(a, b)
-              ? [{ a, b, km: Math.round(kmM(a, b) / 1.12), voda: true }]
-              : []
-      )
-    ),
-    D = K.map((R, i) => R.map((L, j) => (i === j ? 0 : L.length ? L[0].km : Infinity)));
-  Q.forEach((_, k) =>
-    Q.forEach((_, i) =>
-      Q.forEach((_, j) => {
-        if (D[i][k] + D[k][j] < D[i][j]) ((D[i][j] = D[i][k] + D[k][j]), (K[i][j] = [...K[i][k], ...K[k][j]]));
-      })
-    )
-  );
-  return (spojPr = { Q, D, K });
-}
-/** Cesta po souši: přes Kaspik se jede přívozem, nebo kolem severního břehu, podle toho, co je blíž, na ostrovy jen přívozem.
- *  km = po zemi, voda = na palubě, L = přes která místa. */
-export function poSouse(a: string, b: string): PoSousi {
-  if (!misto(a) || !misto(b) || suchou(a, b)) return { km: kmM(a, b), voda: 0 };
-  const { Q, D, K } = pristavy(),
-    od = Q.map(p => (suchou(a, p) ? kmM(a, p) : Infinity)),
-    ke = Q.map(p => (suchou(p, b) ? kmM(p, b) : Infinity));
-  let min = Infinity,
-    I = 0,
-    J = 0;
-  Q.forEach((_, i) =>
-    Q.forEach((_, j) => {
-      const d = od[i] + D[i][j] + ke[j];
-      if (d < min) [min, I, J] = [d, i, j];
-    })
-  );
-  const U = [{ a, b: Q[I], km: od[I], voda: false }, ...K[I][J], { a: Q[J], b, km: ke[J], voda: false }].filter(q => q.a !== q.b),
-    soucet = (v: boolean) => U.reduce((n, q) => n + (q.voda === v ? q.km : 0), 0);
-  return { km: soucet(false), voda: soucet(true), L: [a, ...U.map(q => q.b)], U };
-}
-/** Kolik to je po cestě, kterou ukáže mapa: po zemi, a když to jinak nejde, tak i přívozem. Všude, kde se říká „odsud“, platí tohle. */
-export function kmCesty(a: string, b: string): number {
-  const s = poSouse(a, b);
-  return mimoCesty(s.km) + s.voda;
-}
 // ——— po čem se zrovna jede ———
 /** Co je na cestě kolem hráče. */
 export type Povrch = 'zem' | 'more' | 'reka' | 'jezero';
