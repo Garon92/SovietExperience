@@ -52,7 +52,9 @@ import {
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, MIN_BEH, MIN_DOMA, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
-import { mestoMa } from './lide';
+import { mestoMa, veta } from './lide';
+import { vsem } from '../world/najemnici';
+import { hoste, mistoV, primluva, rekniPrimluvu, verejneByty } from './vzpominky';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
 import * as THREE from 'three';
@@ -1241,6 +1243,8 @@ export class Game {
     // v obsazené budově pracují tvoji lidé
     if (c.houses[hk(b, s)]?.mine && f >= 0 && !obytny(this.city.blds[b])) return WARM;
     if (c.dead[k]) return;
+    // kam chodí lidé, tam se topí a svítí, i když je ten, kdo to vede, zrovna venku
+    if (mistoV(c, k)) return 0xe08a3c;
     const o = this.occ(b, s, f, n),
       r = hash(k + c.seed) % 100;
     if (o === 'najemnik' || o === 'najemnice' || o === 'dva') return r < 70 ? BLUE : undefined;
@@ -1281,7 +1285,8 @@ export class Game {
       palandy: (n: number) => palandyV(this as any).get(fk(b, sec, f, n)) || [],
       ted: S.t,
       stupen: (n: number, p: Put) => stupenKusu(this.c, fk(b, sec, f, n), p),
-      bydli: (n: number) => bydli(this as any, fk(b, sec, f, n))
+      bydli: (n: number) => bydli(this as any, fk(b, sec, f, n)),
+      misto: (n: number) => mistoV(this.c, fk(b, sec, f, n))
     };
   }
   /** Jede v tomhle vchodě výtah? undefined = žádný tu není. Věže v Moskvě mají svůj. */
@@ -1700,7 +1705,9 @@ export class Game {
       for (const s of L) add(S.store, s);
       if (L.length) this.ui.toast('Co leželo ve starých zásuvkách, je ve skladu', 'crate', 1);
     }
+    verejneByty(this, F);
     this.people(F, b, sec, f);
+    rekniPrimluvu(this as any, b, sec);
     usadDoma(this, F);
     this.svitiSi(F);
     let p: P2 = F.lvl.kind ? [F.lvl.ox, F.lvl.oz] : [0, 0];
@@ -1937,6 +1944,16 @@ export class Game {
             n.line = 'Já nic nepodepsal' + (n.f ? 'a' : '') + '!';
           }
           if (!n.gone && !n.left && !c.met[n.id] && !c.dead[n.id]) this.npc(n, uLampy(), this.units, F.y);
+          // kde je otevřeno pro všechny, tam přes den někdo sedí
+          const H = hoste(c, k),
+            M = H.length ? cells.filter(p => vsem(fl, F.room(...p)!) && F.room(...p)!.type !== 'kuchyn') : [];
+          for (const h of H) {
+            const q = makeNpc(h.id, hash(h.id + c.seed)),
+              L = M.filter(p => !this.units.some(u => u.x === p[0] && u.z === p[1]));
+            if (!L.length) break;
+            q.line = veta(h.line, q.f);
+            this.npc(q, r.pick(L), this.units, F.y);
+          }
         } else {
           // u lidí od hráče se svítí, takže po tom, kdo se odstěhoval, tu bydlí další
           const id = (nas ? [k, k + '+', k + '++', k + '+++'] : [k]).find(q => !c.met[q] && !odesel(q));
@@ -2225,11 +2242,12 @@ export class Game {
       schody.at,
       false,
       () => {
-        const n = F.f + (nahoru ? 1 : -1),
-          t0 = performance.now();
+        const n = F.f + (nahoru ? 1 : -1);
         this.stairs(nahoru);
+        // čeká se na konec filmu, ne na hodiny: na pomalém stroji trvá déle
+        let stoji = 0;
         const t = setInterval(() => {
-          if (this.mode !== 'volno' || performance.now() - t0 > 4000) return clearInterval(t);
+          if (this.mode !== 'volno' || (!this.lock && ++stoji > 66)) return clearInterval(t);
           if (this.lock || this.floor?.f !== n) return;
           clearInterval(t);
           setTimeout(() => {
@@ -3297,7 +3315,7 @@ export class Game {
     if (u.angry) return false;
     const h = this.floor && this.house(this.floor.b.id, this.floor.sec);
     return (
-      (u.a.look.kind === 'najemnik' && !!h && (h.klid >= 30 || umim.vTme(this))) ||
+      (u.a.look.kind === 'najemnik' && !!h && (h.klid >= 30 || umim.vTme(this) || !!primluva(this.c, this.floor!.b.id, this.floor!.sec))) ||
       (stranka('psi') && (u.a.look.kind === 'pes' || u.foe!.id === 'ozarpes')) ||
       (zvireci(u) && maJm('kozichmatky')) ||
       smir(u)

@@ -1,4 +1,5 @@
 // Doprava: čím, jak dlouho a za co se dostaneš jinam. Cesta, palivo, zima, nebezpečí, opravy aut a tratí.
+import { pustHlidany } from './hlidat';
 import { naVlaku, nejdeProdat, vlakJa } from './souprava';
 import { nejV, VAG } from '../data/vagony';
 import { dnyVeVlaku } from './paluba';
@@ -1840,6 +1841,7 @@ export function opravVrak(G: Hra, a: Auto): string {
   if (!odpracuj(G, VRAK_MIN, stranou(zKterych(), cenaVraku(a)))) return NEDODELAL;
   delete a.vrak;
   delete a.vlek;
+  if (S.hlid?.a === a.id) pustHlidany();
   // co je z nových dílů, jede jako nové; z cizího vraku mechanik vyčte, jak se dělá něco dalšího
   a.st = stavPoVraku(a);
   if (!a.dil && S.cls === 'mechanik') {

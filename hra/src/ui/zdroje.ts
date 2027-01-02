@@ -4,7 +4,8 @@ import { veVete } from '../data/auta';
 import * as K from '../game/koleje';
 import { bezSverenych, tuSverene, nakladK, vlakSklad, type Auto, type Kam } from '../game/obchod';
 import { drzi } from '../game/dvory';
-import { im } from './kit';
+import { ic, im } from './kit';
+import { hlidany, jdeHlidat } from '../game/hlidat';
 import { T } from './rozhovor';
 
 /** Kolik svěřených kusů leží u hráče nebo doma: má je, ale na práci nepadnou. */
@@ -78,3 +79,9 @@ export const zdrojeHtml = (L: [string, number][], trat = false): string => {
   return veciHtml(L, trat) + (v ? `<p class="zdo">${v}.</p>` : '');
 };
 export const staciV = (L: [string, number][], trat = false) => L.every(([i, n]) => (trat ? K.naTrat(i) : bezSverenych(i)) >= n);
+/** Šetřit na vrak na dvoře: v přehledu je pak vidět, kolik dílů už je a kdo je bere. */
+export const hlidatBt = (a: Auto, mam: boolean): string => {
+  const ted = hlidany()?.id === a.id;
+  if (!ted && (mam || !jdeHlidat())) return '';
+  return `<button class="bt ${ted ? 'on' : ''}" data-hlidat="${a.id}" ${T(ted ? 'Přestat hlídat' : 'Hlídat na dvoře', ted ? 'V přehledu dvora přestane být.' : 'V přehledu dvora uvidíš, kolik dílů už máš, kdo ti je bere, a jedním klikem si je necháš.')}>${ic('graf')}${ted ? 'Hlídáš ho' : 'Hlídat na dvoře'}</button>`;
+};

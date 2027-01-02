@@ -110,6 +110,11 @@ for (const id of ['palice', 'nuz', 'kalas', 'brokovnice'].filter(i => ITEMS[i]?.
 // ═════════ 4. kolik akcí rána stojí: karta, batoh i boj řeknou totéž ═══
 {
   const { f } = boj() as any;
+  // „palicí udeříš za 5 akcí místo 6“: od síly 6 a jen zblízka
+  for (const d of Object.values(ITEMS).filter(d => d.slot === 'zbran' && d.dmg && !d.hod)) {
+    const [slaby, silny] = [5, 6].map(x => ((S.a.sil = x), akciNaRanu(d)));
+    over(slaby - silny === (!d.ammo && (d.ap || 0) >= 6 ? 1 : 0), `${d.id}: se silou 5 stojí ${slaby} akcí, se silou 6 ${silny}`);
+  }
   for (const d of Object.values(ITEMS).filter(d => d.slot === 'zbran' && d.dmg && !d.hod))
     for (const sil of [3, 5, 6, 8, 10]) {
       S.a.sil = sil;

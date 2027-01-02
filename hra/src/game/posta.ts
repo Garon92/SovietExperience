@@ -20,12 +20,12 @@ export const postaDo = (id: string): number =>
     .flat()
     .reduce((a, s) => a + (adresaDopisu(s) === id ? s.n : 0), 0);
 /** Nejbližší města, kde hráči nepatří půlka domů: tam někdo cizí určitě bydlí. */
-function kde(): string[] {
+function kde(od = S.city): string[] {
   const mych = (id: string) => Object.values(S.cities[id]?.houses || {}).filter(h => h.mine).length;
   // jen opravdová města: v osadě u cesty nemusí bydlet nikdo
   return CITIES.map(c => c.id)
     .filter(id => id !== S.city && id !== 'moskva')
-    .map(id => [id, kmM(S.city, id) + mych(id) * 400] as const)
+    .map(id => [id, kmM(od, id) + mych(id) * 400] as const)
     .sort((a, b) => a[1] - b[1])
     .slice(0, 3)
     .map(q => q[0]);
@@ -53,6 +53,12 @@ export function roztrid(G: Hra): boolean {
     1
   );
   return true;
+}
+/** Jeden dopis s čitelnou adresou: patří do `id`, a když tam nikdo cizí bydlet nemůže, tak do nejbližšího města. Vrátí, kam. */
+export function dopisDo(id: string): string {
+  const kam = [id, ...kde(id)].find(x => MESTO[x] && x !== 'moskva' && x !== S.city);
+  if (kam) add(S.inv, { i: 'dopis', n: 1, u: [kam] });
+  return kam || '';
 }
 /** Co patří do města `id`, to si hráč vezme k sobě: než tam vyjede, a po příjezdu ještě to, co vezl v nákladu. */
 export function vezmiPostu(id: string) {

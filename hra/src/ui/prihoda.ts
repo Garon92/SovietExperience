@@ -105,7 +105,7 @@ export function prihoda(
         `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}${s.ztrata ? `<div class="pas3 zt3"><span>${ic(s.ztrata.ic)}<b>${s.ztrata.t}<small>${s.ztrata.m}</small></b></span></div>` : ''}<div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
             const cs = tx(o.cs);
-            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m) || 'Co se stane, uvidíš až potom.', 'prihoda') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${
+            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m) || 'Co se stane, uvidíš až potom.', 'prihoda') : T(cs, [o.co ? o.co[0].toUpperCase() + o.co.slice(1) : '', m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${
               m.im
                 ? `<span class="it s">${im(m.im)}</span>${
                     m.ok && m.jid && !o.da
@@ -116,7 +116,7 @@ export function prihoda(
                       : ''
                   }`
                 : ic(o.ic)
-            }<span class="tx">${cs}${m.ok ? (m.cizi ? '<small class="pcz">náboji ze zásilky</small>' : '') : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && o.jidD ? `<span class="rb">${dilJidla(o)}×</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : m.ok && vSazce(o) ? `<span class="rb">v sázce ${vSazce(o)} ₽</span>` : ''}${m.ok && q.p < 100 ? pct(q.p, 'prihoda') : ''}</button>`;
+            }<span class="tx">${cs}${m.ok ? (m.cizi ? '<small class="pcz">náboji ze zásilky</small>' : '') : `<small>${m.proc}</small>`}${o.co ? `<small class="co2">${o.co}</small>` : ''}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && o.jidD ? `<span class="rb">${dilJidla(o)}×</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : m.ok && vSazce(o) ? `<span class="rb">v sázce ${vSazce(o)} ₽</span>` : ''}${m.ok && q.p < 100 ? pct(q.p, 'prihoda') : ''}</button>`;
           }
         ).join('')}${
           // komu u hlasu něco chybí, ten pro to může odejít a vrátit se

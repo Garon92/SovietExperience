@@ -3,6 +3,7 @@ import type { CasO } from './game';
 import { PO, klidne, naraz, type Kousky } from '../core/pokouskach';
 import { dilySednou, druhVeci } from '../data/dilna';
 import { zapisDobro } from './oziveni';
+import { kolikMist, mestSMisty, ohlas } from './vzpominky';
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
 import { darPodz, podMestem, vMetru } from './podzemi';
@@ -77,7 +78,7 @@ import { denNormy } from './norma';
 import { denTras } from './trasy';
 import { denPraci } from './cestuj';
 import { srovnej } from './noviny';
-import { vyber, povest } from './rezie';
+import { maPokracovat, vyber, povest } from './rezie';
 import { vUkolech, diky, odnesStopu } from './ukoly';
 import { snezEsus } from './hrnec';
 import { podobaParty } from './podoba';
@@ -569,13 +570,17 @@ export class Hra extends Dvur {
     };
     setTimeout(pust, zpozdeni);
   }
+  /** byt, ve kterém se zrovna něco děje */ prihByt = '';
   entered(k: string) {
     const c = this.c;
     this.vByte(k);
-    if (podMestem(this.floor) || c.own.includes(k) || c.met['ev:' + k] || this.mode !== 'volno') return;
+    // kde se má na co vracet, tam se ví, kdo přišel
+    const zpet = maPokracovat(k);
+    if (podMestem(this.floor) || (!zpet && (c.own.includes(k) || c.met['ev:' + k])) || this.mode !== 'volno') return;
     c.met['ev:' + k] = 1;
     if (this.hrozi()) return;
-    this.prihoda('dum', S.stats.prihody ? 0.24 : 1);
+    this.prihByt = k;
+    this.prihoda('dum', zpet || !S.stats.prihody ? 1 : 0.24);
   }
   /** Na tenhle byt čekal nějaký úkol? Dopis si vezme adresát, hledaná věc se najde i tam, kde už není co otevřít. */
   private vByte(k: string) {
@@ -894,7 +899,7 @@ export class Hra extends Dvur {
       }
     }
     // tip platí, dokud hráč neotevře tu pravou schránku
-    this.c.tips = this.c.tips.filter(t => t.key !== k || ['quest', 'coin', 'crate', 'skull', ...VECI].includes(t.ic));
+    this.c.tips = this.c.tips.filter(t => t.key !== k || ['quest', 'coin', 'crate', 'skull', 'zpet', ...VECI].includes(t.ic));
     for (const j of this.c.board || []) if (j.on && j.k === 'byt' && j.i !== 'dopis' && j.key === k && !j.h) this.nasel(j);
   }
   /** Do kterého patra se hráč posílá: pěšky nejvýš do pátého, výtahem kamkoliv. */
@@ -1257,6 +1262,21 @@ export class Hra extends Dvur {
           xp: n * 14
         }
       ]);
+    V.push(
+      ['o5', { id: 'misto1', cs: 'Otevři byt lidem', ic: 'people', n: 1, have: kolikMist, xp: 180, h: 'vrať se tam, kde se díky tobě svítí' }],
+      [
+        'mesto',
+        {
+          id: 'misto3',
+          cs: 'Místa pro lidi ve třech městech',
+          ic: 'people',
+          n: 3,
+          have: mestSMisty,
+          xp: 600,
+          h: 'pomáhej lidem z nástěnky a za pár dní se vrať'
+        }
+      ]
+    );
     V.push(...ukolySmeru(), ...ukolyDomova(), ...ukolVraku(this), ...ukolyCesty());
     for (const [za, g] of V) G.splice(G.findIndex(x => x.id === za) + 1, 0, g);
     return G;
@@ -2005,6 +2025,7 @@ export class Hra extends Dvur {
     denVanice(N);
     denVysilani(this, N);
     denVztahu(this);
+    N.push(...ohlas(this));
     ranoVeVlaku();
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();
@@ -2158,6 +2179,8 @@ export class Hra extends Dvur {
   novyCrew(c: Clovek | null): Crew {
     const k = c || novyClovek(S.city + '/c' + Math.floor(R() * 1e9), R, this.c.kraj);
     uloz(k);
+    // co ví o tomhle městě, to platí tady, ať s hráčem odjede kamkoliv
+    if (k.taj) k.tajm ||= S.city;
     k.mesto = '';
     const q = zKoho(k);
     // kdo hledal práci, ten ji právě dostal: je to splněná prosba jako každá jiná

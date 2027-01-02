@@ -147,6 +147,9 @@ export const DAL: Sit[] = [
     'Pět lidí hraje na nástroje bez strun.',
     [
       V('Dát jim drát', 'wire', 100, { t: 'Ve čtvrtek prý koncert. Doopravdy.', pov: { m: 12 }, uc: ['hudba', 1] }, undefined, { da: [['drat', 2]] }),
+      V('Dirigovat', 'music', 100, { t: 'Nejdřív to bylo falešně. I beze strun. A pak najednou ne.', pov: { m: 8 }, nrg: 12, xp: 25 }, undefined, {
+        umi: ['hudebnik', 'rec', 30]
+      }),
       V('Poslouchat', 'eye', 100, { t: 'Druhá věta byla nejhezčí.', h: 1, xp: 10 }),
       V('Hodit minci', 'coin', 100, { t: 'Klobouk neměl dno.', pov: { m: 3 } }, undefined, { rub: 4 })
     ],

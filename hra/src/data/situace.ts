@@ -52,6 +52,7 @@ export interface Sit extends Ev {
   /** jen když se cestuje takhle; jinak pěšky a po silnici */ cim?: string[];
   jednou?: 1;
   /** jen jako pokračování jiné příhody */ jen?: 1;
+  /** … a jen v tom samém bytě, kde začala */ doma?: 1;
   /** co hráči pomůže, když mu to chybí */ pro?: 'jidlo' | 'teplo' | 'leky' | 'rub' | 'lide' | 'dily' | 'klid';
   /** napínavé 1, klidné −1 */ nap?: number;
   /** platí to ještě? Ptá se těsně před otevřením i před zaplacením */ plati?: () => boolean;
@@ -69,6 +70,109 @@ const S = (id: string, kde: Kde | Kde[], ic: string, t: string, o: Vol[], x: Par
 });
 const auto = (k: Kon) => k.auto;
 export const NOVE: Sit[] = [
+  // ——— co hráč v bytě začal, to v něm za pár dní pokračuje ———
+  S(
+    'd_lavice2',
+    'dum',
+    'book',
+    'Lavice jsou už tři řady. Kluk stojí u tabule a zkouší ostatní.',
+    [
+      V('Přihlásit se', 'hand', 100, { t: '„Správně,“ řekl. Zní přesně jako ty.', nrg: 12, pov: { m: 5 }, xp: 30 }),
+      V('Nechat jim svíčky', 'svicka', 100, { t: 'Večer je to jediné okno v patře, které nezhasne.', pov: { m: 10 }, calm: 25, xp: 20 }, undefined, {
+        da: [['svicka', 2]],
+        dar: 1
+      })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_boty2',
+    'dum',
+    'bed',
+    'Postel je ustlaná. Na ní stojí boty a lístek: UŽ JE NEPOTŘEBUJU.',
+    [
+      V('Vzít si je', 'hand', 100, { t: 'Uvnitř je ještě teplo.', loot: 'boty', n: 1, xp: 15 }),
+      V('Nechat je stát', 'end', 100, { t: 'Ať tu stojí. Třeba se vrátí a bude mráz.', calm: 14, nrg: 8, xp: 10 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_pes2',
+    'dum',
+    'dog',
+    'Pes už čeká za dveřmi. V misce ti nechal půlku.',
+    [
+      V('Podrbat ho', 'hand', 100, { t: 'Lehl si na prah, hlavou ven. Hlídá teď celé patro.', calm: 30, xp: 20 }),
+      V('Jít za ním', 'steps', 100, { t: 'Sedl si k cizím dveřím. Dál už to našlo tebe.', tip: true, pov: { m: 5 }, xp: 15 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_sala2',
+    'dum',
+    'cold',
+    'Šála vede ze dveří a po schodech dolů. Stařenka plete dál.',
+    [
+      V('Jít podél ní', 'steps', 100, { t: 'Končí venku na lampě. Uvázaná na mašli, aby trefil domů.', nrg: 14, pov: { m: 5 }, xp: 25 }),
+      V('Držet jí konec', 'hand', 100, { t: '„Teď už se neztratíš,“ řekla a utáhla uzel.', warm: 25, nrg: 8 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_cihly2',
+    'dum',
+    'brick',
+    'Zeď stojí. Je v ní okénko a v něm dva hrnky, z každé strany jeden.',
+    [
+      V('Dolít jim čaj', 'tea', 100, { t: 'Mluvili oba naráz. O tobě, a hezky.', pov: { m: 10 }, calm: 20, xp: 25 }, undefined, { da: [['caj', 1]] }),
+      V('Poslouchat', 'ear', 100, { t: 'Přou se, čí cihla je křivá. Šťastně.', calm: 16, nrg: 8 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_mrkev2',
+    'dum',
+    'plant',
+    'Ve vaně je zeleno až po kachličky. Jeden řádek má cedulku TVŮJ.',
+    [
+      V('Sklidit si ho', 'hand', 100, { t: 'Těžší, než na vanu patří.', skl: [['repa', 4]], food: 10 }),
+      V('Nechat ho růst', 'water', 100, { t: 'Druhý den na cedulce stálo NÁŠ.', pov: { m: 8 }, calm: 18, xp: 15 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_hodiny2',
+    'dum',
+    'clock',
+    'Sto hodin jde správně. V předsíni sedí lidé a jen poslouchají.',
+    [
+      V('Sednout si k nim', 'ear', 100, { t: 'Odbilo celou. Nikdo nevstal, dokud nedoznělo poslední.', h: 1, nrg: 18, calm: 14, xp: 15 }),
+      V('Vzít si jedny', 'hand', 100, { t: 'Zabalili ti je sami. Prý abys trefil[|a] zpátky včas.', give: 'budik', xp: 10 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'd_valcik2',
+    'dum',
+    'music',
+    'Valčík hraje zase. Tentokrát živě: housle, hrnec a hřeben.',
+    [
+      V('Přidat se', 'music', 100, { t: 'Zespodu ťukali do topení. Poprvé ne ze zlosti.', calm: 35, nrg: 10, pov: { m: 6 }, xp: 15 }),
+      V('Zatančit si', 'steps', 100, { t: 'Hodinu se v celém vchodě nikdo nebál.', h: 1, warm: 20, nrg: 16, xp: 15 })
+    ],
+    { jen: 1, jednou: 1, doma: 1, nap: -1 }
+  ),
+  S(
+    'u_pohreb2',
+    'ulice',
+    'hrob',
+    'Zastavil tě muž s věncem přes rameno. Je na něm jeho jméno.',
+    [
+      V('Podat mu ruku', 'hand', 100, { t: 'Teplá. „Věnec si nechám, je hezký.“', pov: { m: 6 }, nrg: 10, xp: 40 }),
+      V('Vzít mu tep', 'heart', 100, { t: 'Šedesát osm. Na nebožtíka slušné.', nrg: 16, xp: 30 })
+    ],
+    { jen: 1, jednou: 1 }
+  ),
   // ——— cesta ———
   S(
     'c_pneu',
@@ -125,6 +229,14 @@ export const NOVE: Sit[] = [
     'walk',
     'Stařec jde pěšky k oceánu. Ze Lvova.',
     [
+      V(
+        'Ošetřit mu nohy',
+        'heart',
+        100,
+        { t: 'Puchýře od Lvova až sem. Nakreslil ti, kudy nejít.', mapa: 1, h: 1, pov: { k: 5 }, xp: 25 },
+        undefined,
+        { umi: ['doktorka', 'lec', 25] }
+      ),
       V('Dát mu chleba', 'food', 100, { t: 'Zlomil ho napůl. Půlku ti vrátil.', xp: 25, pov: { k: 3 }, food: 8, bez: 'svedomi' }, undefined, {
         da: [['chleb', 1]]
       }),
@@ -177,6 +289,9 @@ export const NOVE: Sit[] = [
     'coin',
     'Tři děti prodávají u cesty knoflíky.',
     [
+      V('Naučit je počítat', 'book', 100, { t: 'Sedm knoflíků po dvou. Spočítaly ti i slevu.', pov: { k: 8 }, h: 1, xp: 25 }, undefined, {
+        umi: ['ucitel', 'rec', 25]
+      }),
       V(
         'Koupit hrst',
         'coin',
@@ -314,6 +429,14 @@ export const NOVE: Sit[] = [
     'fire',
     'U ohně sedí čtyři lidé a pátá konvice.',
     [
+      V(
+        'Uvařit z toho, co mají',
+        'pot',
+        100,
+        { t: 'Pátá konvice čekala na někoho, kdo to umí.', food: 40, warm: 25, h: 1, pov: { k: 6 }, xp: 25 },
+        undefined,
+        { umi: ['kuchar', 'var', 25] }
+      ),
       V(
         'Přisednout',
         'cup',
@@ -866,6 +989,9 @@ export const NOVE: Sit[] = [
     'hrob',
     'Čtyři nesou rakev. Pátý chybí.',
     [
+      V('Poslechnout rakev', 'ear', 100, { t: 'Tluče to. Pomalu, ale tluče.', pov: { m: 10 }, xp: 40, dal: ['u_pohreb2', 5] }, undefined, {
+        umi: ['doktorka', 'lec', 25]
+      }),
       V('Vzít za roh', 'hand', 100, { t: 'Nebyla těžká. To bylo to nejhorší.', nrg: -10, pov: { m: 7 }, xp: 15, bez: 'svedomi', h: 1 }),
       V('Smeknout', 'head', 100, { t: 'Někdo si toho všiml.', pov: { m: 1 } })
     ],
@@ -1011,6 +1137,9 @@ export const NOVE: Sit[] = [
     'keys',
     'Paní prodává klíče od domů, které už nestojí.',
     [
+      V('Poznat ty živé', 'key', 100, { t: 'Jeden ještě něco otevře. Paní zbledla a dala ti ho.', give: 'klice', xp: 20 }, undefined, {
+        umi: ['zlodejka', 'zam', 25]
+      }),
       V('Koupit svazek', 'coin', 100, { t: 'Jeden něco otevře. Vždycky.', give: 'klice', pov: { m: 1 } }, undefined, { rub: 12 }),
       V('Vyslechnout ji', 'heart', 100, { t: 'Číslo 7, tam se tančilo.', h: 1, xp: 12, bez: 'svedomi' })
     ],
@@ -1060,6 +1189,7 @@ export const NOVE: Sit[] = [
     'armada',
     'Vojáci berou lidi rovnou z ulice.',
     [
+      V('Zavelet rozchod', 'rozhlas', 100, { t: 'Poslechli. Ze zvyku.', pov: { m: 8 }, xp: 30 }, undefined, { umi: ['veteran', 'vel', 25] }),
       V('Schovat se', 'quiet', 66, { t: 'Popelnice má své výhody.' }, { t: 'Kopal[|a] jsi zákop {do}.', h: 8, nrg: -30 }, { m: 'quiet' }),
       V('Přihlásit se na den', 'hand', 100, { t: 'Zákop, polévka, žold.', h: 8, rub: 38, food: 25, nrg: -25, pov: { 'f:armada': 9 } }),
       V('Uplatit je', 'coin', 100, { t: 'Neviděli tě. Dvakrát.' }, undefined, { rub: 15 })
@@ -1222,9 +1352,13 @@ export const NOVE: Sit[] = [
     'book',
     'Byt plný školních lavic. V jedné sedí kluk.',
     [
-      V('Učit', 'book', 100, { t: 'Zítra přijdou i ostatní.', h: 1, pov: { m: 8 }, xp: 30 }, undefined, { cls: 'ucitel' }),
-      V('Sednout si vedle', 'person', 100, { t: 'Naučil tě násobilku sedmi.', xp: 18, h: 1 }),
-      V('Dát mu knihu', 'gift', 100, { t: 'Začal číst nahlas. Pěkně.', calm: 14, pov: { m: 4 } }, undefined, { da: [['kniha', 1]] })
+      V('Učit', 'book', 100, { t: 'Zítra přijdou i ostatní.', dal: ['d_lavice2', 4], h: 1, pov: { m: 8 }, xp: 30 }, undefined, {
+        umi: ['ucitel', 'rec', 25]
+      }),
+      V('Sednout si vedle', 'person', 100, { t: 'Naučil tě násobilku sedmi.', dal: ['d_lavice2', 4], xp: 18, h: 1 }),
+      V('Dát mu knihu', 'gift', 100, { t: 'Začal číst nahlas. Pěkně.', dal: ['d_lavice2', 4], calm: 14, pov: { m: 4 } }, undefined, {
+        da: [['kniha', 1]]
+      })
     ],
     { nap: -1 }
   ),
@@ -1253,7 +1387,9 @@ export const NOVE: Sit[] = [
     { pro: 'dily' }
   ),
   S('d_hodiny', 'dum', 'clock', 'Sto hodin. Každé jdou jinak.', [
-    V('Seřídit je', 'wrench', 100, { t: 'Odbily najednou. Dům si oddechl.', calm: 25, give: 'hodinky' }, undefined, { dov: ['mec', 14] }),
+    V('Seřídit je', 'wrench', 100, { t: 'Odbily najednou. Dům si oddechl.', dal: ['d_hodiny2', 6], calm: 25, give: 'hodinky' }, undefined, {
+      dov: ['mec', 14]
+    }),
     V('Zastavit je', 'mute', 70, { t: 'Ticho má tvar.', calm: 12 }, { t: 'Sto prvních bije dál.', calm: -12 }),
     V('Vzít jedny', 'hand', 100, { t: 'Devadesát devět si toho všimlo.', give: 'hodinky', calm: -16 })
   ]),
@@ -1298,7 +1434,9 @@ export const NOVE: Sit[] = [
     'plant',
     'Vana plná hlíny. Roste v ní mrkev.',
     [
-      V('Zalít ji', 'water', 100, { t: 'Lístek na zrcadle: DĚKUJEME.', calm: 18, pov: { m: 2 } }, undefined, { da: [['voda', 1]] }),
+      V('Zalít ji', 'water', 100, { t: 'Lístek na zrcadle: DĚKUJEME.', dal: ['d_mrkev2', 8], calm: 18, pov: { m: 2 } }, undefined, {
+        da: [['voda', 1]]
+      }),
       V('Sklidit', 'hand', 100, { t: 'Křupe. Dům se dívá.', skl: [['repa', 5]], food: 10, calm: -14 }),
       V(
         'Vzít si semínka',
@@ -1345,7 +1483,9 @@ export const NOVE: Sit[] = [
     [
       V('Uklonit se', 'hand', 100, { t: 'Zatleskaly dřevěně.', calm: 14 }),
       V('Vzít ji', 'gift', 58, { t: 'V břiše měla schovanou další.', give: 'matrjoska' }, { t: 'Ostatní se otočily.', calm: -20, uc: ['tma', 1] }),
-      V('Zahrát divadlo', 'mask', 100, { t: 'Publikum přišlo z celého vchodu.', calm: 35, pov: { m: 6 }, h: 1 }, undefined, { cls: 'hudebnik' })
+      V('Zahrát divadlo', 'mask', 100, { t: 'Publikum přišlo z celého vchodu.', calm: 35, pov: { m: 6 }, h: 1 }, undefined, {
+        umi: ['hudebnik', 'rec', 30]
+      })
     ],
     { nap: 1 }
   ),
@@ -1382,8 +1522,15 @@ export const NOVE: Sit[] = [
     pryc('Zeď má tajemství. Ty taky.')
   ]),
   S('d_cihly', 'dum', 'brick', 'Dva sousedi zdí chodbu. Každý z jedné strany.', [
-    V('Usmířit je', 'talk', 52, { t: 'Nechali okénko. Na sůl.', calm: 32, pov: { m: 5 } }, { t: 'Zeď je teď vyšší.', calm: -10 }, { m: 'talk' }),
-    V('Prodat jim cihly', 'coin', 100, { t: 'Oběma. Za stejnou cenu.', rub: 24, calm: 4 }, undefined, { da: [['cihly', 4]] }),
+    V(
+      'Usmířit je',
+      'talk',
+      52,
+      { t: 'Nechali okénko. Na sůl.', dal: ['d_cihly2', 5], calm: 32, pov: { m: 5 } },
+      { t: 'Zeď je teď vyšší.', calm: -10 },
+      { m: 'talk' }
+    ),
+    V('Prodat jim cihly', 'coin', 100, { t: 'Oběma. Za stejnou cenu.', dal: ['d_cihly2', 5], rub: 24, calm: 4 }, undefined, { da: [['cihly', 4]] }),
     V('Rozebrat to', 'bourat', 100, { t: 'Konečně se na něčem shodli.', skl: [['cihly', 9]], calm: -22 })
   ]),
   S('d_boj', 'dum', 'fist', 'V kuchyni boxuje muž s lednicí. Vede na body.', [

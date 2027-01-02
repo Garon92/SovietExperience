@@ -32,7 +32,8 @@ import { celaHtml, posliCety } from './trat';
 import { delkaStroje, fotoStroj, fotoVylep, VYSKA } from './vagon3d';
 import { stavFakt, vagony } from './vlak';
 import { prepniZavazadla, zavazadla } from './zavazadla';
-import { staciV, veciHtml, zdrojeHtml } from './zdroje';
+import { hlidatBt, staciV, veciHtml, zdrojeHtml } from './zdroje';
+import { hlidej } from '../game/hlidat';
 import { upV } from '../data/tuning';
 
 export const NADCSS = `
@@ -217,7 +218,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
           tu
             ? `<button class="bt g" data-vrak="${v.id}" ${ok ? '' : 'disabled'} ${T(v.dil ? 'Dodělat' : 'Opravit', ok ? (v.dil ? 'Z nových dílů bude jako nový.' : 'Bude hned tvůj. Lepší mechanik ho spraví líp.') : 'Něco ještě chybí, je to červeně.', [trvaR(D.VRAK_MIN)])}>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit'}, ${D.VRAK_MIN / 60} hodin</button>`
             : `${ok ? '<p>Všechno máš, stačí to naložit.</p>' : ''}<button class="bt" data-mapa="${v.kde}">${ic('map')}Ukázat na mapě</button>`
-        }</div>`); // prettier-ignore
+        }${hlidatBt(v, ok)}</div>`); // prettier-ignore
       }
     }
     // vlastní stavba
@@ -384,6 +385,13 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.vyst) return ((jizd = q.vyst), klik(), kresli());
     if (q.smer) return ((smer = +q.smer), klik(), kresli());
     if (q.zavaz != null) return (prepniZavazadla(), kresli());
+    if (q.hlidat) {
+      const v = ((S.auta || []) as Auto[]).find(x => x.id === q.hlidat);
+      if (v) hlidej(v);
+      audio.sfx('click');
+      G.save();
+      return kresli();
+    }
     if (q.mapa) return void ui.map('zeme', q.mapa);
     if (q.jetSpoj)
       return void ui.vyjed(q.jetSpoj.startsWith('ex:') ? D.planCesty(G, q.jetSpoj.slice(3), EXPRES()) : D.planCesty(G, q.jetSpoj, K.SPOJ()));

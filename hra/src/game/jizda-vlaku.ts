@@ -54,6 +54,7 @@ import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
 import { doplnVuz, vyloz } from './naklad';
 import { zmer } from './moc';
+import { ohlas } from './vzpominky';
 import { postavDo, prevezmiUrodu, zapisJidlo } from './paluba';
 
 /** Nastoupí do vlaku, který stojí ve městě. Město zůstane, jak bylo. */
@@ -142,6 +143,7 @@ async function naPeron(G: Hra, a: Auto) {
   if (p && rozh === mesto) (G.view.reveal(p.p[0], p.p[1], 46), G.packSeen());
   const posta = km ? prisla(G) : '';
   if (posta) G.vzkazy.push(posta);
+  G.vzkazy.push(...ohlas(G));
   if (km) await klidne(dorazilPo(G, { km, auto: a }, od, dayN(), nov));
   else {
     const N = await klidne(dozenPo(G));

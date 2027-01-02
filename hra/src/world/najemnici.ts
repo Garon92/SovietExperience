@@ -871,6 +871,113 @@ export function najemnikDomu(kraj: string, r: Rng): string {
   return r.w(w);
 }
 /** Styl vymalování podle nájemníka. */
+/**
+ * Místa pro lidi: byt, který jeho obyvatel otevřel ostatním. Hlavní pokoj je celý jejich, v ostatních se bydlí dál.
+ * První krok je to, podle čeho se místo pozná hned od dveří.
+ */
+export const MISTA_BYT: Record<string, Pick<Najemnik, 'L' | 'K' | 'H'>> = {
+  skola: {
+    L: [
+      'tabule 0 0; lavice_skolni 0 2 2; lavice_skolni 1 2 2?; lavice_skolni 2 2 2?; lavice_skolni 0 4 2?; lavice_skolni 2 4 2? | tabule_doma 0 0; lavice_skolni 0 2 2; lavice_skolni 1 2 2? | tabule_doma',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'globus',
+      'kresby @NW',
+      'mapa_spendliky @NW',
+      'kamna_plech* @NW'
+    ],
+    H: ['=chodba', 'botnik', 'kresby @NW']
+  },
+  ohrivarna: {
+    L: [
+      'kamna_plech 1 0*; lavice_cekarna 0 2 2 | kamna_plech 0 0*; zidle 0 2 2; zidle 1 2 2? | kamna_plech*',
+      'lavice_cekarna | pohovka',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'krabice',
+      'susak',
+      'matrace',
+      'zidle'
+    ],
+    H: ['=chodba', 'botnik', 'lavice_cekarna']
+  },
+  kuchyne: {
+    L: [
+      'stul_dlouhy 0 1; zidle 0 0; zidle 1 0?; zidle 2 0?; zidle 0 2 2?; zidle 1 2 2?; zidle 2 2 2? | stul 0 1; zidle 0 0; zidle 0 2 2? | stul',
+      'kotel_kuchyn @NW | kotel_kuchyn',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'samovar_stolek',
+      'krabice',
+      'police_kompoty @NW'
+    ],
+    K: ['=kuchyn', 'kotel_kuchyn', 'kotel_kuchyn', 'police_kompoty @NW', 'krabice']
+  },
+  osetrovna: {
+    L: [
+      'luzko 0 0; luzko 2 0? | luzko',
+      'skrin_leky @NW | skrin_leky',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'lekar @NW',
+      'zidle',
+      'luzko',
+      'umyvadlo',
+      'svicky*'
+    ],
+    H: ['=chodba', 'lavice_cekarna', 'botnik']
+  },
+  poslech: {
+    L: [
+      'radiostena 0 0*; zidle 0 1 2; zidle 1 1 2? | prijimac 0 0*; zidle 0 1 2 | prijimac*',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'mapa_spendliky @NW',
+      'zidle',
+      'zidle',
+      'prijimac*',
+      'pohovka'
+    ]
+  },
+  dilna: {
+    L: [
+      'ponk @NW | ponk',
+      'hodinar_stul 0 0; zidle 0 1 2 | hodinar_stul',
+      'lavice_cekarna | zidle',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'regal_dily @NW | regal_dily',
+      'soustruh',
+      'bedna',
+      'zidle'
+    ],
+    H: ['=chodba', 'kolo_zed @NW', 'krabice']
+  },
+  klub: {
+    L: [
+      'stul 0 1; zidle 0 0; zidle 1 0?; zidle 0 2 2?; zidle 1 2 2? | sachy_stolek 0 1; zidle 0 0; zidle 0 2 2?',
+      'samovar_stolek @NW | samovar_stolek',
+      'lucerna_hak* @NW | svicky*',
+      'lampa*',
+      'gramofon*',
+      'sachy_stolek 0 1; zidle 0 0; zidle 0 2 2? | sachy_stolek',
+      'plakaty @NW',
+      'pohovka'
+    ]
+  }
+};
+/** Patří tahle místnost všem? V ostatních bydlí dál ten, kdo místo vede. */
+export const vsem = (B: Flat | undefined, R: Room): boolean => {
+  const p = PISMENO[R.type];
+  return !!p && B?.n === R.flat && !!MISTA_BYT[B?.misto || '']?.[p as 'L'];
+};
+export function zaridMisto(F: Floor, R: Room, B: Flat, r: Rng) {
+  // kam chodí lidé, tam se svítí pořád
+  const z = new Zarizovac(F, R, r, true);
+  for (const s of MISTA_BYT[B.misto!][PISMENO[R.type] as 'L'] || []) z.krok(s);
+  // kdo má jediný pokoj, ten v něm i spí
+  if (R.type === 'garsonka') for (const s of ['=postel | matrace', 'skrin @NW']) z.krok(s);
+}
 export const stylNajemnika = (t: string): Partial<StylBytu> => (NAJEMNICI[t] || SPOLECNE[t])?.s || {};
 /** Zařídí jeden pokoj bytu. i = kolikátý pokoj bytu to je (v komunálce má každý jiného nájemníka). */
 export function zaridPokoj(F: Floor, R: Room, B: Flat, r: Rng, on: boolean, stav: Stav, i: number) {

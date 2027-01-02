@@ -39,6 +39,7 @@ import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
+import { ohlas } from './vzpominky';
 import { zrajeBezHrace } from './paluba';
 import { sledujDruzinu } from './pamet';
 import { nasedli, vUkolech } from './ukoly';
@@ -168,6 +169,7 @@ export function prestup(
   if (potichu) return nov;
   const posta = prisla(G);
   if (posta) G.vzkazy.push(posta);
+  G.vzkazy.push(...ohlas(G));
   // stroj vykoupený na dálku čekal u vrat
   for (const t of vratCekajici(G)) G.vzkazy.push(t);
   return nov;

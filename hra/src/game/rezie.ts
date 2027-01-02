@@ -57,7 +57,7 @@ import { SIT, SITM, Sit, Kon, Kde } from '../data/situace';
 import type { Fx, Vol } from '../data/events';
 import { DOVCS, POV, STR, SCH } from '../data/postava';
 import { RYS } from '../data/lide';
-import { MESTO } from '../data/cities';
+import { CITIES, MESTO, dLon } from '../data/cities';
 import { novyClovek, uHrace, uloz, veta, vyucen, znami } from './lide';
 import { dejUc, zrusUc } from './ucinky';
 import { cvic } from './vyvoj';
@@ -70,6 +70,7 @@ import { Auto, autaTu, cz, poRuce, tuSverene, vejde } from './obchod';
 import { novaIdA, poloha, povrchV, usekyCesty, type Povrch } from './doprava';
 import { jeSpoj } from './koleje';
 import { naVlaku } from './souprava';
+import { dopisDo } from './posta';
 import { mojeStudna, nechNalez, objev, objevPobliz, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
 import { darHlasu, hl, hlasTady, uzavri, vel, volbaZ } from './hlasy';
@@ -119,6 +120,14 @@ export const povrchTed = (): Povrch =>
   CESTA && (CESTA.voda || (CESTA.auto && AUT[CESTA.auto.t].kudy === 'voda')) ? povrchV(usekyCesty(CESTA as any, ODKUD), KDE) : 'zem';
 /** Místo na mapě, kde hráč právě je: délka a šířka. Bez cesty to je město. */
 export const polohaTed = (): [number, number] | null => (CESTA && misto(CESTA.kam) ? poloha(CESTA, ODKUD, KDE) : null);
+/** Kterým krajem se právě jede: podle nejbližšího města, ne podle toho, odkud a kam. */
+const krajTed = (): string | undefined => {
+  const p = polohaTed();
+  if (!p) return;
+  const k = Math.cos((p[1] * Math.PI) / 180);
+  return CITIES.reduce((a, m) => (d2(m, p, k) < d2(a, p, k) ? m : a)).kraj;
+};
+const d2 = (m: { lon: number; lat: number }, p: [number, number], k: number) => (dLon(p[0], m.lon) * k) ** 2 + (m.lat - p[1]) ** 2;
 export const cim = () =>
   // na přívozu se neděje nic, co patří k silnici
   !CESTA
@@ -178,7 +187,6 @@ export function kontext(G: Hra, kde: Kde): Kon {
   const c = G.c,
     cesta = kde === 'cesta',
     m = !cesta && jeMale(S.city) ? misto(S.city) : MESTO[S.city.split(/[~#]/)[0]],
-    cil = cesta && CESTA ? MESTO[CESTA.kam.split(/[~#]/)[0]] : null,
     B = maDomov(c) ? G.city.blds[c.base.b] : null;
   return {
     den: dayN(),
@@ -199,7 +207,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     vchodu: B?.tpl.length || 0,
     nahore: !B || c.base.floor >= B.floors - 1,
     vlak: !cesta && !!G.city?.trat && zajizdi(),
-    kraj: (cil && R.ch(0.5) ? cil.kraj : c.kraj || m?.kraj) || 'stred',
+    kraj: (cesta && krajTed()) || c.kraj || m?.kraj || 'stred',
     pop: m?.pop || 3,
     tag: t => !!m?.tags?.includes(t as any),
     mraz: temp() < -4,
@@ -272,7 +280,8 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
   if (kde === 'ulice' && h && !S.hl?.h[h]) return null;
   const k = kontext(G, kde),
     den = k.den,
-    cekaji = (S.navaz || []).filter(n => n.den <= den && SITM[n.id]?.kde.includes(kde));
+    // co začalo v jednom bytě, to jinde nepokračuje; a v tom bytě má přednost
+    cekaji = (S.navaz || []).filter(n => n.den <= den && SITM[n.id]?.kde.includes(kde) && (!n.u || n.u === tady(G))).sort((a, b) => +!!b.u - +!!a.u);
   for (const n of cekaji) {
     const s = SITM[n.id],
       q = [...S.parta, ...G.c.crew].find(x => x.id === n.kdo),
@@ -285,8 +294,9 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
       s,
       k: kdo,
       probehla: () => {
-        const i = (S.navaz || []).findIndex(x => x.id === n.id && x.den === n.den && x.kdo === n.kdo);
+        const i = (S.navaz || []).findIndex(x => x.id === n.id && x.den === n.den && x.kdo === n.kdo && x.u === n.u);
         if (i >= 0) S.navaz!.splice(i, 1);
+        pokracuje(G);
         S.vid[s.id] = dayN();
       }
     };
@@ -329,6 +339,19 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
     }
   };
 }
+/** Byt, ve kterém příhoda začala: město a dveře. */
+const tady = (G: Hra) => S.city + '|' + (G.prihByt || '');
+/** Byty, kde něco za pár dní pokračuje, jsou na plánu od rána, kdy je na co se vrátit. Nic nespěchá. Vrátí ty, co přibyly. */
+export function pokracuje(G: Hra): string[] {
+  const c = G.c,
+    K = (S.navaz || []).filter(n => n.u?.startsWith(S.city + '|') && n.den <= dayN()).map(n => n.u!.split('|')[1]);
+  c.tips = c.tips.filter(t => t.ic !== 'zpet' || K.includes(t.key));
+  const nove = K.filter(key => !c.tips.some(t => t.key === key && t.ic === 'zpet'));
+  for (const key of nove) c.tips.push({ key, ic: 'zpet' });
+  return nove;
+}
+/** Je v tom bytě na co se vrátit? */
+export const maPokracovat = (k: string) => (S.navaz || []).some(n => n.u === S.city + '|' + k && n.den <= dayN());
 /** Doplní jména a rod. */
 /** „Do poledne“ trvá podle toho, kolik je teď. */
 export function doKdy(f: Fx): Fx {
@@ -474,6 +497,14 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   if (v.cls) {
     if (S.cls !== v.cls) return schovat;
     dik.push(POV[v.cls].cs[S.zena ? 1 : 0]);
+  }
+  if (v.umi) {
+    const [kdo, d, n] = v.umi;
+    if (S.cls === kdo) dik.push(POV[kdo].cs[S.zena ? 1 : 0]);
+    else if (S.dov[d] >= n) dik.push(DOVCS[d]);
+    // kdo je v půlce cesty, ten už ví, že by to jednou šlo; ostatní to ani nenapadne
+    else if (S.dov[d] >= n / 2) chybi(`${DOVCS[d]} ${n}, máš ${Math.floor(S.dov[d])}`);
+    else return schovat;
   }
   if (v.str) {
     if (!stranka(v.str)) return schovat;
@@ -761,6 +792,10 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       pozn.push('Na mapě přibylo: světla pod křídlem');
     }
   }
+  if (f.posta) {
+    const kam = dopisDo((CESTA && kMestu(CESTA.kam)) || S.city);
+    if (kam) pozn.push('Dopis do: ' + MESTO[kam].cs);
+  }
   if (f.poh) {
     const k = f.poh === 1 ? '' : f.poh,
       p = dejPohlednici(k, k);
@@ -973,7 +1008,16 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       add(S.inv, s);
     }
   }
-  if (f.dal) (S.navaz ||= []).push({ id: f.dal[0], den: dayN() + f.dal[1], kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined) });
+  if (f.dal) {
+    const [id, za] = f.dal,
+      s = SITM[id];
+    // co se stane jednou za život, to se nechystá podruhé
+    if (!s?.jednou || (S.vid[id] == null && !(S.navaz || []).some(n => n.id === id))) {
+      const u = s?.doma ? tady(G) : undefined;
+      (S.navaz ||= []).push({ id, den: dayN() + za, kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined), u });
+      if (u) pozn.push('Tady to ještě neskončilo');
+    }
+  }
   if (pozn.some(x => /Máš|odešel|odešla/.test(x))) G.ui.hud();
   return { got, pozn, boj: f.boj, f: nal === (f.nal || 0) ? f : { ...f, nal } };
 }

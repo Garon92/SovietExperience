@@ -21,7 +21,8 @@ import { soused } from '../game/dalsikraj';
 import { kudyTam } from '../game/kudytam';
 import { DOV } from '../data/postava';
 import { rychlU, teploU } from '../data/tuning';
-import { staciV, veciHtml, zdrojeHtml } from './zdroje';
+import { hlidatBt, staciV, veciHtml, zdrojeHtml } from './zdroje';
+import { hlidej } from '../game/hlidat';
 const cz = (v: number) => O.cz(v);
 export const GARCSS = `
 .gar{width:min(1200px,calc(100vw - 36px));height:min(86vh,760px);display:grid;grid-template-rows:auto 1fr;gap:9px}.gar .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.gar .plate b{font-size:23px}.gar .plate span{margin-left:auto;font:400 19px 'Russo One'}
@@ -229,7 +230,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       // kdo ho jednou viděl, najde ho i na mapě
       a.vi = 1;
       return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, ${a.dil ? 'kostra' : 'vrak'}</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up, prinese(a.t, a.up))}${zdrojeHtml(L)}${staciV(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
-      <div class="bts"><button class="bt" data-vrak ${staciV(L) ? '' : 'disabled'} ${T(a.dil ? 'Dodělat' : 'Opravit vrak', staciV(L) ? (a.dil ? 'Z nových dílů bude jako nový.' : 'Lepší mechanik ho spraví líp.') : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', D.stavPoVraku(a) + ' %'], trvaR(D.VRAK_MIN)])}>${ic(a.dil ? 'hammer' : 'wrench')}${a.dil ? 'Dodělat' : 'Opravit'}</button>${
+      <div class="bts"><button class="bt" data-vrak ${staciV(L) ? '' : 'disabled'} ${T(a.dil ? 'Dodělat' : 'Opravit vrak', staciV(L) ? (a.dil ? 'Z nových dílů bude jako nový.' : 'Lepší mechanik ho spraví líp.') : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', D.stavPoVraku(a) + ' %'], trvaR(D.VRAK_MIN)])}>${ic(a.dil ? 'hammer' : 'wrench')}${a.dil ? 'Dodělat' : 'Opravit'}</button>${hlidatBt(a, staciV(L))}${
         A.kudy !== 'silnice'
           ? ''
           : `<button class="bt" data-vlek ${tahne || (um('rizVlek') && muze.length) ? '' : 'disabled'} ${T(
@@ -485,6 +486,12 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
     if (q.vrak !== undefined) {
       const ok = c.a.dil ? `${O.autoJm(c.a)}: hotovo` : `${O.autoJm(c.a)} zase jede`;
       return hotovo(D.opravVrak(G, c.a), ok, AUT[c.a.t].ic, 'motor');
+    }
+    if (q.hlidat !== undefined) {
+      hlidej(c.a);
+      audio.sfx('click');
+      G.save();
+      return kresli();
     }
     if (q.vlek !== undefined) {
       if (O.autaTu().some(x => x.id === c.a.vlek)) delete c.a.vlek;

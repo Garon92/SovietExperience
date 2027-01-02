@@ -7,7 +7,7 @@ import { ic, im, sg, coUdela, stitky } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { BRECKA, coZToho, DRUHY, JIDLA, Jidlo } from '../data/kuchyne';
-import { bylaBrecka, davky, jeSnih, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvarVic, zasoby } from '../game/hrnec';
+import { bylaBrecka, davky, jeSnih, odKohoCs, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvarVic, zasoby } from '../game/hrnec';
 import { tady } from '../game/stanice';
 import { UCINKY } from '../data/ucinky';
 export const HRNCSS = `
@@ -129,7 +129,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       .map(x => {
         const m = doplni(x);
         const e = porceZ(x, m);
-        return `<button data-j="${x.id}" class="${m ? 'jd' : ''}" ${T(x.cs, m ? 'Klik vloží suroviny.' : 'Něco chybí. Čísla jsou z obvyklých surovin.', [...coUdela(e).map(([, a, b]) => [a, sg(b)] as [string, string]), ...ucinkyJidla(x)])}><b>${x.cs}</b><span class="sr">${m ? m.map(i => `<span class="it s">${im(i)}</span>`).join('') : x.z.map(surovina).join('')}</span><span class="udl">${stitky(e, false)}</span></button>`;
+        return `<button data-j="${x.id}" class="${m ? 'jd' : ''}" ${T(x.cs, (odKohoCs(x.id) ? odKohoCs(x.id) + ' ' : '') + (m ? 'Klik vloží suroviny.' : 'Něco chybí. Čísla jsou z obvyklých surovin.'), [...coUdela(e).map(([, a, b]) => [a, sg(b)] as [string, string]), ...ucinkyJidla(x)])}><b>${x.cs}${S.odKoho?.[x.id] ? `<i class="odk">${S.odKoho[x.id].jm.split(' ')[0]}</i>` : ''}</b><span class="sr">${m ? m.map(i => `<span class="it s">${im(i)}</span>`).join('') : x.z.map(surovina).join('')}</span><span class="udl">${stitky(e, false)}</span></button>`;
       })
       .join('')}${umi.length ? '' : '<p>Sem se zapisují objevené recepty. Obyčejná jídla jako guláš umíš od začátku.</p>'}${
       napady.length

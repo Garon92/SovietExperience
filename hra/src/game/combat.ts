@@ -109,6 +109,7 @@ import { jmenovana } from './nalezy';
 import { cenaSefa, sefDohoda, sefPadl } from './moc';
 import { samo } from './samo';
 import { konecStretu, ubyloStret, zbyvaZe } from './stret';
+import { primluva } from './vzpominky';
 export { SKILL };
 export type Part = 'telo' | 'hlava' | 'ruce' | 'nohy';
 /** Míření: o kolik klesne šance a kolikrát víc to bolí. */
@@ -442,7 +443,8 @@ export class Fight {
       // koho uspal plyn, toho nevzbudí ani tohle. Kdo s hráčem nic nemá, ten se do cizí rvačky neplete, dokud nejde o jeho tlupu
       if (podPlynem(u) || (!tlupa && !najemnik(u) && G.klidny(u))) continue;
       if ((G.naDosah(u) && (this.foes.length < 3 || u.dist(G.me) < 4)) || (tlupa && u.dist(G.me) < (u.raid ? 7 : 13))) {
-        if (najemnik(u) && !u.angry && G.floor && G.house(G.floor.b.id, G.floor.sec).klid >= 30) continue;
+        if (najemnik(u) && !u.angry && G.floor && (G.house(G.floor.b.id, G.floor.sec).klid >= 30 || primluva(G.c, G.floor.b.id, G.floor.sec)))
+          continue;
         this.pridej(u);
         my.add(skupina(u));
       }

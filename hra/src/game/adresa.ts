@@ -132,7 +132,9 @@ export function minutKam(G: Game, kam: Pole | Pole[]): number | null {
 /** Jméno, které už na dopise do tohohle bytu stojí. */
 const naObalce = (G: Game, k: string) =>
   (G.c.board || []).find(j => j.i === 'dopis' && j.key === k && j.kdo)?.kdo ||
-  (S.ukoly || []).find(u => u.k === 'vzkaz' && u.mesto === S.city && u.key === k && u.pro)?.pro;
+  (S.ukoly || []).find(u => u.k === 'vzkaz' && u.mesto === S.city && u.key === k && u.pro)?.pro ||
+  // kdo se podepsal na lístek, ten bydlí tam, kde se za něj rozsvítilo
+  G.c.vzp?.[k]?.jm;
 /** Kdo na dopis čeká. Stejný člověk stojí za dveřmi, až tam hráč přijde. */
 export function adresatN(G: Game, k: string): Npc | null {
   const id = G.c.adr?.[k];
@@ -304,7 +306,8 @@ export function cile(G: Hra): Cil[] {
       // starší značka ukazovala přízemí, ať pán sedí kdekoliv
       if (t.ic === 'crown') dej((c.sef && t.key.startsWith(c.sef + '/') && kdeSidli(G)) || t.key, 'sef', 'crown', 'Tady sídlí pán kraje');
       else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', pryTam(t.co, 'tu'));
-      else if (t.ic === 'window') dej(t.key, 'tip', 'window', 'Svítí se tu');
+      else if (t.ic === 'zpet') dej(t.key, 'tip', 'zpet', 'Něco se tu změnilo');
+      else if (t.ic === 'window') dej(t.key, 'tip', 'window', t.co ? t.co[0].toUpperCase() + t.co.slice(1) : 'Svítí se tu');
       // ostatní je zbytek po hotovém úkolu
     }
   return o;

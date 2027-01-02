@@ -23,6 +23,9 @@ import {
   mod,
   dayN,
   dnes,
+  radsiNe,
+  svoje,
+  take,
   pouzij,
   stranka,
   mk,
@@ -34,7 +37,12 @@ import { ITEMS } from '../data/items';
 import { BRECKA, coZToho, doHrnce, JIDLA, Jidlo, receptZ, sedi } from '../data/kuchyne';
 import { UCINKY } from '../data/ucinky';
 import { audio } from '../audio/audio';
-import { R } from '../core/rng';
+import { hash, R } from '../core/rng';
+import type { Clovek } from '../core/state';
+import { RUKOPIS, U_STOLU } from '../data/vzpominky';
+import { misto } from '../data/mista';
+import { zapis } from './denik';
+import { veta } from './lide';
 import { cvic } from './vyvoj';
 import { chranen, dejUc, zrusUc } from './ucinky';
 /** Účinky jídla se nesčítají: platí poslední jídlo. */
@@ -228,12 +236,61 @@ export function snezEsus(G: Hra, s: St): boolean {
 }
 /** Někdo prozradí recept. Vrátí jméno jídla. */
 export const neumiJidla = () => JIDLA.filter(j => !j.id.startsWith('z_') && !S.hrnec.includes(j.id) && j.id !== 'sekyrka');
-export function naucJidlo(id?: string): string {
+export function naucJidlo(id?: string, kdo?: Clovek): string {
   const L = neumiJidla().filter(j => !id || j.id === id);
   if (!L.length) return '';
   const j = R.pick(L);
   S.hrnec.push(j.id);
+  if (kdo) (S.odKoho ||= {})[j.id] = { id: kdo.id, jm: kdo.name, f: !!kdo.f, m: S.city, v: hash(kdo.id + j.id) % RUKOPIS.length };
   return j.cs;
+}
+/** Od koho to jídlo hráč umí, a co k tomu ten člověk řekl. */
+export const odKohoCs = (id: string): string => {
+  const o = S.odKoho?.[id];
+  return o
+    ? `${o.jm}, ${misto(o.m)?.cs || ''}: „${RUKOPIS[o.v]
+        .slice(0, o.s ? 2 : 1)
+        .map(t => veta(t, o.f))
+        .join(' ')}“`
+    : '';
+};
+/** Co řekl ten, kdo hráče právě něco naučil. */
+export const rukopis = (): string => {
+  const o = S.odKoho?.[S.hrnec.at(-1) || ''];
+  return o ? veta(RUKOPIS[o.v][0], o.f) : '';
+};
+// ——— u jednoho stolu ———
+const jeho = (s: St, kdo: string) => S.odKoho?.[s.u?.[0] || '']?.id === kdo;
+/** Dvě porce jednoho jídla, ke kterým si jde sednout ve dvou. Nejdřív to, co toho člověka hráč naučil vařit on sám. */
+export function naDva(Z: St[][], kdo: string): { s: St; L: St[]; jeho: boolean } | null {
+  const M = Z.flatMap(L =>
+    kPraci(L, 'esus') < 2 ? [] : L.filter(s => s.i === 'esus' && s.n >= 2 && !radsiNe(s) && !svoje(s)).map(s => ({ s, L, jeho: jeho(s, kdo) }))
+  );
+  return M.sort((a, b) => +b.jeho - +a.jeho)[0] || null;
+}
+/** Hráč si sedne s druhým k jídlu: jedna porce je jeho i s účinky, druhá toho druhého. Vrátí, co u toho zaznělo. */
+export function sednoutKJidlu(G: Hra, Z: St[][], c: Clovek): { t: string; cs: string; jeho: boolean; poprve: boolean } | null {
+  const M = naDva(Z, c.id);
+  if (!M) return null;
+  const j = jidloZ(M.s),
+    o = M.jeho ? S.odKoho![j.id] : undefined,
+    poprve = !!o && !o.s;
+  ucinkyEsusu(M.s, M.L);
+  take(M.L, M.s, 1);
+  audio.sfx('eat');
+  if (o) o.s = 1;
+  if (poprve) zapis('pot', `${c.name}: u jednoho stolu, ${j.cs.toLowerCase()}`);
+  c.jed = dayN();
+  return { t: veta(o ? RUKOPIS[o.v][1] : R.pick(U_STOLU), c.f), cs: j.cs, jeho: M.jeho, poprve };
+}
+/** Proč si k jídlu teď nesednou. */
+export const procNeNaDva = (Z: St[][], kdo: string, dnes: unknown): string | undefined =>
+  dnes ? 'dnes už jste jedli' : naDva(Z, kdo) ? undefined : 'chce to dvě porce jednoho jídla';
+/** Co se stane, když si k němu sednou. */
+export function naDvaTip(Z: St[][], kdo: string, jm: string, f: boolean): string {
+  const M = naDva(Z, kdo);
+  if (!M) return 'Uvař dvě porce téhož. Jednu sníš ty, druhou ' + jm + '.';
+  return `${jidloZ(M.s).cs}: jedna porce pro tebe, druhá pro ${f ? 'ni' : 'něj'}. Půl hodiny.${M.jeho ? ` Tohle tě naučil${f ? 'a' : ''} vařit ${jm}.` : ''}`;
 }
 /** Krátký popis účinků do vysvětlivky. */
 export const ucinkyJidla = (j: Jidlo): [string, string][] => [

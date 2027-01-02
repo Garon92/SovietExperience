@@ -437,13 +437,19 @@ export class Ui extends Panels implements UI {
       otevri = () => (this.ulc.open(), kram && this.ulc.vemKram());
     this.close();
     if (!F || !(G.house(F.b.id, F.sec).mine || (F.b.id === G.c.base.b && F.sec === G.c.base.sec))) return void otevri();
+    this.ven(otevri);
+  }
+  /** Vyjde z domu a teprve venku udělá `pak`. Čeká na konec filmu, ne na hodiny: na pomalém stroji trvá déle. */
+  private ven(pak: () => void) {
+    const G = this.G;
     G.exit();
+    let stoji = 0;
     const t = setInterval(() => {
-      if (G.floor || G.lock) return;
+      if (G.lock) return;
+      if (G.floor && ++stoji < 66) return;
       clearInterval(t);
-      setTimeout(otevri, 260);
+      if (!G.floor) setTimeout(pak, 260);
     }, 60);
-    setTimeout(() => clearInterval(t), 4000);
   }
   /** Stavět: z domu tě rovnou vyvede na dvůr. `k` = stroj, který bude rovnou v ruce. */
   yard(k: Stavba | null = null, kat = '') {
@@ -454,13 +460,7 @@ export class Ui extends Panels implements UI {
     this.close();
     if (F) {
       if (G.house(F.b.id, F.sec).mine || (F.b.id === G.c.base.b && F.sec === G.c.base.sec)) {
-        G.exit();
-        const t = setInterval(() => {
-          if (G.floor || G.lock) return;
-          clearInterval(t);
-          setTimeout(() => this.st.open(k, kat), 260);
-        }, 60);
-        setTimeout(() => clearInterval(t), 4000);
+        this.ven(() => this.st.open(k, kat));
       } else this.toast(neDvur, 'home', -1);
       return;
     }

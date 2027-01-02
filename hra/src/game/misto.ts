@@ -23,6 +23,8 @@ import { ST5 } from '../data/moc';
 import { MENSI } from '../world/pridane';
 import { propBox, type PropKind } from '../world/props';
 import { mn } from '../core/rod';
+import { mistaNaPlan } from './vzpominky';
+import { adresa } from './adresa';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
 export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
@@ -90,6 +92,12 @@ export function mista(G: Hra): Misto[] {
       p: kVagonu(C, v)[0] || [Math.floor(v.x), Math.floor(v.z) + 2],
       t: `${lideVeVagonu(G.c)} na opravený vchod.`
     });
+  // byty, které jejich lidé otevřeli ostatním
+  for (const q of mistaNaPlan(G.c)) {
+    const [b, s] = q.k.split('/').map(Number),
+      e = C.entries.find(e => e.b === b && e.sec === s);
+    if (e) o.push({ id: 'lid' + q.k, cs: q.cs, ic: q.ic, p: [e.out[0], e.out[1]], kam: 'ke vchodu', t: `${adresa(G, q.k)}. Vede: ${q.jm}.` });
+  }
   // pavilony výstaviště: dovnitř se nechodí, ale ke každému se dá dojít
   for (const q of C.vyst?.pav || [])
     o.push({
@@ -232,6 +240,7 @@ export function dojdi(G: Hra, id: string, beh = spech(G)) {
   if (naVlaku()) return zVlakuPak(G, () => dojdi(G, id, beh));
   const m = mista(G).find(x => x.id === id);
   if (!m) return;
+  if (id.startsWith('lid')) return keDverim(G, { out: m.p }, beh);
   // pohlednice se nefotí ze středu budovy, ale odkudkoliv, odkud to sedí
   if (id.startsWith('poh')) {
     const p = id.slice(3),

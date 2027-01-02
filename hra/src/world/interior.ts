@@ -25,10 +25,11 @@ import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
 import { bytVeze, doplnVerejnou, kroky, maPodoby, vysilani, zaridBytVeze, zaridVerejnou } from './zarizeni-verejne';
 import { hlavniVec, vyjevyPatra, type Vyjev } from './vyjevy';
-import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
+import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, vsem, zaridMisto, zaridPokoj } from './najemnici';
 import { BIDA, DVOJI, LUXUS, stupenB } from '../data/bohatstvi';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBlaha, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
+import { MISTA, type DruhMista } from '../data/vzpominky';
 import type { Lamp } from '../render/engine';
 import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
 import { vybavaUvnitr } from './vlak-vnitrek';
@@ -180,6 +181,7 @@ export interface Flat {
   lock: number;
   /** byl zazděný a hráč ho otevřel */ odzdeno?: boolean;
   /** měl být zazděný, jenže hráče sem někdo poslal */ ceka?: boolean;
+  /** co z něj vyrostlo pro ostatní (data/vzpominky.ts) */ misto?: string;
   /** jak si jeho lidé žili: 0 bída až 4 zámožný (data/bohatstvi.ts) */ bl: number;
   /** jak je vymalovaný a co se s ním stalo */ styl: StylBytu;
 }
@@ -285,7 +287,7 @@ export function odZdi(k: PropKind) {
   return (ODSTUP[k] = Math.max(0, Math.min(0.08, 0.066 - PROPS[k].d / 2 - z)));
 }
 /** Svíčky a to, co svítí samo od sebe. */
-const SAMO = new Set<string>(['svicky', 'svicny', 'oltar', 'ikonostas', 'mihrab', 'zila_ruda']);
+const SAMO = new Set<string>(['lucerna_hak', 'svicky', 'svicny', 'oltar', 'ikonostas', 'mihrab', 'zila_ruda']);
 /** Místnosti, kde hoří svíčky. */
 const SVICE = new Set<string>(['oltar', 'krypta', 'poklad', 'mihrab']);
 /** Jeden kus nábytku má pár podob, a ty se modelují jen jednou: další patro s nimi stojí hned. */
@@ -410,6 +412,7 @@ export class Floor {
       /** stupeň vybavení domova, které hráč postavil: od druhého je na něm vidět, co přibylo */ stupen?: (flat: number, p: Put) => number;
       /** ve kterých místnostech bytu stojí palandy hráčových lidí a jestli v nich někdo spí */ palandy?: (flat: number) => [string, boolean][];
       bydli?: (flat: number) => boolean;
+      /** byt, který jeho obyvatel otevřel ostatním: co v něm je */ misto?: (flat: number) => string | undefined;
       /** patro přestavěné na halu */ hala?: HalaO;
       /** schránka, kterou už hráč vybral do dna */ prazdne?: (id: string) => boolean;
     } = {}
@@ -592,10 +595,11 @@ export class Floor {
               : this.nova && jeDum(b)
                 ? najemnikDomu(o.kraj || '', rn)
                 : 'prazdny',
+          misto = own ? undefined : o.misto?.(n),
           th = own ? 'zaklad' : kdo,
           zed = !own && flats && f > 0 && r.ch(0.16) && !o.novy,
           ceka = zed && !!o.gone?.['byt|' + [b.id, sec, f, n].join('/')],
-          brick = zed && !ceka,
+          brick = zed && !ceka && !misto,
           bl = prvni || !(flats || jeDum(b)) ? 2 : stupenB(o.bl || 0, kdo, rng(hash([seed, b.id, no, 'blaho'].join('/')))(), b.kind);
         this.flats.push({
           n,
@@ -606,12 +610,13 @@ export class Floor {
           styl: stylBytu(rng(hash([seed, b.id, no, 'tapety'].join('/'))), b.styl || '', {
             ...stylBlaha(bl, rng(hash([seed, b.id, no, 'malba'].join('/')))),
             ...stylNajemnika(kdo),
-            stav: own || !flats ? 'ok' : this.coSeStalo(rn, n, th)
+            stav: own || misto || !flats ? 'ok' : this.coSeStalo(rn, n, th)
           }),
           name: zvonek(o.kraj || '', r()),
           brick,
           ceka,
-          lock: own || o.zije || o.novy?.(n) ? 0 : (r.w({ 0: 34, 1: 34, 2: 22, 3: 10 }) as any) * 1
+          misto,
+          lock: own || o.zije || o.novy?.(n) ? 0 : (r.w({ 0: 34, 1: 34, 2: 22, 3: 10 }) as any) * (misto ? 0 : 1)
         });
       }
     for (const d of L.doors) {
@@ -683,6 +688,7 @@ export class Floor {
     else {
       const K = o.novy && b.kind === 'drevak' ? this.kamnaDoBytu() : [];
       this.furnish();
+      for (const q of this.flats) if (q.misto) this.otevriLidem(q);
       // co si k nim přinesli noví lidé, to už by bylo druhé topení vedle prvního
       for (const p of K.length
         ? this.puts.filter(p => OHNE.has(p.k) && !K.includes(p) && K.some(q => this.rooms[q.room]?.flat === this.rooms[p.room]?.flat))
@@ -772,7 +778,7 @@ export class Floor {
   jmenoBytu(n: number): string | undefined {
     const B = this.flat(n);
     if (!this.byty || !B || B.brick || B.theme === 'zaklad' || this.rooms.filter(q => q.flat === n && q.seen).length < 2) return;
-    return BYDLELI[B.theme]?.u;
+    return MISTA[B.misto as DruhMista]?.cs || BYDLELI[B.theme]?.u;
   }
   /** Najde místa, kam se přes nábytek nedá dojít od žádných dveří ani od schodů. */
   private zavriKouty() {
@@ -1673,6 +1679,17 @@ export class Floor {
       }
       return [];
     });
+  }
+  /** Hlavní pokoj dostane to, kvůli čemu sem lidé chodí. Ostatní zůstane, jak to jeho obyvatel měl, a zbytek patra se nehne. */
+  private otevriLidem(B: Flat) {
+    const r0 = this.r;
+    for (const R of this.rooms) {
+      if (R.flat !== B.n || !vsem(B, R)) continue;
+      for (const p of this.puts.filter(p => p.room === R.id)) this.zrus(p);
+      this.r = rng(hash(this.lvl.id + R.ch + R.id + 'm:' + B.misto));
+      zaridMisto(this, R, B, this.r);
+    }
+    this.r = r0;
   }
   private furnish() {
     const r0 = this.r;

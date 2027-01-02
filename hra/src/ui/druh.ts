@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { S, clamp, type Crew } from '../core/state';
 import { JOBS } from '../data/rules';
 import { RYS } from '../data/lide';
-import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven, sKym, verNavic } from '../game/druh';
+import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven, sKym, vedeKudy, verNavic } from '../game/druh';
 import { smir } from '../game/domov';
 import { prace, rysJm, veta } from '../game/lide';
 import { jeMuj, lezi, mujClovek, stavZdravi } from '../game/parta';
@@ -114,6 +114,11 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
       return ui.zpatky('K rozhovoru', znovu);
     }
     const r = odpovezDruh(G, q, id, line);
+    // jde napřed a hráč za ním: okno by překáželo
+    if (r.ev === 'vede') {
+      ui.close();
+      return vedeKudy(G, q);
+    }
     line = r.t;
     pozn = r.pozn || [];
     novy = r.rys || '';

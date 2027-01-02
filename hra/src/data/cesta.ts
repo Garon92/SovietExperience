@@ -31,6 +31,306 @@ const ticho = (id: string, kdy: (k: Kon) => boolean, no: Fx): Sit =>
     { ...VZDUCH, kdy, nap: 2 }
   );
 export const NA_CESTE: Sit[] = [
+  // ——— každý kraj má u trati svoje: jednou zpoza okna kupé, podruhé z vlastní lokomotivy ———
+  C(
+    't_sever',
+    'cold',
+    'Za oknem běží druhá trať. Koleje visí ve vzduchu, pod nimi je jen tundra.',
+    [
+      V('Zeptat se, kam vedla', 'talk', 100, { t: '„Nikam. Stavěli ji čtyři roky. U nás se o tom mlčí.“', mapa: 1, xp: 12 }),
+      V('Dívat se, dokud nezmizí', 'window', 100, { t: 'Na jednom pražci někdo nechal svíčku.', nrg: 6 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['sever'], w: 1.3 }
+  ),
+  C(
+    'k_sever',
+    'cold',
+    'Vedle tvé trati vede druhá, mrtvá. Stojí na ní lokomotiva a skrz ni roste bříza.',
+    [
+      V('Zastavit a projít ji', 'search', 100, { t: 'V budce visí jízdní řád. Rok 1953, samé noční vlaky.', loot: 'garaz', n: 2, h: 1, xp: 15 }),
+      V('Zahoukat na ni', 'rozhlas', 100, { t: 'Z větví se zvedli havrani. Lokomotiva mlčela.', nrg: 6, xp: 8 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['sever'], w: 1.3 }
+  ),
+  C(
+    't_stred',
+    'hrad',
+    'Z vody kousek od trati trčí zvonice. Město je pod ní.',
+    [
+      V('Zeptat se souseda', 'talk', 100, { t: '„Třetí ulice od věže, druhé patro,“ řekl. „Okna na jih.“', mapa: 1, xp: 12 }),
+      V('Poslouchat', 'ear', 100, { t: 'Kola zpomalila. Neozvalo se nic, ale čekal celý vagon.', nrg: 8 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['stred'], w: 1.3 }
+  ),
+  C(
+    'k_stred',
+    'hrad',
+    'Trať vede po hrázi. Z vody vedle trčí zvonice, město je pod ní.',
+    [
+      V('Zastavit u vody', 'eye', 100, { t: 'U břehu se dají spočítat střechy. Na jedné sedí rybář.', h: 1, mapa: 1, xp: 15 }),
+      V('Zahoukat', 'rozhlas', 100, { t: 'Z věže se zvedlo hejno. Ozvěna přišla zespodu.', nrg: 8, xp: 8 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['stred'], w: 1.3 }
+  ),
+  C(
+    't_povolzi',
+    'lod',
+    'Dlouhý most přes Volhu. Na mělčině pod ním leží parník a svítí na něm jedno okénko.',
+    [
+      V('Mávnout', 'hand', 100, { t: 'Okénko dvakrát zhaslo.', nrg: 8 }),
+      V('Zeptat se průvodčí', 'talk', 100, { t: '„Kapitán čeká na velkou vodu. Vozíme mu chleba.“', mapa: 1, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['povolzi'], w: 1.3 }
+  ),
+  C(
+    'k_povolzi',
+    'lod',
+    'Most přes Volhu. Na mělčině pod ním leží parník a svítí na něm jedno okénko.',
+    [
+      V('Zastavit a zahoukat', 'rozhlas', 100, { t: 'Odpověděla siréna. Pak někdo po laně poslal nahoru rybu.', give: 'ryba', nrg: 4, xp: 12 }),
+      V('Přejet potichu', 'mute', 100, { t: 'Pod pražci bylo dlouho jen černo.', nrg: 5 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['povolzi'], w: 1.3 }
+  ),
+  C(
+    't_ural',
+    'pick',
+    'V kupé se setmělo. Vedle trati stojí hora rozkrojená až ke dnu.',
+    [
+      V('Hledat dno', 'window', 100, { t: 'Jel po něm náklaďák, velký jako sirka. Měl rozsvíceno.', nrg: 5, xp: 12 }),
+      V('Vzít si kámen od souseda', 'hand', 100, { t: '„Z domova,“ řekl. Byl ještě teplý od kapsy.', give: 'ruda' })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['ural'], w: 1.3 }
+  ),
+  C(
+    'k_ural',
+    'pick',
+    'U lomu je vážní bouda. Ručička se pod tvým vlakem sama pohnula.',
+    [
+      V('Přečíst si lístek', 'note', 100, { t: 'Váha sedí. Jen cestujících je tam o jednoho víc.', nrg: -8, xp: 25 }),
+      V('Sebrat, co leží u násypky', 'hand', 100, { t: 'Pod sněhem i pod trávou je všechno rezavé.', loot: 'naklad', n: 2, h: 1 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['ural'], w: 1.3 }
+  ),
+  C(
+    't_zsibir',
+    'fire',
+    'Nad tajgou hoří pochodně vrtů. Nikdo je nezhasl.',
+    [
+      V('Stáhnout okno', 'window', 100, { t: 'Hučí to jako moře, které tu nikdy nebylo.', warm: 10, nrg: 4 }),
+      V('Zeptat se vrtaře naproti', 'talk', 100, { t: '„Ta třetí je moje. Hoří od sedmdesátého devátého.“', mapa: 1, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['zsibir'], w: 1.3 }
+  ),
+  C(
+    'k_zsibir',
+    'fire',
+    'Přímo u trati hoří pochodeň vrtu. Kolem ní se v teple tísní zvěř.',
+    [
+      V('Ohřát se s nimi', 'fire', 100, { t: 'Vlk, dva losi a ty. Nikdo se na nikoho nepodíval.', warm: 45, nrg: 12, h: 1, xp: 15 }),
+      V('Projet krokem', 'train', 100, { t: 'Uhýbali, až když se jich vlak skoro dotkl.', nrg: 5, xp: 8 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['zsibir'], w: 1.3 }
+  ),
+  C(
+    't_vsibir',
+    'water',
+    'Vlak jede těsně u Bajkalu. Je vidět až na dno a na něm koleje.',
+    [
+      V('Sledovat, kam vedou', 'eye', 100, { t: 'Držely se vedle vás tři kilometry. Pak zahnuly do hloubky.', nrg: -4, xp: 18 }),
+      V('Vzít si od sousedky omula', 'hand', 100, { t: 'Uzený nad olší. Noviny kolem něj jsou z roku 1974.', food: 22 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['vsibir'], w: 1.3 }
+  ),
+  C(
+    'k_vsibir',
+    'water',
+    'Trať se drží břehu Bajkalu. Na dně je vidět druhá a stojí na ní vagon.',
+    [
+      V('Nabrat si vodu', 'water', 100, { t: 'Studená až do kostí. Lepší nikde není.', water: 45, nrg: 6, h: 1 }),
+      V(
+        'Jít po kolejích do vody',
+        'search',
+        58,
+        { t: 'Mělčina vydala bednu. Plomba na ní byla celá.', loot: 'bedna', n: 2, h: 1, xp: 20 },
+        { t: 'Kameny klouzaly. Zuby cvakaly až na další zastávku.', warm: -22, h: 1, xp: 8 }
+      )
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['vsibir'], w: 1.3 }
+  ),
+  C(
+    't_jakut',
+    'snow',
+    'Vlak zpomalil na krok. Pod pražci taje věčný led a koleje se vlní.',
+    [
+      V('Počítat vlny', 'eye', 100, { t: 'Sedmnáct. U osmnácté si průvodčí sedla a zavřela oči.', nrg: -4, xp: 16 }),
+      V('Podívat se pod okno', 'window', 100, { t: 'Z rozmrzlého svahu trčí kel. Nikdo kvůli němu nestaví.', nrg: 5, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['jakut'], w: 1.3 }
+  ),
+  C(
+    'k_jakut',
+    'snow',
+    'Svah u trati se v noci utrhl. Trčí z něj kel, delší než ty.',
+    [
+      V('Jít se na něj podívat', 'eye', 100, { t: 'Kolem jsou škrábance. Něco ho chtělo ven dřív.', h: 1, nrg: -4, xp: 28 }),
+      V('Projet krokem', 'train', 100, { t: 'Poslední vůz přejel. Dlouho za ním to ještě dosedalo.', nrg: -3, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['jakut'], w: 1.3 }
+  ),
+  C(
+    't_dalny',
+    'lod',
+    'Tunel skončil rovnou nad mořem. V zátoce stojí ponorka.',
+    [
+      V('Spočítat lidi na můstku', 'eye', 100, { t: 'Čtyři. Všichni se dívali na vlak.', nrg: -3, xp: 14 }),
+      V('Dojíst se sousedem kraby', 'food', 100, { t: 'Z konzervy, prsty a beze slov.', food: 20, nrg: 4 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['dalny'], w: 1.3 }
+  ),
+  C(
+    'k_dalny',
+    'lod',
+    'Trať vyjela z tunelu nad moře. V zátoce stojí ponorka a blikne na tebe světlem.',
+    [
+      V('Bliknout zpátky', 'bulb', 100, { t: 'Odpověděla. Dlouze, pak krátce, pak zhasla i okna.', nrg: 6, xp: 25 }),
+      V('Projít pláž pod tratí', 'search', 100, { t: 'Moře sem nosí všechno, co komu uteklo.', loot: 'potopeno', n: 2, h: 1 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['dalny'], w: 1.3 }
+  ),
+  C(
+    't_jih',
+    'step',
+    'Ve stepi stojí kamenné baby. Všechny jsou obličejem k trati.',
+    [
+      V('Zeptat se naproti', 'talk', 100, { t: '„Vždycky koukaly na východ,“ řekl a přesedl si.', nrg: -4, xp: 18 }),
+      V('Zavřít oči', 'sleep', 100, { t: 'Zdálo se ti o trávě, vyšší než vlak.', nrg: 11 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['jih'], w: 1.3 }
+  ),
+  C(
+    'k_jih',
+    'step',
+    'U trati stojí kamenné baby. Včera byly na druhé straně.',
+    [
+      V('Zastavit u nich', 'eye', 100, { t: 'V klíně mají důlky. V jednom je čerstvá sůl.', give: 'sul', h: 1, xp: 15 }),
+      V('Přidat páru i plyn', 'train', 100, { t: 'V posledním okně se žádná z nich nehnula. Asi.', nrg: -3, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['jih'], w: 1.3 }
+  ),
+  C(
+    't_ukraj',
+    'sun',
+    'Nesklizené slunečnice až k obzoru. Všechny koukají na vlak.',
+    [
+      V('Vzít si semínka od babičky', 'hand', 100, { t: 'Louskal celý vagon. Znělo to jako déšť.', give: 'seminka', nrg: 6 }),
+      V('Koukat taky', 'window', 100, { t: 'Jedna se otočila jinam. Stál u ní člověk.', mapa: 1, xp: 14 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['ukraj'], w: 1.3 }
+  ),
+  C(
+    'k_ukraj',
+    'sun',
+    'Trať vede slunečnicemi vysokými jako vagon. Uvnitř pole něco cinká.',
+    [
+      V(
+        'Jít za tím',
+        'ear',
+        60,
+        { t: 'Kráva se zvoncem. Za ní dům, který mapa nezná.', h: 1, mapa: 1, xp: 25 },
+        { t: 'Cinkalo to pořád o řádek dál. Zpátky tě dovedl až komín.', h: 2, nrg: -12 }
+      ),
+      V('Nasbírat semínka', 'hand', 100, { t: 'Jedna hlava a plná kapsa.', give: 'seminka', nrg: 4 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['ukraj'], w: 1.3 }
+  ),
+  C(
+    't_pobalti',
+    'les',
+    'Vlak jede lesem. Mezi kmeny stojí stovky malých křížů.',
+    [
+      V('Zeptat se, čí jsou', 'talk', 100, { t: '„Každý od někoho jiného. Jeden je můj.“', nrg: 4, xp: 14 }),
+      V('Mlčet s ostatními', 'mute', 100, { t: 'Ztichl i ten, co chrápal.', nrg: 9 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['pobalti'], w: 1.3 }
+  ),
+  C(
+    'k_pobalti',
+    'les',
+    'Les kolem trati je plný křížů. Jeden je úplně nový.',
+    [
+      V(
+        'Zapálit svíčku',
+        'svicka',
+        100,
+        { t: 'Nebyla tu jediná. Jen nebylo vidět, kdo ty ostatní zapálil.', nrg: 14, pov: { k: 6 }, xp: 25 },
+        undefined,
+        { da: [['svicka', 1]] }
+      ),
+      V('Projet pomalu', 'train', 100, { t: 'Cinkají ve větru jako příbory u stolu.', nrg: 5 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['pobalti'], w: 1.3 }
+  ),
+  C(
+    't_kavkaz',
+    'hory',
+    'Trať se šplhá smyčkou. Z okna je vidět poslední vagon tvého vlaku.',
+    [
+      V('Zamávat mu', 'hand', 100, { t: 'Někdo zamával zpátky. Průvodčí říká, že je zamčený.', nrg: -4, xp: 20 }),
+      V('Přiťuknout si se sousedem', 'cup', 100, { t: 'Přípitek byl delší než celá smyčka.', warm: 14, nrg: 8 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['kavkaz'], w: 1.3 }
+  ),
+  C(
+    'k_kavkaz',
+    'hory',
+    'Trať se šplhá smyčkou kolem kamenné věže. Dveře má až ve druhém patře.',
+    [
+      V('Vylézt dovnitř', 'up', 100, { t: 'Prázdné lože, studený krb a čerstvé hrozny.', give: 'hrozny', h: 1, xp: 18 }),
+      V('Nabrat vodu z vodopádu', 'water', 100, { t: 'Padá rovnou na střechu vagonu.', water: 45, nrg: 4 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['kavkaz'], w: 1.3 }
+  ),
+  C(
+    't_kazach',
+    'raketa',
+    'Step je prázdná až k obzoru. Pak se nad ní něco pomalu zvedlo.',
+    [
+      V('Vzbudit souseda', 'talk', 100, { t: '„Nikdo už nestartuje,“ řekl a otočil se ke zdi.', nrg: -3, xp: 18 }),
+      V('Něco si přát', 'star', 100, { t: 'Zhaslo to dřív, než bylo přání celé.', nrg: 11 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['kazach'], w: 1.3 }
+  ),
+  C(
+    'k_kazach',
+    'raketa',
+    'Vedle trati stojí ve stepi rampa. Někdo na ní nechal rozsvíceno.',
+    [
+      V('Dojít k ní', 'search', 100, { t: 'V bunkru svítí pult. Odpočítávání stojí na devítce.', loot: 'garaz', n: 2, h: 1, xp: 18 }),
+      V('Zhasnout jim', 'bulb', 100, { t: 'Cvaklo to a step byla zase jen step.', nrg: 9, h: 1 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['kazach'], w: 1.3 }
+  ),
+  C(
+    't_asie',
+    'mesita',
+    'Vítr odkryl u trati zeď s modrou mozaikou. Včera tam byla duna.',
+    [
+      V('Zeptat se, co tu bývalo', 'talk', 100, { t: '„Karavanseráj. Děda v něm pil čaj a už se nevrátil.“', mapa: 1, xp: 14 }),
+      V('Dívat se', 'window', 100, { t: 'Modrá, jaká se dneska už nedělá.', nrg: 8 })
+    ],
+    { ...KOLEJ, kdy: kupe, kraj: ['asie'], w: 1.3 }
+  ),
+  C(
+    'k_asie',
+    'mesita',
+    'Písek odkryl u trati zeď s modrou mozaikou. V ní jsou dveře a jsou pootevřené.',
+    [
+      V('Jít dovnitř', 'door', 100, { t: 'Čajník a tři misky. Ve dvou byl ještě čaj.', give: 'misa', h: 1, xp: 18 }),
+      V('Vyfotit si ji', 'fotak', 100, { t: 'Do večera si ji písek vzal zpátky.', poh: 'asie', xp: 12 })
+    ],
+    { ...KOLEJ, kdy: vlastni, kraj: ['asie'], w: 1.3 }
+  ),
   // ——— v kupé ———
   C(
     't_caj',
@@ -309,7 +609,7 @@ export const NA_CESTE: Sit[] = [
     'Na odstavné koleji stojí poštovní vůz. Plný. Nedoručený.',
     [
       V('Prohledat balíky', 'search', 100, { t: 'Babičky posílaly vnukům všechno.', loot: 'krabice', n: 4, xp: 15 }),
-      V('Vzít dopisy s sebou', 'hand', 100, { t: 'Nejmíň jeden někdo čeká. A pohled z dovolené.', poh: 1, pov: { k: 8 }, xp: 25 })
+      V('Vzít dopisy s sebou', 'hand', 100, { t: 'Přečíst se dá jediná adresa. A pohled z dovolené.', posta: 1, poh: 1, pov: { k: 8 }, xp: 25 })
     ],
     { ...KOLEJ, kdy: vlastni, jednou: 1 }
   ),

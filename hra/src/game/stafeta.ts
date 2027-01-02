@@ -108,6 +108,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   pov: 1,
   zver: 1,
   hrnec: 1,
+  odKoho: 1,
   brecky: 1,
   lihem: 1,
   pani: 1,
@@ -119,6 +120,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   nabK: 1,
   nabD: 1,
   navaz: 1,
+  hlid: 1,
   osy: 1,
   moc: 1,
   // ——— hlasy a vysílání ———

@@ -2,12 +2,12 @@
 import { naladaDolu } from './vliv';
 import { S, add, clamp, dayN, has, it, kPraci, proNedam, stat, take, val, volne, zRuky, zaplat, kapsa, radsiNe } from '../core/state';
 import type { City, Clovek, Crew, St } from '../core/state';
-import { R } from '../core/rng';
+import { hash, R } from '../core/rng';
 import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { CO_POMUZE, DALSI, DAREK, JAK_JE, NAZOR, POSEZENI, type JakMu } from '../data/druh';
 import { MESTO } from '../data/cities';
-import { odVlaku } from '../data/mista';
+import { misto, odVlaku } from '../data/mista';
 import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
 import { PRN } from '../data/lide';
@@ -18,13 +18,17 @@ import type { Hra } from './base';
 import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, variRano, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
-import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajD, tajRec, veta, vylec } from './lide';
-import { neumiJidla, naucJidlo, procNeCaj } from './hrnec';
+import { kamDomu, nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajD, tajnaCesta, tajRec, veta, vylec } from './lide';
+import { naDvaTip, neumiJidla, naucJidlo, procNeCaj, procNeNaDva, rukopis, sednoutKJidlu } from './hrnec';
+import { dojdiK } from './misto';
+import { ukazCestu } from './podzemi';
+import { zapis } from './denik';
+import { PROVEDE } from '../data/vzpominky';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
 import { vejde } from './obchod';
 import { srovnejVypravy } from './vyprava';
-import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, type Moz, type Odp } from './rozhovor';
+import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, tajemstvi, tajOff, type Moz, type Odp } from './rozhovor';
 import { domov, maDomov } from './svet';
 import { dejUc, zrusUc } from './ucinky';
 import { hotovyUkol, pohrbeno, slib, SLIB, slibChce, slibNe, ukolOd, BEZ_TERMINU } from './ukoly';
@@ -340,7 +344,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       id: 'osobe',
       cs: 'Kdo jsi byl{|a} dřív?'.replace('{|a}', q.f ? 'a' : ''),
       ic: 'person',
-      t: 'Poznáš povahu a kus minulosti.',
+      t: 'Poznáš povahu a kus minulosti.' + ((q.ver ?? 50) < 60 ? ' Co jinak tají, řekne až od věrnosti 60.' : ''),
       off: (d.osobe || 0) > 2 ? 'víc neřekne' : undefined
     });
     o.push({ id: 'zpravy', cs: 'Co je nového?', ic: 'note', t: 'Nájezdy a co se povídá.', off: d.zpravy ? 'to už víš' : undefined });
@@ -381,6 +385,14 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       off: d.caj ? 'dnes stačilo' : mam('caj') || procNeCaj(G) || undefined
     });
     o.push({
+      id: 'vecere',
+      cs: 'Najíst se spolu',
+      ic: 'pot',
+      im: 'esus',
+      t: naDvaTip(Z, q.id, krestni(q), q.f),
+      off: lezi(q) ? 'napřed se musí vyležet' : procNeNaDva(Z, q.id, d.vecere)
+    });
+    o.push({
       id: 'vodka',
       cs: 'Napít se spolu',
       ic: 'vodka',
@@ -402,7 +414,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
     if (h) o.push({ id: 'hudba', cs: 'Zahrát', ic: 'music', im: h, t: 'Zlepší náladu všem tvým kolem.', off: d.hudba ? 'dnes už ne' : undefined });
     return o;
   }
-  o.push(...prani(G, q, k, Z));
+  o.push(...prani(G, q, k, Z), ...sverene(G, q, k, Z));
   const os = osetreni(G, q),
     ven = S.parta.includes(q),
     ne = male(procNejde(G, q));
@@ -463,6 +475,64 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
       t: `${praniJak(k)} ${BEZ_TERMINU}`
     }
   ];
+}
+/** Co jde u parťáka udělat s tím, s čím se svěřil: k udavači nejde a vyhodit se dá jinde. */
+const JAKO_DRUH = ['mlcet', 'pulka', 'zaplatit', 'lecit', 'kod', 'obratit', 'ucit', 'vratit', 'vzit', 'slibit', 'mapa', 'odpustit'],
+  /** tohle jde jen tam, kde to ten člověk zná */ TAM = ['pulka', 'vratit', 'mapa', 'vede'];
+/** Čím se tají, na co přijetím do party nepřišel. Zůstává mu to, dokud to spolu nevyřeší. */
+function sverene(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
+  if (!S.lide[q.id] || !k.taj || !k.tajz) return [];
+  const doma = k.tajm || S.city,
+    jinde = doma !== S.city ? 'jen tam, kde to zná: ' + (misto(doma)?.cs || '') : undefined,
+    jmeno = krestni(q),
+    V = tajD(k).o.filter(([id]) => JAKO_DRUH.includes(id) && !(id === 'mlcet' && ['gang', 'nemoc'].includes(k.taj!)));
+  const L: Moz[] = V.flatMap(([id, cs, ic]) => {
+    // o tentýž lék už prosí: dvakrát se nedává
+    if (id === 'lecit' && k.prani === 'lek' && k.pn === 'penicilin') return [];
+    const kam = id === 'slibit' ? kamDomu(k) : '';
+    return [
+      {
+        id: 'taj:' + id,
+        cs: veta(cs, q.f, kam && MESTO[kam].cs),
+        ic,
+        zl: id === 'vzit',
+        pod: kam ? slibChce({ ...k, prani: 'domu', pn: kam }) : undefined,
+        off:
+          (TAM.includes(id) && jinde) ||
+          (id === 'mapa' && tajnaCesta() < 0 && !G.maTip() ? 'tady už každý vchod znáš' : tajOff(id, k, Z)) ||
+          (kam ? slibNe({ ...k, prani: 'domu', pn: kam }, G) || undefined : undefined),
+        t: kam ? `${praniJak({ ...k, prani: 'domu', pn: kam })} ${BEZ_TERMINU}` : `${jmeno} ti to řekl${q.f ? 'a' : ''}. Jde to jednou.`
+      }
+    ];
+  });
+  if (k.taj === 'pruchod' && tajnaCesta(doma) >= 0 && S.parta.includes(q))
+    L.push({
+      id: 'taj:vede',
+      cs: 'Ukaž mi kudy',
+      ic: 'steps',
+      off: jinde || (lezi(q) ? 'napřed se musí vyležet' : undefined),
+      t: `${jmeno} tě k tomu poklopu dovede ${q.f ? 'sama' : 'sám'}. Sblíží vás to.`
+    });
+  return L;
+}
+/** Parťák jde napřed k poklopu, který zná, povolí ho a řekne, odkud ho zná. */
+export function vedeKudy(G: Hra, q: Crew) {
+  const k = kdoTo(q),
+    kudy = ukazCestu(G);
+  if (!kudy) return;
+  k.taj = k.tajz = k.tajm = undefined;
+  const telo = () => G.units.find(u => u.npc?.c?.id === q.id || u.id === q.id);
+  dojdiK(G, kudy[2], () => {
+    const u = telo(),
+      t = veta(PROVEDE[hash(q.id) % PROVEDE.length], q.f);
+    if (u) G.ui.float(u.head, t, '#ffe2b0', true);
+    G.ui.toast(`Druhý poklop povolil: ${kudy[1].toLowerCase()}`, 'metro', 1);
+    zapis('metro', `${q.name}: ${t}`);
+    audio.sfx('door', { vol: 0.6 });
+    pridej(q, 12, 1);
+    pamatuj(k, 'vedl');
+    G.save();
+  });
 }
 /** Co člověk chce, krátce nad volbami. */
 export const coChce = (q: Crew): [string, string] | null => {
@@ -564,6 +634,22 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     return { t: rec(ven ? DALSI.doma : DALSI.jdu), ok: true, ev: ven && G.c.id !== domov() ? 'pryc' : undefined };
   }
   if (id.startsWith('dej:')) return dar(G, q, id.slice(4), Z, bylo);
+  if (id === 'taj:vede') return { t: 'Pojď. Je to kousek.', ev: 'vede', ok: true };
+  if (id.startsWith('taj:')) {
+    let P: string[] = [];
+    const r = tajemstvi(G, k, id.slice(4), {
+      // parťák už hráči věří: co u cizího přidá hodně, to u něj přidá o půlku míň
+      vz: x => (P = pridej(q, x / 2, x / 40)),
+      pryc: () => {},
+      Z,
+      hodinky: () => false,
+      // kdo se svěřil svému veliteli, ten už si vybral, na čí je straně
+      spion: () => true,
+      druh: true
+    });
+    return { ...r, pozn: [...(r.pozn || []), ...P] };
+  }
+  if (id === 'vecere') return vecere(G, q, Z);
   if (['caj', 'vodka', 'sachy', 'hudba'].includes(id)) return posedet(G, q, id, Z, bylo);
   // první otázka dne potěší: aspoň se někdo zeptal
   const zajem = d.rec ? [] : pridej(q, 1, 0.15).map(t => `Potěšilo ${f ? 'ji' : 'ho'}, že se ptáš: ${t}`);
@@ -624,17 +710,13 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     G.pass(6);
     if (G.poSmrti()) return PADL;
     if (!jeMuj(q)) return ODESEL;
-    const j = naucJidlo();
+    const j = naucJidlo(undefined, k);
     // koho karta nezná, u toho se to pamatuje přímo
     k.rec = q.rec = 1;
     if (!j) return { t: rec(DALSI.vic) };
     cvic('var', 20, 'recept' + q.id);
     audio.sfx('paper');
-    return {
-      t: R.pick(['Hlavně nešetřit cibulí.', 'Piš si. A sůl až nakonec.', (q.vek || 30) > 60 ? 'To mám ještě od babičky.' : 'Takhle to dělala máma.']),
-      pozn: ['Nový recept: ' + j, ...zajem],
-      ok: true
-    };
+    return { t: rukopis(), pozn: ['Nový recept: ' + j, ...zajem], ok: true };
   }
   if (id === 'novina') {
     const z = maRys(q, 'zvedavy');
@@ -647,6 +729,28 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     };
   }
   return { t: rec(DALSI.vic) };
+}
+/** Sednou si k jednomu hrnci. Nad jídlem, které hráče naučil on sám, řekne i to, co jinak nikomu. */
+function vecere(G: Hra, q: Crew, Z: St[][]): Odp {
+  const k = kdoTo(q);
+  G.pass(30);
+  if (G.poSmrti()) return PADL;
+  if (!jeMuj(q)) return ODESEL;
+  const J = sednoutKJidlu(G, Z, k);
+  if (!J) return { t: '…', ok: false };
+  dnes(q).vecere = 1;
+  if (S.lide[q.id]) pamatuj(k, J.jeho ? 'jeho' : 'stul');
+  if (J.poprve) G.xp(20);
+  const sam = J.jeho && S.lide[q.id] && k.taj && !k.tajz;
+  if (sam) k.tajz = q.tajz = 1;
+  const rys = zjisti(q, 3);
+  if (S.lide[q.id] && k.prani === 'spolecnost' && !splnDruhovi(G, q, Z)) return { t: J.t, rys, pozn: pozVer('Přesně tohle chybělo'), ok: true };
+  return {
+    t: sam ? `${J.t} …${tajRec(k)}` : J.t,
+    rys,
+    pozn: [...(sam ? [veta(tajD(k).cs, q.f)] : []), ...pridej(q, J.jeho ? 9 : 4, J.jeho ? 0.8 : 0.4)],
+    ok: true
+  };
 }
 /** Dárek nebo jídlo z batohu či ze skladu. První potěší, další týž den už míň. */
 function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {

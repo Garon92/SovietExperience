@@ -13,6 +13,7 @@ import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
 import { moznosti, odpovez, vstup, Moz, Odp, Sebrane } from '../game/rozhovor';
+import { setkani, znovu } from '../game/vzpominky';
 import { vetaTrhu } from '../game/vliv';
 import { RYS, PRN } from '../data/lide';
 import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT, nalada, veta } from '../game/lide';
@@ -39,6 +40,9 @@ export const ROZCSS = `
 export const ZLE = ['videl', 'zabil', 'okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
 export const PAMCS: Record<string, string> = {
   dal: 'Jídlo od tebe',
+  stul: 'Jedli jste spolu',
+  vedl: 'Cesta pod městem',
+  jeho: 'Jedli jste {jeho|její} jídlo',
   dar: 'Dárek od tebe',
   dopis: 'Dopis do ruky',
   splnil: 'Splněné přání',
@@ -70,6 +74,9 @@ export const PAMCS: Record<string, string> = {
 };
 export const PAMIC: Record<string, string> = {
   dal: 'food',
+  stul: 'pot',
+  vedl: 'metro',
+  jeho: 'pot',
   dar: 'gift',
   dopis: 'dopis',
   splnil: 'heart',
@@ -172,7 +179,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     n.known = true;
   } else {
     novyDen(n);
-    const v = vstup(n);
+    const v = setkani(G, u) || vstup(n);
     if (v) {
       void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u, n } }, 'ulice').then(() => {
         if (n.gone || u.st === 'mrtvy' || G.mode === 'boj' || !G.units.includes(u)) return;
@@ -238,6 +245,10 @@ export function rozhovor(ui: Ui, u: Unit) {
       sub = id === 'zpet' ? '' : id.slice(1);
       str = 0;
       return draw();
+    }
+    if (id === 'mistoN') {
+      znovu(G, u);
+      return rozhovor(ui, u);
     }
     if (id === 'obchod') return ui.trade(u);
     if (id === 'trh') return ui.trh();

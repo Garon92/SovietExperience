@@ -245,12 +245,12 @@ const NAL: Record<string, Partial<Record<string, number>>> = {
 const TAJ_OD: Record<string, [number, number]> = { mistr: [34, 99], kod: [23, 99], dezerter: [18, 48], rodina: [19, 74], vina: [19, 99] };
 export const tajSedi = (id: string, vek: number) => vek >= (TAJ_OD[id]?.[0] ?? 0) && vek <= (TAJ_OD[id]?.[1] ?? 99);
 /** Dá se tu ještě někudy projít pod městem tak, aby o tom hráč nevěděl? Číslo poklopu, který nejde zvednout shora. */
-export const tajnaCesta = (): number => {
-  const pz = cityS()?.pz;
+export const tajnaCesta = (mesto = S.city): number => {
+  const pz = S.cities[mesto]?.pz;
   return pz && pz.p.length > 1 ? pz.p.findIndex((p, i) => !!p && !pz.o.includes(i)) : -1;
 };
 /** Co ten člověk tají. O skryté cestě mluví, jen když nějaká je; jinak ví, kam se co schovalo. */
-export const tajD = (c: { taj?: string }) => TJ[c.taj === 'pruchod' && tajnaCesta() < 0 ? 'skryse' : c.taj!];
+export const tajD = (c: { taj?: string; tajm?: string }) => TJ[c.taj === 'pruchod' && tajnaCesta(c.tajm) < 0 ? 'skryse' : c.taj!];
 /** Tajemství jeho slovy. */
 export const tajRec = (c: Clovek) => veta(tajD(c).rec.replace('{syn}', c.vek < 24 ? 'Bráškovi' : c.vek < 56 ? 'Synovi' : 'Vnukovi'), c.f);
 /** Součet sklonů ze všech povah. */
@@ -264,6 +264,9 @@ export const maRys = (x: { rysy?: string[] } | undefined, id: string) => !!x?.ry
 const PAM: Record<string, number> = {
   dar: 8,
   dal: 10,
+  stul: 12,
+  vedl: 14,
+  jeho: 20,
   splnil: 34,
   okradl: -38,
   hrozil: -30,

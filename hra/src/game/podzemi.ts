@@ -151,7 +151,7 @@ export function postavPodzemi(c: City, E: Estate) {
   }
 }
 /** Kdo zná cestu pod městem, prozradí, jak povolit i druhý poklop. Vybere ten, který je od známého vchodu nejdál, a vrátí, odkud kam se tudy projde. */
-export function ukazCestu(G: Hra): [string, string] | null {
+export function ukazCestu(G: Hra): [string, string, P2] | null {
   const pz = pzTady();
   if (!pz) return null;
   const od = pz.o.find(i => pz.p[i]),
@@ -160,7 +160,7 @@ export function ukazCestu(G: Hra): [string, string] | null {
   if (!L.length || od === undefined) return null;
   const i = L.sort((a, b) => dal(b) - dal(a))[0];
   otevriPoklop(G, i);
-  return [kamPoklop(G, od), kamPoklop(G, i)];
+  return [kamPoklop(G, od), kamPoklop(G, i), pz.p[i]];
 }
 /** Přepne poklop na ulici, když ho hráč otevřel zespoda nebo když mu někdo ukázal, jak povolí. */
 function otevriPoklop(G: Hra, i: number) {

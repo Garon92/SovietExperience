@@ -69,6 +69,7 @@ import { DOMY } from '../world/domy';
 import type { BK } from '../world/panelak';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
+import { zMist } from './vzpominky';
 import { prijdou, zije, rozsviceno, mista } from './obyvatele';
 import { krajSviti, panPryc, svetloSeZmenilo, vratSvetlo, zhaslo } from './tma';
 type N = [string, number][];
@@ -478,6 +479,7 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     [nahrada('obili') ? 'obilí a jídlo na trhu' : 'obilí na trhu', zas(id, 'obili') * 0.72],
     [nahrada('ryby') ? 'ryby a konzervy na trhu' : 'ryby na trhu', zas(id, 'ryby') * 0.28],
     ['gastronom', ma('gastronom') ? 8 : 0],
+    ['vývařovny v bytech', zMist(zaznamy(id), 'jidlo')],
     ['polní kuchyně', um('varMesto') && zaznamy(id).some(x => (x.varil || 0) >= dayN() - 1) ? 25 : 0],
     ['přehrada', mocS().st.some(x => x.hotovo && x.id === 'prehrada' && M(x.m).kraj === k) ? 12 : 0]
   ]);
@@ -486,6 +488,7 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     ['dřevo na trhu', zas(id, 'drevo') * 0.45],
     [['zima', 'jaro', 'léto', 'podzim'][ob], [0, 12, 34, 10][ob]],
     ['mráz v kraji', -Math.max(0, -KRAJ[k].mraz[ob] - 16) * 0.55],
+    ['ohřívárny v bytech', zMist(zaznamy(id), 'teplo')],
     ['kotelna', ma('kotelna') ? 14 : 0],
     // teplárna hřeje celé město, ať stojí v kterékoli čtvrti
     ['tvoje teplárna', zaznamy(id).some(x => topiMesto(x)) ? 26 : 0]
@@ -507,6 +510,7 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     ['pán kraje', pan(k) || kdyby.bezPana ? 0 : 12],
     ['světlo', s ? -10 : 6],
     ['pověst', -pov * 0.16],
+    ['místa pro lidi', zMist(zaznamy(id), 'strach')],
     ['vojáci', ma('kasarna') ? -9 : 0],
     ['domobrana', um('velMesto') ? -14 : 0],
     ['vězení', ma('veznice') ? -8 : 0],
@@ -518,6 +522,7 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     ['teplo', o.teplo.v * 0.2],
     ['proud', o.proud.v * 0.22],
     ['strach', -o.strach.v * 0.26],
+    ['místa pro lidi', zMist(zaznamy(id), 'lide')],
     ['hotel', ma('hotel') ? 7 : 0],
     ['obvodní doktor', um('lecMesto') ? 18 : 0],
     ['pověst', pov * 0.1]

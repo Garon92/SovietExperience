@@ -4,6 +4,7 @@ import { cenaPrevleku, vymena, vynika } from './porovnej';
 import { STUPNE_B } from '../data/bohatstvi';
 import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
 import { rozsviceno, naHlidce } from '../game/obyvatele';
+import { krestni, primluva } from '../game/vzpominky';
 import { doBytu, maDomov, domov, jeOsada } from '../game/svet';
 import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
@@ -711,9 +712,11 @@ const znacka: Say = (e, t) => {
     const u = G.units.find(q => 'u' + q.id === k);
     if (u?.side === 'zly') {
       // soused, který se nezlobí, má u sebe jen pozdrav; komu jde udělat i něco jiného než ránu, u toho klik otevře výběr
-      const soused = u.a.look.kind === 'najemnik' && !u.angry;
+      const soused = u.a.look.kind === 'najemnik' && !u.angry,
+        kdo = soused && G.floor ? primluva(G.c, G.floor.b.id, G.floor.sec) : undefined;
       return {
         h: (soused && (u.name || u.foe?.cs)) || m.l || '',
+        p: kdo ? `${krestni(kdo)} se tu za tebe přimlouvá: dokud nezačneš ty, nezačne nikdo.` : undefined,
         r: [
           ['životy', u.hp < u.max ? `${Math.max(1, Math.ceil(u.hp))} / ${u.max}` : u.max],
           ['rána', `${Math.round(u.foe!.dmg[0] * u.k)}–${Math.round(u.foe!.dmg[1] * u.k)}`]

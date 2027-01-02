@@ -98,6 +98,18 @@ export function zacni(u: Unit, a: Anim, ry: number, px = u.px, pz = u.pz, dy = 0
 }
 const kSobe = (u: Unit, x: number, z: number) => Math.atan2(x - u.px, z - u.pz);
 /** Posadí člověka na nejbližší volné místo k sezení. */
+/** Do školní lavice: sedák je za deskou, tam postava sedí, a dlaždici má vedle. */
+function doLavice(G: Game, L: Unit[], u: Unit, V: Vec[]): boolean {
+  for (const p of V.filter(p => p.k === 'lavice_skolni')) {
+    const [x, z, ry] = mistaKSezeni(p)[0],
+      kde = L.some(q => q !== u && Math.hypot(q.px - x, q.pz - z) < 0.6) ? null : uVeci(G, L, p, u);
+    if (!kde) continue;
+    u.at(...kde);
+    zacni(u, 'sit', ry, x, z);
+    return true;
+  }
+  return false;
+}
 function posad(G: Game, L: Unit[], u: Unit, V: Vec[], d: number): boolean {
   for (const p of V.filter(p => SEDADLA[p.k] && Math.hypot(p.x - u.px, p.z - u.pz) < d).sort(
     (a, b) => Math.hypot(a.x - u.px, a.z - u.pz) - Math.hypot(b.x - u.px, b.z - u.pz)
@@ -471,6 +483,18 @@ export function usadDoma(G: Game, F: Floor, jen?: Unit[]) {
       clen = u.side === 'druh' ? G.c.crew.find(q => q.id === u.id) : undefined,
       kona = clen?.job === 'hlida';
     u.stune = !!clen && lezi(clen);
+    // kdo přišel do školy nebo do klubu, ten si sedl; v ošetřovně se leží
+    if (u.id.startsWith('mh:')) {
+      const M = tu.filter(p => p.room === R0?.id),
+        p = h % 2 ? M.find(p => p.k === 'luzko' && !L.some(q => q !== u && Math.hypot(q.px - p.x, q.pz - p.z) < 0.7)) : undefined,
+        kde = p && uVeci(G, L, p, u);
+      if (p && kde) {
+        u.at(...kde);
+        zacni(u, 'spi', p.ry, p.x, p.z, LUZKA.luzko.y);
+        continue;
+      }
+      if (posad(G, L, u, M, 14) || doLavice(G, L, u, M)) continue;
+    }
     if (u.stune || (noc && h < 88 && !kona)) {
       const p = tu.find(p => LUZKA[p.k] && !L.some(q => q !== u && Math.hypot(q.px - p.x, q.pz - p.z) < 0.7)),
         kde = p && uVeci(G, L, p, u);

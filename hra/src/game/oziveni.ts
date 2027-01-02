@@ -9,6 +9,7 @@ import { makeNpc } from './people';
 import { bytyPatra, obytny } from '../world/domy';
 import { adresa } from './adresa';
 import { pribylo } from './moc';
+import { ohlas, oNem, otevreno, predCim, zapamatuj } from './vzpominky';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 /** Splněný úkol: byt, ve kterém se od té doby svítí, druh a den. */
@@ -74,7 +75,9 @@ export function zapisDobro(H: Hra, j: Job) {
   if (!c.dobB?.includes(k)) (c.dobB ||= []).push(k);
   // bydlí tam odteď někdo natrvalo, stejně jako adresát dopisu
   (c.adr ||= {})[k] ??= 'adr-' + k;
+  zapamatuj(G, k, j, druh);
   G.lit();
+  ohlas(H);
   // poprvé v každém městě se řekne, co se stalo: podruhé už to hráč pozná z ulice
   // a komu na oknech záleží, u toho se to připíše hned
   const F = pribylo('okna');
@@ -100,18 +103,24 @@ export function vdecni(
 ) {
   const c = G.c,
     byli = new Set<string>();
-  for (const [byt, druh, den] of (c.dobro || []).slice(-6)) {
+  for (const [byt, druh, den] of predCim(c)) {
     const e = G.city.entries.find(q => q.b + '/' + q.sec === e2(byt)),
       id = 'dk:' + e2(byt),
       r = k('dobro' + byt);
     // první den po pomoci tam stojí jistě, potom čím dál řidčeji
-    if (!e || byli.has(id) || c.dead[id] || G.street.some(u => u.id === id) || !r.ch(dayN() - den < 2 ? 1 : dayN() - den < 12 ? 0.55 : 0.25))
+    if (
+      !e ||
+      byli.has(id) ||
+      c.dead[id] ||
+      G.street.some(u => u.id === id) ||
+      !r.ch(dayN() - den < 2 ? 1 : otevreno(c.vzp?.[byt]) ? 0.8 : dayN() - den < 12 ? 0.55 : 0.25)
+    )
       continue;
     byli.add(id);
     const p = put({ x: e.out[0], z: e.out[1] }, 3, id);
     if (mimo?.(p[0], p[1])) continue;
     const n = makeNpc(id, hash(id + c.seed));
-    n.line = r.pick(CO_RIKAJI[druh] || CO_RIKAJI.sezen);
+    n.line = oNem(G, byt, r, n.f) || r.pick(CO_RIKAJI[druh] || CO_RIKAJI.sezen);
     G.npc(n, p, G.street, 0);
   }
 }

@@ -427,7 +427,7 @@ for (const [rub, tal, jede] of [
       'r_pobalti2/Zapálit svou r_kavkaz2/Opravit lano d_mrkev/Zalít ji d_led/Rozmrazit h_trubka/Vyměnit ji ' +
       'h_trubka/Zalepit h_krysy/Nastražit past p_oslava/Upéct dort p_oltar/Zapálit svíčku ' +
       'm_konec/Slavit y_pasy/Zatopit pod nimi y_kabel/Vyměnit y_kbelik/Nastražit past k_zizen/Zapálit pod ním oheň a_led/Umýt křídla vodkou ' +
-      'y_strecha/Podepřít ho h_kapani/Zatlouct škvíry'
+      'y_strecha/Podepřít ho h_kapani/Zatlouct škvíry k_pobalti/Zapálit svíčku'
     )
       .split(/ (?=[a-z]+_?[a-z0-9]*\/)/)
       .map(x => x.trim())

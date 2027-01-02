@@ -79,6 +79,7 @@ export interface Clovek {
   /** co přesně by chtěl nebo chtěla */ pn?: string;
   taj?: string;
   tajz?: 1;
+  /** město, kterého se to týká: po odjezdu se z něj nestane tip na cizí byt */ tajm?: string;
   /** Zpovědníkovi už něco o svém domě řekl */ svr?: 1;
   /** kdy naposled od hráče dostal najíst (den) */ jed?: number;
   /** posledních pět věcí, které jí nebo jemu hráč udělal: [co, kdy] */ pam: [string, number][];
@@ -257,6 +258,7 @@ export interface City {
   svm?: [number, number];
   /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;
   /** kdy tu hráč byl naposledy v kině, ve škole nebo u lékařky (game/provoz.ts) */ dnesSl?: Record<string, number>;
+  /** kdo v těch bytech bydlí, co mu hráč přinesl a co z bytu vyrostlo (game/vzpominky.ts) */ vzp?: Record<string, import('../game/vzpominky').Vzp>;
   /** komu tu hráč pomohl a kde se od té doby svítí (game/oziveni.ts) */ dobro?: import('../game/oziveni').Dobro[];
   /** všechny adresy, kde se díky tomu zase bydlí: `dobro` se krátí, tohle ne */ dobB?: string[];
   /** kolik z lidí doma jsou malé děti: bydlí a jedí, ale nepracují a neplatí */ deti?: number;
@@ -846,6 +848,10 @@ export interface Save {
   /** režisér: co hráč kdy naposledy viděl (den) */ vid: Record<string, number>;
   plany: string[];
   hrnec: string[];
+  /** jídla od lidí: kdo je hráče naučil, kde a co k tomu řekl; s = už si k němu sedli spolu */ odKoho?: Record<
+    string,
+    { id: string; jm: string; f: boolean; m: string; v: number; s?: 1 }
+  >;
   /** z čeho už byla břečka: suroviny podle abecedy, spojené plusem */ brecky?: string[];
   /** generátor doma smí pálit i pálenku */ lihem?: 1;
   /** deník: [kdy, ikona, řádek] */ denik?: [number, string, string][];
@@ -909,7 +915,7 @@ export interface Save {
   /** co už hráč vyfotil: město:dům */ album?: string[];
   /** pohlednice z celého Svazu */ poh?: Record<string, Poh>;
   /** sliby lidem a jiné závazky */ ukoly?: Ukol[];
-  /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
+  /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string; /** ve kterém městě a bytě */ u?: string }[];
   /** obce, kde hráč opravil studnu: pije v nich zadarmo */ studny?: string[];
   /** co hráč zahlédl z cesty na místě, kde ještě nebyl: až tam přijde, najde to */ nalezy?: Record<string, string[]>;
   /** město, které svítilo pod křídlem a na mapě není: délka, šířka a den */ svetla?: [lon: number, lat: number, den: number][];
@@ -1033,6 +1039,10 @@ export interface Save {
   /** co už je vyzkoumané */ vyz: string[];
   /** na čem ústavy dělají, co mají hotové, co je ve frontě a kolikátý stupeň má výzkum bez konce */ vyzT?: string;
   vyzP?: Record<string, number>;
+  /** vrak, na který dvůr šetří díly; r = co si kvůli němu hráč nechává: město, věc, kolik to bylo předtím a kolik teď */ hlid?: {
+    a: string;
+    r?: [string, string, number, number][];
+  };
   vyzF?: string[];
   vyzN?: Record<string, number>;
   /** města, frakce, velké stavby, pětiletky */ moc: MocS;
