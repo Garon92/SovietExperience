@@ -162,7 +162,7 @@ import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
 import { uOhne } from './ohen';
 import { nacekani } from './sila-vlaku';
-import { poSnidani, ranoVeVlaku, sklizenVeVlaku } from './paluba';
+import { poSnidani, ranoVeVlaku, sklizenVeVlaku, SPANEK } from './paluba';
 export interface Goal {
   id: string;
   cs: string;
@@ -1757,7 +1757,7 @@ export class Hra extends Dvur {
       this.pass(k * 60, { rest: true });
       n += k;
       if (this.poSmrti()) return [n, ''];
-      S.nrg = clamp(S.nrg + (spi ? 13 : 7) * (stranka('spi') ? 2 : 1) * k, 0, 100);
+      S.nrg = clamp(S.nrg + (spi ? SPANEK : 7) * (stranka('spi') ? 2 : 1) * k, 0, 100);
       if (at && S.t >= at) return [n, naVlaku() ? (jedeVlak() ? 'vlak brzdí' : 'někdo jde po kolejích') : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];
@@ -1843,7 +1843,7 @@ export class Hra extends Dvur {
     if (kam && jeTreba(this) && !jdeTopit(this, paliva()))
       this.ui.toast(jenZasilka() ? 'Kamna vyhasla. Zbyl jen náklad na zakázku' : 'Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = this.usnul = false;
-    S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
+    S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? SPANEK : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
     if (safe) S.hp = clamp(S.hp + this.zaSpanek(naspal + zbyva, lek), 0, maxHp());
     const ut = zUtulna(this);

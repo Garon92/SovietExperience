@@ -241,12 +241,20 @@ export function oknoDilna(
           (P.length ? ' Něco padne do posledního kusu.' : ''),
         [
           ['potrvá', potrva(D.minut(Z))],
-          ...D.spotreba(Z).map(([i, n]) => [ITEMS[i].cs.toLowerCase(), `${n} z ${D.kolik(G, i)}`, P.includes(i) ? -1 : 0] as [string, string, number])
+          ...D.ubude(Z).map(([i, n]) => [ITEMS[i].cs.toLowerCase(), `${n} z ${D.kolik(G, i)}`, P.includes(i) ? -1 : 0] as [string, string, number]),
+          ...(Z.pal.length ? [['z toho do kamen', doKamen(Z)] as [string, string]] : [])
         ]
       );
     },
+    /** Co a kolikrát se při práci přiloží. */
+    doKamen = (Z: D.Rozpis) => Z.pal.map(([i, n]) => `${ITEMS[i].cs.toLowerCase()} ${n}×`).join(', '),
     /** Čím se bude topit, než hráč klikne. */
-    naCem = () => ({ kamna: hori(G as any) ? 'v kamnech hoří' : 'přiloží se', sud: 'sud s ohněm', varic: 'vařič', '': 'není čím topit' })[ohen(G)],
+    naCem = (Z: D.Rozpis) =>
+      Z.bezPal
+        ? 'není co přiložit'
+        : Z.pal.length
+          ? 'přiloží se ' + doKamen(Z)
+          : { kamna: hori(G as any) ? 'v kamnech hoří' : 'přiloží se', sud: 'sud s ohněm', varic: 'vařič', '': 'není čím topit' }[ohen(G)],
     vyrobit = () => {
       const X = L();
       if (!X.length)
@@ -296,7 +304,15 @@ export function oknoDilna(
                 return `<button class="rs ${m >= n ? '' : dod ? 'po' : 'ne'} ${kdeI === i ? 'on' : ''}" data-kde="${i}" ${T(ITEMS[i].cs, 'Klik: kde se to bere.', padne(i))}><span class="it s ${kusQ(i)}">${im(i)}</span><span>${ITEMS[i].cs}${dod ? '<small>dodělá se cestou</small>' : m < n && !G.isHome() && has(S.store, i) ? `<small>doma ${has(S.store, i)}</small>` : ''}</span><i>${m}/${n}</i></button>${kdeI === i ? zdroje(i) : ''}`;
               })
               .join('') +
-            (D.NA_OHNI.has(r.id) ? `<div class="st"><span>oheň</span><b>${naCem()}</b><i></i></div>` : '') +
+            // co chybí, ale v receptu to přímo není: dřevo do kamen nebo na to, co se dělá cestou
+            Z.chybi
+              .filter(([i]) => !D.nutne(r).some(x => x[0] === i))
+              .map(([i, n]) => {
+                const m = D.kolik(G, i);
+                return `<button class="rs ne ${kdeI === i ? 'on' : ''}" data-kde="${i}" ${T(ITEMS[i].cs, 'Klik: kde se to bere.', Z.bezPal && i === 'drevo' ? [['do kamen', 'stačí i uhlí']] : [])}><span class="it s">${im(i)}</span><span>${ITEMS[i].cs}<small>${Z.bezPal && i === 'drevo' ? 'do kamen' : 'na to, co se dělá cestou'}</small></span><i>${m}/${m + n}</i></button>${kdeI === i ? zdroje(i) : ''}`;
+              })
+              .join('') +
+            (D.NA_OHNI.has(r.id) ? `<div class="st"><span>oheň</span><b>${naCem(Z)}</b><i></i></div>` : '') +
             (VENKU_BERE[r.id] ? `<div class="st"><span>k tomu</span><b>${VENKU_BERE[r.id][0]}</b><i></i></div>` : '') +
             (d.slot ? jakostR(r) + (druhVeci(d) ? radky(zaruka(r), zaruka(r)) : '') : '')
           : p

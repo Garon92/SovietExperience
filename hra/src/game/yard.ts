@@ -1616,12 +1616,12 @@ export class Yard {
     return jede;
   }
   // ——— řízení ———
-  /** Co čidla vidí. Zásoby se v jednom kroku počítají jen jednou. */
+  /** Co čidla vidí. Zásoby se v jednom kroku počítají jen jednou, a to na kusy, jak je hráč vidí všude jinde. */
   private zas = new Map<string, number>();
   hodnoty: Hodnoty = {
     zasoba: i => {
       let n = this.zas.get(i);
-      if (n == null) this.zas.set(i, (n = skl(i)));
+      if (n == null) this.zas.set(i, (n = has(S.store, i)));
       return n;
     },
     aku: 0,
@@ -2411,8 +2411,7 @@ export class Yard {
     }
     if (R.b) while ((m.ob || 0) > 0 && this.pustB(m, r, R.b[0])) m.ob!--;
     if (k === 'rampa' && m.p <= 0 && m.den === dayN()) return this.set(r, 'plno');
-    if (k === 'pole' && (this.env.obd === 0 || this.env.spi)) return this.set(r, 'zima');
-    if (k === 'tavic' && !this.env.snih) return this.set(r, 'zima');
+    if (this.odpociva(k)) return this.set(r, 'zima');
     r.sat = kw ? this.satM(m) : 1;
     const kom = this.pomaha(r, 'st');
     // lázeň si napřed řekne o proud: rozběhne se jen s tím, co na ni opravdu zbylo
@@ -2602,7 +2601,7 @@ export class Yard {
       L = (m.pri ||= []),
       sat = this.satM(m);
     if (!P.length) return this.set(r, 'ceka', 'pole');
-    if (this.env.obd === 0 || this.env.spi) return this.set(r, 'zima');
+    if (this.odpociva(m.k)) return this.set(r, 'zima');
     if (r.cool <= 0 && L.length) {
       const q = L[0];
       if (r.outs.length ? this.push(m, q[0], r) : this.maMisto(q[0])) {
@@ -2769,8 +2768,14 @@ export class Yard {
     }
     return kol;
   }
+  /** Tenhle stroj teď kvůli roční době nemá co dělat: pole a kombajn pod sněhem, tavič beze sněhu. */
+  private odpociva(k: string): boolean {
+    return k === 'tavic' ? !this.env.snih : (k === 'pole' || k === 'kombajn') && (this.env.obd === 0 || !!this.env.spi);
+  }
   /** Co stroji nikdo jiný nevozí: [věc, kolik se vejde, bez kolika stojí]. */
   private chce(m: Mach, r: Rt): [string, number, number][] {
+    // kdo teď nepracuje, tomu by zásoby jen ležely; doma chybějí
+    if (this.odpociva(m.k)) return [];
     if (m.k === 'kulomet') {
       // jakákoliv ráže, které je celá krabička; napřed ta, kterou mu nenosí nikdo jiný
       const L = ['naboje762', 'naboje9', 'naboje12'].filter(i => proStroje(this.c, S.store, i) >= kus(i)),
@@ -2781,7 +2786,11 @@ export class Yard {
       const u = cil();
       return u ? barvy(u).filter(i => !this.dostava(m, i)).map(i => [i, USTAV_MAX, 2]) : []; // prettier-ignore
     }
-    if (m.k === 'kombajn') return r.tr.some(t => this.tece1(t, 'voda')) || this.dostava(m, 'voda') ? [] : [['voda', KOMBAJN.n, 4]];
+    if (m.k === 'kombajn') {
+      // vodu chce, jen když má co zalévat: pole, které stojí, něco pěstuje a nezalévá ho přehrada
+      const zaliva = (r.pol || []).some(p => p.hp > 0 && this.vstupy(p).some(([i]) => i === 'voda'));
+      return !zaliva || r.tr.some(t => this.tece1(t, 'voda')) || this.dostava(m, 'voda') ? [] : [['voda', KOMBAJN.n, 4]];
+    }
     return this.vstupy(m)
       .filter(([i]) => !(r.tr.length && TEKUTE.includes(i) && r.tr.some(t => this.tece1(t, i))) && !this.dostava(m, i))
       .map(([i, n]) => [i, this.strop(m, n), n]);

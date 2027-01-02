@@ -1,6 +1,6 @@
 // Co se dá v dílně dělat: vyrobit, vyměnit díl, přidat úpravu, opravit, rozebrat.
 import { mn } from '../core/rod';
-import { HORI, kdeCs, kdeStoji, paliva, tady, zatop } from './stanice';
+import { dalsiPal, HORI, kdeCs, kdeStoji, paliva, tady, vydrzi, zatop } from './stanice';
 import { jeSnih, ohen } from './hrnec';
 import type { Hra } from './base';
 import {
@@ -112,6 +112,8 @@ export interface Rozpis {
   /** co po čem vyrobit; hotová věc je poslední */ kroky: [Recept, number][];
   chybi: [string, number][];
   /** co se cestou dodělá */ pol: [string, number][];
+  /** co se při tom přiloží do kamen */ pal: [string, number][];
+  /** kolikrát by nebylo co přiložit; v `chybi` je to jako dřevo */ bezPal: number;
 }
 /** Rozepíše výrobu i s polotovary, na které má hráč suroviny, místo i um. */
 export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
@@ -200,19 +202,26 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
     return false;
   };
   jdi(r, k, [r.out]);
-  // dřevo, které padne na díly, už v kamnech neshoří: peče se, jen když nějaké zbude, nebo když vydrží žár
-  if (
-    !Object.keys(chybi).length &&
-    kroky.length > 1 &&
-    kroky.some(([q]) => NA_OHNI.has(q.id)) &&
-    ohenV(G) === 'kamna' &&
-    !has(S.inv, 'varic') &&
-    (!!naDalku || !G.fireNear()) &&
-    ((naDalku ? S.cities[naDalku].topi : G.c.topi) || 0) - S.t < minut({ kroky, chybi: [], pol: [] }) &&
-    !Object.keys(HORI).some(i => kol(i) > 0)
-  )
-    chybi.drevo = 1;
-  return { kroky, chybi: Object.entries(chybi), pol: Object.entries(pol) };
+  // topí se při každém pečení, při kterém už kamna nehoří, a to jen tím, co nepadlo na díly
+  const pal: Record<string, number> = {};
+  let bezPal = 0;
+  // studená kamna bez topiva jsou taky kamna: dřevo k receptu chybí stejně jako mouka
+  const pec = ohenV(G) || ((naDalku ? S.cities[naDalku].stations.kamna : G.isHome() && G.c.stations.kamna) ? 'kamna' : '');
+  if (kroky.some(([q]) => NA_OHNI.has(q.id)) && pec === 'kamna') {
+    const jinde = has(S.inv, 'varic') || (!naDalku && !!G.fireNear());
+    let t = S.t,
+      hori = (naDalku ? S.cities[naDalku].topi : G.c.topi) || 0;
+    for (const [q, n] of kroky) {
+      if (NA_OHNI.has(q.id) && hori <= t) {
+        const i = dalsiPal(Object.keys(HORI).map(i => [i, kol(i)]))?.[0];
+        if (i) ((mam[i] -= 1), (pal[i] = (pal[i] || 0) + 1));
+        else if (!jinde) ((chybi.drevo = (chybi.drevo || 0) + 1), bezPal++);
+        if (i || !jinde) hori = t + vydrzi(G as any, i || 'drevo');
+      }
+      t += q.min * Math.sqrt(n);
+    }
+  }
+  return { kroky, chybi: Object.entries(chybi), pol: Object.entries(pol), pal: Object.entries(pal), bezPal };
 }
 /** Kolikrát to teď jde vyrobit, i s polotovary. */
 export function nejvic(G: Hra, r: Recept, strop = 50): number {
@@ -245,11 +254,19 @@ export function spotreba(Z: Rozpis): [string, number][] {
   }
   return Object.entries(ber);
 }
-/** Co by výroba sebrala do posledního kusu, ačkoli to v receptu nestojí: spolknou to polotovary. */
-export const padnePosledni = (G: Hra, r: Recept, Z: Rozpis) =>
-  spotreba(Z)
-    .filter(([i, n]) => !nutne(r).some(x => x[0] === i) && n >= kolik(G, i))
+/** Co všechno po výrobě ubude: suroviny i to, co se přitom přiloží do kamen. */
+export function ubude(Z: Rozpis): [string, number][] {
+  const o = Object.fromEntries(spotreba(Z));
+  for (const [i, n] of Z.pal) o[i] = (o[i] || 0) + n;
+  return Object.entries(o);
+}
+/** Co by výroba sebrala do posledního kusu, ačkoli to v receptu nestojí: spolknou to polotovary. Co se jen přiloží, to na kartě vidět je. */
+export const padnePosledni = (G: Hra, r: Recept, Z: Rozpis) => {
+  const celkem = Object.fromEntries(ubude(Z));
+  return spotreba(Z)
+    .filter(([i]) => !nutne(r).some(x => x[0] === i) && celkem[i] >= kolik(G, i))
     .map(x => x[0]);
+};
 /** Které kusy výstroje výroba rozebere na díly: přesně ty, které pak opravdu padnou. */
 export const padneKusy = (G: Hra, Z: Rozpis): St[] =>
   spotreba(Z).flatMap(([i, n]) => (ITEMS[i].slot ? ktereKusy(zasobyPrace(G), i, n).map(q => q[1]) : []));
@@ -308,11 +325,11 @@ export const proPin = (G: Hra, i: string): number => vDilne(G, () => kolik(G, i)
 /** Kolik kusů ještě chybí do hledaného receptu. */
 export const shanim = (G: Hra, i: string): number =>
   vDilne(G, () => {
-    const r = hledany(),
-      n = r && nutne(r).find(x => x[0] === i);
-    if (!n || kolik(G, i) >= n[1]) return 0;
-    // co jde cestou udělat z toho, co hráč má, to neshání
-    return rozpis(G, r).chybi.find(x => x[0] === i)?.[1] || 0;
+    const r = hledany();
+    if (!r) return 0;
+    // co jde cestou udělat z toho, co hráč má, to neshání. Do kamen poslouží i jiné topivo než dřevo
+    const Z = rozpis(G, r);
+    return Z.chybi.find(x => x[0] === i)?.[1] || (HORI[i] ? Z.bezPal : 0);
   });
 /** Jak je na tom hledaný recept: co opravdu chybí, a když nic, tak co ho ještě brání. */
 export function stavHledaneho(G: Hra, r: Recept): { C: [string, number][]; ne: string } {
@@ -322,7 +339,9 @@ export function stavHledaneho(G: Hra, r: Recept): { C: [string, number][]; ne: s
     const C = rozpis(G, r).chybi;
     return [C, C.length ? '' : brani(G, r)] as const;
   });
-  if (!C.length && !b && !vPinu(G)) return { C, ne: pinMesto(G) ? `vyrobíš to doma (${pinMesto(G)})` : 'vyrobíš to doma' };
+  // na suroviny, které si dílna umí dodělat sama, se nečeká: to, že v zásobách ještě nejsou, hotovému rozpisu nevadí
+  if (!C.length && (!b || b === 'chybí suroviny') && !vPinu(G))
+    return { C, ne: pinMesto(G) ? `vyrobíš to doma (${pinMesto(G)})` : 'vyrobíš to doma' };
   return {
     C,
     ne:
@@ -355,7 +374,8 @@ export function jakostVyroby(G: Hra, r: Recept): { jiste: number; stesti: number
 export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean {
   if (G.poSmrti() || brani(G, r, k, !!V)) return false;
   // do kamen se přiloží, když v nich nehoří; jinak poslouží sud nebo vařič
-  if (NA_OHNI.has(r.id) && ohen(G) === 'kamna') zatop(G);
+  // svěřeným nákladem se při práci netopí, i kdyby nic jiného po ruce nebylo
+  if (NA_OHNI.has(r.id) && ohen(G) === 'kamna' && paliva().some(q => q[1] > 0)) zatop(G);
   const cena = nutne(r).map(([i, n]) => [i, n * k] as [string, number]);
   if (!odpracuj(G, r.min * Math.sqrt(k), stranou(V ? [V] : zasobyPrace(G), cena))) return false;
   const d = ITEMS[r.out],

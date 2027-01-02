@@ -119,7 +119,7 @@ export function prehledOkno(ui: Ui, t = '') {
                   ? it(v).cs.toLowerCase() + ' nemá kam téct'
                   : d === 'plno'
                     ? b.out && Y().plny(b.out)
-                      ? `sklad je plný, ${skl(b.out)} z ${Y().vejde(b.out)}`
+                      ? `sklad je plný, ${has(S.store, b.out)} z ${Y().vejde(b.out)}`
                       : 'nemá kam dávat'
                     : PROC[d] || 'stojí';
             },

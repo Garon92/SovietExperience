@@ -5,7 +5,7 @@ import { ITEMS, ORDER } from '../data/items';
 import { maVyz } from '../game/vyzkum';
 import { CIDEL, CISLO, SIGNALY, cis, druha, noveCidlo, posun, slovy, slovyR, vychoziSignal } from '../game/rizeni';
 export { slovyR };
-import { skl, vKrabici, type Yard } from '../game/yard';
+import type { Yard } from '../game/yard';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 import { Vyber } from './vyber';
@@ -40,9 +40,9 @@ const rika = (Y: Yard, c: Cidlo): boolean => {
   return CISLO.has(c.k) ? !!c.on : c.k === 'n' ? H.noc !== !!c.ne : c.k === 'r' ? H.najezd !== !!c.ne : H.signal(c.s || 0) !== !!c.ne;
 };
 /** Kolik čidlo právě měří. */
-/** Čidlo počítá náboje po krabičkách, stejně jako pásy. */
-const zasob = (i: string) => skl(i) + (vKrabici(i) > 1 ? ' krabiček' : '');
-const meri = (Y: Yard, c: Cidlo) => (c.k === 'z' ? skl(c.i!) : Math.round(c.k === 'a' ? Y.hodnoty.aku : c.k === 't' ? Y.hodnoty.T : Y.hodnoty.kour));
+const zasob = (i: string) => has(S.store, i) + ' ks';
+const meri = (Y: Yard, c: Cidlo) =>
+  c.k === 'z' ? has(S.store, c.i!) : Math.round(c.k === 'a' ? Y.hodnoty.aku : c.k === 't' ? Y.hodnoty.T : Y.hodnoty.kour);
 /** Na jaké věci se dá dívat: napřed co se týká stroje, pak co je ve skladu nebo prošlo dvorem. */
 function veci(Y: Yard, blizke: string[]): string[] {
   const o = new Set(blizke);
@@ -55,14 +55,15 @@ export function htmlCidla(Y: Yard, q: Rizeni | undefined, R: Rozklik, d: string,
     a = (s: string) => `data-${d}="ri:${s}"`,
     cislo = (c: Cidlo, j: number, kde: 'n' | 'm') => {
       const n = (kde === 'n' ? c.n : c.m) || 0,
-        moc = c.k === 'z' && n > Y.vejde(c.i!) && ((c.o || -1) > 0 || kde === 'm'),
+        // „nad“ se splní, až je toho víc, takže na plný sklad by čekalo navždy
+        moc = c.k === 'z' && (c.o || -1) > 0 ? kde === 'n' && n >= Y.vejde(c.i!) : c.k === 'z' && kde === 'm' && n > Y.vejde(c.i!),
         // na konci stupnice tlačítko zhasne, ať nejde mačkat naprázdno
         konec = (o: 1 | -1) => {
           const k = { ...c };
           posun(k, kde, o);
           return k.n === c.n && k.m === c.m ? 'disabled' : '';
         };
-      return `<span class="kr0 ${moc ? 'zle' : ''}" ${moc ? T('Tolik se nevejde', `Sklad pustí jen ${Y.vejde(c.i!)}.`) : ''}><button ${konec(-1)} ${a(`-${kde}:${j}`)}>−</button><b>${cis(c, n)}</b><button ${konec(1)} ${a(`+${kde}:${j}`)}>+</button></span>`;
+      return `<span class="kr0 ${moc ? 'zle' : ''}" ${moc ? T('Tolik se nevejde', `Stroje sklad naplní jen do ${Y.vejde(c.i!)} ks.`) : ''}><button ${konec(-1)} ${a(`-${kde}:${j}`)}>−</button><b>${cis(c, n)}</b><button ${konec(1)} ${a(`+${kde}:${j}`)}>+</button></span>`;
     };
   const radky = L.map((c, j) => {
     const telo =

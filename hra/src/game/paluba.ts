@@ -1,6 +1,6 @@
 // Život na palubě: ve vlaku se jí a pije samo a vagony dělají, co mají napsané. Stejně platí, když se jede po mapě.
 import type { Hra } from './base';
-import { S, clamp, dayN, dnes, has, hour, it, pouzij, pribude, svetloZ, type St } from '../core/state';
+import { S, clamp, dayN, dnes, has, hour, it, pouzij, pribude, stranka, svetloZ, type St } from '../core/state';
 import { audio } from '../audio/audio';
 import { MUSTEK, nejV, soucetV, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
@@ -74,6 +74,14 @@ export function palubaKus(G: Hra, d: number) {
 const NARAZ = 12;
 /** Kolik odpočinku za minutu vrací spací vůz tomu, kdo je vzhůru. */
 export const odpV = () => nejV(vlakJa()?.vag, 'odp') / 60;
+/** Kolik síly ubere minuta bdění a kolik jí přidá hodina spánku ve vlastní posteli. */
+export const UNAVA = 0.055,
+  SPANEK = 13;
+/** S kolika silami se dojede ve voze: kdo celou cestu bdí, a kdo si lehne. */
+export function silaVeVoze(vag: string[] | undefined, min: number): { bdi: number; spi: number } {
+  const bdi = clamp(S.nrg - (UNAVA - nejV(vag, 'odp') / 60) * min, 0, 100);
+  return { bdi: Math.round(bdi), spi: Math.round(clamp(S.nrg + SPANEK * (stranka('spi') ? 2 : 1) * (min / 60), bdi, 100)) };
+}
 /** Co vagony dělají minutu po minutě: dílna spravuje lokomotivy a elektrárna dobíjí baterku. Stejně uvnitř i na cestě po mapě. */
 function prace(a: Auto, min: number) {
   if (nejV(a.vag, 'proud') && svetloZ().i === 'baterie') S.light = Math.min(100, S.light + min / 2);

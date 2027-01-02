@@ -18,7 +18,9 @@ const over = (ok, t) => (ok ? console.log('ok', t) : (vad++, console.log('VADA',
   foto = async n => kam && (await p.shot(path.join(kam, n + '.png')));
 try {
   await p.until('!!(window.bohaty && window.se && se.G && se.G.me && !se.G.lock)', 60000);
-  await J('se.S.goals.uvod = 1; window.bezOken = 1; se.G.rizika = () => {}; bohaty(0.5); delete se.S.uvod; se.S.t = 1440 * 40 + 720; se.ui.close();');
+  await J(
+    'se.S.goals.uvod = 1; window.bezOken = 1; se.G.rizika = () => {}; se.G.alarm = se.G.fight = () => {}; window.hl = []; { const t = se.ui.toast.bind(se.ui); se.ui.toast = (m, ...a) => (hl.push(m), t(m, ...a)); } bohaty(0.5); delete se.S.uvod; se.S.t = 1440 * 40 + 720; se.ui.close();'
+  );
   await p.wait(500);
   await J('if (se.G.floor) se.G.exit();');
   await p.until('!se.G.floor && !se.G.lock', 15000);
@@ -68,10 +70,13 @@ try {
     await p.until('!!se.G.floor || !se.G.me.path.length', 60000).catch(() => {});
     const po = await p.eval('se.S.nrg'),
       ub = pred - po;
+    const proc = await J(
+      `const G = se.G, d = G.hrozi(); return [G.mode, se.ui.cur || '', G.lock ? 'zámek' : '', d ? 'hrozí ' + d.name : '', G.me.x + ',' + G.me.z, hl.slice(-3).join(' / ')].join(' · ');`
+    );
     over(Math.abs(ub - slib) < Math.max(0.35, slib * 0.2), `${cs}: slíbeno −${slib}, ubylo ${ub.toFixed(2)}${dojdou ? ' a síly měly dojít' : ''}`);
     over(dojdou === po < 0.05, `${cs}: ${dojdou ? 'síly měly dojít' : 'síly měly stačit'}, zbylo ${po.toFixed(2)}`);
     await p.until('!!se.G.floor', 5000).catch(() => {});
-    over(await p.eval('!!se.G.floor'), `${cs}: došel až do domu`);
+    over(await p.eval('!!se.G.floor'), `${cs}: došel až do domu (${proc})`);
     await p.wait(300);
     await J('se.ui.close(); if (se.G.floor) se.G.exit();');
     await p.until('!se.G.floor && !se.G.lock', 15000).catch(() => {});
@@ -126,7 +131,7 @@ try {
   await J('se.ui.close();');
 
   // ——— granát: popisek nad lištou, na malém okně jde hod zrušit ———
-  await J(`const G = se.G; const q = [[3,0],[0,3],[-3,0],[0,-3],[4,1],[1,4]].map(a => [G.me.x + a[0], G.me.z + a[1]]).find(q => G.lvl.free(...q));
+  await J(`const G = se.G; delete G.fight; delete G.alarm; const q = [[3,0],[0,3],[-3,0],[0,-3],[4,1],[1,4]].map(a => [G.me.x + a[0], G.me.z + a[1]]).find(q => G.lvl.free(...q));
     const u = G.foe('lupic', 'zkr:0', q, G.units, G.lvl.y, 'bloudi'); u.vis = true; u.angry = true; u.hp = u.max = 400; G.look2(); G.fight(true, u);`);
   await p.until('se.G.F && se.G.F.my && !se.G.F.busy', 20000);
   for (const [w, h] of [

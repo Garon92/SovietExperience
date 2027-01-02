@@ -480,8 +480,8 @@ export class Fight {
     u.zn ||= S.a.roz >= 6;
     this.foes.push(u);
   }
-  /** Výstřel přivolá další z okolí toho, kdo střílel, až na `dal` metrů. */
-  private hluk(n: number, od: Unit = this.G.me, dal = n * 0.75) {
+  /** Rána přivolá další z okolí místa, odkud se ozvala, až na `dal` metrů. */
+  private hluk(n: number, od: { x: number; z: number } = this.G.me, dal = n * 0.75) {
     const G = this.G;
     if (n < 12 || this.foes.length > 6) return;
     for (const u of G.units)
@@ -1721,7 +1721,23 @@ export class Fight {
     if (d.hod === 'zar') return S.eq.oblicej?.i === 'svarbryle' || um('cheSvetlo') ? '' : 'do konce tahu nevidíš';
     return d.hod === 'ohen' || d.hod === 'vybuch' ? 'raní i tebe' : '';
   }
-  /** Koho připravený hod na tomhle místě zasáhne: jména vlastních lidí, kterým ublíží, a počet soupeřů. */
+  /**
+   * Kdo ze zlých stojí v dosahu hozené věci, i když se do boje ještě nezapojil: výbuch se na to neptá.
+   * Komu hráč nevadí, toho se hod netýká, ať ho náhled neslibuje a hráč si z něj neudělá nepřítele omylem.
+   */
+  private opodal(x: number, z: number, r: number): Unit[] {
+    const G = this.G;
+    return G.units.filter(
+      u =>
+        u.side === 'zly' &&
+        !!u.foe &&
+        u.st !== 'mrtvy' &&
+        !this.foes.includes(u) &&
+        (usnul(u) || podPlynem(u) || !G.klidny(u)) &&
+        this.dopadneNa(x, z, u, r)
+    );
+  }
+  /** Koho připravený hod na tomhle místě zasáhne: jména vlastních lidí, kterým ublíží, a počet soupeřů, o kterých hráč ví. */
   kohoHod(x: number, z: number): [string[], number] {
     const d = this.hazi && it(this.hazi);
     if (!d) return [[], 0];
@@ -1730,7 +1746,7 @@ export class Fight {
     return [
       // vlastní lidi raní výbuch a oheň; kyselina se jim vyhne a kouř, plyn ani světlice je neraní
       d.hod === 'ohen' || d.hod === 'vybuch' ? v(this.mates).map(u => (u.name || u.crew?.name || 'parťák').split(' ')[0]) : [],
-      v(this.foes).length
+      v(this.foes).length + this.opodal(x, z, r).filter(u => u.vis).length
     ];
   }
   /** Dopad házené věci. Stejná pravidla pro hráče i soupeře, schopnosti se počítají jen tomu, kdo hází. */
@@ -1740,7 +1756,11 @@ export class Fight {
       blizko = (u: { x: number; z: number }, r: number) => Math.hypot(u.x - x, u.z - z) <= r,
       ch = this.silaHodu(moje),
       r = this.dosahHodu(d, moje),
-      vsichni = (r: number) => [...this.foes, ...this.mates, G.me].filter(u => u.st !== 'mrtvy' && this.dopadneNa(x, z, u, r));
+      vsichni = (r: number) => {
+        // koho to zasáhne, ten je od té chvíle v boji, i kdyby jich už bylo plno
+        for (const u of this.opodal(x, z, r)) this.pridej(u);
+        return [...this.foes, ...this.mates, G.me].filter(u => u.st !== 'mrtvy' && this.dopadneNa(x, z, u, r));
+      };
     if (d.hod === 'ohen' || d.hod === 'vybuch') {
       if (d.hod === 'ohen') audio.sfx('glass');
       audio.sfx('explosion');
@@ -1760,7 +1780,8 @@ export class Fight {
         u.mor -= 15;
       }
       G.calm(-(d.noise || 12) * 2, d.hod === 'ohen' ? 'Oheň' : 'Výbuch', 'fire');
-      this.hluk(24);
+      // slyší ji ten, kdo je blízko výbuchu, ne blízko toho, kdo hodil
+      this.hluk(24, { x, z });
       this.dozniva = false;
       this.check();
     } else if (d.hod === 'kour') {
@@ -2070,10 +2091,12 @@ export class Fight {
     if (ran && pec)
       T(
         'osetri',
-        'Ošetřit parťáka',
+        pec.cizi ? 'Ošetřit ze zásilky' : 'Ošetřit parťáka',
         'bandage',
         um('lecObvaz') ? 1 : 3,
-        pec.s ? `${ran.name.split(' ')[0]} dostane ${pec.hp} životů. Ubude: ${it(pec.s).cs.toLowerCase()}.` : 'Nemáš u sebe obvaz ani nic podobného.',
+        pec.s
+          ? `${ran.name.split(' ')[0]} dostane ${pec.hp} životů. Ubude: ${it(pec.s).cs.toLowerCase()}${pec.cizi ? ', a zákazníkovi bude chybět' : ''}.`
+          : 'Nemáš u sebe obvaz ani nic podobného.',
         !!pec.s
       );
     if (S.a.sil >= 8 && !!this.lezici(1)) T('odnes', 'Na záda', 'hand', 2, 'Odneseš parťáka z boje do bezpečí. Vyleží se za polovinu času.');

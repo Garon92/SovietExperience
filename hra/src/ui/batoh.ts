@@ -46,7 +46,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, krome, pomocZdravi, pomuze, pouzijZ, spravi } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
-import { jeZasoba, kolikVyloz, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
+import { jeZasoba, kolikVyloz, kusu, kVylozeni, naPrevoz, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
 import { palivoVe } from '../game/naklad';
 import { vlakJa } from '../game/souprava';
 import { KRAJ } from '../data/kraje';
@@ -223,7 +223,7 @@ export function doplnOkno(ui: Ui, k: string) {
 /** Kolik takových chce hráč nosit u sebe: číslo na věci v batohu, červené, když jich má míň. */
 export const kolikNosit = (s: St) => {
   const n = jeZasoba(s) ? nosit(s.i) : 0;
-  return n ? `<span class="nos ${s.n < n && !it(s).slot ? 'm' : ''}">${ic('bag')}${n}</span>` : '';
+  return n ? `<span class="nos ${Math.min(s.n, kusu(s.i)) < n && !it(s).slot ? 'm' : ''}">${ic('bag')}${n}</span>` : '';
 };
 /** Řekne, co se srovnáním stalo. `t` = druh vozu, do kterého se uklízelo; `odjinud` = nedoplňovalo se ze skladu. */
 export function hlasSrovnani(ui: Ui, r: ReturnType<typeof srovnej>, t = 'vlak', odjinud = false) {
@@ -584,7 +584,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
       slotOf(s) || !jeZasoba(s)
         ? ''
-        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma i u vozu to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: ${klikNosit(s) ? `nosit ${klikNosit(s)}` : 'zrušit'}"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
+        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma i u vozu to srovná jedno tlačítko.|${naPrevoz(s.i) ? 'tvoje ' : ''}v batohu=${kusu(s.i)}${naPrevoz(s.i) ? `;na převoz, nepočítá se=${naPrevoz(s.i)}` : ''}|Klik na číslo: ${klikNosit(s) ? `nosit ${klikNosit(s)}` : 'zrušit'}"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
       .map(a => {
         if (a[0] !== 'roz') return `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`;

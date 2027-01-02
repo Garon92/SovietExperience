@@ -124,7 +124,7 @@ export function trida(pt: 1 | -1 | undefined, obrana: boolean, velin: boolean, b
   if (bojuje) return obrana ? 0 : pt === 1 ? 1 : 2;
   return pt === 1 ? 0 : pt === -1 ? 2 : 1;
 }
-const JEDN: Partial<Record<Cidlo['k'], string>> = { a: ' %', t: '°' };
+const JEDN: Partial<Record<Cidlo['k'], string>> = { z: ' ks', a: ' %', t: '°' };
 /** Hranice s jednotkou. */
 export const cis = (c: Cidlo, n: number) => String(n).replace('-', '−') + (JEDN[c.k] || '');
 /** Jedno čidlo slovy. */

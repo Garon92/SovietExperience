@@ -33,7 +33,7 @@ import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { zavlaha } from './moc';
 import { maDomov, domov, jeDomov, postav } from './svet';
 import { cisloObd } from './obdobi';
-import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, halaVzala, kybl, maNaDavku, podleKlice, poradiHal, proStroje, skl, znamRecept } from './yard';
+import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, halaVzala, kybl, maNaDavku, podleKlice, poradiHal, proStroje, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
@@ -368,8 +368,8 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
     Y.night = noc;
     Y.oko = { r: {}, stoji };
     // čidla se dívají na to, co je doma doopravdy. Zásoby v kopii jsou jen na oko, podle nich by stroje stály, nebo jely pořád
-    const vidi = new Map(cidla(c).map(q => [q.i || '', skl(q.i || '')]));
-    Y.hodnoty.zasoba = i => vidi.get(i) ?? skl(i);
+    const vidi = new Map(cidla(c).map(q => [q.i || '', has(S.store, q.i || '')]));
+    Y.hodnoty.zasoba = i => vidi.get(i) ?? has(S.store, i);
     const ch = new Set<string>(),
       /** kdo na co čeká, a není to: až to někdo doveze, pojede dvůr jinak */ ceka = (i: string) =>
         void (ITEMS[i] && !doslo.has(i) && ma(i) < 1 && ch.add(i));

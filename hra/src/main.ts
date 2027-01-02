@@ -1142,6 +1142,16 @@ addEventListener('keydown', ev => {
     else if (!['event', 'dead', 'captured'].includes(ui.cur)) ui.odskoc('Zpátky', () => klavesyOkno(ui));
     return;
   }
+  // co si hráč vybral Tabem, to Enter nebo mezerník zmáčkne, ať je v jakémkoliv okně. Zkratky okna platí, jen když nic vybrané není
+  const vybrane =
+    (k === 'enter' || k === ' ') &&
+    tabem &&
+    ui.cur &&
+    (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#wn :is(button,a[href],[tabindex="0"])');
+  if (vybrane) {
+    ev.preventDefault();
+    return vybrane.click();
+  }
   // okno, které má vlastní klávesy (ladění přijímače, mapa), si je bere první; Esc zůstává všem stejný
   if (ui.cur && k !== 'escape' && ui.klav?.(k, ev)) return void ev.preventDefault();
   // pohled z očí a zpátky: jen když se chodí, jinde patří Q něčemu jinému
@@ -1180,9 +1190,6 @@ addEventListener('keydown', ev => {
     ev.preventDefault();
     // okno, které právě vyskočilo samo, neodklikne mezerník, který ještě sbíral věci
     if (['event', 'rules', 'news', 'settle'].includes(ui.cur) && performance.now() - ui.odkdy < 450) return;
-    // co si hráč vybral Tabem, to Enter zmáčkne; zkratka okna platí, jen když nic vybrané není
-    const vybrane = k === 'enter' && tabem && (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#wn :is(button,a[href])');
-    if (vybrane) return vybrane.click();
     if (ui.cur === 'event') {
       // rozhodnutí se nesmí odkliknout omylem při sbírání: jen když je co jediné
       if (dal?.length === 1) dal[0].click();

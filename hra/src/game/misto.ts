@@ -186,7 +186,9 @@ const veCem = (G: Hra, K: string[]) =>
       r = b && jmenoMistnosti(G.floor!.rooms[b.room!]?.type);
     return !b || k.startsWith('pytel') ? 'hromádka na zemi' : b.cs.toLowerCase() + (r ? ` (${r.toLowerCase()})` : '');
   }).join(', ');
-/** Ke svým věcem v domě, ve kterém hráč je: po schodech na to patro a rovnou k nim. Kdo už u jedněch stojí, jde k dalším. */
+/** U kterých skrýší už hráč na tuhle značku byl. Než se zajde ke všem, k žádné se nevrací. */
+let obesel: string[] = [];
+/** Ke svým věcem v domě, ve kterém hráč je: po schodech na to patro a rovnou k nim. S každým dalším kliknutím k jiným. */
 function vDome(G: Hra, q: Odlozeno, beh: boolean) {
   const F = G.floor!,
     f = q.v!.has(F.f) ? F.f : nejbliz(G, q);
@@ -198,10 +200,15 @@ function vDome(G: Hra, q: Odlozeno, beh: boolean) {
       .map(k => {
         const b = L.boxes.find(b => b.id === k),
           p = (b ? [b.x, b.z] : k.split('|')[2].split(',').map(Number)) as P2;
-        return { b, p, d: L.path(ja, p, { near: true })?.length ?? 999 };
+        // měří se k celému nábytku, stejně jako když ho hráč otvírá: pohovka má dvě pole a stačí dojít k jednomu
+        return { k, b, p, d: L.mine(() => L.path(ja, b ? G.boxTiles(b) : p, { near: true, shut: true }))?.length ?? 999 };
       })
       .sort((a, b) => a.d - b.d),
-    cil = (K.length > 1 && K.find(x => x.d > 0)) || K[0];
+    dal = () => K.find(x => x.d < 999 && !obesel.includes(x.k));
+  // u čeho hráč právě stojí, to už našel; když obešel všechno, začíná se znovu
+  if (K.length > 1 && !dal()) obesel = K.filter(x => !x.d).map(x => x.k);
+  const cil = (K.length > 1 && (K.find(x => x.d > 0 && x.d < 999 && !obesel.includes(x.k)) || dal())) || K[0];
+  obesel.push(cil.k);
   if (cil.b) void G.search(cil.b, beh);
   else G.act(L.in(...cil.p) ? [cil.p] : [ja], true, () => {}, beh);
 }

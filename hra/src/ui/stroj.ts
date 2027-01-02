@@ -35,7 +35,22 @@ import { jedeTed } from '../game/planovac';
 import { dovazi } from '../game/trasy';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { HNOJIVA, kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, proStroje, setri, TEZBA, vKrabici } from '../game/yard';
+import {
+  HNOJIVA,
+  kdyRoste,
+  skl,
+  jdeRidit,
+  muzeMazlit,
+  slovyRoste,
+  umiStavet,
+  nabij,
+  nabito,
+  proStroje,
+  setri,
+  TEZBA,
+  vKrabici,
+  vozimeK
+} from '../game/yard';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -474,9 +489,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       );
     },
     vDosahu = () =>
-      m.k !== 'vozovna' &&
-      (!!d.recs || m.k === 'kulomet' || m.k === 'ustav') &&
-      Y.y.m.some(v => v.k === 'vozovna' && Math.hypot(Y.mid(v)[0] - cx, Y.mid(v)[1] - cz0) <= VOZY.r);
+      m.k !== 'vozovna' && vozimeK(m.k) && Y.y.m.some(v => v.k === 'vozovna' && Math.hypot(Y.mid(v)[0] - cx, Y.mid(v)[1] - cz0) <= VOZY.r);
   const L = () => {
     const r = Y.rt.get(m);
     if (!r || !e.isConnected) return false;

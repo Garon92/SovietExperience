@@ -46,7 +46,8 @@ import {
   pribude,
   radsiNe,
   dar,
-  kapsa
+  kapsa,
+  weapon
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -81,6 +82,7 @@ import { palubaKus } from './paluba';
 import { manzel } from './vztahy';
 import { odejdeOd } from './druh';
 import { behDvora } from './norma';
+import { svych, vlastnich } from './dvory';
 export interface Kdo {
   c?: Clovek;
   q?: Crew;
@@ -368,6 +370,7 @@ export interface Smi {
   n?: number;
   /** jídlo, které opravdu odejde: druh a kolik */ jid?: [string, number][];
   /** čím se otevřela */ dik?: string;
+  /** kolik nábojů padne z těch, které hráč veze někomu jinému */ cizi?: number;
 }
 /** Jídlo po ruce, nejlevnější napřed. Po Břečce bývá zle: jako jídlo se nikomu nenabízí, stejně jako se s ní nepočítá na cestu. */
 const jidlo = (L: St[][]) =>
@@ -387,20 +390,25 @@ const mimoZasilku = (L: St[][], i: string) => {
 function vyberJidla(L: St[][], n: number, da: [string, number][] = []): [St, number][] {
   const smi: Record<string, number> = {},
     o: [St, number][] = [],
-    J = jidlo(L);
-  for (const s of J) {
-    if (n < 1) break;
-    smi[s.i] ??=
-      Math.min(
-        mimoZasilku(L, s.i),
-        J.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)
-      ) - da.reduce((a, [i, k]) => a + (i === s.i ? k : 0), 0);
-    const k = Math.min(s.n, smi[s.i], n);
-    if (k < 1) continue;
-    o.push([s, k]);
-    smi[s.i] -= k;
-    n -= k;
-  }
+    J = jidlo(L),
+    V = L.map(vlastnich),
+    // co leží přímo u zásilky, na to dojde, až když jinde vlastní není
+    moje = (s: St) => Math.floor(V[L.findIndex(l => l.includes(s))](s));
+  for (const jen of [moje, (s: St) => s.n])
+    for (const s of J) {
+      if (n < 1) break;
+      smi[s.i] ??=
+        Math.min(
+          mimoZasilku(L, s.i),
+          J.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)
+        ) - da.reduce((a, [i, k]) => a + (i === s.i ? k : 0), 0);
+      const q = o.find(q => q[0] === s),
+        k = Math.min(jen(s) - (q?.[1] || 0), smi[s.i], n);
+      if (k < 1) continue;
+      q ? (q[1] += k) : o.push([s, k]);
+      smi[s.i] -= k;
+      n -= k;
+    }
   return o;
 }
 const ks = (J: [St, number][]) => J.reduce((a, q) => a + q[1], 0);
@@ -426,15 +434,29 @@ const procHlad = (L: St[][], chybi: string) => {
 };
 /** Kolik jídla ze skladu stojí volba, která si bere podíl. Zamčené ani svěřené se nepočítá. */
 export const dilJidla = (v: Vol) => (v.jidD ? Math.max(v.jidD[1], Math.ceil(ks(vyberJidla([S.store], 1e9)) * v.jidD[0])) : 0);
-/** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
-const strelna = (L: St[][], n = 1) =>
-  ([S.eq.zbran, S.eq.zbran2, ...S.inv].filter(Boolean) as St[]).find(s => {
-    const a = it(s).ammo;
-    return !!a && (s.z || 0) + L.reduce((k, l) => k + volne(l, a), 0) >= n;
-  });
+/** Kolik je v hromadách hráčových kusů. Svěřené se nepočítají. */
+const mych = (L: St[][], i: string) => L.reduce((a, l) => a + Math.max(0, svych(l, i)), 0);
+/** Zaplatí z hromad: napřed vlastní kusy, ať leží kdekoli na dosah, a teprve pak ty, které leží u zásilky. */
+function utrat(L: St[][], i: string, n: number) {
+  const m = Math.min(n, mych(L, i));
+  if (m > 0) spend(L, i, m, undefined, l => Math.max(0, svych(l, i)));
+  if (n > m) spend(L, i, n - m);
+}
+/**
+ * Zbraň, ze které jde vystřelit aspoň `n` ran: napřed ta v ruce, pak druhá u pasu, pak z batohu. Počítá se zásobník i náboje k ní.
+ * Na svěřené náboje dojde, jen když žádná jiná nevystřelí: `cizi` = kolik jich padne.
+ */
+const strelna = (L: St[][], n = 1): { s: St; cizi: number } | undefined => {
+  const Z = [...new Set([weapon(), S.eq.zbran, S.eq.zbran2, ...S.inv])].filter((s): s is St => !!s && !!it(s).ammo),
+    moje = (s: St) => (s.z || 0) + mych(L, it(s).ammo!),
+    s = Z.find(s => moje(s) >= n) || Z.find(s => (s.z || 0) + L.reduce((k, l) => k + volne(l, it(s).ammo!), 0) >= n);
+  return s && { s, cizi: Math.max(0, n - moje(s)) };
+};
 /** Dává, prodává nebo mění hráč něco s někým? Na opravu zámek neplatí, na cizí ruce ano. */
 export const zRukyJde = (v: Vol) =>
   !!v.dar || v.ic === 'swap' || /^(Dát|Darovat|Nalít|Dolít|Přinést|Přivézt|Prodat|Rozdat|Nabídnout|Pohostit) /.test(v.cs);
+/** O kolik hráč přijde, když se to nepovede. */
+export const vSazce = (v: Vol) => (v.p < 100 && v.az && (v.no?.rub || 0) < 0 ? -v.no!.rub! : 0);
 /** Smí hráč tuhle volbu? Musí platit všechno, co chce, a co chybí, to se řekne najednou. */
 export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   const L = dosah(kde, G),
@@ -481,7 +503,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   if (v.cepice) {
     const s = cepiceZRuky();
     if (s) da(s.i);
-    else chybi('chybí: čepice', 'usanka');
+    else chybi('chybí: čepice', 'kulich');
   }
   if (v.jid) {
     const J = vyberJidla(L, v.jid, v.da),
@@ -499,16 +521,16 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   if (v.strel) {
     const s = strelna(L, v.strel),
       jedna = s || strelna(L);
-    if (s) da(s.i);
+    if (s) (da(s.s.i), s.cizi && (o.cizi = s.cizi));
     // z jedné rány tři nebudou
-    else if (jedna) chybi(`chybí: náboje, chce to ${v.strel}×`, it(jedna).ammo);
+    else if (jedna) chybi(`chybí: náboje, chce to ${v.strel}×`, it(jedna.s).ammo);
     else chybi('chybí: nabitá zbraň', 'puska');
   }
   if (v.lez && stranka('pravda')) chybi('neumíš lhát');
   if (v.um) um(v.um) ? dik.push(SCH[v.um]?.cs) : chybi('schopnost: ' + (SCH[v.um]?.cs || v.um));
   if (v.dov) S.dov[v.dov[0]] >= v.dov[1] ? dik.push(DOVCS[v.dov[0]]) : chybi(`${DOVCS[v.dov[0]]} ${v.dov[1]}, máš ${Math.floor(S.dov[v.dov[0]])}`);
   if (v.a) S.a[v.a[0]] >= v.a[1] ? dik.push(ATTR[v.a[0]][0]) : chybi(`${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}`);
-  if (S.rub < (v.rub || v.az || 0)) chybi(`máš jen ${Math.floor(S.rub)} ₽`);
+  if (S.rub < (v.rub || v.az || 0)) chybi(`${vSazce(v) ? `v sázce je ${v.az} ₽, ` : ''}máš jen ${Math.floor(S.rub)} ₽`);
   if (v.pet && (S.mos?.pet || 0) < v.pet) chybi(`v kapse ${S.mos?.pet || 0}× pětník`);
   if (ne.length) return { ...o, ok: false, proc: ne.join(' · ') };
   if (dik.length) o.dik = dik.join(' a ');
@@ -955,10 +977,16 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   return { got, pozn, boj: f.boj, f: nal === (f.nal || 0) ? f : { ...f, nal } };
 }
 /** Zaplatí, co volba stojí. */
+/** Co se nosí na hlavě proti zimě. Helma ani tankistická kukla není čepice. */
+const jeCepice = (s?: St): s is St => !!s && it(s).slot === 'hlava' && !['helma', 'tankukla'].includes(s.i) && !jeZam(s) && !s.jm;
 /** Čepice, kterou hráč opravdu má u sebe: nejlacinější z batohu, a když tam žádná není, ta z hlavy. */
-export const cepiceZRuky = (): St | undefined =>
-  [...S.inv].filter(s => it(s).slot === 'hlava' && !jeZam(s) && !s.jm).sort((a, b) => it(a).val - it(b).val || (a.q || 0) - (b.q || 0))[0] ||
-  (S.eq.hlava && !jeZam(S.eq.hlava) && !S.eq.hlava.jm ? S.eq.hlava : undefined);
+export const cepiceZRuky = (): St | undefined => {
+  const v = vlastnich(S.inv);
+  return (
+    S.inv.filter(s => jeCepice(s) && v(s) >= 1).sort((a, b) => it(a).val - it(b).val || (a.q || 0) - (b.q || 0))[0] ||
+    (jeCepice(S.eq.hlava) ? S.eq.hlava : undefined)
+  );
+};
 export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   const cep = v.cepice && cepiceZRuky();
   if (cep && S.eq.hlava === cep) {
@@ -966,7 +994,7 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
     delete S.eq.hlava;
     G?.dress?.();
   } else if (cep) take(S.inv, cep, 1);
-  for (const [i, n] of v.da || []) spend(dosah(kde, G), i, n);
+  for (const [i, n] of v.da || []) utrat(dosah(kde, G), i, n);
   if (v.rub) {
     if (k?.n) k.n.rub += Math.min(S.rub, v.rub);
     kapsa(-Math.min(S.rub, v.rub));
@@ -982,12 +1010,12 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
         n
       );
   if (v.jidD) for (const [s, n] of vyberJidla([S.store], dilJidla(v))) take(S.store, s, n);
-  const g = v.strel ? strelna(L, v.strel) : undefined;
+  const g = v.strel ? strelna(L, v.strel)?.s : undefined;
   if (g) {
     // nejdřív to, co je v zásobníku, pak z batohu
     const z = Math.min(v.strel!, g.z || 0);
     if (z) g.z = g.z! - z;
-    if (v.strel! > z) spend(L, it(g).ammo!, v.strel! - z);
+    if (v.strel! > z) utrat(L, it(g).ammo!, v.strel! - z);
   }
 }
 export const pocetVidenych = () => SIT.filter(s => S.vid[s.id] != null).length;

@@ -120,6 +120,59 @@ try {
     await esc();
   } else over(0, 'v batohu není co upravit');
 
+  // ——— zápisník: po návratu z receptu je vybraná věc pořád na očích, ať byla v seznamu kdekoli ———
+  await J(`se.S.znam = Object.keys(se.T.ITEMS); se.ui.zapisnik('veci'); return 1;`);
+  await p.wait(250);
+  const kde = () =>
+    J(
+      `const v = document.querySelector('#wn .zapi [data-v].on'), l = v && [...document.querySelectorAll('#wn .zapi *')].find(e => e.contains(v) && e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible');
+      if (!v || !l) return ''; const a = v.getBoundingClientRect(), b = l.getBoundingClientRect();
+      return v.dataset.v + '|' + Math.round(l.scrollTop) + '|' + (a.top >= b.top - 2 && a.bottom <= b.bottom + 2 ? 'vidět' : 'mimo');`
+    );
+  // věci od konce seznamu, ke kterým vede recept
+  const veci = await J(
+    `const r = new Set(se.T.RECEPTY.map(q => q.out)); return [...document.querySelectorAll('#wn .zapi [data-v]')].map(e => e.dataset.v).filter(i => r.has(i)).reverse().filter((_, i) => i % 9 === 0).slice(0, 5);`
+  );
+  let vratil = 0;
+  for (const i of veci) {
+    await J(`const b = document.querySelector('#wn .zapi [data-v="${i}"]'); b.scrollIntoView({ block: 'center' }); b.click(); return 1;`);
+    await p.wait(120);
+    const pred = await kde();
+    if (!pred || !(await klik('.zapi [data-rec]'))) continue;
+    over((await cur()) !== 'zapisnik', `${i}: recept otevřel dílnu (${await cur()})`);
+    await klik('.zpt');
+    await p.wait(120);
+    vratil++;
+    over(
+      (await cur()) === 'zapisnik' && (await kde()) === pred && pred.endsWith('vidět'),
+      `zápisník, ${i}: předtím ${pred}, po návratu ${await kde()}`
+    );
+  }
+  over(vratil >= 3, `zápisník: vyzkoušeno návratů ${vratil}`);
+  await esc();
+
+  // ——— mapa klávesnicí: Enter a mezerník stisknou to, co je vybrané Tabem, a nic jiného ———
+  for (const klavesa of ['Enter', ' ']) {
+    await J(
+      `const S = se.S; S.stats.mapa = 1; S.auta = [{ id: 'm1', kde: S.city, t: 'uaz', nak: [se.T.kusy('kanystr', 16)], st: 100, up: [] }]; S.inv = [se.T.kusy('tusonka', 12)]; S.food = S.water = S.nrg = 90;
+      window.zMesta = S.city; se.ui.map('zeme', Object.keys(S.cities).find(c => c !== S.city) || 'inta'); return 1;`
+    );
+    const jde = await p.until(`!!document.querySelector('#wn [data-jed]:not([disabled])')`, 6000).then(
+      () => 1,
+      () => 0
+    );
+    over(jde, 'na kartě města jde vyjet');
+    let k = 0;
+    while (k++ < 60 && !(await J(`return !!document.activeElement?.matches('#wn .ib.x');`))) await p.key('Tab');
+    over(k < 60, `Tabem se došlo na křížek (${k})`);
+    await p.key(klavesa);
+    await p.wait(300);
+    const po = await J(`return [se.ui.cur, se.S.city === window.zMesta, !!se.S.nacestu, se.S.auta[0].nak.reduce((a, s) => a + s.n, 0)];`);
+    over(!po[0] && po[1] && !po[2] && po[3] === 16, `${klavesa === ' ' ? 'mezerník' : klavesa} na křížku mapu zavřel a nikam se nejelo: ${po}`);
+    await esc();
+    await J(`se.ui.close(); return 1;`);
+  }
+
   // ——— F1 nad oknem ho nezahodí ———
   await J(`se.ui.zapisnik('kronika'); return 1;`);
   await p.key('F1');

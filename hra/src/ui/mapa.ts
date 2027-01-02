@@ -23,6 +23,7 @@ import { CITIES, MEST_SVAZU } from '../data/cities';
 import { adresaDopisu, postaDo } from '../game/posta';
 import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
 import { naVlaku, jedeVlak, nejdeNastoupit } from '../game/souprava';
+import { silaVeVoze } from '../game/paluba';
 import { nastup, rozjed } from '../game/jizda-vlaku';
 import * as Z from '../game/zastavky';
 import { expresV } from '../game/expres';
@@ -859,6 +860,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         !!c.ne && !!c.auto && !c.pres && ['voda', 'koleje'].includes(AUT[c.auto.t].kudy),
       dop = D.dopad(c),
       riz = rizika(c),
+      { bdi, spi: prospi } = silaVeVoze(c.auto?.vag, c.den * 1440),
       sv = svezou(id, c.auto),
       st = D.STAVC[D.stavCest(zde, id)],
       malo = c.pal ? c.pal[2] < c.pal[1] : false,
@@ -1138,18 +1140,25 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ${
           c.ne
             ? ''
-            : `<div class="${dop.nrg < 20 ? 'z' : ''}" ${T(
-                'Odpočinek',
-                c.den < 0.4
-                  ? dop.nrg < 20
-                    ? 'Dojedeš, ale na běh ani práci nezbude síla. Radši se napřed vyspi.'
-                    : 'Cesta unaví, ale nikdy úplně.'
-                  : 'Cestou se přespí, takže na tom, kolik máš teď, nezáleží.',
-                [
+            : // kdo jede uvnitř, tomu o síle rozhodne, jestli si cestou lehne
+              naVlaku() || uvnitr(c)
+              ? `<div ${T('Odpočinek', 'Záleží na tobě. Kdo ve voze cestu prospí, dojede odpočatý.', [
                   ['teď máš', Math.round(S.nrg)],
-                  ['dorazíš s', dop.nrg, dop.nrg < 20 ? -1 : 0]
-                ]
-              )}>${ic('nrg')}<span>odpočinek</span><b>${dop.nrg}</b></div>`
+                  ['bez spánku dojedeš s', bdi, bdi < 20 ? -1 : 0],
+                  ['když cestu prospíš', prospi, 1]
+                ])}>${ic('nrg')}<span>odpočinek</span><b>${bdi === Math.round(S.nrg) ? bdi : 'podle spánku'}</b></div>`
+              : `<div class="${dop.nrg < 20 ? 'z' : ''}" ${T(
+                  'Odpočinek',
+                  c.den < 0.4
+                    ? dop.nrg < 20
+                      ? 'Dojedeš, ale únava tě dožene: při běhu ti brzo dojdou síly. Radši se napřed vyspi.'
+                      : 'Cesta unaví, ale nikdy úplně.'
+                    : 'Cestou se přespí, takže na tom, kolik máš teď, nezáleží.',
+                  [
+                    ['teď máš', Math.round(S.nrg)],
+                    ['dorazíš s', dop.nrg, dop.nrg < 20 ? -1 : 0]
+                  ]
+                )}>${ic('nrg')}<span>odpočinek</span><b>${dop.nrg}</b></div>`
         }
         <div class="${c.neb > 45 ? 'z' : ''}" ${T('Přepadení', 'Šance, že tě po cestě někdo zastaví.', c.zneb as any)}>${ic('bandita')}<span>přepadení</span><b>${c.neb} %</b></div>
         ${

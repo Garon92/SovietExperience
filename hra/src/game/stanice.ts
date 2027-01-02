@@ -131,16 +131,20 @@ export const jeTreba = (G: Game) => {
 };
 /** Do kterého času kamna hoří. */
 export const hori = (G: Game) => (G.c.topi || 0) > S.t;
-/** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */
+/** Co se přiloží jako další: uhlí má přednost, když je ho dost, jinak dřevo. */
+export const dalsiPal = (P: [string, number][]): [string, number] | undefined => {
+  const M = P.filter(x => x[1] > 0);
+  return M.find(x => x[0] !== 'drevo' && x[1] >= 10) || M.find(x => x[0] === 'drevo') || M[0];
+};
+/** Přiloží jeden kus. Otužilec v partě hlídá, aby se zbytečně netopilo. */
 function priloz(
   G: Game,
   /** jen odhad: ubírá se z tohohle seznamu, ne z domova */ nanecisto?: [string, number][],
   P0 = nanecisto || paliva()
 ): number {
-  const P = P0.filter(x => x[1] > 0),
-    k = P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0],
+  const k = dalsiPal(P0),
     i = k?.[0];
-  if (!i) return 0;
+  if (!k || !i) return 0;
   if (nanecisto) k[1]--;
   else spend([S.store, S.inv], i, 1, undefined, jenZasilka() ? undefined : L => kPraci(L, i));
   return HORI[i] * hlidaKamna(G.c) * tahKamen(G.c);

@@ -209,7 +209,7 @@ import { RAD_KDO } from '../data/spravci';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, obdobiObrazu, postavObraz, zrusObraz } from './vlak-obraz';
-import { odpV, palubaKus, palubaOdhad, proudTu } from './paluba';
+import { odpV, palubaKus, palubaOdhad, proudTu, UNAVA } from './paluba';
 import { poSoustu, snezTise, vecerni } from './pouziti';
 import { hrozil } from './domovnik';
 /** Kde může ležet cihla nebo hrst součástek. */
@@ -2538,7 +2538,7 @@ export class Game {
       0.066 * eat * zizenK(!!this.floor) * zizenV() * (1 + h * 0.06),
       -this.warmFlow(o),
       // spací vůz odpočinek vrací: počítá se dohromady, ať o únavě nerozhodne, po jak dlouhých kouscích čas běží
-      o.rest ? 0 : 0.055 * (1 + h * 0.05) - (naVlaku() ? odpV() : 0)
+      o.rest ? 0 : UNAVA * (1 + h * 0.05) - (naVlaku() ? odpV() : 0)
     ];
   }
   /** Projde čas, který právě uplynul, po kouscích: topí se jen, dokud je čím, a účinek platí jen, dokud trvá. Jeden dlouhý spánek

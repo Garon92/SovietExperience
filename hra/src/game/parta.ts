@@ -23,6 +23,7 @@ import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
 import { poSmrti } from './ukoly';
 import { audio } from '../audio/audio';
+import { vlastnich } from './dvory';
 /** Co na sebe parťák vezme. Zbytek výstroje nosí jen hráč. */
 export const NOSI_PARTA = ['zbran', 'hlava', 'telo', 'vesta'];
 /** O kolik víc jich smí být díky kasárenským vozům; platí, dokud je hráč má, ať stojí kdekoliv. */
@@ -128,15 +129,20 @@ export function denZdravi(G: Game, c: City): Crew[] {
 }
 /** Kolik uleví jeden lék druhému člověku. */
 const ulevi = (i: string) => Math.round((ITEMS[i].hp || 0) * hojeniV());
-/** Čím ho ošetřit: nejmenší lék, který ránu pokryje, jinak ten nejsilnější. Co je zamčené, zůstane. */
-export function lekPro(chybi: number, z: St[][]): St | undefined {
-  const L = z
-    .flat()
-    .filter(s => LEKY.includes(s.i) && !jeZam(s))
-    .sort((a, b) => ulevi(a.i) - ulevi(b.i) || it(a).val - it(b).val);
-  return L.find(s => ulevi(s.i) >= chybi) || L[L.length - 1];
-}
 const LEKY = ['zelenka', 'obvaz', 'penicilin', 'lekarnicka'];
+/** Čím se dá ošetřovat, od nejslabšího. Co je zamčené, zůstane; ke svěřenému se sáhne, jen když na dosah není nic vlastního. */
+function leky(z: St[][]): { L: St[]; cizi: boolean } {
+  const V = z
+      .flatMap(l => {
+        const v = vlastnich(l);
+        return l.filter(s => LEKY.includes(s.i) && !jeZam(s)).map(s => ({ s, moje: v(s) >= 1 }));
+      })
+      .sort((a, b) => ulevi(a.s.i) - ulevi(b.s.i) || it(a.s).val - it(b.s).val),
+    M = V.filter(q => q.moje);
+  return { L: (M.length ? M : V).map(q => q.s), cizi: !M.length && V.length > 0 };
+}
+/** Čím ho ošetřit: nejmenší lék, který ránu pokryje, jinak ten nejsilnější. */
+const lekPro = (chybi: number, L: St[]): St | undefined => L.find(s => ulevi(s.i) >= chybi) || L[L.length - 1];
 /** Odkud se bere: u sebe, a kde je sklad na dosah, i z něj. V boji není čas pro ně běžet přes dvůr. */
 export const kdeLeky = (G: Game) => (G.isHome() || (G.mode !== 'boj' && nadosah(G as any)) ? [S.inv, S.store] : [S.inv]);
 /** Co by ošetření udělalo: komu ležícímu ubere hodiny v posteli, komu na nohou přidá životy. Nic, když mu nic není. */
@@ -146,26 +152,25 @@ export interface Osetreni {
   /** o kolik hodin dřív opravdu vstane, i s ošetřovnou a doktorem */ hod: number;
   /** o kolik hodin se zkrátí léčení */ kratsi: number;
   /** proč by to nepomohlo */ zbyt?: string;
+  /** lék patří zákazníkovi a v zásilce bude chybět */ cizi?: boolean;
 }
 export function osetreni(G: Game, q: Crew): Osetreni | null {
   const [h, m] = stavZdravi(G, q),
     l = lezi(q);
   if (!l && h >= m) return null;
+  const { L, cizi } = leky(kdeLeky(G));
   if (!l) {
-    const s = lekPro(m - h, kdeLeky(G));
-    return { s, hp: Math.min(m - h, s ? ulevi(s.i) : 0), hod: 0, kratsi: 0 };
+    const s = lekPro(m - h, L);
+    return { s, hp: Math.min(m - h, s ? ulevi(s.i) : 0), hod: 0, kratsi: 0, cizi };
   }
   // ležící: ošetřovna i doktor pomáhají o půlnoci, tak se počítá, kdy opravdu vstane. Bere se nejmenší lék, který ušetří nejvíc
   const bez = kdyVstane(q),
     zbyva = Math.ceil((q.zran! - S.t) / 60);
   let o: Osetreni = { hp: 0, hod: 0, kratsi: 0 };
-  for (const s of kdeLeky(G)
-    .flat()
-    .filter(s => LEKY.includes(s.i) && !jeZam(s))
-    .sort((a, b) => ulevi(a.i) - ulevi(b.i) || it(a).val - it(b).val)) {
+  for (const s of L) {
     const kratsi = Math.min(zbyva, Math.round(ulevi(s.i) * 0.6)),
       hod = Math.max(0, Math.round((bez - Math.max(S.t, kdyVstane(q, q.zran! - kratsi * 60))) / 60));
-    if (!o.s || hod > o.hod) o = { s, hp: 0, hod, kratsi };
+    if (!o.s || hod > o.hod) o = { s, hp: 0, hod, kratsi, cizi };
   }
   if (o.s && !o.hod) o.zbyt = bez === dayN() * 1440 ? 'o půlnoci vstane i bez toho' : 'vstane stejně brzy i bez toho';
   return o;

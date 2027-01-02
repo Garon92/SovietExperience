@@ -409,7 +409,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
   if (os)
     o.push({
       id: 'osetrit',
-      cs: 'Ošetřit',
+      cs: os.cizi && !os.zbyt ? 'Ošetřit ze zásilky' : 'Ošetřit',
       ic: 'bandage',
       im: os.s?.i,
       off: os.s ? os.zbyt : 'chybí obvaz nebo lék',

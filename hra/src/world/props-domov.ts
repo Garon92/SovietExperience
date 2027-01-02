@@ -338,7 +338,47 @@ export const DOMOVNI: Record<K, Kresli> = {
       g.pop();
       return;
     }
-    if (o?.txt === 'cepice') {
+    const cep = o?.txt?.startsWith('cepice') ? o.txt.slice(7) || 'usanka' : '';
+    if (cep === 'kulich') {
+      // pletený kulich s bambulí
+      const V = zatek('#4f7394', { s: 6, f: 7 });
+      g.push().t(0.03, 1.47, 0);
+      blob(g, 0.2, 0.19, 0.2, V, { seg: 12, n: 7, pow: 0.8 });
+      g.pop();
+      valec(g, [0.03, 1.42, 0], [0.03, 1.5, 0], 0.212, '#c9bfa6', 13);
+      g.push().t(0.04, 1.68, 0);
+      blob(g, 0.065, 0.065, 0.065, '#d8cfb8', { seg: 8, n: 5, amp: 0.24, s: 4 });
+      g.pop();
+    } else if (cep === 'kepka') {
+      // bekovka s kšiltem nad mrkví
+      g.push().t(0.02, 1.5, -0.01).rx(0.06);
+      blob(g, 0.225, 0.075, 0.235, '#5b5a4c', { seg: 12, n: 5, pow: 0.7 });
+      g.pop();
+      g.push().t(0.03, 1.45, 0.19).rx(0.22);
+      blob(g, 0.14, 0.014, 0.1, '#4a493d', { seg: 10, n: 3 });
+      g.pop();
+    } else if (cep === 'satek') {
+      // květovaný šátek uvázaný pod bradou
+      const C = zatek('#9c3a34', { s: 9, f: 9 });
+      g.push().t(0.03, 1.36, -0.05);
+      blob(g, 0.225, 0.215, 0.2, C, { seg: 12, n: 7 });
+      g.pop();
+      for (const q of [-1, 1]) {
+        g.push()
+          .t(0.03 + q * 0.05, 1.13, 0.17)
+          .rz(q * 0.5);
+        blob(g, 0.028, 0.08, 0.02, C, { seg: 6, n: 4 });
+        g.pop();
+      }
+    } else if (cep === 'papacha') {
+      // papacha: vysoký beran
+      g.push().t(0.03, 1.56, 0);
+      blob(g, 0.205, 0.15, 0.205, '#2f2a26', { seg: 13, n: 7, pow: 0.55, amp: 0.16, s: 8 });
+      g.pop();
+    } else if (cep === 'tubetejka') {
+      valec(g, [0.03, 1.45, 0], [0.03, 1.55, 0], 0.17, '#22352f', 12, { R2: 0.145 });
+      valec(g, [0.03, 1.45, 0], [0.03, 1.47, 0], 0.174, '#c9bfa6', 12);
+    } else if (cep) {
       // ušanka s uvázanýma ušima
       const F = '#4b3a2b',
         L = '#6d5a3c';

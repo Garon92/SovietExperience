@@ -1,7 +1,7 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { preloz } from './dvory';
+import { drzi, preloz, vlastnich } from './dvory';
 import { S, add, horsi, it, kg, maxKg, nahravka, nosit, vahaS, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, nespaleno, objem, vejde, volnoNa, type Auto, type Kam } from './obchod';
@@ -35,8 +35,10 @@ const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s
 const uSebe = (s: St) => !!s.jm && !!JM[s.jm]?.kapsa && s.jm !== 'carsky';
 /** Běžná zásoba, u které se dá říct, kolik jí nosit. Pojmenovaný kus a vzácná nahrávka jsou památky a po čem bývá zle, to nikdo nosit nechce. */
 export const jeZasoba = (s: St) => !s.jm && !radsiNe(s) && !nahravka(s);
-/** Kolik jich hráč nese. Památka není zásoba: nepočítá se a nikam se neuklízí. */
-export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && jeZasoba(s) ? s.n : 0), 0);
+/** Kolik svých jich hráč nese. Památka není zásoba: nepočítá se a nikam se neuklízí. Co veze někomu jinému, to taky není jeho. */
+export const kusu = (i: string) => Math.max(0, S.inv.reduce((a, s) => a + (s.i === i && jeZasoba(s) ? s.n : 0), 0) - naPrevoz(i));
+/** Kolik jich v batohu veze někomu jinému. */
+export const naPrevoz = (i: string) => drzi(S.inv, i);
 /** Srovná batoh se skladem nebo s vozem: co má nosit, doplní; co přebývá, uklidí. Co se nevejde, zůstane v batohu. `odkud` = z čeho všeho se doplňuje, popořadě. */
 export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
   const D = nakladK(kamK);
@@ -67,7 +69,7 @@ export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: numb
   for (const [i, n] of Object.entries(S.nosit || {})) {
     for (const Z of new Set(odkud.map(nakladK)))
       for (const s of Z.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n || horsi(b, a)))
-        vzal += dej(Z, S.inv, s, Math.min(s.n, n - kusu(i)));
+        vzal += dej(Z, S.inv, s, Math.min(Math.floor(vlastnich(Z)(s)), n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }
   // co si hráč vzal, udělalo ve voze místo: co se napřed nevešlo, může jít teď

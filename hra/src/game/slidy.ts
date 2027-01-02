@@ -15,7 +15,7 @@ import { NAVZDY, PLACHY, SL, SLIDY, STINY, ZBUDE, type Drob, type Konec, type Sl
 import type { Fx } from '../data/events';
 import { sezona } from '../world/sezona';
 import { najdiMisto, pridej, zapal } from '../world/pridane';
-import { kontext } from './rezie';
+import { cepiceZRuky, kontext } from './rezie';
 import { jeDomov } from './svet';
 import { domuLide } from './obyvatele';
 import { zuri } from './vanice';
@@ -184,8 +184,10 @@ export function zmenKonec(G: Hra, stav: string, kl = '') {
 /** Hrob, u kterého příběh končí. */
 const hrobKonce = (G: Hra, kl?: string) => (kl && !G.floor ? G.city.props.find(p => p.sl === kl && (p.k as string) === 'hrob' && !p.off) : undefined);
 /** Co se v příběhu stane, to se stane i s věcí, která stojí na ulici. Pozná se přesně podle stopy, ne podle toho, co je zrovna poslední. */
-const sVeci = (G: Hra, f: Fx, kl?: string): Fx =>
-  !f.konec && !f.svicka
+const sVeci = (G: Hra, f: Fx, kl?: string): Fx => {
+  // sněhulák bude mít na hlavě přesně to, co hráč dává
+  const konec = f.konec === 'cepice' ? `cepice:${cepiceZRuky()?.i || 'usanka'}` : f.konec;
+  return !f.konec && !f.svicka
     ? f
     : {
         ...f,
@@ -195,10 +197,11 @@ const sVeci = (G: Hra, f: Fx, kl?: string): Fx =>
           const r = f.fce?.(),
             p = f.svicka && hrobKonce(G, kl);
           if (p) G.zapalSvicku(p);
-          if (f.konec) zmenKonec(G, f.konec, kl);
+          if (konec) zmenKonec(G, konec, kl);
           return r;
         }
       };
+};
 /** Co s věcí na ulici je, když už její příběh skončil: přečte se to na ní. */
 const PO: Record<string, [string, string, string]> = {
   'trezor/prodany': ['safe', 'Prodaný trezor', 'Zaplacený. Přijedou si pro něj se saněmi'],

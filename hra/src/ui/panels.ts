@@ -214,7 +214,15 @@ export class Panels {
       /** malé okénko u věci svět nezastavuje */ stal = this.G.mode === 'okno',
       trida = this.wn.className,
       mimo = this.wn.onclick,
-      jede = [...e.querySelectorAll<HTMLElement>('*')].filter(x => x.scrollTop || x.scrollLeft).map(x => [x, x.scrollTop, x.scrollLeft] as const),
+      /** kudy se k prvku v okně dojde: když se okno při návratu překreslí, najde se podle toho ten nový */
+      kudy = (x: HTMLElement) => {
+        const L: number[] = [];
+        for (let y: HTMLElement = x; y !== e; y = y.parentElement!) L.unshift([...y.parentElement!.children].indexOf(y));
+        return L;
+      },
+      jede = [...e.querySelectorAll<HTMLElement>('*')]
+        .filter(x => x.scrollTop || x.scrollLeft)
+        .map(x => [x, x.scrollTop, x.scrollLeft, kudy(x)] as const),
       // zůstává v dokumentu, aby se okno, které si samo běží, nevypnulo
       stranou = el('<div class="odlz" hidden></div>');
     let vraci = false;
@@ -250,7 +258,11 @@ export class Panels {
         stranou.remove();
         this.odkdy = performance.now();
         // napřed posunout, teprve pak překreslit: okno si svoje místo pamatuje podle toho, kde právě je
-        const posun = () => jede.forEach(([x, t, l]) => ((x.scrollTop = t), (x.scrollLeft = l)));
+        const posun = () =>
+          jede.forEach(([x, t, l, L]) => {
+            const y = x.isConnected ? x : L.reduce<Element | undefined>((q, i) => q?.children[i], e);
+            if (y) ((y.scrollTop = t), (y.scrollLeft = l));
+          });
         posun();
         obnov?.();
         posun();
