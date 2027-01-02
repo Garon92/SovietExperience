@@ -32,6 +32,8 @@ import { vyzkumOkno } from './tovarna';
 import { prehledOkno } from './prehled';
 import { kdoVyrobi, strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
+import { kwTady } from './omeste';
+import { remesloK } from '../data/remesla';
 import type { Belt, Mach, Sablona } from '../core/state';
 import type { Uklizeno } from '../game/dvur';
 import { S, it, save, clamp, add, mk, zasoba } from '../core/state';
@@ -617,7 +619,8 @@ export class Stavby {
           d.h[0].toUpperCase() + d.h.slice(1) + '.',
           [
             ...cena.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string]),
-            ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', Math.abs(d.kw) + ' kW'] as [string, string]] : []),
+            ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', (d.kw > 0 ? d.kw : kwTady(G.c.id, k)) + ' kW'] as [string, string]] : []),
+            ...(remesloK(G.c.id, k) ? [['řemeslo města', `+${Math.round(remesloK(G.c.id, k) * 100)} %`, 1] as any] : []),
             ...(k === 'sloup' ? [['k dalšímu sloupu', mn(Math.floor(DRAT), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(dosahStavby(k) ? [['dosah', mn(Math.round(dosahStavby(k)), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(d.kour ? [['kouří', String(d.kour)] as [string, string]] : []),
@@ -742,7 +745,7 @@ export class Stavby {
                         : t === 'podchod' && this.kotva
                           ? 'Teď klikni, kde má vyjet ven.' + (this.dos ? ` <b>${this.dos}</b>` : '')
                           : d
-                            ? `<b>${d.cs}</b> · ${this.dos || d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
+                            ? `<b>${d.cs}</b> · ${this.dos || d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${kwTady(this.G.c.id, t!)} kW` : ''}`
                             : this.Y.y.m.length
                               ? 'Q kapátko · R otočit · Ctrl C kopie · F1 všechny klávesy'
                               : 'Vyber stroj dole a klikni na dvůr.');

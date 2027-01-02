@@ -126,34 +126,43 @@ export const nalezV = (id: string, k: string): boolean =>
   !!S.cities[id]?.nove?.some(q => q[0] === k && !S.cities[id].boxes[['u', k, q[1].toFixed(1), q[2].toFixed(1)].join('@')]);
 /** Přepne na jiné město: sklad zůstává, kde je. */
 export const bylVeMeste = (id: string, krome?: string) => casti(id).some(k => k !== krome && !!S.cities[k]);
-export function prestup(G: Hra, id: string, od: number) {
+export function prestup(
+  G: Hra,
+  id: string,
+  od: number,
+  /** hráč nikam nejede, jen se dělá práce jinde: pošta, hlasy ani čára na mapě o tom nevědí */ potichu = false
+) {
   const c = G.c;
   // na vlastní krám už hráč nevidí
   jsemU(false);
   zapisTok(G);
   // i kolik proudu odtud může do města: nesmí záležet na tom, kdy se hráč naposled díval do přehledu
   zmer(G);
-  vezmiPostu(id);
+  if (!potichu) vezmiPostu(id);
   zapisZasilky();
   c.left = od;
   c.sklad = S.store;
   const nov = !S.cities[id],
     usek = [kMestu(S.city), kMestu(id)].sort();
   // po mapě zůstane vidět, kudy hráč putoval
-  if (usek[0] !== usek[1] && !(S.pout ||= []).includes(usek.join('|'))) S.pout.push(usek.join('|'));
-  zmlkliCestou();
-  odjelH();
+  if (!potichu) {
+    if (usek[0] !== usek[1] && !(S.pout ||= []).includes(usek.join('|'))) S.pout.push(usek.join('|'));
+    zmlkliCestou();
+    odjelH();
+  }
   if (nov) S.cities[id] = nove(id);
   S.city = id;
-  prijelH();
+  if (!potichu) prijelH();
   const n = S.cities[id];
   S.store = n.sklad || [];
   delete n.sklad;
-  S.kde = undefined; // do nového města se přijíždí, ne vrací
+  // do nového města se přijíždí, ne vrací; kdo nikam nejel, ten pořád stojí, kde stál
+  if (!potichu) S.kde = undefined;
   G.prijel = true;
   G.load();
   G.prijel = false;
   vrakyTu();
+  if (potichu) return nov;
   const posta = prisla(G);
   if (posta) G.vzkazy.push(posta);
   // stroj vykoupený na dálku čekal u vrat
@@ -337,7 +346,7 @@ export function dojed(G: Hra): boolean {
  * Stěhování: co se v cíli dělo do odjezdu, prožili jen ti, kdo tam byli, a s tím, co tam stálo.
  * Musí se to dopočítat dřív, než se vyloží nová posádka a výbava; ty si pak odžijí jen cestu.
  */
-export function dozenDoOdjezdu(G: Hra, od: number) {
+export function dozenDoOdjezdu(G: Hra, od: number, doKdy = 'než jste přijeli') {
   const n = G.c,
     ted = S.t,
     pryc = n.left ? od - n.left : 0,
@@ -354,7 +363,7 @@ export function dozenDoOdjezdu(G: Hra, od: number) {
   }
   n.left = od;
   // aby se to nepletlo s tím, co přibude po nastěhování
-  G.vzkazy.push(...N.map(x => x.replace(/^Doma přibylo/, `${misto(n.id)!.cs}, než jste přijeli`)));
+  G.vzkazy.push(...N.map(x => x.replace(/^Doma přibylo/, `${misto(n.id)!.cs}, ${doKdy}`)));
 }
 /** Kolik rán hráč ve městě zmeškal. Podle kalendáře, ne podle hodin: i kdo odjel večer a vrátil se po půlnoci, ten jedno zmeškal. */
 const zmeskanychRan = (n: City) => (n.left ? Math.max(0, dayN() - dayN(n.left)) : 0);

@@ -255,6 +255,8 @@ export function takt(
   }
   const vy = silaN('n_tempo') + (TEZBA.has(m.k) ? silaN('n_tezba') : 0);
   if (vy) z.push(['výzkum', '+' + Math.round(vy * 100) + ' %']);
+  const rem = Y.remeslo(m.k);
+  if (rem) z.push(['řemeslo města', '+' + Math.round(rem * 100) + ' %']);
   if (r.b) z.push(['rozhlas', '+' + Math.round(r.b * 100) + ' %']);
   if (Math.abs(lid - 1) > 0.01) z.push(['lidé na dvoře', '×' + cz(lid, 2)]);
   if (Y.def(m.k).kw) z.push(['proud', Math.round(sat * 100) + ' %']);

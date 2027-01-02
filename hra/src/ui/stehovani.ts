@@ -5,12 +5,13 @@ import { mn } from '../core/rod';
 import { misto, jeMale } from '../data/mista';
 import { MESTO } from '../data/cities';
 import { domov } from '../game/svet';
-import { Co, Kus, StehPlan, NAKLADAK, VUZ, kamJde, planSteh, prijezdSteh, vzdycky } from '../game/stehovani';
+import { Co, Kus, StehPlan, NAKLADAK, VUZ, kamJde, planSteh, prijezdSteh, vzdycky, zrychli } from '../game/stehovani';
 import { stehujSe } from '../game/stehfilm';
 import { poKolejich } from '../game/koleje';
 import { kmM } from '../game/doprava';
 import { audio } from '../audio/audio';
 import { ic, im } from './kit';
+import { stitky } from './omeste';
 import { autoJm } from '../game/obchod';
 import { T } from './rozhovor';
 
@@ -19,6 +20,7 @@ export const STEHCSS = `
 .stehu .vlk{position:relative;border-radius:4px;padding:16px 14px 0;height:178px;overflow:hidden;background:linear-gradient(#0c0f14 0,#171a1f 58%,#24221d 58%,#14120e);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 50px #000}.stehu .vlk svg.v{position:absolute;inset:0;width:100%;height:100%}.stehu .vlk .vic{position:absolute;right:12px;top:11px;display:flex;align-items:center;gap:8px;font:400 17px 'Russo One';color:var(--t0)}.stehu .vlk .vic button{width:34px;height:34px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t0);font:400 20px 'Russo One'}.stehu .vlk .vic button:hover:not(:disabled){background:var(--onb);box-shadow:var(--ons)}.stehu .vlk .vic button:disabled{opacity:.35}.stehu .vlk .kp{position:absolute;left:14px;top:13px;font:15px 'PT Mono';color:var(--t2)}.stehu .vlk .kp b{font:400 20px 'Russo One';color:var(--t0)}.stehu .vlk .kp.m b{color:var(--zle)}
 .stehu .dl{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:10px}.stehu .rd{display:grid;gap:5px}.stehu .rd button{display:grid;grid-template-columns:14px 34px 1fr auto 46px;gap:0 10px;align-items:center;text-align:left;min-height:46px;padding:4px 12px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.stehu .rd button:hover:not(:disabled){filter:brightness(1.14)}.stehu .rd i{width:12px;height:26px;border-radius:2px}.stehu .rd svg{font-size:23px;color:var(--t2)}.stehu .rd b{font:400 16px 'Russo One'}.stehu .rd small{font:15px 'PT Mono';color:var(--t2);text-align:right}.stehu .rd small.z{color:var(--zle)}.stehu .rd u{justify-self:end;width:38px;height:20px;border-radius:10px;background:#0006;box-shadow:inset 0 0 0 1px var(--l3);position:relative;text-decoration:none}.stehu .rd u:after{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--t3);transition:left .14s}.stehu .rd button.on u{background:#5a3c10;box-shadow:inset 0 0 0 1px var(--zar)}.stehu .rd button.on u:after{left:21px;background:var(--zar2)}.stehu .rd button.tvrd u{visibility:hidden}.stehu .rd button:not(.on):not(.tvrd){opacity:.62}
 .stehu .bk{border-radius:4px;padding:12px 14px;display:flex;flex-direction:column;gap:9px}.stehu .bk .r{display:flex;align-items:center;gap:9px;font:15px 'PT Mono';color:var(--t1)}.stehu .bk .r svg{font-size:20px;color:var(--t2);flex:none}.stehu .bk .r .im{width:34px;height:34px;margin:-5px 0 -5px -7px}.stehu .bk .r.z{color:var(--zle)}.stehu .bk .bt{margin-top:auto;min-height:52px;font-size:19px}.stehu .bk p{margin:0;font:16px/1.3 'PT Sans Narrow';color:var(--t2)}
+    .stehu .prt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:400 16px 'Russo One';color:var(--t0)}.stehu .prt .omst{margin:0}.stehu .dve{display:flex;gap:8px}.stehu .dve .bt{flex:1}
 @media(max-width:820px){.stehu{max-height:88vh;overflow:auto}.stehu .dl{grid-template-columns:1fr}}
 `;
 /** Barva nákladu: tlumená, ať svítí jen to, co jde zmáčknout. */
@@ -85,7 +87,9 @@ const nabidka = () => {
         (poKolejich(d, id) ? 3 : 0) +
         (jeMale(id) ? 0 : 1 + (MESTO[misto(id)!.id]?.n || 4) / 8) -
         kmM(d, id) / 1500 +
-        (S.moc.osady[id] ? 1 : 0)
+        (S.moc.osady[id] ? 1 : 0) +
+        // kde by se dvůr rozjel rychleji
+        Math.min(3, zrychli(id) * 0.3)
     }))
     .sort((a, b) => b.s - a.s)
     .slice(0, 14)
@@ -109,7 +113,7 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
       L.length
         ? `<div class="kam">${L.map(id => `<button class="${id === cil ? 'on' : ''}" data-kam="${id}" ${T(jm(id), poKolejich(d, id) ? 'Vede tam opravená trať, pojede se vlakem.' : 'Koleje tam nevedou, pojede kolona.', [['daleko', kmM(d, id) + ' km']])}>${ic(poKolejich(d, id) ? 'train' : 'truck')}${jm(id)}</button>`).join('')}</div>`
         : '<div class="pad dk">Domov jde přestěhovat tam, kde už jsi byl' + (S.zena ? 'a' : '') + ' a kde stojí nějaký dům.</div>'
-    }${P ? telo(P, v) : ''}`;
+    }${cil ? `<div class="prt"><b>${jm(cil)}</b>${stitky(cil)}</div>` : ''}${P ? telo(P, v) : ''}`;
   };
   const telo = (P: StehPlan, v: string) => {
     const den = Math.floor(prijezdSteh(P) / 1440) + 1,
@@ -132,9 +136,17 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
       ${!P.pal[1] ? `<div class="r" ${T('Bez paliva', P.voda >= P.km ? 'Celou cestu se vezete na přívozu, motory stojí.' : 'Nic z toho, co jede, motor nemá.')}>${ic('check')}bez paliva</div>` : `<div class="r ${P.pal[2] < P.pal[1] ? 'z' : ''}" ${T(it(P.pal[0]).cs, P.pal[0] === 'uhli' ? 'Když dojde uhlí, topí se dřevem, tři polena za jedno uhlí. Méně vagonů, méně uhlí.' : 'Místo benzínu poslouží i nafta. Méně vozů, méně paliva.')}>${im(P.pal[0])}${Math.min(P.pal[2], 9999)} / ${P.pal[1]}</div>`}
       ${P.stoji.length ? `<div class="r z" ${T('Nejede', 'Oprav ho, nebo pro něj přijeď později. Co má na korbě, na něm zůstane.')}>${ic('truck')}zůstane tu: ${P.stoji.join(', ')}</div>` : ''}
       ${P.veze.length ? `<div class="r" ${T('Veze se', 'Kolona jede po silnici na benzín. Psi a co potřebuje sníh se jen vezou a samy nic neuvezou.')}>${ic('truck')}na korbě: ${P.veze.join(', ')}</div>` : ''}
-      <p>Domy zůstanou stát. ${misto(d)!.cs} bude osada a povede ji správce.${v ? ` S tebou jede vždycky i ${v}.` : ''}</p>
-      <button class="bt ${P.ne ? '' : 'g'}" data-jed ${P.ne ? 'disabled' : ''} ${T('Vyrazit', P.ne || 'Lidé naloží, co je vybrané, a ráno se probudíš v novém domově. Zpátky se dá stěhovat stejně.')}>${P.ne || 'Vyrazit'}</button>${
-        S.city !== d ? `<button class="bt" data-domu>${ic('map')}Cesta domů</button>` : ''
+      <p>${P.zDaleka ? 'Vracet se nemusíš: doma naloží a přijedou za tebou. ' : ''}Domy zůstanou stát. ${misto(d)!.cs} bude osada a povede ji správce.${v ? ` S tebou ${P.zDaleka ? 'zůstane' : 'jede vždycky'} i ${v}.` : ''}</p>
+      <button class="bt ${P.ne ? '' : 'g'}" data-jed ${P.ne ? 'disabled' : ''} ${T(
+        P.zDaleka ? 'Poslat pro ně' : 'Vyrazit',
+        P.ne ||
+          (P.zDaleka
+            ? 'Doma naloží, co je vybrané, a přijedou sem. Než dorazí, čekáš na ně tady. Zpátky se dá stěhovat stejně.'
+            : 'Lidé naloží, co je vybrané, a ráno se probudíš v novém domově. Zpátky se dá stěhovat stejně.')
+      )}>${P.ne || (P.zDaleka ? 'Poslat pro ně' : 'Vyrazit')}</button>${
+        S.city !== d && P.ne
+          ? `<div class="dve"><button class="bt" data-cesta="${d}">${ic('home')}Cesta domů</button>${cil !== S.city ? `<button class="bt" data-cesta="${cil}">${ic('map')}Cesta tam</button>` : ''}</div>`
+          : ''
       }</div></div>`;
   };
   kresli();
@@ -153,7 +165,7 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
     } else if (x.v) {
       const P = planSteh(G, cil!, { vozu, bez });
       vozu = clamp(P.vozu + +x.v, 0, P.max);
-    } else if (x.domu != null) return void ui.map('zeme', d);
+    } else if (x.cesta) return void ui.map('zeme', x.cesta);
     else if (x.jed != null) {
       const P = planSteh(G, cil!, { vozu, bez });
       if (P.ne) return kresli();

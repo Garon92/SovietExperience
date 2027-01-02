@@ -1994,14 +1994,20 @@ export class Fight {
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
     if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet')) {
       const kam = !!this.volno(G.me.x, G.me.z, 1),
-        nab = nabKul();
+        nab = nabKul(),
+        moje = mojeNaboje('naboje762'),
+        cizi = has(S.inv, 'naboje762') - moje;
       T(
         'kulomet',
         'Kulomet',
         'turret',
         4,
-        kam ? `Rozložíš kulomet. Chce ${nab} nábojů 7,62.` : 'Kolem tebe není volné místo, kam ho postavit.',
-        kam && has(S.inv, 'naboje762') >= nab
+        !kam
+          ? 'Kolem tebe není volné místo, kam ho postavit.'
+          : moje >= nab
+            ? `Rozložíš kulomet. Chce ${nab} nábojů 7,62.`
+            : `Chce ${nab} nábojů 7,62, máš ${moje}.${cizi > 0 ? ` Dalších ${cizi} vezeš zákazníkovi.` : ''}`,
+        kam && moje >= nab
       );
     }
     if (um('mecDalka') && !G.floor && this.kulomety().length) {

@@ -137,6 +137,7 @@ import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
 import { odVlaku } from './data/mista';
 import { NADCSS } from './ui/nadrazi';
 import { STEHCSS } from './ui/stehovani';
+import { OMSTCSS } from './ui/omeste';
 import * as steh from './game/stehovani';
 import * as stehfilm from './game/stehfilm';
 import * as koleje from './game/koleje';
@@ -259,6 +260,7 @@ st.textContent =
       VZTCSS +
       NADCSS +
       STEHCSS +
+      OMSTCSS +
       MOCCSS +
       BATCSS +
       MENCSS +

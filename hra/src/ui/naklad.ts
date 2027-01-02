@@ -30,6 +30,7 @@ import {
   mit,
   MIT_MAX,
   NA_TRAT,
+  tratPo,
   kmPoVylozeni,
   nakK,
   nastavMit,
@@ -108,6 +109,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       m = vydrzi(a, z),
       J = z === 'jidlo' ? jidloNa(a, vlevo === 'batoh') : null,
       /** kolik z toho je kam dát */ V = J ? [J.L.reduce((n, q) => n + q[2], 0)] : vejdeZ(a, D),
+      /** kam až to na trati vystačí potom */ po = z === 'trat' ? tratPo(a, vlevo === 'batoh') : 0,
       /** je toho po ruce dost, ale ve voze není místo */ tesno = J ? J.plno : D.some((q, i) => V[i] < Math.min(q[1], q[2])),
       plno = tesno && V.every(n => !n),
       nic = !jeTu(a) || plno || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
@@ -159,7 +161,9 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
                 km(m),
                 'tolik rozbité trati spravíš',
                 '100 km',
-                tesno ? 'Na celých sto kilometrů není ve voze místo, naloží, co se vejde.' : 'Naloží, co na dalších sto kilometrů trati ještě chybí.'
+                !nic && po < m + 99
+                  ? 'Na celých sto kilometrů není místo nebo materiál. Naloží od všeho tolik, aby to vystačilo co nejdál.'
+                  : 'Naloží, co na dalších sto kilometrů trati ještě chybí.'
               ];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
       '+ ' + kol,
@@ -183,7 +187,8 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           ]
         : [
             ...D.map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number]),
-            ...(tesno ? [['vejde se', V.reduce((n, q) => n + q, 0) + '×', -1] as [string, string, number]] : []),
+            ...(tesno && z !== 'trat' ? [['vejde se', V.reduce((n, q) => n + q, 0) + '×', -1] as [string, string, number]] : []),
+            ...(z === 'trat' && !nic ? [['pak spravíš', km(po), po < m + 99 ? 0 : 1] as [string, string, number]] : []),
             ...zBr
           ]
     )}>+ ${kol}</button></div>`;

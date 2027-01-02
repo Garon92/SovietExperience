@@ -15,6 +15,7 @@ import { mn } from '../core/rod';
 import { odkudVlak, poKolejich } from './koleje';
 import { nasedli } from './ukoly';
 import { stehujKram } from './kram';
+import { domov } from './svet';
 import { AUT } from '../data/auta';
 import { kapacita } from './obchod';
 
@@ -24,7 +25,7 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
   // vyráží se z okna a to hru drží: dokud je otevřené, nejde se nikam
   G.ui.close();
   if (G.mode !== 'volno') return false;
-  const od = S.city,
+  const od = P.zDaleka ? domov() : S.city,
     // sedí se v tom, co opravdu jede: ve vlastním, v půjčeném náklaďáku, nebo na kole
     moje = P.jedou.filter(a => AUT[a.t].pali).sort((a, b) => kapacita(b) - kapacita(a))[0]?.t,
     cim = P.auto?.t || (P.vlak ? 'parni' : moje || (P.vozu ? 'zil' : P.jedou[0]?.t || 'zil'));
@@ -36,14 +37,18 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
   G.lock = true;
   // mezi pohledy je tma a v ní nemá svítit lišta
   document.body.classList.add('scena');
-  audio.sfx(P.vlak ? 'houkani' : 'motor', { vol: 0.8 });
-  await zOci(G, 'odjezd', { auto: cim, mesto: P.kam, potme: true });
+  // kdo čeká na místě, ten nikam nejede: uvidí až první vůz, který přijede za ním
+  if (!P.zDaleka) {
+    audio.sfx(P.vlak ? 'houkani' : 'motor', { vol: 0.8 });
+    await zOci(G, 'odjezd', { auto: cim, mesto: P.kam, potme: true });
+  }
   G.lock = true;
-  await G.dim(1, 500);
+  await G.dim(1, P.zDaleka ? 1400 : 500);
   // jede se i přes noc: z okna je vidět ona, ne hodina odjezdu
   const noc = nocNaCeste(P.den);
   // celou cestu na přívozu se neřídí: venku je jen tma a houkačka
-  if (!P.vlak && P.voda >= P.km) audio.sfx('horn', { vol: 0.4, rate: 0.7 });
+  if (P.zDaleka) audio.sfx(P.vlak ? 'houkani' : 'motor', { vol: 0.35 });
+  else if (!P.vlak && P.voda >= P.km) audio.sfx('horn', { vol: 0.4, rate: 0.7 });
   else await zOci(G, P.vlak ? 'vlak' : 'vuz', { auto: cim, mesto: P.kam, potme: true, cas: S.t + P.den * 1440 * Math.max(0, noc) });
   G.lock = true;
   await G.dim(1, 200);

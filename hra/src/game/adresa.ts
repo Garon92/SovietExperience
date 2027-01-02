@@ -2,7 +2,7 @@
 import { slovoParty } from './prespolni';
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
-import { S, City, Job, Ukol, Clovek, povol, tihne, volne, zRuky } from '../core/state';
+import { S, City, Job, Ukol, Clovek, kg, maxKg, povol, tihne, volne, zRuky } from '../core/state';
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
@@ -37,31 +37,50 @@ export const MIN_BEH = 0.28;
 /** Kolik herních minut uteče za vteřinu na dvoře, kde běží stroje. */
 export const MIN_DVUR = 0.5;
 type Pole = [number, number];
-/** Cesta po ulici z místa na místo; vlastními zábranami hráč projde. */
-export const trasa = (G: Game, od: Pole, kam: Pole | Pole[]): Pole[] | null => G.city.lvl.mine(() => G.city.lvl.path(od, kam, { near: false }));
+/** Cesta po ulici z místa na místo; vlastními zábranami hráč projde. Začíná na poli, na kterém `od` leží: hráč venku stojí i mezi nimi. */
+export const trasa = (G: Game, od: Pole, kam: Pole | Pole[]): Pole[] | null =>
+  G.city.lvl.mine(() => G.city.lvl.path([Math.floor(od[0]), Math.floor(od[1])], kam, { near: false }));
+/** Kolik síly vezme jeden krok navíc k tomu, co ubírá čas: brodění, běh a náklad nad mez. Platí to i při chůzi doopravdy. */
+export const silaKroku = (bl: number, beh: boolean, pretizen = zaNaklad()) => (bl > 1.2 ? 0.04 * bl : 0) + (beh ? BEH_NRG : 0) + pretizen;
+/** Co na každém kroku vezme přetížený batoh. */
+const zaNaklad = () => (kg() > maxKg() ? Math.min(0.24, 0.02 + (kg() / maxKg() - 1) * 0.2) : 0);
+/** Od kolika síly se ještě běží. */
+export const SILA_BEH = 3;
+export interface Chuze {
+  min: number;
+  /** kolik síly to vezme, nejvýš kolik jí je */ sil: number;
+  /** dojdou síly dřív než cesta: od té chvíle ubývá zdraví */ dojdou: boolean;
+}
 /**
- * Kolik minut zabere dojít těmihle poli. Na ulici se platí za krok, na dvoře, kde běží stroje, ubíhá čas podle hodin.
+ * Co stojí dojít těmihle poli: minuty a síly. Na ulici se platí za krok, na dvoře, kde běží stroje, ubíhá čas podle hodin.
  * Běží se, jen dokud na to má hráč sílu a není přetížený.
  */
-export function minutChuze(G: Game, L: Pole[], beh = false): number {
+export function odhadChuze(G: Game, L: Pole[], beh = false): Chuze {
   const dvur = G.yard?.live() ? G.yard : null,
     svizne = beh && tihne(true) > tihne() * 1.1;
+  const unava = G.tok()[3] || 0,
+    nes = zaNaklad();
   let sil = S.nrg,
     t = 0,
+    dojdou = false,
     [px, pz] = [G.me.x, G.me.z];
   for (const [x, z] of L) {
-    const bezi = svizne && sil > 3,
+    const bezi = svizne && sil > SILA_BEH,
       bl = blato(G, x, z),
       d = Math.hypot(x - px, z - pz);
-    if (dvur?.inZone(x, z)) t += (MIN_DVUR * (G.fast || 1) * (d < 2 ? d : 1)) / G.speed(bezi);
-    else t += (bezi ? MIN_BEH : MIN_KROK) * bl * (G.plizi && !bezi ? 1.5 : 1);
-    if (bezi) sil -= BEH_NRG;
+    const dt = dvur?.inZone(x, z)
+      ? (MIN_DVUR * (G.fast || 1) * (d < 2 ? d : 1)) / G.speed(bezi)
+      : (bezi ? MIN_BEH : MIN_KROK) * bl * (G.plizi && !bezi ? 1.5 : 1);
+    t += dt;
+    sil -= dt * unava + silaKroku(bl, bezi, nes);
+    if (sil <= 0) ((dojdou = true), (sil = 0));
     [px, pz] = [x, z];
   }
-  return t;
+  return { min: t, sil: Math.max(0, S.nrg - sil), dojdou };
 }
+export const minutChuze = (G: Game, L: Pole[], beh = false) => odhadChuze(G, L, beh).min;
 /** Proč běh teď nepomůže; '' = pomůže. */
-export const procNeBeh = () => (S.nrg <= 3 ? 'Nemáš na běh síly.' : tihne(true) > tihne() * 1.1 ? '' : 'Neseš toho moc, běh by nepřidal.');
+export const procNeBeh = () => (S.nrg <= SILA_BEH ? 'Nemáš na běh síly.' : tihne(true) > tihne() * 1.1 ? '' : 'Neseš toho moc, běh by nepřidal.');
 /** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */
 export function chuzeMin(G: Game, k: string): number {
   const [b, s] = cast(k),

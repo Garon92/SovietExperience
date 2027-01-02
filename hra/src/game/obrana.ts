@@ -6,6 +6,7 @@ import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, nahravka, prizen, spend, take, um } from '../core/state';
 import { nocniDvur, svych } from './dvory';
 import { najezdSila } from './vliv';
+import { klidM } from '../data/remesla';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
 import { silaN } from './vyzkum';
 import { HORI, Jak, TAHY, Tah } from '../data/najezdy';
@@ -57,7 +58,7 @@ export function kolik(d: Dvorek, t: Tah): number {
     w = lakadlo(c),
     D = silaNajezdu(c);
   if (T.jak === 'nic') return 0;
-  if (jeMaly(c)) return clamp(Math.round(0.5 + w * 0.25 + D * 0.4 + dayN() * 0.03), 1, 3);
+  if (jeMaly(c)) return clamp(Math.round(Math.min(3, 0.5 + w * 0.25 + D * 0.4 + dayN() * 0.03) * klidM(c.id)), 1, 3);
   const m = pov('m:' + obecM(c.id)),
     n =
       1.3 +
@@ -69,7 +70,7 @@ export function kolik(d: Dvorek, t: Tah): number {
       D * 0.45 -
       (m > 40 ? 1 : 0) +
       (m < -30 ? 1 : 0);
-  return clamp(Math.round(n * najezdSila(c.id) * T.n), t === 'zvedove' ? 1 : 2, 16);
+  return clamp(Math.round(n * najezdSila(c.id) * klidM(c.id) * T.n), t === 'zvedove' ? 1 : 2, 16);
 }
 /** Kolik kdo váží: pancéřoví za víc, psi za míň. */
 const VAHA: Partial<Record<Jak, number>> = { zbrane: 1.5, jidlo: 0.8, lampy: 1.1, proud: 1.05, kouka: 0.7 };

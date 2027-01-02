@@ -40,7 +40,8 @@ import * as D from '../game/doprava';
 import * as O from '../game/obchod';
 import * as TR from '../game/trasy';
 import { nalezV, zna } from '../game/cestuj';
-import { procSem } from '../game/stehovani';
+import { procSem, sem } from '../game/stehovani';
+import { VELIKOST, fakta, stitky } from './omeste';
 import { SLOVA, vybavaTam } from '../game/sila';
 import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../game/hlasy';
 import { chteji, naCestu, naOdmenu, prijimac } from '../game/radio';
@@ -73,7 +74,7 @@ export const MAPCSS = `
 .cesp .cim{display:flex;gap:5px;padding-bottom:3px;margin-bottom:8px;flex-wrap:wrap}.cesp .cim button{flex:0 0 auto;min-width:74px;height:62px;border-radius:3px;background:var(--p3);color:var(--t2);font:400 13px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 7px;box-shadow:inset 0 0 0 1px var(--l3)}.cesp .cim button svg{font-size:23px}.cesp .cim button small{font:13px 'PT Mono';color:var(--t3)}.cesp .cim button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .cim button.on small{color:var(--t2)}.cesp .cim button.ne{opacity:.5}
 .cesp .skt{display:flex;gap:8px;align-items:center;margin:0 0 9px}.cesp .skt button{display:flex;align-items:center;gap:4px;min-height:36px;padding:3px 10px 3px 5px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:16px 'PT Sans Narrow'}.cesp .skt button span{margin-left:5px;white-space:nowrap}.cesp .skt .por{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px #000,0 0 0 1px var(--l3)}.cesp .skt [data-kdo]>.i{margin-left:5px;color:var(--t3)}.cesp .skt .tb{margin-left:auto}.cesp .skt .tb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .neb .tb{margin-left:auto;flex:none}
 .cesp .uk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk .cel{grid-column:1/-1}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk span{overflow:hidden;text-overflow:ellipsis}.cesp .uk b{font:inherit;margin-left:auto;flex:none}
-.mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
+.mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm.n{color:var(--t1);box-shadow:inset 0 0 0 1px var(--l2)}.cesp .mtm.ne{color:var(--t2);cursor:help}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
 .cesp .zb{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}.cesp .zb span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);border-radius:3px;font:15px 'PT Mono';color:var(--t1);cursor:help}.cesp .zb .im{width:26px;height:26px}.cesp .zb .d{color:var(--dobre)}.cesp .zb .z{color:var(--zle)}.cesp .bts{display:flex;gap:8px}.cesp .bts .bt{flex:1}
 .cesp .uk.nic{display:none}.cesp .neb.jin{background:var(--kar2);color:var(--t2)}.cesp .neb{background:#5c1d10;color:var(--t0);border-radius:3px;padding:8px 10px;font:16px 'PT Sans Narrow';margin-bottom:9px;display:flex;gap:8px;align-items:center}.cesp .chv{display:inline-flex;align-items:center;gap:5px;font:15px 'PT Mono';color:var(--t1)}.cesp .chv.z{color:var(--zle)}.cesp .vrd em,.vrb{display:flex;align-items:center;gap:6px;width:100%}.vrb{background:none;border:0;padding:3px 0;font:400 16px 'PT Sans Narrow';color:var(--t2);cursor:pointer;text-align:left}.vrb.on{color:var(--t0)}.vrb i{width:20px;height:20px;border:1px solid var(--t2);border-radius:3px;display:grid;place-items:center;flex:none}.vrb.on i{border-color:var(--zl,#e8a33d)}.cesp .kol{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;font:15px 'PT Mono';color:var(--t1)}.cesp .kol span{display:inline-flex;align-items:center;gap:4px}.cesp .kol .im{width:28px;height:28px}.cesp .kol .z{color:var(--zle)}.cesp .cht .chc{gap:6px;padding:2px 9px 2px 3px;border-radius:3px;background:#0b0a08cc;font:400 16px 'PT Sans Narrow'}.cesp .cht .chc b{flex:none;display:inline}.cesp .cht .tb{color:var(--zar2);box-shadow:inset 0 0 0 1px #8c6a34}.cesp .kol{align-items:center}.cesp .kol b{flex:1 0 100%;font:400 15px 'Russo One';display:flex;gap:7px;align-items:center}.cesp .kol b svg{font-size:19px;color:var(--zar)}.cesp .kol .pm{font-size:19px;color:var(--dobre)}.cesp .kol .tb{margin-left:auto;min-height:32px;padding:3px 10px}
@@ -124,7 +125,6 @@ const ZNAK: Record<string, [string, string]> = {
   poust: ['pousta', 'poušť'],
   zima: ['cold', 'krutá zima']
 };
-const VELIKOST = ['', 'osada', 'městečko', 'město', 'velké město', 'milionové město'];
 
 /** Otevřená mapa Svazu: co z ní potřebuje přijímač a kdo ji otevřel. */
 export interface MapaS {
@@ -489,7 +489,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       le = V.filter(q => q.b! < q.a!)
         .slice(-3)
         .reverse(),
-      veci = (Q: typeof V) => `<span class="mtv">${Q.map(q => im(q.z.i)).join('')}</span>`;
+      // o kolik je to tu dražší nebo levnější než tam, kde hráč zrovna stojí
+      veci = (Q: typeof V) =>
+        `<span class="mtv">${Q.map(q => `${im(q.z.i)}${q.b! > q.a! ? '+' : '−'}${Math.round(Math.abs(q.b! / q.a! - 1) * 100)} %`).join(' ')}</span>`;
     return {
       ic: ic(male ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map'),
       h: m.cs,
@@ -502,6 +504,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ['výbava', pruhQ(vybavaTam(id))],
         ...(male ? [] : [['zásobování', kategorie(id)[1], blahoM(id) >= 0.12 ? 1 : blahoM(id) < -0.3 ? -1 : 0] as [string, string, number]]),
         ['cesta', jak(c.den)],
+        ...fakta(id).map(f => [f.jm, f.cele, f.k] as [string, string, number]),
         ...(stojiTu(id) ? [['stojí tu', stojiTu(id), 1] as [string, string, number]] : []),
         ...D.vrakyVim(id).map(a => ['na opravu', AUT[a.t].cs] as [string, string]),
         ...(S.ukoly || [])
@@ -514,8 +517,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ...(podzO(id) ? [podzO(id)!] : []),
         ...(oTme(id) ? [oTme(id)!] : []),
         ...(oVlaku(id) ? [oVlaku(id)!] : []),
-        ...(dr.length ? [['draho', veci(dr)]] : []),
-        ...(le.length ? [['levno', veci(le)]] : []),
+        ...(dr.length ? [['dobře tu prodáš', veci(dr)]] : []),
+        ...(le.length ? [['levně tu koupíš', veci(le)]] : []),
         ...(L ? [[ZB[zbo!].cs.toLowerCase(), `${cz(L.c)} ₽${L.stari ? ', ' + dni(L.stari) + ' stará zpráva' : ''}`]] : [])
       ],
       d: sviti(id)
@@ -863,6 +866,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       odl = odlozeno(S.cities[id]).flatMap(q => q.L),
       tm = oTme(id),
       proc = procSem(id),
+      byd = sem(id),
       dok = malo || c.sucho ? D.dokupit(G, c) : null,
       dokP = dok && zapl(dok.cena),
       kusu = (n: number) => String(n).replace('.', ','),
@@ -907,13 +911,20 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       );
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
-      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['výbava', pruhQ(vybavaTam(id))]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${nalezV(id, 'shoz') ? `<div class="mdv" ${T('Bedna na padáku', 'Viděl{a} jsi ji z letadla. Leží tam, dokud ji neotevřeš.'.replace('{a}', S.zena ? 'a' : ''))}>${ic('crate')}bedna na padáku</div>` : ''}${S.studny?.includes(id) ? `<div class="mdv" ${T('Studna', 'Čerpadlo jde díky tobě. Voda je tu pro tebe zadarmo.')}>${ic('studna')}voda zadarmo</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
+      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['výbava', pruhQ(vybavaTam(id))]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${stitky(id)}${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${nalezV(id, 'shoz') ? `<div class="mdv" ${T('Bedna na padáku', 'Viděl{a} jsi ji z letadla. Leží tam, dokud ji neotevřeš.'.replace('{a}', S.zena ? 'a' : ''))}>${ic('crate')}bedna na padáku</div>` : ''}${S.studny?.includes(id) ? `<div class="mdv" ${T('Studna', 'Čerpadlo jde díky tobě. Voda je tu pro tebe zadarmo.')}>${ic('studna')}voda zadarmo</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
         tm
           ? `<button class="tb mtm ${tm[2] > 0 ? 'd' : ''}" data-tma ${T(tm[0][0].toUpperCase() + tm[0].slice(1), 'Klik: co se s tím dá dělat.')}>${ic(zhaslo(id) ? 'moon' : 'bulb')}<span>${tm[0]}</span><small>${tm[1]}</small></button>`
           : ''
       }${
-        proc
-          ? `<button class="tb mtm d" data-steh ${T('Přestěhovat domov', 'Vlakem nebo kolonou, i s lidmi a dvorem. Starý domov povede správce.')}>${ic('home')}<span>Bydlet tady</span><small>${proc}</small></button>`
+        byd
+          ? `<button class="tb mtm ${byd === 'jde' ? (proc ? 'd' : 'n') : 'n ne'}" ${byd === 'jde' ? 'data-steh' : ''} ${T(
+              'Přestěhovat sem domov',
+              'Vlakem nebo kolonou, i s lidmi a dvorem. Starý domov povede správce.',
+              [],
+              byd === 'jde'
+                ? 'Rozhodnout se můžeš doma, nebo až na místě: doma naloží a přijedou za tebou.'
+                : 'Nejdřív se tam podívej, před cestou nemusíš nic volit. Když se ti tam zalíbí, doma naloží a přijedou za tebou.'
+            )}>${ic('home')}<span>Bydlet tady</span><small>${byd === 'jde' ? proc : 'až se tam podíváš'}</small></button>`
           : ''
       }
       ${stojiTu(id) ? `<div class="kol"><b>${ic('truck')}Stojí tu: ${stojiTu(id)}</b></div>` : ''}

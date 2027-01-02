@@ -20,7 +20,8 @@ const K = path.resolve(import.meta.dirname, '../../src'),
     odkb: ['stroj.ts'],
     zdo: ['tuning.ts'],
     vkf: ['naklad.ts'],
-    nkmr: ['naklad.ts', 'vlak.ts']
+    nkmr: ['naklad.ts', 'vlak.ts'],
+    mtv: ['omeste.ts']
   },
   T = {};
 for (const d of ['ui', 'map', 'game'])

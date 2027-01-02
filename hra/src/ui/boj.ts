@@ -26,7 +26,9 @@ export const BOJCSS = `
 .roz.pop{display:flex;gap:6px;flex-wrap:wrap}.roz.pop button{width:auto;height:36px;padding:0 12px;display:flex;gap:7px;align-items:center;font:14px 'Russo One'}.roz.pop button svg{font-size:18px}
 .fxr .tr2{color:var(--t2);background:var(--p3)}.fxr .tr2.on{color:#211a0c;background:#e0b45c}
 .trn{display:flex;align-items:center}.trn .shr{width:32px;height:32px;font-size:18px;margin:-3px -12px -3px 12px;letter-spacing:0}.trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
-#ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:118px;transform:translateX(-50%);padding:6px 16px;border-radius:3px;font:16px 'PT Mono';background:#0b0b08e6;color:var(--zar2);box-shadow:0 0 0 1px #c9963a}
+#ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);padding:6px 16px;white-space:nowrap;border-radius:3px;font:16px 'PT Mono';background:#0b0b08e6;color:var(--zar2);box-shadow:0 0 0 1px #c9963a}
+/* při míření má být vidět ulice: na malé obrazovce zůstane z lišty jen to, co se hází, a jak to zrušit */
+#cb .zrh{display:none}@media(max-width:760px),(max-height:560px){#ui.miri #cb .zrh{display:flex;min-height:50px}#ui.miri .cbb>.cbx:has(.wp),#ui.miri .apx,#ui.miri .cbb .ub,#ui.miri .cbb .ubs .it:not(.sel),#ui.miri .kon .bt:not(.zrh){display:none}#ui.miri .cbb{flex-wrap:nowrap}#ui.miri .haz{white-space:normal;width:max-content;max-width:92vw;text-align:center}}
 @media(max-width:560px){.trn{z-index:1}.trn small{display:none}}
 @media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
 `;
@@ -170,8 +172,8 @@ export function boj(ui: Ui, on: boolean) {
     ui.cb,
     `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small><button class="ib shr ${sklon() ? 'on' : ''}" data-a="shora">${ic('druzice')}</button></div>
     <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
-    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? ${F.dosahHodu(it(F.hazi)) > 10 ? 'Zasáhne celou místnost' : `Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m`}` : ''}</div>
-    <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
+    <div class="fo">${F.foes.map(karta).join('')}</div>
+    <div class="cbb"><div class="haz">${F.hazi ? `Kam to hodíš? ${F.dosahHodu(it(F.hazi)) > 10 ? 'Zasáhne celou místnost' : `Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m`}` : ''}</div><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
       ([p, i]) =>
         `<button class="ib ${F.part === p ? 'on' : ''} ${slab === p ? 'sl3' : ''}" data-a="p:${p}">${ic(i)}<small>${cil && F.my && !F.hazi ? (F.chance(cil, p) || '–') + (F.chance(cil, p) ? '%' : '') : ''}</small></button>`
     ).join('')}</div></div>
@@ -197,7 +199,11 @@ export function boj(ui: Ui, on: boolean) {
           )}>${ic(vic ? 'x' : 'bag')}<em>${vic ? 'méně' : 'další'}</em><b>${vic ? '' : '+' + (vse.length - vejde + 1)}</b></button>`
         : ''
     }</div></div>
-    <div class="cbx" style="padding:0">${
+    <div class="cbx kon" style="padding:0">${
+      F.hazi && F.my
+        ? `<button class="bt zrh" data-a="zrh" ${T('Zrušit hod', 'Granát zůstane v ruce.', '', 'Esc')}>${ic('x')}Zrušit hod</button>`
+        : ''
+    }${
       F.sam
         ? `<button class="bt g" data-a="sam" style="min-height:76px;min-width:190px" ${T('Převzít boj', 'Od téhle chvíle zase rozhoduješ ty.', '', 'Nebo klikni kamkoli do boje.')}>${ic('hand')}Převzít boj</button>`
         : `<button class="bt g" data-a="end" ${can ? '' : 'disabled'} style="min-height:76px">${ic('end')}Konec tahu</button><button class="bt" data-a="flee" ${can && !flNe ? '' : 'disabled'} data-ne="${flNe}" style="min-height:76px">${ic('flee')}Utéct</button><button class="bt samo" data-a="sam" style="min-height:76px" ${T(
@@ -256,6 +262,10 @@ export function bojCmd(ui: Ui, a: string) {
     void F.done();
   } else if (a === 'vic') {
     vic = !vic;
+    audio.sfx('click');
+    ui.combat(true);
+  } else if (a === 'zrh') {
+    F.hazi = null;
     audio.sfx('click');
     ui.combat(true);
   } else if (a === 'flee') F.flee();

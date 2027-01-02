@@ -26,6 +26,7 @@ import {
   jeZam,
   radsiNe,
   proNedam,
+  kPraci,
   zRuky,
   zaplat
 } from '../core/state';
@@ -83,6 +84,7 @@ interface VecV {
   /** za kolik dní to jde znovu; 0 = jen jednou */ dny: number;
   /** co se řekne během práce */ dela?: string;
   /** proč to teď nejde */ ne?: (G: Hra, p: Put) => string;
+  /** co by to stálo cizího: první klik to řekne, teprve druhý to udělá */ varuj?: (G: Hra, p: Put) => string;
   /** kdy má smysl to vůbec nabízet */ kdy?: (G: Hra, p: Put) => boolean;
   /** po práci věc z ulice zmizí; ze stromu zůstane pařez */ pryc?: boolean | 'parez';
   /** nabídne se, až když u toho hráč stojí (stromů je plná ulice) */ dosah?: number;
@@ -138,6 +140,16 @@ function sezonni(p: Put): VecV | undefined {
 }
 /** Ohřát se jde jen tomu, komu je zima. */
 const jeZima = () => S.warm < 97;
+/**
+ * Čím se rozdělá oheň: napřed tím, co je hráčovo a nezamkl si to, potom zamčeným, a zásilkou pro zákazníka až nakonec a jen vědomě.
+ * Stejně se ptá nápověda, kontrola před prací i odečet.
+ */
+export function naOhen(L = S.inv): { i: string; cizi: boolean } | null {
+  const P = ['drevo', 'uhli'],
+    i = P.find(i => Math.min(zRuky([L], i), kPraci(L, i)) > 0) || P.find(i => kPraci(L, i) > 0),
+    c = i ? '' : P.find(i => has(L, i));
+  return i ? { i, cizi: false } : c ? { i: c, cizi: true } : null;
+}
 /** Vyhaslé ohniště: poleno a zápalka, a je kolem čeho sedět. */
 const ROZDELAT: VecV = {
   cs: 'Rozdělat oheň',
@@ -149,10 +161,17 @@ const ROZDELAT: VecV = {
   kdy: (_, p) => !p.on && (!!p.zhasle || jeZima()),
   // komu zima není, tomu se to připomene, až když u sudu stojí: může si chtít vařit
   jinak: p => (p.on || p.zhasle || jeZima() ? undefined : ROZDELAT_VARIT),
-  // co si hráč zamkl, to se nespálí, když je po ruce i něco jiného
-  ne: () => (has(S.inv, 'drevo') + has(S.inv, 'uhli') ? '' : 'Chce to dřevo nebo uhlí'),
+  ne: () => (naOhen() ? '' : 'Chce to dřevo nebo uhlí'),
+  vic: () => {
+    const q = naOhen();
+    return q ? [[q.cizi ? 'spálí se zásilka' : 'spálí se', it(q.i).cs.toLowerCase() + ' 1×', q.cizi ? -1 : 0]] : [];
+  },
+  varuj: () => {
+    const q = naOhen();
+    return q?.cizi ? `Máš jen ${it(q.i).cs.toLowerCase()}, které vezeš zákazníkovi. Klikni znovu a spálí se` : '';
+  },
   f: (G, p) => {
-    spend([S.inv], ['drevo', 'uhli'].find(i => zRuky([S.inv], i)) || (has(S.inv, 'drevo') ? 'drevo' : 'uhli'), 1);
+    spend([S.inv], naOhen()?.i || 'drevo', 1);
     audio.sfx('zapalka');
     setTimeout(() => audio.sfx('ohen', { vol: 0.7 }), 500);
     G.rozdelejOhen(p);
@@ -1443,12 +1462,21 @@ export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
     }
   });
 }
+/** Na co se hráč u které věci právě dověděl, že by to vzalo cizí náklad. */
+let varovan: { p: Put; t: number } | null = null;
 /** Společné pro ulici i pokoje: práce trvá, něco stojí a něco dá. Kde je zapsaná, ví ten, kdo volá. */
 async function pouzijVec(G: Hra, p: Put, d: VecV, o: { neni(): boolean; zapis(t: number): void; po?(): void }): Promise<boolean | void> {
   if (G.mode !== 'volno' || G.lock) return;
   if (o.neni()) return G.ui.toast('Tady už nic není', d.ic, -1);
   const ne = d.ne?.(G, p);
   if (ne) return G.ui.toast(ne, d.ic, -1);
+  // co je cizí, to se nevezme napoprvé: druhý klik do chvíle znamená, že to hráč ví
+  const pozor = d.varuj?.(G, p) || '';
+  if (pozor && !(varovan?.p === p && performance.now() - varovan.t < 9000)) {
+    varovan = { p, t: performance.now() };
+    return G.ui.toast(pozor, d.ic, -1);
+  }
+  varovan = null;
   if (d.hned) return d.hned(G);
   G.lock = true;
   G.me.face(Math.floor(p.x), Math.floor(p.z));

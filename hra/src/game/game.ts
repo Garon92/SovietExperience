@@ -51,7 +51,7 @@ import {
 } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
-import { adresatN, MIN_BEH, MIN_DVUR, MIN_KROK, mujPytel, odstehovany } from './adresa';
+import { adresatN, MIN_BEH, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
@@ -141,7 +141,7 @@ import { patri, vKraji } from '../data/korist';
 import { blahoB, blahoM, pocetB, sesleQ, vahaZ, zdrojB } from '../data/bohatstvi';
 import { druhVeci } from '../data/dilna';
 import { MISTNI, pojmenovana } from './nalezy';
-import { BEH_NRG, ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
+import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
 import { sklon, volby } from '../core/volby';
@@ -3054,12 +3054,12 @@ export class Game {
       }
     }
     const bl = F ? 1 : blato(this, u.x, u.z),
-      sily = S.nrg > 3;
+      sily = S.nrg > SILA_BEH;
     if (!this.flowing) this.pass((F ? 0.15 : (run ? MIN_BEH : MIN_KROK) * bl) * (u.pliz ? 1.5 : 1));
-    if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
+    // kolik to bere síly, říká předem i nabídka Dojít a Běžet
+    S.nrg = clamp(S.nrg - silaKroku(bl, run), 0, 100);
     if (!F) ctvrtTady(this as any);
     if (run) {
-      S.nrg = clamp(S.nrg - BEH_NRG, 0, 100);
       // proč se neběhá pořád: řekne se to jednou, při prvním běhu
       if (!S.goals.beh) {
         S.goals.beh = 1;
@@ -3068,10 +3068,8 @@ export class Game {
         this.ui.toast(`Běh: jsi rychlejší, ale ${m ? `je tě slyšet na ${m} m a ` : ''}unaví tě`, 'run');
       }
     }
-    // čím víc nad mez, tím víc to bere sílu
-    if (kg() > maxKg()) S.nrg = clamp(S.nrg - Math.min(0.24, 0.02 + (kg() / maxKg() - 1) * 0.2), 0, 100);
     // došly mu síly: zpomalí hned, ne až při příštím kliknutí
-    if (run && sily !== S.nrg > 3) this.rozbehni(this.chceBeh);
+    if (run && sily !== S.nrg > SILA_BEH) this.rozbehni(this.chceBeh);
     krokZvuk(this, u, run);
     slysiKrok(this);
     if (!F && this.city.biome.snow > 0.3) this.print(u);
@@ -3417,11 +3415,12 @@ export class Game {
   private chceBeh = false;
   rozbehni(chce: boolean) {
     this.chceBeh = chce;
-    this.me.run = chce && tihne(true) > tihne() * 1.1;
+    // kdo nemá sílu, jde krokem doopravdy: pomaleji, tišeji a bez příplatku za běh
+    this.me.run = chce && S.nrg > SILA_BEH && tihne(true) > tihne() * 1.1;
     this.me.spd = this.speed(this.me.run);
   }
   speed(run: boolean) {
-    return (this.floor ? 3.1 : 3.6) * (this.plizi && !run ? 0.55 : 1) * tihne(run && S.nrg > 3) * (S.boots || !this.floor ? 1 : 0.85);
+    return (this.floor ? 3.1 : 3.6) * (this.plizi && !run ? 0.55 : 1) * tihne(run && S.nrg > SILA_BEH) * (S.boots || !this.floor ? 1 : 0.85);
   }
   walk(x: number, z: number, run = false) {
     if (this.mode !== 'volno' || this.lock) return;

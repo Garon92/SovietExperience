@@ -333,6 +333,14 @@ export function domuPak(G: Hra, pak: () => void, beh = spech(G), adresa?: string
   G.atDoor(d, beh);
   az(G, () => (adresa ? G.room()?.flat === b.flat : G.isHome()), pak);
 }
+/** Proč se odsud nedá vyrazit do ulic rovnou: z metra a ze štoly se musí napřed ven. '' = dá. */
+export function procNeVen(G: Hra, kam?: P2): string {
+  const F = G.floor;
+  if (naVlaku()) return S.vlak?.j ? 'Vlak jede' : '';
+  if (!F || F.f >= 0 || (F.up && F.b.stanic == null)) return '';
+  const v = vylezyDole(G, kam)[0];
+  return v && v.i >= 0 ? '' : 'Nejdřív vyjdi ven';
+}
 /** Udělá něco venku; kdo je v domě, nejdřív z něj vyjde. Klik nebo klávesa cestu zruší. */
 /** Z vlaku se nejdřív vystoupí a cesta začne až na nástupišti. Za jízdy to nejde a hra to řekne. */
 function zVlakuPak(G: Hra, jdi: () => void) {
@@ -356,7 +364,8 @@ export function zvenku(
     return az(G, () => !G.floor && !G.lock, jdi);
   }
   // ze sklepa i ze štoly se vyjde po schodech, z metra vede cesta jinudy
-  if (F.f < 0 && (!F.up || F.b.stanic != null)) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
+  const ne = procNeVen(G, kam);
+  if (ne) return G.ui.toast(ne, 'exit', -1);
   // s nepřítelem na dohled se nezmizí rovnou: musí se dojít až ke dveřím
   if (!G.hrozi() && F.f >= 0 && ((F.b.id === b.b && F.sec === b.sec) || !F.f)) G.exit();
   else G.ven(beh);

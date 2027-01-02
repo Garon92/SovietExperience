@@ -15,7 +15,7 @@ import type { Sit } from '../data/situace';
 import { STATIONS } from '../data/rules';
 import { STAVBY, Stavba } from '../data/vyroba';
 import { AUT, NEJEDE, poKoleji } from '../data/auta';
-import { misto, kMestu, jeMale, hlasMista } from '../data/mista';
+import { misto, kMestu, jeMale, hlasMista, jeVlak } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { STROJE, StrojKind } from '../world/stroje';
 import { bytyPatra, jeDum, obytny } from '../world/domy';
@@ -36,6 +36,8 @@ import { domov, maDomov, postav } from './svet';
 import { staneSeDomovem } from './osady';
 import { prepocti, mista, V_MARINGOTCE } from './obyvatele';
 import { zVagonu } from './vagon';
+import { naVlaku } from './souprava';
+import { remesloK } from '../data/remesla';
 import { hodiny } from './nebe';
 import { dozenDoOdjezdu, prestup } from './cestuj';
 import { zapis } from './denik';
@@ -56,6 +58,7 @@ export type Co = 'vybava' | 'lide' | 'stroje' | 'auta' | 'sklad';
 export interface Volba {
   /** kolik vagonů nebo půjčených náklaďáků; bez čísla tolik, aby se vešlo všechno */ vozu?: number;
   /** co zůstane tady */ bez?: Co[];
+  /** hráč už je v cíli a doma nakládají bez něj */ zDaleka?: boolean;
 }
 export interface Kus {
   id: Co | 'jmena';
@@ -84,6 +87,7 @@ export interface StehPlan {
   /** vozy, které samy nejedou: po silnici zůstanou, kde stojí */ stoji: string[];
   /** vozy, které se v koloně jen vezou a samy nic neuvezou: psi a skútr bez sněhu */ veze: string[];
   /** vlastní vozy, které jedou samy */ jedou: Auto[];
+  /** hráč už je v cíli: doma naložili bez něj a jedou za ním */ zDaleka: boolean;
   /** proč to nejde */ ne: string;
 }
 // ——— co doma je ———
@@ -174,9 +178,11 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     kol = c ? poKolejich(od, kam) : null,
     A = c ? doma(c) : [],
     vlak = !!kol,
+    zDaleka = v.zDaleka ?? (S.city === kam && kam !== od),
     P: StehPlan = {
       kam,
       vlak,
+      zDaleka,
       auto: null,
       vozu: 0,
       max: 0,
@@ -196,7 +202,8 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
   if (!c) return { ...P, ne: 'Nejdřív musíš někde bydlet' };
   if (kam === od) return { ...P, ne: 'Tady už bydlíš' };
   const D = jdeVzit(c),
-    jmen = S.parta.length + c.crew.length,
+    // kdo je s hráčem v cíli, ten se už nikam neveze
+    jmen = c.crew.length + (zDaleka ? 0 : S.parta.length),
     vyb = Object.values(c.stations).reduce((a, n) => a + n * 2, 0),
     // co kolonu samo netáhne, zabere na korbě místo i s nákladem
     vezene = vlak ? [] : A.filter(a => silnicni(a) && jedeSam(a) && !vKolone(a, od, kam)),
@@ -205,7 +212,9 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     Au = A.filter(silnicni).flatMap(a => [a, ...(vlak ? [naLane(a, od) || []].flat() : [])]),
     kus = (id: Kus['id'], cs: string, ic: string, chce: number, je: number, tip: string): Kus => ({ id, cs, ic, chce, je, tip, jede: 0, ks: 0 });
   P.K = [
-    kus('jmena', 'Ty a tvoji', 'people', jmen, jmen + 1, 'Parta a každý, kdo má jméno. Bez nich se nejede.'),
+    zDaleka
+      ? kus('jmena', 'Tvoji lidé', 'people', jmen, jmen, 'Kdo zůstal doma a má jméno. Naloží a přijede za tebou.')
+      : kus('jmena', 'Ty a tvoji', 'people', jmen, jmen + 1, 'Parta a každý, kdo má jméno. Bez nich se nejede.'),
     kus(
       'vybava',
       'Výbava bytu',
@@ -252,7 +261,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
   // ——— čím se jede ———
   let zas = bez.includes('vybava') ? [] : vZasuvkach(c);
   /** Co by se vezlo ze skladu, až se z něj vezme palivo; s věcmi, které jsou v zásuvkách výbavy. */
-  const naklad = (pal: [string, number, number?], V: Auto[] = jedouci()) => [...poPalivu(skladM(c), pal, c, V), ...zas],
+  const naklad = (pal: [string, number, number?], V: Auto[] = jedouci()) => [...poPalivu(skladM(c), pal, c, V, zDaleka), ...zas],
     chce = P.K.filter(k => k.id === 'jmena' || !bez.includes(k.id)).reduce((a, k) => a + k.chce, 0),
     N = Au.filter(a => jedeSam(a) && vKolone(a, od, kam)),
     /** Čí náklad smí zaplatit palivo: vozy, které samy jedou. */
@@ -276,7 +285,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
         return (
           L.find(a => {
             const [i, k] = palL(a, n);
-            return maPaliva(i, c, [a]) >= k;
+            return maPaliva(i, c, [a], zDaleka) >= k;
           }) ||
           L[0] ||
           null
@@ -320,7 +329,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.den = (sam && !sam.ne ? Math.max(sam.den, c2.den) : c2.den) * 1.1 + 0.4;
   }
   P.jedou = jedouci();
-  P.pal[2] = maPaliva(P.pal[0], c, P.jedou);
+  P.pal[2] = maPaliva(P.pal[0], c, P.jedou, zDaleka);
   // výbava, která se nevejde, zůstane i s tím, co je v ní
   if (P.K[0].chce + P.K[1].chce > P.kap + 1e-6) zas = [];
   const L2 = naklad(P.pal),
@@ -345,18 +354,18 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
 }
 /** Uhlí jde nahradit dřevem, benzín naftou; obojího je pak třeba víc. */
 const NAHRADA: Record<string, [string, number]> = { uhli: ['drevo', 3], kanystr: ['ropa', 10] };
-const maPaliva = (i: string, c: City, vozy: Auto[] = []) => {
+const maPaliva = (i: string, c: City, vozy: Auto[] = [], zDaleka = false) => {
   const z = (x: string) =>
-      ITEMS[x] ? [skladM(c), ...(c.id === S.city ? [S.inv] : []), ...vozy.map(a => a.nak)].reduce((a, L) => a + vlastni(L, x), 0) : 0,
+      ITEMS[x] ? [skladM(c), ...(c.id === S.city && !zDaleka ? [S.inv] : []), ...vozy.map(a => a.nak)].reduce((a, L) => a + vlastni(L, x), 0) : 0,
     n = NAHRADA[i];
   return z(i) + (n ? Math.floor(z(n[0]) / n[1]) : 0);
 };
 /** Kolik z té hromady je hráčovo a smí do nádrže. Svěřený náklad není palivo, ať leží kdekoliv. */
 const vlastni = (L: St[], i: string) => Math.max(0, Math.floor(svych(L, i)));
 /** Co ve skladu zbude, až se z něj vezme palivo na cestu. Bere se stejně jako při placení: sklad, batoh, naložené vozy, a nakonec náhradní. */
-function poPalivu(L: St[], [i, n]: [string, number, number?], c: City, vozy: Auto[]): St[] {
+function poPalivu(L: St[], [i, n]: [string, number, number?], c: City, vozy: Auto[], zDaleka: boolean): St[] {
   const o = L.map(s => ({ ...s })),
-    jinde = (x: string) => (c.id === S.city ? vlastni(S.inv, x) : 0) + vozy.reduce((a, v) => a + vlastni(v.nak, x), 0),
+    jinde = (x: string) => (c.id === S.city && !zDaleka ? vlastni(S.inv, x) : 0) + vozy.reduce((a, v) => a + vlastni(v.nak, x), 0),
     q = NAHRADA[i],
     m = Math.min(n, vlastni(L, i));
   if (m) spend([o], i, m);
@@ -364,10 +373,10 @@ function poPalivu(L: St[], [i, n]: [string, number, number?], c: City, vozy: Aut
   if (q && zb > 0) spend([o], q[0], Math.min(vlastni(L, q[0]), zb * q[1]));
   return o;
 }
-function zaplatPalivo([i, n]: [string, number, number], vozy: Auto[] = []) {
+function zaplatPalivo([i, n]: [string, number, number], vozy: Auto[] = [], /** batoh má hráč jinde */ bezBatohu = false) {
   let zb = n;
   const ber = (x: string, k: number) => {
-      for (const L of [S.store, S.inv, ...vozy.map(a => a.nak)]) {
+      for (const L of [S.store, ...(bezBatohu ? [] : [S.inv]), ...vozy.map(a => a.nak)]) {
         const m = Math.min(k, vlastni(L, x));
         if (m > 0 && spend([L], x, m)) k -= m;
       }
@@ -381,7 +390,10 @@ function nejde(G: Hra, P: StehPlan, c: City): string {
   if (!S.cities[P.kam]) return 'Nejdřív se tam podívej';
   if (hlasMista(P.kam) || !daSeBydlet(P.kam)) return 'Není tam kde bydlet';
   if (S.uvod) return 'Napřed se tady zabydli';
-  if (S.city !== c.id) return 'Nakládá se doma: ' + misto(c.id)!.cs;
+  if (P.zDaleka) {
+    // na peróně čekáš ty: někdo jiný musí doma rozebrat dvůr a naložit
+    if (!c.crew.length && !c.lidi) return 'Doma není nikdo, kdo by naložil';
+  } else if (S.city !== c.id) return naVlaku() ? 'Nejdřív vystup z vlaku' : 'Rozhodni se doma, nebo až na místě';
   if (G.rd) return 'Na dvoře se bojuje';
   // vlak ve vánici nevyjede nikdy, po silnici projede ten, kdo to v závějích umí
   const van = (P.vlak || !um('rizSnih')) && nejedeSe(c.id, P.kam);
@@ -449,6 +461,7 @@ function seberDvur(G: Hra, c: City): Sablona | null {
 }
 /** Naloží a odjede: od téhle chvíle je všechno v S.steh a hráč stojí v novém městě. Vrátí, co se povedlo. */
 export interface Vylozeno {
+  /** podle čeho se opravdu jelo: z dálky se to přepočítá až doma */ P: StehPlan;
   nov: boolean;
   od: string;
   d0: number;
@@ -461,14 +474,28 @@ export interface Vylozeno {
 export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   // z dřívějška může něco čekat na vyložení
   dolozSteh(G);
-  if (P.ne || planSteh(G, P.kam, { vozu: P.vozu, bez: P.K.filter(k => !k.jede && k.chce).map(k => k.id as Co) }).ne) return null;
+  const v0: Volba = { vozu: P.vozu, bez: P.K.filter(k => !k.jede && k.chce).map(k => k.id as Co), zDaleka: P.zDaleka };
+  if (P.ne || planSteh(G, P.kam, v0).ne) return null;
+  const od = S.t;
+  if (P.zDaleka) {
+    // hra se na chvíli podívá domů, rozebere a naloží to tam, a pak se vrátí za hráčem
+    const tu = S.city;
+    G.zapisKde();
+    if (G.floor) G.packSeen();
+    prestup(G, domov(), od, true);
+    dozenDoOdjezdu(G, od, 'než se nakládalo');
+    P = planSteh(G, tu, v0);
+    if (P.ne) {
+      prestup(G, tu, od, true);
+      return null;
+    }
+  }
   const o = G.c,
-    od = S.t,
     d0 = dayN(),
     k = (id: Kus['id']) => P.K.find(q => q.id === id),
     jede = (id: Kus['id']) => !!k(id)?.ks,
     byt = bytV(G, P.kam)!;
-  zaplatPalivo(P.pal, P.jedou);
+  zaplatPalivo(P.pal, P.jedou, P.zDaleka);
   const sklad = S.store,
     vyb = jede('vybava') ? kusyVybavy(o) : [];
   for (const { byt: b, p } of vyb) {
@@ -536,8 +563,8 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   for (const d of S.dodavky || []) if (d.kam === o.id) d.kam = P.kam;
   S.t = prijezdSteh(P);
   if (G.floor) G.packSeen();
-  const nov = prestup(G, P.kam, od);
-  dozenDoOdjezdu(G, od);
+  const nov = prestup(G, P.kam, od, P.zDaleka);
+  if (!P.zDaleka) dozenDoOdjezdu(G, od);
   const v = vyloz(G)!;
   // starý dvůr dál jede jen s tím, co v něm zůstalo
   if (dvur) {
@@ -551,7 +578,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   }
   stat('stehovani');
   zapis('home', `Nový domov: ${misto(P.kam)!.cs}`);
-  return { nov, od: o.id, d0, beden: Math.round(naplneno(bere)), zustalo: Math.round(naplneno(zbyde)), ...v };
+  return { P, nov, od: o.id, d0, beden: Math.round(naplneno(bere)), zustalo: Math.round(naplneno(zbyde)), ...v };
 }
 
 // ——— vykládání ———
@@ -824,16 +851,30 @@ export const vzdycky = () => {
     d = darySem().length;
   return [p ? mn(p, 'pohlednice', 'pohlednice', 'pohlednic') : '', d ? mn(d, 'dar', 'dary', 'darů') : ''].filter(Boolean).join(' a ');
 };
-/** Je to místo pro domov lepší než tohle? Větší město, nebo nádraží, když doma žádné není. */
-export function lepsi(id: string): 'dvur' | 'trat' | '' {
+/** Kolika strojům na domácím dvoře by to v tom městě šlo líp než teď: kvůli řemeslu, kterým město žije. */
+export function zrychli(id: string): number {
+  const d = S.cities[domov()];
+  return (d?.yard?.m || []).filter(m => m.hp > 0 && remesloK(id, m.k) > remesloK(d.id, m.k) + 1e-6).length;
+}
+/** Dá se tam bydlet? „jde“ = hráč tam už byl, „napred“ = ať se tam napřed podívá, prázdné = tady se o domově nemluví. */
+export function sem(id: string): 'jde' | 'napred' | '' {
+  const d = domov();
+  if (!d || id === d || S.uvod || hlasMista(id) || id === VYSTAVISTE || jeVlak(id)) return '';
+  if (S.cities[id]) return daSeBydlet(id) ? 'jde' : '';
+  return jeMale(id) ? '' : 'napred';
+}
+/** Je to místo pro domov lepší než tohle? Větší město, nádraží, když doma žádné není, nebo řemeslo, které znají lidé tam. */
+export function lepsi(id: string): 'dvur' | 'trat' | 'remeslo' | '' {
   const c = S.cities[id],
     d = S.cities[domov()];
   if (!c || !d || id === d.id || jeMale(id) || hlasMista(id)) return '';
   if (jeMale(d.id) || (d.vel || 1) < (c.vel || 1)) return 'dvur';
-  return naTrati(kMestu(id)) && !naTrati(kMestu(d.id)) ? 'trat' : '';
+  if (naTrati(kMestu(id)) && !naTrati(kMestu(d.id))) return 'trat';
+  // kvůli dvěma strojům se nestěhuje
+  return zrychli(id) >= 3 ? 'remeslo' : '';
 }
 /** Totéž pár slovy pro kartu na mapě. */
-export const procSem = (id: string) => ({ dvur: 'víc domů a větší dvůr', trat: 'leží na trati', '': '' })[lepsi(id)];
+export const procSem = (id: string) => ({ dvur: 'víc domů a větší dvůr', trat: 'leží na trati', remeslo: 'rychlejší dvůr', '': '' })[lepsi(id)];
 /** V lepším městě hráči jednou nabídnou, ať se přistěhuje. Vrátí situaci, nebo nic. */
 export function nabidka(G: Hra): { s: Sit; k: Record<string, never> } | null {
   const l = lepsi(S.city),

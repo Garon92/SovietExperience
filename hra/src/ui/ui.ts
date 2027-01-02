@@ -17,6 +17,7 @@ import { mapaDole, mistoDole, znackyMetro } from '../game/moskva-metro';
 import { uvodRadek } from './uvod';
 import { doNich, domuPak, napadni } from '../game/misto';
 import { T as TT } from './rozhovor';
+import { daSeBydlet } from '../game/stehovani';
 import { pohDoma, pohVedle, pohZnacky, vyfotScena } from './pohlednice';
 import { novych } from '../game/pohlednice';
 // Obrazovka hry: horní a spodní lišta, značky ve světě, mapka, hlášky, boj a malá okénka. Velká okna jsou v panels.ts.
@@ -2467,13 +2468,22 @@ export class Ui extends Panels implements UI {
       osada = !!domov(),
       e = this.pop(
         [(r.x0 + r.x1) / 2, G.lvl.y + 1.5, (r.z0 + r.z1) / 2],
-        `<h3>${ic(osada ? 'stan' : 'bulb')}${osada ? 'Založit osadu' : 'Zabydlet se tady'}</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">${osada ? 'Postel, sklad a dvůr. Povede ji správce' : 'Domov: postel, sklad, dvůr'} · 1,5 h</div>${this.naDvore(F.b.id, F.sec)}</div><button class="bt g" style="width:100%" ${G.can(c) ? '' : 'disabled ' + TT('Chybí materiál', 'Červená čísla ještě musíš sehnat.')}>${ic('bulb')}Rozsvítit</button>`,
+        `<h3>${ic(osada ? 'stan' : 'bulb')}${osada ? 'Založit osadu' : 'Zabydlet se tady'}</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">${osada ? 'Postel, sklad a dvůr. Povede ji správce' : 'Domov: postel, sklad, dvůr'} · 1,5 h</div>${this.naDvore(F.b.id, F.sec)}</div><button class="bt g" style="width:100%" ${G.can(c) ? '' : 'disabled ' + TT('Chybí materiál', 'Červená čísla ještě musíš sehnat.')}>${ic('bulb')}Rozsvítit</button>${
+          osada && daSeBydlet(S.city)
+            ? `<button class="tb" data-sem style="width:100%;margin-top:7px" ${TT('Přestěhovat sem domov', 'Ty se vracet nemusíš: doma naloží, co vybereš, a přijedou za tebou. Ze starého domova bude osada.')}>${ic('home')}Přestěhovat sem domov</button>`
+            : ''
+        }`,
         'settle'
       );
     e.querySelector('button')!.addEventListener('click', ev => {
       ev.stopPropagation();
       this.close();
       G.settle(n);
+    });
+    e.querySelector('[data-sem]')?.addEventListener('click', ev => {
+      ev.stopPropagation();
+      this.close();
+      this.stehovani(S.city);
     });
   }
   /** Klik na „Domovník: 4. patro“: o patro výš, a kdo už na jeho patře stojí, jde k jeho dveřím. */

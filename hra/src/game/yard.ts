@@ -68,6 +68,7 @@ import {
   REFLEKTOR
 } from '../data/vyroba';
 import { KRAJOVA } from '../data/krajove';
+import { remesloK } from '../data/remesla';
 import { STROJE, StrojKind } from '../world/stroje';
 import { naKolejich } from '../world/trat-mesta';
 import { propojDvory } from './ulicky';
@@ -1034,10 +1035,14 @@ export class Yard {
     // co bylo v rozebraném kusu
     for (const [k, [i, n]] of byl) if (n > 0 && !this.tr.has(k)) add(S.store, mk(i, n));
   }
-  /** Stálý násobek rychlosti: stupeň, moduly, výzkum bez konce, vydatnost ložiska. */
+  /** O kolik tu jede druh stroje rychleji, protože tím město žije. Zdroje nejedou rychleji, ty dají víc proudu. */
+  remeslo(k: string) {
+    return zdroj(k) ? 0 : remesloK(this.c.id, k);
+  }
+  /** Stálý násobek rychlosti: stupeň, moduly, výzkum bez konce, řemeslo města, vydatnost ložiska. */
   tempoStale(m: Mach): number {
     if (!this.def(m.k).recs && m.k !== 'ustav') return STUPNE[m.lv || 0].k;
-    let t = (m.dor ? NAPLNO.t : 1) + silaN('n_tempo');
+    let t = (m.dor ? NAPLNO.t : 1) + silaN('n_tempo') + this.remeslo(m.k);
     for (const i of m.mo || []) t += MODULY[i]?.t || 0;
     if (TEZBA.has(m.k)) t += silaN('n_tezba');
     return STUPNE[m.lv || 0].k * Math.max(0.2, t) * (m.k === 'rypadlo' ? this.heapBy(this.cells(m))?.q || 1 : 1);
@@ -1506,7 +1511,7 @@ export class Yard {
   // ——— zdroje a jejich slabiny ———
   /** Kolik by zdroj dal právě teď. Kotli dojde uhlí, větrníku vítr, kolu tekoucí voda, agregátu teplo. */
   vykon(m: Mach, /** jako by ho čidlo nedrželo vypnutý */ zapnuty = false): number {
-    const kw = -(this.def(m.k).kw || 0),
+    const kw = Math.round(-(this.def(m.k).kw || 0) * (1 + remesloK(this.c.id, m.k))),
       E = this.env,
       l = STUPNE[m.lv || 0];
     if (m.hp <= 0 || m.po || (!zapnuty && this.rt.get(m)?.vyp)) return 0;
@@ -2306,7 +2311,7 @@ export class Yard {
   /** Kolikrát rychleji než úplně první pojede stroj, který se teprve postaví. Výzkum už umí a rypadlo půjde na nejlepší volnou haldu. */
   tempoNove(k: string, halda?: string): number {
     const q = k !== 'rypadlo' ? 0 : Math.max(0, ...this.heaps.filter(h => (!halda || h.k === halda) && !this.kope(h)).map(h => h.q || 1));
-    return (1 + silaN('n_tempo') + (TEZBA.has(k) ? silaN('n_tezba') : 0)) * (q || 1);
+    return (1 + silaN('n_tempo') + this.remeslo(k) + (TEZBA.has(k) ? silaN('n_tezba') : 0)) * (q || 1);
   }
   private kope = (h: Yard['heaps'][number]) => this.y.m.some(m => m.k === 'rypadlo' && this.heapBy(this.cells(m)) === h);
   private set(r: Rt, s: Stav, miss = '') {
@@ -2990,7 +2995,7 @@ export class Yard {
     return (
       (h.n + halaV()) *
       0.8 *
-      (1 + silaN('n_tempo')) *
+      (1 + silaN('n_tempo') + this.remeslo(h.k)) *
       (HALA.bez + (HALA.plna - HALA.bez) * rukyHal(this.c)) *
       (RUCNE + (1 - RUCNE) * this.halaProud(k, h))
     );

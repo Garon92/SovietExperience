@@ -17,7 +17,7 @@ import {
   skafV,
   svoje,
   um,
-  volne,
+  kPraci,
   type St,
   spend
 } from '../core/state';
@@ -300,9 +300,10 @@ export function vydrzi(a: Auto, z: Zasoba): number {
   return Math.min(...NA_TRAT.map(([i, n]) => naTrat(a, i) / n)) * 100;
 }
 /** Kolejnice vydá za tolik ocelí. */
-const KOLEJ = 5;
-/** Kolik toho na opravu trati ve vlaku je. */
-const naTrat = (a: Auto, i: string) => volne(a.nak, i) + (i === 'ocel' ? volne(a.nak, 'kolej') * KOLEJ : 0);
+const KOLEJ = 5,
+  /** víc kolejnic se najednou nenakládá: na sto kilometrů stačí jedna */ KOLEJI = 2;
+/** Kolik toho na opravu trati ve vlaku je. Ocel, kterou vlak veze zákazníkovi, do kolejí nepřijde, tak se ani nepočítá. */
+const naTrat = (a: Auto, i: string) => kPraci(a.nak, i) + (i === 'ocel' ? kPraci(a.nak, 'kolej') * KOLEJ : 0);
 /**
  * Odkud se doplňuje: ze skladu a z ostatních vozidel. Do batohu se sahá, jen když nic jiného není,
  * nebo když ho má hráč vedle nákladu otevřený: pak z něj jde, co jinde chybí.
@@ -330,16 +331,30 @@ export function davkaZ(a: Auto, z: Zasoba, batoh = false): [i: string, chce: num
     ];
   }
   if (z === 'trat') {
-    // co už ve vlaku přebývá, to se znovu nenakládá: přidá se jen to, co na dalších sto kilometrů chybí
-    const cil = vydrzi(a, 'trat') + 100;
-    return NA_TRAT.flatMap(([i, n]): [string, number, number][] => {
-      const chce = Math.ceil((n * cil) / 100 - naTrat(a, i) - 1e-6);
-      if (chce <= 0) return [];
-      const kol = i === 'ocel' ? mimo('kolej') : 0,
-        dvou = Math.ceil(chce / KOLEJ),
-        zb = chce - Math.min(kol, dvou) * KOLEJ;
-      return [...(kol ? [['kolej', dvou, kol] as [string, number, number]] : []), ...(zb > 0 ? [[i, zb, mimo(i)] as [string, number, number]] : [])];
-    });
+    const ted = vydrzi(a, 'trat'),
+      M = Object.fromEntries(['kolej', ...NA_TRAT.map(q => q[0])].map(i => [i, mimo(i)])),
+      // co už ve vlaku přebývá, to se znovu nenakládá: přidá se jen to, co na dalších `km` kilometrů chybí
+      na = (km: number, kolej = M.kolej) =>
+        NA_TRAT.flatMap(([i, n]): [string, number, number][] => {
+          const chce = Math.ceil((n * (ted + km)) / 100 - naTrat(a, i) - 1e-6);
+          if (chce <= 0) return [];
+          const kol = i === 'ocel' ? kolej : 0,
+            dvou = Math.ceil(chce / KOLEJ),
+            zb = chce - Math.min(kol, dvou) * KOLEJ;
+          return [
+            ...(kol ? [['kolej', Math.min(kol, dvou), M.kolej] as [string, number, number]] : []),
+            ...(zb > 0 ? [[i, zb, M[i]] as [string, number, number]] : [])
+          ];
+        }),
+      jde = (D: [string, number, number][]) => D.every(q => q[1] <= q[2]) && vejdeZ(a, D).every((n, i) => n === D[i][1]);
+    // když na celých sto kilometrů není místo nebo materiál, vezme se od všeho tolik, aby to spolu vydalo co nejdál
+    // hotová kolejnice ušetří ocel, ale je neskladná: kde není místo, jede radši ocel
+    for (let km = 100; km > 0; km--)
+      for (let kol = Math.min(M.kolej, KOLEJI); kol >= 0; kol--) {
+        const D = na(km, kol);
+        if (D.length && jde(D)) return D;
+      }
+    return na(100);
   }
   return [
     [
@@ -422,6 +437,14 @@ function vyberJidlo(a: Auto, batoh: boolean, mam: St[], cil: number, bere: (s: S
     if (dni >= cil) return { L, dni, plno: false };
   }
   return { L, dni: dniJidla(a, ma), plno };
+}
+/** Kolik kilometrů trati půjde spravit, až se dávka naloží. */
+export function tratPo(a: Auto, batoh = false): number {
+  const D = davkaZ(a, 'trat', batoh),
+    V = vejdeZ(a, D),
+    o: Record<string, number> = {};
+  D.forEach(([i], q) => (o[i === 'kolej' ? 'ocel' : i] = (o[i === 'kolej' ? 'ocel' : i] || 0) + V[q] * (i === 'kolej' ? KOLEJ : 1)));
+  return Math.min(...NA_TRAT.map(([i, n]) => (naTrat(a, i) + (o[i] || 0)) / n)) * 100;
 }
 /** Kolik kusů dávky se do vozu opravdu vejde, po řádcích: co zabere první, to už nezbyde na druhý. */
 export function vejdeZ(a: Auto, D: [string, number, number][]): number[] {

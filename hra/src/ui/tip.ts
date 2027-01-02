@@ -1,7 +1,7 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
 import { vymena, vynika } from './porovnej';
-import { kategorie, STUPNE_B } from '../data/bohatstvi';
+import { STUPNE_B } from '../data/bohatstvi';
 import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
 import { rozsviceno, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
@@ -44,7 +44,6 @@ import { jmenoPana, panDomova } from '../game/pani';
 import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, jmHaldy } from '../data/vyroba';
 import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
-import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
 import { neustoupi, SKILL, KAM as MIR, Part, ranaPesti, ADRENALIN, poKyseline } from '../game/combat';
 import { znaJmeno } from '../game/people';
@@ -63,6 +62,8 @@ import { bytCs, cile, radkyCilu } from '../game/adresa';
 import { predpoved, topiMesto } from '../game/krajove';
 import { mas } from './zdroje';
 import { vlastnich } from '../game/dvory';
+import { kwTady } from './omeste';
+import { remesloK } from '../data/remesla';
 import { dni, ic, im, facts, stitekQ, U, vw, vh, obr, imK, potrva, vytahni } from './kit';
 import { ITEMS } from '../data/items';
 import { titul } from '../game/smery';
@@ -675,7 +676,14 @@ const vyroba = (k: Stavba, t: Tip): T => {
         `${q.n > 1 ? q.n + '× ' : ''}${it(q.out).cs.toLowerCase()} za ${String(q.t).replace('.', ',')} s`
       ]);
     else r.push(['1× ' + it(q.in[0][0]).cs.toLowerCase(), `proud na ${q.t} s`]);
-  if (d.kw) r.push([d.kw > 0 ? 'chce proud' : k === 'akumulator' ? 'dá až' : 'dává proud', Math.abs(d.kw) + ' kW', d.kw > 0 ? 0 : 1]);
+  if (d.kw)
+    r.push([
+      d.kw > 0 ? 'chce proud' : k === 'akumulator' ? 'dá až' : 'dává proud',
+      (d.kw > 0 ? d.kw : kwTady(t.G.c.id, k)) + ' kW',
+      d.kw > 0 ? 0 : 1
+    ]);
+  const rem = remesloK(t.G.c.id, k);
+  if (rem) r.push(['řemeslo města', `+${Math.round(rem * 100)} %${d.kw && d.kw < 0 ? ' proudu' : ''}`, 1]);
   if (d.kw && d.kw > 0 && umi.length) r.push(['bez proudu', `jede na ${RUCNE * 100} %`]);
   if (d.mraz) r.push(['zamrzá pod', `${d.mraz}°`.replace('-', '−')]);
   for (const [i, n] of cenaStroje(k as any)) {
@@ -960,7 +968,7 @@ const znacka: Say = (e, t) => {
           ...(zar ? [['ozáření', '+' + zar, -1] as Row] : []),
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],
-        d: ne ? '' : klik('dojít tam a pustit se do toho')
+        d: ne ? '' : d.varuj?.(t.G, p) ? 'Nic vlastního na to nemáš. Napoprvé se jen zeptá.' : klik('dojít tam a pustit se do toho')
       };
   }
   // schody: co hráče čeká nad ním a pod ním
@@ -1087,19 +1095,6 @@ const proc = (t: Tip, zac: string): Row[] =>
     t.G,
     cile(t.G).filter(q => (q.k + '/').startsWith(zac.endsWith('/') ? zac : zac + '/'))
   );
-const TAG: Record<string, string> = {
-  velkomesto: 'velké město',
-  vesmir: 'kosmodrom, družice',
-  armada: 'armáda, zbraně',
-  jadro: 'atom',
-  pristav: 'přístav',
-  ropa: 'nafta a plyn',
-  ocel: 'hutě',
-  zima: 'krutá zima',
-  hory: 'hory',
-  uhli: 'uhlí',
-  poust: 'poušť'
-};
 /** Jak se v bytě žilo: podle toho je, co ve skříních bývá. */
 const bohatB = (G: Ui['G'], id: string): Row[] => {
   const F = G.floor,
@@ -1107,21 +1102,6 @@ const bohatB = (G: Ui['G'], id: string): Row[] => {
     f = b && F!.flat(F!.rooms[b.room!]?.flat);
   return f && f.theme !== 'zaklad' && f.bl !== 2 ? [['byt', STUPNE_B[f.bl], f.bl > 2 ? 1 : -1]] : [];
 };
-/** Město na mapě země. */
-export const mesto = (id: string, km: number, been: boolean): T => {
-  const c = CITIES.find(x => x.id === id)!;
-  return {
-    h: c.cs,
-    s: ['', 'městečko', 'menší město', 'město', 'velké město', 'přes milion lidí'][c.pop],
-    r: [
-      ['daleko', km + ' km'],
-      ['zásobování', kategorie(id)[1]] as Row,
-      ...c.tags.filter(t => TAG[t] && t !== 'velkomesto').map(t => ['', TAG[t]] as Row)
-    ],
-    d: been ? 'Tady už máš základnu.' : ''
-  };
-};
-
 /** data-tip="Nadpis|věta|řádek=hodnota;řádek=hodnota|co s tím" */
 export const zapis = (e: Pick<HTMLElement, 'dataset' | 'textContent'>): T | null => {
   const [h, p, r = '', d] = e.dataset.tip!.split('|').map((x, i) => (i === 2 ? x : vytahni(x)));

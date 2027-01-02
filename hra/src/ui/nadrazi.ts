@@ -349,7 +349,12 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       sc = [...e.querySelectorAll('.trk,.rad1,.odz')].map(x => [x.scrollTop, x.scrollLeft]);
     e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>${uExpresu() ? 'expres' : 'osobní vlak'} stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
       domov() && !jeMale(S.city)
-        ? `<button class="tb" data-steh ${T('Přestěhovat domov', domov() === S.city ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada.' : 'Tohle město by mohlo být tvůj nový domov.')}>${ic('home')}Stěhování</button>`
+        ? `<button class="tb" data-steh ${T(
+            'Přestěhovat domov',
+            domov() === S.city
+              ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada. Podívat se tam napřed můžeš, nic tím neztratíš.'
+              : 'Tohle město by mohlo být tvůj nový domov. Vracet se nemusíš: doma naloží a přijedou za tebou.'
+          )}>${ic('home')}Stěhování</button>`
         : ''
     }<span class="pen">${O.penizeTu()}</span></div>
     <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
