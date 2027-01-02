@@ -4,6 +4,8 @@ export const stavba = 'if (!se.ui.st.on) se.ui.yard();',
   hodne = n => `Object.keys(se.T.ITEMS).slice(0, ${n}).map((i, k) => ({ i, n: 1 + (k % 5) * 7, q: k % 4, d: 80 }))`;
 /** Zaběhnutý krám s plnými regály, objednávkou a dlužníky. */
 const KRAM = `se.S.kram = { m: se.G.c.id, p: [se.G.city.start[0], se.G.city.start[1], 0], l: 3, jm: 'ПРОДУКТЫ', b: 0, Z: ${hodne(60)}, c: {}, d: { uhli: 20 }, t: se.S.t, pov: 74, D: [[1, 120, 9], [2, 340, 14], [3, 210, 11]], dn: [3, 120, 1, 0], den: Math.floor(se.S.t / 1440), ch: {}, pr: {}, ob: [{ i: 'caj', n: 4, c: 60, do: Math.floor(se.S.t / 1440) + 2, kdo: 'Lovec', por: '' }], dl: [{ c: 40, den: Math.floor(se.S.t / 1440) + 2, kdo: 'Tkadlena', ok: true }] };`;
+/** Pět vozů před domem, první naložený. */
+const VOZY = `se.S.auta = ['uaz', 'ural', 'ziguli', 'kolo', 'sane'].map((t, i) => ({ id: 'o' + (i + 1), t, kde: se.S.city, st: 100, up: [], nak: i ? [] : [{ i: 'jod', n: 2 }, { i: 'obvaz', n: 4 }, { i: 'chleb', n: 3 }] }));`;
 export const OKNA = {
   batoh: `se.ui.cmd('bag')`,
   batohplny: `se.S.inv = ${hodne(150)}; se.ui.cmd('bag')`,
@@ -21,6 +23,8 @@ export const OKNA = {
   novydum: `se.ui.base('domy'); document.querySelector('#wn [data-stav]').click()`,
   hrnec: 'se.ui.hrnec()',
   postava: `se.ui.cmd('postava')`,
+  // co postava umí dohromady: dva sloupce čísel, která se na telefonu nesmí potkat
+  coumi: `se.ui.cmd('postava'); document.querySelector('#wn [data-x="pre"]').click()`,
   uroven: 'se.S.pts = 2; se.ui.level()',
   mesto: `se.ui.map('mesto')`,
   zeme: `se.ui.map('zeme')`,
@@ -35,6 +39,10 @@ export const OKNA = {
   karty: `if (!se.S.parta.length) for (const i of [1, 2, 3]) se.S.parta.push(se.T.novyCrewT(se.T.makeNpc('kz' + i, 30 + i * 9, i % 2 > 0, 'sever').c)); se.T.karty(se.ui)`,
   fotky: `void se.T.fotky(se.ui)`,
   trziste: 'se.ui.trh()',
+  // pět vozů, kam nakládat, a k tomu pevná cena: na zboží musí zbýt místo
+  trzistevozy: `${VOZY} if (!se.S.umi.includes('obcPevna')) se.S.umi.push('obcPevna'); delete se.S.pevna; se.ui.trh()`,
+  // víc vozů u domu a vybraný druh: jména vozů i obě tlačítka se musí vejít
+  batohvuz: `${VOZY} se.ui.bag('o1'); document.querySelector('#wn .vyhl [data-c="leky"]').click()`,
   vykup: `se.ui.trh('vykup')`,
   zakazky: `se.ui.trh('zakazky')`,
   autoplac: 'se.ui.auta()',

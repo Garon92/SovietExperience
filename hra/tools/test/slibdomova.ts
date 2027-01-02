@@ -3,6 +3,8 @@
 import { konec, nova, osoba, over } from './svet';
 import { S, add, brzda, has, kg, kusy, maxHp, maxKg, mk, type St } from '../../src/core/state';
 import { rng } from '../../src/core/rng';
+import { rypadloU } from '../../src/game/naloziste';
+import { beden } from '../../src/game/obchod';
 import { ITEMS } from '../../src/data/items';
 import { UCINKY } from '../../src/data/ucinky';
 import { Yard } from '../../src/game/yard';
@@ -10,7 +12,7 @@ import { postav } from '../../src/game/svet';
 import { nove } from '../../src/game/cestuj';
 import { dojem } from '../../src/game/dojem';
 import { coDoplni, kolikDa, pomocZdravi, pouzijVec, spravi, stropPo } from '../../src/game/pouziti';
-import { bytV, daSeBydlet, novyByt, okoloDomu, prijelo, procSem, sem, tadyNe, zacniTady, zustane } from '../../src/game/stehovani';
+import { bedenV, bytV, daSeBydlet, novyByt, okoloDomu, maMesto, prijelo, procSem, sem, tadyNe, zacniTady, zustane } from '../../src/game/stehovani';
 import { noveMisto } from '../../src/game/osady';
 import { domov, jeDomov, jeOsada, maDomov } from '../../src/game/svet';
 import { dozen } from '../../src/game/cestuj';
@@ -93,10 +95,67 @@ const dojed = (G: any, kam: string, byt: any) => {
       }
     over(tam.pole <= plocha && tam.pole >= holo, `${kam}: slíbeno ${tam.pole} polí, bez úklidu ${holo}, celkem ${plocha}`);
     const po = okoloDomu(G, kam, c.base);
+    over(
+      JSON.stringify(po.haldy) === JSON.stringify(tam.haldy),
+      `${kam}: předtím se kopalo ${JSON.stringify(tam.haldy)}, potom ${JSON.stringify(po.haldy)}`
+    );
     over(po.pole === tam.pole && po.domu === tam.domu, `${kam}: předtím ${JSON.stringify(tam)}, potom ${JSON.stringify(po)}`);
   }
   over(bydli >= 3 && lisi >= 3, `bydlelo se ${bydli}×, dvůr se lišil ${lisi}×`);
   over(jiny > 0, 'vybraný byt byl pokaždé týž, který by vybrala hra');
+}
+
+// ——— 1b. i s dalšími vchody: co karta řekne, že se tu kope, to plán města dovolí, a naopak ———
+{
+  let napul = 0,
+    dvojic = 0;
+  // v Saransku kope rypadlo jen díky tomu, že stojí napůl u jednoho vchodu a napůl u druhého
+  for (const [kam, kde] of [['vorkuta'], ['inta'], ['kirov'], ['saransk', { b: 6, sec: 1, floor: 1, flat: 1 }]] as [string, any?][]) {
+    const G = svet('vorkuta' === kam ? 'jakutsk' : 'vorkuta', 4242);
+    delete S.uvod;
+    S.cities[kam] ||= nove(kam);
+    const byt = kde || novyByt(G, kam);
+    if (!byt) continue;
+    dojed(G, kam, byt);
+    zacniTady(G);
+    const c = S.cities[kam],
+      tam = G.city.entries.find((e: any) => e.b === byt.b && e.sec === byt.sec)!,
+      L = G.city.entries
+        .filter((e: any) => e !== tam)
+        .sort((a: any, b: any) => Math.hypot(a.out[0] - tam.out[0], a.out[1] - tam.out[1]) - Math.hypot(b.out[0] - tam.out[0], b.out[1] - tam.out[1]))
+        .slice(0, kde ? 40 : 12);
+    for (const e of L) {
+      const h = (c.houses[e.b + '/' + e.sec] ||= {} as any),
+        bylo = h.mine;
+      h.mine = true;
+      G.yard.setZone();
+      dvojic++;
+      const karta = okoloDomu(G, kam, c.base)
+          .haldy.map(([k, n]) => `${k} ${n}`)
+          .sort(),
+        plan: Record<string, number> = {},
+        zvlast = new Set<string>();
+      for (const q of G.city.heaps) if (rypadloU(G, q).moje) plan[q.k] = (plan[q.k] || 0) + 1;
+      for (const [d, dum] of [
+        [tam, true],
+        [e, false]
+      ] as const)
+        for (const q of G.haldyU(d.b, d.sec, dum)) zvlast.add(q.k);
+      over(
+        karta.join() ===
+          Object.entries(plan)
+            .map(([k, n]) => `${k} ${n}`)
+            .sort()
+            .join(),
+        `${kam} a ${e.b}/${e.sec}: karta ${karta}, plán ${JSON.stringify(plan)}`
+      );
+      if (Object.keys(plan).some(k => !zvlast.has(k))) napul++;
+      h.mine = bylo;
+      G.yard.setZone();
+    }
+  }
+  console.log(`dvojic ${dvojic}, ložisko přes dva vchody ${napul}×`);
+  over(dvojic > 30 && napul > 0, `dvojic bylo ${dvojic}, ložisko přes dva vchody ${napul}×`);
 }
 
 // ——— 2. karta neslibuje dvůr, který nezměřila, a kde se bydlet nedá, tam to nenabízí ———
@@ -121,7 +180,15 @@ const dojed = (G: any, kam: string, byt: any) => {
   ] as any;
   dojed(G, 'inta', null);
   const p = prijelo();
-  over(p.kdo.length === 1 && p.vozy.length === 1 && p.vozy[0].a.id === 'v' && p.vozy[0].beden > 0 && !p.beden, `přijelo ${JSON.stringify(p)}`);
+  over(
+    p.kdo.length === 1 && p.vozy.length === 1 && p.vozy[0].a.id === 'v' && p.vozy[0].beden! > 0 && maMesto('inta').beden == null,
+    `přijelo ${JSON.stringify(p)}`
+  );
+  // jediný kus čehokoliv je náklad, i když je skoro bez objemu
+  for (const i of Object.keys(ITEMS)) {
+    over(bedenV([kusy(i, 1)]) != null && !/^0 /.test(beden(bedenV([kusy(i, 1)])!)), `${i}: ${beden(bedenV([kusy(i, 1)]) || 0)}`);
+  }
+  over(bedenV([]) === null, 'prázdný náklad není prázdný');
   // byt se zaplatí i z vagonu před domem
   S.inv = [];
   over(!G.mamNaByt(), 'na byt stačí samotná prkna');
@@ -302,7 +369,20 @@ for (const [kam, seed, prazdno] of [
     ob: [],
     dl: []
   } as any;
+  // kdo tu na hráče čeká z dřívějška, toho karta řekne a místo mu počítá
+  {
+    const crew = n.crew,
+      pred = volnoJmen(kam);
+    n.crew = [osoba(G, 700), osoba(G, 701)];
+    over(
+      maMesto(kam).kdo.length === 2 && volnoJmen(kam) === Math.max(0, pred - 2),
+      `${kam}: se dvěma lidmi v cíli slibuje ${volnoJmen(kam)} míst, bez nich ${pred}`
+    );
+    n.crew = crew;
+  }
+  const slibMist = volnoJmen(kam);
   over(zacniTady(G), `${kam}: nepovedlo se`);
+  over(volnoJmen() === slibMist, `${kam}: slíbeno ${slibMist} míst, je ${volnoJmen()}`);
   over(S.t === t, `${kam}: uběhlo ${S.t - t} minut`);
   over(domov() === kam && jeDomov(n) && !S.moc.osady[kam], `${kam}: domov je ${domov()}`);
   over(jeOsada(stary) && !!S.moc.osady.vorkuta?.kdo, `${kam}: ze starého domova není osada se správcem`);

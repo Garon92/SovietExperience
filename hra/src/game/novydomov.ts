@@ -20,7 +20,7 @@ export async function bydletTady(G: Hra, byt?: number): Promise<boolean> {
   const e = !G.floor && G.city.entries.find(e => e.b === G.c.base.b && e.sec === G.c.base.sec);
   if (e) nadDvermi(G, e.out as P2);
   G.ui.banner('Nový domov', misto(S.city)!.cs);
-  if (prijelo().vozy.some(v => v.beden)) G.ui.toast('Náklad je pořád ve voze. Vylož ho do nového skladu', 'truck');
+  if (prijelo().vozy.some(v => v.beden != null)) G.ui.toast('Náklad je pořád ve voze. Vylož ho do nového skladu', 'truck');
   G.ui.hud();
   G.music();
   G.checkGoals();

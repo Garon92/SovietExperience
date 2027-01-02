@@ -46,7 +46,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, krome, pomocZdravi, pomuze, pouzijZ, spravi, stropPo } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
-import { jeZasoba, kolikVyloz, kusu, kVylozeni, naPrevoz, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
+import { coVyloz, jeZasoba, kusu, kVylozeni, naPrevoz, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
 import { palivoVe } from '../game/naklad';
 import { vlakJa } from '../game/souprava';
 import { KRAJ } from '../data/kraje';
@@ -69,8 +69,8 @@ export const BATCSS = `
 .vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb[data-c] svg{font-size:20px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.urv{display:flex;gap:3px;margin-left:auto;padding:4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2)}.urv>svg{align-self:center;font-size:17px;color:var(--t2);margin:0 3px 0 2px}.urv button{width:20px;height:30px;border-radius:2px;opacity:.62;transition:opacity .1s;background:#8d8260;box-shadow:inset 0 0 0 1px #0006,inset 0 9px 10px -8px #fff6}.urv [data-u="1"]{background:var(--q1)}.urv [data-u="2"]{background:var(--q2)}.urv [data-u="3"]{background:var(--q3)}.urv [data-u="4"]{background:var(--q4)}.urv button:hover{opacity:.9}.urv .on{opacity:1;box-shadow:0 0 0 2px var(--t0)}.urv button:disabled{opacity:.14}.vyhl .raz{color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{flex:0 1 150px;min-width:92px;width:0;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
 .vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a41289c}
-.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .srv .bt{padding:3px 8px;gap:5px;white-space:nowrap}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
-.vyp h3.mnoho{flex-wrap:wrap;gap:4px}.vyp h3.mnoho .tb{padding:4px 6px}
+.vyp h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .srv .bt{padding:3px 8px;gap:5px;white-space:nowrap}.vyp h3 .tb{min-height:32px;padding:4px 9px;white-space:nowrap;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
+.vyp h3.mnoho{gap:4px}.vyp h3.mnoho .tb{padding:4px 6px}
 .it .nos{position:absolute;left:3px;top:2px;display:flex;align-items:center;gap:1px;font:12px 'Russo One';color:var(--dobre);text-shadow:0 0 3px #000,0 0 3px #000}.it .nos.m{color:var(--zle)}.it .nos svg{font-size:11px}
 .vym{flex:1;overflow:auto;scrollbar-gutter:stable;display:grid;grid-template-columns:repeat(auto-fill,66px);gap:6px;align-content:start;justify-content:start;padding:3px;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.vym .it{width:66px;height:66px;cursor:grab}.vym .it.tah{opacity:.35}.vym .it.nic{opacity:.22;pointer-events:none}
 .vyv{height:22px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);position:relative;overflow:hidden;margin-top:8px;flex:none}.vyv i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#9fb35a,#5c7a2a)}.vyv i.p{background:linear-gradient(#e08a4a,#a3301c)}.vyv span{position:absolute;inset:0;font:14px/22px 'Russo One';color:var(--t0);text-align:center;text-shadow:0 1px 2px #000}
@@ -235,19 +235,20 @@ export const kolikNosit = (s: St) => {
 export function hlasSrovnani(ui: Ui, r: ReturnType<typeof srovnej>, t = 'vlak', odjinud = false) {
   const o = [r.dal ? `uklizeno ${r.dal}` : '', r.vzal ? `doplněno ${r.vzal}` : ''].filter(Boolean);
   if (o.length) ui.toast('Batoh: ' + o.join(', '), 'bag', 1);
-  else if (!r.chybi.length && !r.plno) ui.toast('Batoh je srovnaný', 'check', 1);
+  else if (!r.chybi.length && !r.plno && !r.tezke.length) ui.toast('Batoh je srovnaný', 'check', 1);
   if (r.plno) ui.toast(`${veVete(t, 'plne')}, u tebe zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`, 'crate', -1);
-  if (r.chybi.length)
-    ui.toast(
-      (odjinud ? 'Není tu: ' : 'Ve skladu není: ') +
-        r.chybi
-          .slice(0, 3)
-          .map(([i, n]) => (n > 1 ? n + '× ' : '') + it(i).cs.toLowerCase())
-          .join(', '),
-      'crate',
-      -1
-    );
+  const veci = (L: [string, number][]) =>
+    L.slice(0, 3)
+      .map(([i, n]) => (n > 1 ? n + '× ' : '') + it(i).cs.toLowerCase())
+      .join(', ') + (L.length > 3 ? ` a ještě ${L.length - 3}` : '');
+  if (r.chybi.length) ui.toast((odjinud ? 'Není tu: ' : 'Ve skladu není: ') + veci(r.chybi), 'crate', -1);
+  if (r.tezke.length) ui.toast('Víc neuneseš, zůstalo: ' + veci(r.tezke), 'bag', -1);
 }
+/** Které kusy to budou, když se nevejde všechno: řádky do vysvětlivky. */
+const kusySlovy = (L: [St, number][]) =>
+  L.slice(0, 5)
+    .map(([s, n]) => `;${it(s).cs.toLowerCase()}=${n}×`)
+    .join('') + (L.length > 5 ? `;a ještě=${mn(L.length - 5, 'věc', 'věci', 'věcí')}` : '');
 /** Místo, kam se dá mimo domov odkládat: hromádka u nohou, nebo otevřená skříň. */
 const TADY = 'tady';
 /** Domácí sklad na dálku: jen se podívat, kolik čeho doma leží. */
@@ -412,9 +413,10 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     /** Vybranou skupinu jde vzít naráz, kolik jí hráč unese; bez výběru by to bral celý sklad. */
     const vezmi = (l: St[]) => {
       if (!jenNeco() || !l.length || daleko('store')) return '';
-      const n = uneseZ(l).reduce((a, q) => a + q[1], 0),
+      const U = uneseZ(l).filter(q => q[1] > 0),
+        n = U.reduce((a, q) => a + q[1], 0),
         vse = l.reduce((a, s) => a + s.n, 0);
-      return `<button class="bt" data-vez="1" ${n ? '' : 'disabled'} data-tip="Tyhle do batohu|${n < vse ? (n ? `Víc neuneseš: ${n} z ${vse}.` : 'Víc už neuneseš.') : 'Všechno, co je tu vidět.'}">${ic('bag')}Tyhle k sobě${n ? ` · ${n}` : ''}</button>`;
+      return `<button class="bt" data-vez="1" ${n ? '' : 'disabled'} data-tip="Tyhle do batohu|${n < vse ? (n ? `Víc neuneseš.|uneseš=${n} z ${vse}×=-1${kusySlovy(U)}` : 'Víc už neuneseš.') : 'Všechno, co je tu vidět.'}">${ic('bag')}Tyhle k sobě${n ? ` · ${n}` : ''}</button>`;
     };
     const kus = (k: 'inv' | 'store') => {
       const l = (L[k] = sada(k)
@@ -423,14 +425,15 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         // celý batoh jde vyprázdnit tam, kde se dá i brát: do skladu, nebo do auta
         sVse = k === 'inv' && !!kam && kam !== TADY && kam !== DOMA,
         vseho = sVse ? kVylozeni(l).reduce((a, s) => a + s.n, 0) : 0,
-        jde = vseho ? kolikVyloz(kam as Kam, S.inv.filter(sedi)) : 0;
+        pujde = vseho ? coVyloz(kam as Kam, l) : [],
+        jde = pujde.reduce((a, q) => a + q[1], 0);
       return `<div class="vyp pp" data-kam="${k}"><h3 ${k !== 'inv' && M.length > 7 ? 'class="mnoho"' : ''}>${
         k === 'inv'
           ? `${ic('bag')}Batoh${
               home || sVse
                 ? `<span class="srv">${
                     sVse
-                      ? `<button class="bt" data-vse="1" ${jde ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|Najednou ${kam === 'sklad' ? doS : veVete(druhV(kam!), 'do')}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jde < vseho ? `vejde se=${jde} z ${vseho}×=-1` : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? doS : 'naložit'}</button>`
+                      ? `<button class="bt" data-vse="1" ${jde ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|Najednou ${kam === 'sklad' ? doS : veVete(druhV(kam!), 'do')}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jde < vseho ? `vejde se=${jde} z ${vseho}×=-1${kusySlovy(pujde)}` : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? doS : 'naložit'}</button>`
                       : ''
                   }`
                 : ''
@@ -1032,7 +1035,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     if (t.closest('[data-vse]') && kam) {
       if (odjelo()) return kresli();
-      const r = vyloz(kam, S.inv.filter(sedi));
+      const r = vyloz(kam, [...(L.inv || [])]);
       if (sel && !jeste(sel)) sel = null;
       audio.sfx(r.dal ? 'loot' : 'locked', { vol: 0.6 });
       if (r.plno)

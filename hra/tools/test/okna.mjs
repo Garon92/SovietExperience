@@ -3,6 +3,7 @@
 import { open } from '../drive.mjs';
 import path from 'node:path';
 import { OKNA, stavba } from './okna-seznam.mjs';
+import { neklikne, poPismenkach, presSebe } from './okna-dosah.mjs';
 const K = path.join(import.meta.dirname, '../..'),
   chci = process.argv.slice(2);
 /** Běží ve stránce: vypíše, co je mimo obrazovku nebo useknuté a nedá se k tomu dorolovat. */
@@ -117,7 +118,9 @@ await Promise.all(
       await p.wait(900);
       for (const [n, js] of Object.entries(OKNA)) {
         if (chci.length && !chci.includes(n)) continue;
-        await p.eval(`(() => { se.ui.close(); if (se.ui.st.on && !${js.startsWith(stavba)}) se.ui.st.cmd('x'); ${js}; return 1 })()`);
+        await p.eval(
+          `(() => { se.ui.close(); document.querySelectorAll('#wn .phr').forEach(e => e.remove()); if (se.ui.st.on && !${js.startsWith(stavba)}) se.ui.st.cmd('x'); ${js}; return 1 })()`
+        );
         // z domu se na dvůr nejdřív jde, a jak dlouho to trvá, záleží na počítači
         if (js.startsWith(stavba)) await p.until('se.ui.st.on', 8000).catch(() => 0);
         await p.wait(js.startsWith(stavba) || /map/.test(js) ? 800 : 350);
@@ -125,6 +128,16 @@ await Promise.all(
         if (!(await p.eval(js === stavba ? 'se.ui.st.on' : `!!se.ui.cur || se.ui.st.on || !!document.querySelector('.dd, #dead, #wn.on')`)))
           vada(n, 'neotevřelo se');
         for (const t of JSON.parse(await p.eval(`JSON.stringify((${useknute})())`))) vada(n, t);
+        // oznámení přes celou obrazovku sem nepatří, to si hráč odklepne
+        await p.eval(`se.ui.bn.innerHTML = ''; se.ui.bn.className = ''; 1`);
+        for (const [f, co] of [
+          [presSebe, 'text přes text'],
+          [poPismenkach, 'text po písmenkách'],
+          [neklikne, 'nejde stisknout']
+        ]) {
+          const L = JSON.parse(await p.eval(`JSON.stringify((${f})())`));
+          if (L.length) vada(n, `${L.length}× ${co}: ${L.slice(0, 4).join(' · ')}`);
+        }
         const roz = async () => JSON.parse(await p.eval(`JSON.stringify((${rozlozeni})())`)),
           klid = async () => {
             await p.mouse('mouseMoved', 2, h - 2);

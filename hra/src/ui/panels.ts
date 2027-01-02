@@ -534,7 +534,9 @@ export class Panels {
       if ((x = q('[data-hala]')) && !x.disabled) return this.odskoc('Domy', () => halaOkno(this as any, x!.dataset.hala!), draw);
       if ((x = q('[data-h]'))) {
         // z pravidla se vrací na tentýž dům: seznam na stejném místě a ve stejném pořadí
-        const y = e.querySelector('.obd')?.scrollTop || 0,
+        // na telefonu se posouvá celá záložka, jinak jen seznam domů
+        const roluje = () => ['#wn .tabh', '#wn .tabh .obd'].map(s => document.querySelector(s)).filter(q => !!q),
+          y = Math.max(0, ...roluje().map(q => q.scrollTop)),
           rad = (e.querySelector('.tabh') as any)?._domy,
           domu = () => {
             this.base('domy');
@@ -542,8 +544,7 @@ export class Panels {
             if (!h) return;
             h._domy = rad;
             domyTab(this as any, h);
-            const o = h.querySelector('.obd');
-            if (o) o.scrollTop = y;
+            for (const q of roluje()) q.scrollTop = y;
           };
         this.captured(x.dataset.h!, true, '', domu);
         this.zpatky('Domy', domu);
@@ -735,6 +736,8 @@ export class Panels {
         S.a[a!]--;
       }
     };
+    /** Karty na stole k vybrané vlastnosti. */
+    let K: string[] = [];
     const draw = () => {
       e.innerHTML =
         `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">${zPasu ? 'BODY Z PASU' : 'ÚROVEŇ ' + Math.max(1, S.lvl - S.pts + 1)}</h2>${
@@ -744,7 +747,7 @@ export class Panels {
         }` +
         (!a
           ? `<div class="mono" style="text-align:center;margin-bottom:10px">Vlastnost +1${zPasu ? ` · ${S.pasB! > 1 && S.pasB! < 5 ? 'zbývají' : 'zbývá'} ${mn(S.pasB!, 'bod', 'body', 'bodů')}` : ''}</div><div class="atr" style="width:min(560px,calc(var(--vw)*90))">${(Object.keys(ATTR) as Attr[]).map((k, i) => `<button class="o" data-a2="${k}" ${plna(k) ? 'disabled' : ''}><i class="num">${i + 1}</i>${ic(ATTR[k][1])}<span>${ATTR[k][0]}<br><small>${ATTR[k][2]}</small></span><span class="p">${S.a[k]}${strop() < 1e9 ? `<em>z ${strop()}</em>` : ''}</span></button>`).join('')}</div>`
-          : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${S.pick!.map(
+          : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${K.map(
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
                 return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${(p.max || 1) > 1 ? `<i class="kolz">${(S.perks[id] || 0) + 1} z ${p.max}</i>` : ''}<small>${sVybranou(
@@ -766,8 +769,9 @@ export class Panels {
         if (zPasu) return bodPasu(x.dataset.a2 as Attr);
         a = x.dataset.a2 as Attr;
         audio.sfx('click');
-        if (!S.pick!.length) return hotovo();
-        S.pick!.forEach((id, i) => setTimeout(() => audio.sfx(PERKS.find(p => p.id === id)!.q >= 2 ? 'loot_rare' : 'loot', { vol: 0.6 }), i * 120));
+        K = this.G.offerK(a);
+        if (!K.length) return hotovo();
+        K.forEach((id, i) => setTimeout(() => audio.sfx(PERKS.find(p => p.id === id)!.q >= 2 ? 'loot_rare' : 'loot', { vol: 0.6 }), i * 120));
         return draw();
       }
       if ((x = q('[data-p]')) && a) hotovo(x.dataset.p!);

@@ -353,6 +353,8 @@ export const volnoNa = (a: Auto, i: string) => Math.max(0, kapacita(a) - zabira(
 /** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny; u velkých nákladů bez desetin. */
 export const beden = (v: number) => {
   const n = v < 20 ? Math.round(v * 10) / 10 : Math.round(v);
+  // drobnost v kapse není prázdno
+  if (!n && v > 0) return 'skoro nic';
   return n % 1 ? String(n).replace('.', ',') + ' bedny' : mn(n, 'bedna', 'bedny', 'beden');
 };
 /** Naloženo z kolika, na desetiny: „0,4 / 0,6 bedny“. Zaokrouhlené na celé by poslední volný kousek vypadal jako plno. */

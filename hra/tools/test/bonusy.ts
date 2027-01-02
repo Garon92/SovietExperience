@@ -228,6 +228,71 @@ for (const p of PERKS) {
   over(videl > 4000, `prohlédnuto jen ${videl} karet`);
   over(Math.min(...pocty) > 55, `karty dojdou už na úrovni ${Math.min(...pocty)}`);
 }
+// ——— 4c2. nejdřív vlastnost, pak karta: bod z vlastnosti může kartu vyčerpat, a taková se musí vyměnit ———
+{
+  const G: any = Object.create(Game.prototype),
+    karta1 = (id: string) => PERKS.find(p => p.id === id)!;
+  let vymen = 0,
+    her = 0;
+  for (let h = 0; h < 60; h++) {
+    nova(h % 2 ? 'vorkuta' : 'moskva', 9500 + h);
+    for (let l = 2; l < 50; l += 3) {
+      S.lvl = l;
+      S.pts = 1;
+      for (const a of Object.keys(ATTR) as Attr[]) S.a[a] = Math.min(14, R.int(3, 6 + Math.floor(l / 4)));
+      for (const d of Object.keys(S.dov)) (S.dov as any)[d] = R.int(0, 100);
+      S.perks = {};
+      for (const p of PERKS) if (R.ch(0.4)) S.perks[p.id] = R.int(1, p.max || 1);
+      const stul = G.offer(),
+        pred = JSON.stringify([S.a, S.perks, stul]);
+      her++;
+      for (const a of (Object.keys(ATTR) as Attr[]).filter(q => S.a[q] < stropVl())) {
+        const K: string[] = G.offerK(a, stul);
+        over(JSON.stringify([S.a, S.perks, stul]) === pred, 'pohled na karty něco změnil');
+        over(G.offerK(a, stul).join() === K.join(), `${a}: podruhé leží jiné karty`);
+        S.a[a]++;
+        for (const id of K) over(uzitecny(karta1(id)), `úroveň ${l}, ${ATTR[a][0]} ${S.a[a]}: ${karta1(id).cs} už nic nepřidá`);
+        const zbyva = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1) && uzitecny(p)).length;
+        over(new Set(K).size === K.length && K.length === Math.min(3, zbyva), `${a}: ${K} z ${zbyva}`);
+        // co má co dát, to zůstane, a na svém místě
+        stul.forEach((id: string, i: number) =>
+          over(!uzitecny(karta1(id)) || K.length < 3 || K[i] === id, `${a}: ${id} se přestěhovala, ${stul} → ${K}`)
+        );
+        if (K.join() !== stul.join()) vymen++;
+        S.a[a]--;
+      }
+    }
+  }
+  over(vymen > 0, `za ${her} postupů se karta nevyměnila ani jednou`);
+  // a naschvál: každá vlastnost a každá karta tam, kde ji právě ten jeden bod vyčerpá
+  nova('vorkuta', 4242);
+  S.inv = [];
+  const dosla = new Set<string>();
+  for (const a of Object.keys(ATTR) as Attr[])
+    for (let v = 1; v < 15; v++)
+      for (let d = 0; d <= 100; d += 4) {
+        for (const k of Object.keys(S.dov)) (S.dov as any)[k] = d;
+        for (const p of PERKS)
+          for (let st = 0; st < (p.max || 1); st++) {
+            S.perks = { [p.id]: st };
+            S.a[a] = v;
+            if (!uzitecny(p)) continue;
+            S.a[a] = v + 1;
+            const po = uzitecny(p);
+            S.a[a] = v;
+            if (po) continue;
+            const ostatni = PERKS.filter(q => q !== p && uzitecny(q))
+                .slice(0, 2)
+                .map(q => q.id),
+              stul = [ostatni[0], p.id, ostatni[1]],
+              K: string[] = G.offerK(a, stul);
+            dosla.add(a + ' ' + p.id);
+            over(!K.includes(p.id) && K.length === 3, `${ATTR[a][0]} ${v}, dovednosti ${d}: ${p.cs} ${st + 1} zůstala na stole: ${K}`);
+          }
+      }
+  console.log('bod vyčerpá kartu:', [...dosla].join(', '));
+  over(dosla.size > 0, 'bod žádnou kartu nevyčerpal');
+}
 // ——— 4d. přehled postavy a pravidlo domu: na stropu se ukáže to číslo, které se ještě hýbe ———
 {
   nova();

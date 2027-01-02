@@ -141,7 +141,7 @@ import { patri, vKraji } from '../data/korist';
 import { blahoB, blahoM, pocetB, sesleQ, vahaZ, zdrojB } from '../data/bohatstvi';
 import { druhVeci } from '../data/dilna';
 import { MISTNI, pojmenovana } from './nalezy';
-import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
+import { ELITE, FOES, SCRAP, PERKS, TRAIT, type Attr, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
 import { sklon, volby } from '../core/volby';
@@ -2349,10 +2349,15 @@ export class Game {
           (lerp(26 + dohledK(), T || povol('hornik') ? 15 : stranka('nocni') ? 13 : 9, n) + mod('light') + (this.rozhled > S.t ? 10 : 0)) * dohled()
         );
   }
-  /** Přišel domů a chce, aby se batoh srovnal sám. */
+  /** Co hráči naposled doma chybělo: totéž se mu při každém projití dveří neopakuje. */
+  private chybelo = '';
+  /** Přišel domů a chce, aby se batoh srovnal sám. Co chybí, to se dozví, i když se nepohnul jediný kus. */
   private srovnat() {
-    const r = srovnej();
-    if (r.dal || r.vzal) hlasSrovnani(this.ui as any, r);
+    const r = srovnej(),
+      ted = JSON.stringify([r.chybi, r.tezke]);
+    if (ted === this.chybelo) ((r.chybi = []), (r.tezke = []));
+    this.chybelo = ted;
+    if (r.dal || r.vzal || r.chybi.length || r.tezke.length) hlasSrovnani(this.ui as any, r);
   }
   /** Spočítá, co hráč vidí. */
   look2() {
@@ -3054,18 +3059,32 @@ export class Game {
       this.scena || this.e.reziser || this.ui.cur || this.plizi || this.mode === 'boj' ? this.povyseni() : this.ui.level(true);
     }, 900);
   }
-  /** Tři karty zvyků na novou úroveň. `uz` = co už leží na stole: zůstane, dokud to hráči má co dát. */
-  offer(uz: string[] = []): string[] {
+  /** Tři karty zvyků na novou úroveň. `uz` = co už leží na stole: zůstane, dokud to hráči má co dát. `r` = čím se losuje. */
+  offer(uz: string[] = [], r: Rng = R): string[] {
     const l = mod('rare'),
       // karta, která s žádným číslem nehne, by byla jen promarněná volba
       P = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1) && uzitecny(p)),
       o = uz.filter(id => P.some(p => p.id === id));
     while (o.length < 3 && o.length < P.length) {
-      const q = (R.w({ 0: 58, 1: 28, 2: 11 + l / 12, 3: 3 + l / 20, 4: 1 + l / 40 } as any) as any) * 1,
+      const q = (r.w({ 0: 58, 1: 28, 2: 11 + l / 12, 3: 3 + l / 20, 4: 1 + l / 40 } as any) as any) * 1,
         c = P.filter(p => p.q === q && !o.includes(p.id));
-      if (c.length) o.push(R.pick(c).id);
+      if (c.length) o.push(r.pick(c).id);
     }
     return o;
+  }
+  /**
+   * Karty, které si hráč vybere k vlastnosti `a`. Bod z ní se počítá napřed: co už s ním nic nepřidá, to vystřídá jiná karta
+   * na stejném místě. Losuje se pořád stejně, takže u téže vlastnosti leží vždycky totéž.
+   */
+  offerK(a: Attr, uz: string[] = S.pick || []): string[] {
+    S.a[a]++;
+    try {
+      const n = this.offer(uz, rng([S.seed, S.lvl, S.pts, a, ...uz].join())),
+        nove = n.filter(id => !uz.includes(id));
+      return uz.length ? [...uz.map(id => (n.includes(id) ? id : nove.shift())), ...nove].filter((id): id is string => !!id) : n;
+    } finally {
+      S.a[a]--;
+    }
   }
   // ——— klid domu ———
   calm(d: number, why: string, ic = 'quiet', za = 0) {

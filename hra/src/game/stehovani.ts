@@ -2,7 +2,7 @@
 // které si hráč přivezl, a dá se kdykoliv vrátit zpátky.
 import { dorovnejMapu } from './dalsikraj';
 import type { Hra } from './base';
-import type { City } from '../core/state';
+import type { City, St } from '../core/state';
 import { S, stat, sviti, dayN } from '../core/state';
 import { NABIDKA } from '../data/cesta';
 import type { Sit } from '../data/situace';
@@ -15,7 +15,7 @@ import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { autaTu, naplneno } from './obchod';
 import { naTrati } from './koleje';
-import { Yard } from './yard';
+import { Yard, mistoProRypadlo } from './yard';
 import { uklidit } from './mojeulice';
 import { propBox } from '../world/props';
 import { domov, maDomov, postav } from './svet';
@@ -74,23 +74,22 @@ export function tadyNe(G: Hra): string {
   return maDomov(c) ? '' : 'Nejdřív tu zabydli prázdný byt';
 }
 const skladM = (c: City) => (c.id === S.city ? S.store : (c.sklad ||= []));
-/** Co všechno by ve starém domově zůstalo. */
-export function zustane() {
-  const c = S.cities[domov()];
+/** Kolik beden v nákladu je; null = opravdu nic. O prázdnu rozhodují věci, a ne objem: jedna puška je třetina bedny. */
+export const bedenV = (L: St[]): number | null => (L.some(s => s.n > 0) ? naplneno(L) : null);
+/** Co v tom městě už je: lidé z party, obyvatelé, stroje na dvoře a sklad. */
+export function maMesto(id: string) {
+  const c = S.cities[id];
   return {
     kdo: c?.crew.map(q => q.name.split(' ')[0]) || [],
     lidi: c?.lidi || 0,
     stroju: c?.yard?.m.length || 0,
-    beden: c ? Math.round(naplneno(skladM(c))) : 0,
-    kram: !!S.kram
+    beden: c ? bedenV(skladM(c)) : null
   };
 }
-/** S čím by nový domov začínal: kdo je s hráčem, co už tu leží a co stojí naložené před domem. */
-export const prijelo = () => ({
-  kdo: S.parta.map(q => q.name.split(' ')[0]),
-  beden: Math.round(naplneno(S.store)),
-  vozy: autaTu().map(a => ({ a, beden: Math.round(naplneno(a.nak)) }))
-});
+/** Co všechno by ve starém domově zůstalo. */
+export const zustane = () => ({ ...maMesto(domov()), kram: !!S.kram });
+/** Co si hráč do nového domova přivezl: kdo přijel s ním a co stojí naložené před domem. Co už v městě je, řekne `maMesto`. */
+export const prijelo = () => ({ kdo: S.parta.map(q => q.name.split(' ')[0]), vozy: autaTu().map(a => ({ a, beden: bedenV(a.nak) })) });
 /**
  * Domov je odteď tady, hned a zadarmo: s hráčem je jen ten, koho si přivezl. Nic se nestěhuje a nic se neztratí,
  * ze starého domova je osada i s těmi, kdo v něm zůstali.
@@ -182,10 +181,8 @@ export function okoloDomu(G: Hra, id: string, b: City['base']): Okolo {
   let pole = 0;
   for (let z = 1; z < E.h - 1; z++)
     for (let x = 1; x < E.w - 1; x++) if (Y.inZone(x, z) && !Y.why('pas', x, z, 0, undefined, (a, b) => veci.has(b * E.w + a))) pole++;
-  for (const e of E.entries) {
-    const tady = e.b === b.b && e.sec === b.sec;
-    if (tady || c.houses[e.b + '/' + e.sec]?.mine) for (const h of H.haldyU(e.b, e.sec, tady)) haldy.set(h.k, Math.max(haldy.get(h.k) || 0, h.n));
-  }
+  // rypadlo smí stát napůl u jednoho vchodu a napůl u druhého: ložisko se posuzuje na celém dvoře, jako když se pak staví
+  for (const h of E.heaps) if (mistoProRypadlo(E, h, (x, z) => Y.inZone(x, z))) haldy.set(h.k as Lozisko, (haldy.get(h.k as Lozisko) || 0) + 1);
   const o: Okolo = { pole, haldy: [...haldy].sort((a, b) => b[1] - a[1]), domu: new Set(bydliste(E).map(e => e.b)).size };
   okolo = [{ k, c, o }, ...okolo].slice(0, 8);
   return o;

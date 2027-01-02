@@ -56,7 +56,7 @@ export const PRENOSCSS = `
 .pre .poc{display:flex;justify-content:space-between;font:15px 'PT Mono';color:var(--t2);margin-top:8px}.pre .poc b{color:var(--zar);font-weight:400}
 .dor{display:flex;flex-direction:column;gap:12px;align-items:stretch}.dor .pst .kdo{font-size:30px;white-space:normal;height:auto}.dor .pst .raz{width:92px;height:92px;right:10px;bottom:4px}.dor .pst .kde{font:15px 'PT Mono';padding:4px 4px 34px}.dor p{margin:0;font:16px/1.4 'PT Sans Narrow';color:var(--t2)}.dor p.zl{color:var(--zar2)}
 .pre textarea{height:64px;border:0;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:13px 'PT Mono';padding:9px;resize:none;user-select:text}.pre .hla{font:14px 'PT Mono';color:var(--zar2);min-height:1em}.pre.pada .hle{box-shadow:inset 0 0 0 3px var(--zar)}
-@media(max-width:720px) and (orientation:portrait){.pre{width:calc(100vw - 36px)}.chs .pre{width:calc(100vw - 44px)}.pre .ps{grid-template-columns:1fr;gap:14px}.pst{padding:6px 8px 6px}.pdu{aspect-ratio:1.7}.pre .hl h2{width:100%}}
+@media(max-width:720px) and (orientation:portrait){.pre{width:calc(100vw - 36px)}.chs .pre{width:calc(100vw - 44px)}.pre .ps{grid-template-columns:minmax(0,1fr);gap:14px}.pst{padding:6px 8px 6px}.pdu{aspect-ratio:1.7}.pre .hl h2{width:100%}}
 @media(max-height:520px){.pre .ps{grid-template-columns:min(46%,calc(100vh - 96px)) 1fr;gap:16px}.pst{padding:4px 8px;border-width:8px}.pst .cel{height:18px}.pst .kdo{font-size:17px}.pre ol{gap:7px}.pre li canvas{width:92px}.pre .hl h2{font-size:18px}.pre .dal{margin-top:8px}}`;
 
 const kresliQr = (c: HTMLCanvasElement, q: Qr) => {

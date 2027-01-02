@@ -11,7 +11,8 @@ import { moznostiDruh, odpovezDruh } from '../../src/game/druh';
 import { jdePouzit, pouzijVec } from '../../src/game/pouziti';
 import { vyfot } from '../../src/game/drobnosti';
 import { smena } from '../../src/game/ulice';
-import { srovnej } from '../../src/game/veci';
+import { coVyloz, jeZasoba, kolikVyloz, srovnej, vyloz } from '../../src/game/veci';
+import { vejde } from '../../src/game/obchod';
 import { cenaAuta, vykupAuta } from '../../src/game/doprava';
 import { BYT_V, doCela, odpojLok, pripojLok, presun, vlakU } from '../../src/game/souprava';
 import { cenaZmen, tunSt, upNatru } from '../../src/ui/tuning';
@@ -24,7 +25,7 @@ import { E_SHUT } from '../../src/world/level';
 import { ITEMS } from '../../src/data/items';
 import { TJ } from '../../src/data/lide';
 import { rng } from '../../src/core/rng';
-import { S, add, kusy, mk, nastavNosit } from '../../src/core/state';
+import { S, add, kg, kusy, maxKg, mk, nastavNosit, val } from '../../src/core/state';
 
 const kopie = <T>(x: T): T => JSON.parse(JSON.stringify(x)),
   denni = (n: Npc) => text([n.trait, n.lvl, n.goods, n.rub, n.mood, n.gave, n.thr, n.hot]);
@@ -632,4 +633,100 @@ for (const poradi of [0, 1])
       'vzácná nahrávka se uklidila sama'
     );
   }
+
+// ——— batoh: srovnání nikdy nepřetíží, a o každém kusu, který schází, řekne, proč schází ———
+{
+  const V = Object.keys(ITEMS).filter(i => !ITEMS[i].slot && ITEMS[i].kg > 0 && ITEMS[i].stack !== 1),
+    r = rng(78);
+  let tezkych = 0,
+    chybelo = 0;
+  for (let h = 0; h < 250; h++) {
+    nova('vorkuta', 5);
+    S.inv = [];
+    S.store = [];
+    S.nosit = {};
+    const chci: Record<string, number> = {};
+    for (const i of r.shuf(V).slice(0, r.int(1, 7))) {
+      chci[i] = r.int(1, 24);
+      nastavNosit(i, chci[i]);
+      if (r.ch(0.8)) add(S.store, kusy(i, r.int(1, 30)));
+      if (r.ch(0.3)) add(S.inv, kusy(i, r.int(1, 30)));
+    }
+    const melo = kg(),
+      vse = (i: string) => pocet(S.inv, i) + pocet(S.store, i),
+      bylo = Object.fromEntries(Object.keys(chci).map(i => [i, vse(i)])),
+      q = srovnej();
+    over(kg() <= Math.max(melo, maxKg()) + 1e-6, `srovnání naložilo ${kg()} kg, unese ${maxKg()} (předtím ${melo})`);
+    for (const [i, n] of Object.entries(chci)) {
+      const ma = pocet(S.inv, i),
+        ch = q.chybi.find(x => x[0] === i)?.[1] || 0,
+        tz = q.tezke.find(x => x[0] === i)?.[1] || 0;
+      if (!jeZasoba(kusy(i, 1))) continue;
+      over(vse(i) === bylo[i], `${i}: bylo ${bylo[i]}, je ${vse(i)}`);
+      over(ma + ch + tz === n, `${i}: chce ${n}, má ${ma}, není ${ch}, neunese ${tz}`);
+      over(ch === Math.max(0, n - bylo[i]), `${i}: ve skladu nebylo ${Math.max(0, n - bylo[i])}, hra říká ${ch}`);
+      // co zůstalo kvůli váze, to by se opravdu nevešlo ani jedno
+      over(!tz || kg() + ITEMS[i].kg > maxKg() + 1e-6, `${i}: zůstalo ${tz}×, a ještě jeden by unesl`);
+      if (tz) tezkych++;
+      if (ch) chybelo++;
+    }
+  }
+  over(tezkych > 30 && chybelo > 30, `váha zastavila ${tezkych}×, chybělo ${chybelo}×`);
+}
+// ——— co chybí, se hráč dozví hned při příchodu, a podruhé totéž ne ———
+{
+  const G: any = nova('vorkuta', 5).G,
+    T: string[] = [],
+    prisel = () => {
+      T.length = 0;
+      (Game.prototype as any).srovnat.call(G);
+      return T.join(' | ');
+    };
+  G.ui.toast = (t: string) => void T.push(t);
+  S.inv = [];
+  S.store = [];
+  S.nosit = {};
+  nastavNosit('obvaz', 2);
+  over(/Ve skladu není: 2× /.test(prisel()), `bez obvazů přišel potichu: „${T}“`);
+  over(prisel() === '', `podruhé totéž: „${T}“`);
+  add(S.inv, kusy('srot', 1));
+  over(/uklizeno 1/.test(prisel()) && !/není/.test(T.join()), `se šrotem: „${T}“`);
+  add(S.store, kusy('obvaz', 1));
+  over(/doplněno 1/.test(prisel()) && /Ve skladu není: /.test(T.join()), `s jedním obvazem: „${T}“`);
+  add(S.store, kusy('obvaz', 1));
+  over(/doplněno 1/.test(prisel()) && !/není/.test(T.join()), `se všemi: „${T}“`);
+  S.inv = [];
+  over(/Ve skladu není: 2× /.test(prisel()), `znovu bez obvazů: „${T}“`);
+}
+// ——— když se do vozu nevejde všechno, jede to, co je v seznamu první, a hra předem řekne co ———
+{
+  const Z = ['ak', 'svd', 'mosin', 'ppsh', 'pila', 'prkna', 'cihly', 'benzin'].filter(i => ITEMS[i]),
+    r = rng(79);
+  let castecne = 0;
+  for (let h = 0; h < 120; h++) {
+    nova('vorkuta', 5);
+    const a = auto('kolo', 'vorkuta');
+    S.auta = [a] as any;
+    S.inv = r
+      .shuf(Z)
+      .slice(0, r.int(2, 5))
+      .map(i => kusy(i, ITEMS[i].slot ? 1 : r.int(1, 6)));
+    const videt = [...S.inv].sort((x, y) => val(y) - val(x)),
+      slib = coVyloz(a.id, videt).map(([s, n]) => `${s.i} ${n}`),
+      vseho = S.inv.reduce((n, s) => n + s.n, 0);
+    over(kolikVyloz(a.id, videt) === coVyloz(a.id, videt).reduce((n, q) => n + q[1], 0), 'dva různé počty');
+    const prvni = videt.find(s => vejde(a.id, s.i, s) >= 1)?.i,
+      { dal } = vyloz(a.id, videt);
+    over(
+      a.nak
+        .map((s: any) => `${s.i} ${s.n}`)
+        .sort()
+        .join() === slib.slice().sort().join(),
+      `slíbeno ${slib}, naloženo ${a.nak.map((s: any) => `${s.i} ${s.n}`)}`
+    );
+    if (dal < vseho) castecne++;
+    over(!prvni || a.nak.some((s: any) => s.i === prvni), `první v seznamu je ${prvni}, jede ${a.nak.map((s: any) => s.i)}`);
+  }
+  over(castecne > 40, `plno bylo jen ${castecne}×`);
+}
 konec();
