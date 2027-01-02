@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { S } from '../core/state';
 import { SCH, dvojice, SPOLU } from '../data/postava';
 import { ATTR, Attr, Mod, PERKS } from '../data/rules';
-import { PREHLED, celkem, lepsi } from '../game/bonusy';
+import { PREHLED, celkem, cisla, lepsi } from '../game/bonusy';
 import {
   Plan,
   druha,
@@ -45,10 +45,17 @@ const VSE = PREHLED.flatMap(x => x[2]),
   ];
 /** Čísla, která by se změnila: jméno, teď, potom a jestli je to k lepšímu. */
 export function zmeny(p: Plan): [string, string, string, boolean][] {
-  const co = () => [...VSE.map((m: Mod) => [...celkem(m), lepsi(m)] as const), ...LIDI.map(([n, f]) => [n, String(f()), f()] as const)],
+  const co = () => [
+      ...VSE.map((m: Mod) => cisla(m).map(u => [...celkem(m, u), lepsi(m, u)] as const)),
+      ...LIDI.map(([n, f]) => [[n, String(f()), f()] as const])
+    ],
     a = co(),
     b = nanecisto(p, co);
-  return a.flatMap(([n, t, v], i) => (t === b[i][1] ? [] : [[n, t, b[i][1], b[i][2] > v] as [string, string, string, boolean]]));
+  // od každého bonusu jeden řádek: hlavní číslo, a když se nehne, první další, které ano
+  return a.flatMap((L, k) => {
+    const i = L.findIndex((x, i) => x[1] !== b[k][i][1]);
+    return i < 0 ? [] : [[L[i][0], L[i][1], b[k][i][1], b[k][i][2] > L[i][2]] as [string, string, string, boolean]];
+  });
 }
 export function predelOkno() {
   let p = jakJe();

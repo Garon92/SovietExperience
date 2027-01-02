@@ -156,6 +156,7 @@ import { platny } from './domov';
 import { dejUc, rozsvit, ucHp, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
 import { RADY } from '../data/boj';
+import { uzitecny } from './bonusy';
 import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
 import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva-vez';
 import { tikUlice } from './moskva-ulice';
@@ -3053,10 +3054,12 @@ export class Game {
       this.scena || this.e.reziser || this.ui.cur || this.plizi || this.mode === 'boj' ? this.povyseni() : this.ui.level(true);
     }, 900);
   }
-  offer(): string[] {
+  /** Tři karty zvyků na novou úroveň. `uz` = co už leží na stole: zůstane, dokud to hráči má co dát. */
+  offer(uz: string[] = []): string[] {
     const l = mod('rare'),
-      P = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1)),
-      o: string[] = [];
+      // karta, která s žádným číslem nehne, by byla jen promarněná volba
+      P = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1) && uzitecny(p)),
+      o = uz.filter(id => P.some(p => p.id === id));
     while (o.length < 3 && o.length < P.length) {
       const q = (R.w({ 0: 58, 1: 28, 2: 11 + l / 12, 3: 3 + l / 20, 4: 1 + l / 40 } as any) as any) * 1,
         c = P.filter(p => p.q === q && !o.includes(p.id));

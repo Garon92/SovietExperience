@@ -133,7 +133,7 @@ export const KARTYCSS = `
 .kst .prv{z-index:990;background:#0a0805b8}.kst .prv dl{margin:10px 0 8px;display:grid;grid-template-columns:auto 1fr;gap:0 16px}.kst .prv dt,.kst .prv dd{margin:0;padding:7px 0;border-top:1px solid #ffffff12;min-height:28px;display:flex;align-items:center}.kst .prv dt{font:400 15px 'Russo One';color:var(--zar)}.kst .prv dd{gap:14px;font:17px/1.25 'PT Sans Narrow';color:var(--t1)}.kst .prv dd span{flex:1}
 .kst .prv dd i{--kw:38px;display:flex;gap:5px;align-items:center;flex:none}.kst .prv .krc{position:relative;transition:none}.kst .prv dd u{width:0;height:0;border:5px solid #0000;border-left:8px solid var(--t2);margin:0 -2px 0 3px}.kst .prv .prvp b{font:400 15px 'Russo One';color:var(--t0)}
 @media(max-height:520px){.kst .prv dt,.kst .prv dd{padding:3px 0}.kst{height:calc(var(--vh)*97);width:calc(var(--vw)*98)}.kst .hrc .ftk{width:56px;left:-28px;border-width:3px;border-bottom-width:15px}.kst .hrc .ftk b{font-size:11px;line-height:13px;bottom:-14px}.kst .hrc .bub{left:36px;font-size:15px;padding:5px 9px}.kst .hrc.vp .bub{right:36px}.kst .rk{opacity:.7}.kst .ovl .st1{font-size:15px}}
-@media(max-width:700px){.kst{height:calc(var(--vh)*94)}.kst .rk{display:none}.kst .hrc .bub{max-width:170px;font-size:16px}}
+@media(max-width:700px){.kst{height:calc(var(--vh)*94);max-width:100%}.kst .rk{display:none}.kst .hrc .bub{max-width:170px;font-size:16px}}
 `;
 /** Celý durak v sedmi větách. U každé jsou karty, na kterých je to vidět. `t` = jaká barva je zrovna trumf. */
 export function pravidlaHtml(t: number): string {

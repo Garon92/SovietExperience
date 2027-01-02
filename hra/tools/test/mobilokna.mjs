@@ -5,6 +5,11 @@ import path from 'node:path';
 import { OKNA, stavba } from './okna-seznam.mjs';
 const K = path.join(import.meta.dirname, '../..'),
   chci = process.argv.slice(2);
+/** Co se v okně roluje dolů a přitom i do strany: řádek je širší než telefon. Pásy, které se do strany posouvat mají, dolů nerolují; strom výzkumu smí oboje. */
+const doStrany = `() => [...document.querySelectorAll('#wn, #wn *')].filter(e => {
+  const s = getComputedStyle(e);
+  return /auto|scroll/.test(s.overflowX) && /auto|scroll/.test(s.overflowY) && e.scrollWidth > e.clientWidth + 3 && e.clientHeight > 120 && !e.matches('.vs');
+}).map(e => (e.className || e.id || e.tagName) + ' ' + e.clientWidth + ' < ' + e.scrollWidth)`;
 /** Běží ve stránce: ovládání, ke kterému se hráč nedostane, ani když okno posune. */
 function nedosazne() {
   const o = new Set(),
@@ -103,6 +108,9 @@ await Promise.all(
         oken++;
         const L = JSON.parse(await p.eval(`JSON.stringify((${nedosazne})())`));
         if (L.length) vada(n, `${L.length}× mimo dosah: ${L.slice(0, 4).join(' · ')}`);
+        // okno, které se roluje dolů, nemá ujíždět ještě do strany
+        const W = JSON.parse(await p.eval(`JSON.stringify((${doStrany})())`));
+        if (W.length) vada(n, `ujíždí do strany: ${W.slice(0, 3).join(' · ')}`);
       }
       if (p.logs.some(l => /Uncaught|TypeError|ReferenceError/.test(l)))
         vada('konzole', p.logs.find(l => /Uncaught|TypeError|ReferenceError/.test(l)).slice(0, 200));

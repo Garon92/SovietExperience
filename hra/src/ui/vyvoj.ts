@@ -8,7 +8,7 @@ import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH, SPOLU, Schop } from '../dat
 import { cekaUroven, cestaJde, cestSmi, stropVl, vezmi } from '../game/vyvoj';
 import { dozrajiPlany, prikladSberu } from '../game/dilna';
 import { mody } from './pas';
-import { bod, bodNadpis, celkem, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
+import { bod, bodNadpis, celkemL, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
 import { ATTR, Attr, MOD } from '../data/rules';
 import { POV, STR, VLASTNOSTI, STUPNE, rodem } from '../data/postava';
 import { jistota, pokusu, zbyva } from '../core/stesti';
@@ -96,12 +96,13 @@ export function vyvojOkno(U: Panels) {
   const prehled = () =>
     `<h2>Co mi to dává</h2><div class="pre2">${PREHLED.map(
       ([cs, i, L]) =>
-        `<h3>${ic(i)}${cs}</h3>${L.map(m => {
-          const [n, v] = celkem(m);
-          return `<div data-tip="${MOD[m][0][0].toUpperCase() + MOD[m][0].slice(1)}|${UCINEK[m].t}|${zdroje(m)
-            .map(([k, x]) => `${k}=${hodnota(m, x)}`)
-            .join(';')}"><span>${n}</span><b>${v}</b></div>`;
-        }).join('')}${i === 'eye' ? pokus() : ''}`
+        `<h3>${ic(i)}${cs}</h3>${L.flatMap(m => celkemL(m).map(q => [m, q] as const))
+          .map(([m, [n, v]]) => {
+            return `<div data-tip="${MOD[m][0][0].toUpperCase() + MOD[m][0].slice(1)}|${UCINEK[m].t}|${zdroje(m)
+              .map(([k, x]) => `${k}=${hodnota(m, x)}`)
+              .join(';')}"><span>${n}</span><b>${v}</b></div>`;
+          })
+          .join('')}${i === 'eye' ? pokus() : ''}`
     ).join('')}</div>`;
   const prave = () => {
     if (pred) return pred.html();
@@ -246,5 +247,5 @@ export const VYVCSS = `
 .cjd{display:flex;flex-direction:column;gap:12px;flex:1}.cjd h2 svg{font-size:30px;color:var(--zar);display:inline-block;vertical-align:-5px;margin-right:10px}.cjd p{margin:0;font:18px/1.35 'PT Mono';color:var(--t1)}.cjd small{font:15px 'PT Mono';color:var(--t3)}.cjd .bt{margin-top:auto}.rdk>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #7a653655;font:17px 'PT Sans Narrow';color:var(--t2)}.rdk b{font:400 16px 'Russo One';color:var(--t1)}.rdk .ok b{color:var(--dobre)}.rdk .zl b{color:var(--zle)}.ces.ted{box-shadow:0 0 0 2px #ffcf7a}
 .pre2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start}.pre2 h3{grid-column:1/3;display:flex;gap:8px;align-items:center;margin:9px 0 3px;font:400 16px 'Russo One';letter-spacing:.05em;color:var(--t2)}.pre2 h3:first-child{margin-top:0}.pre2 h3 svg{font-size:20px;color:var(--zar)}.pre2 div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 2px;border-bottom:1px solid #7a653655;font:15px 'PT Mono';color:var(--t2)}.pre2 b{font:400 16px 'Russo One';color:var(--t1);white-space:nowrap}
 .cst2{grid-column:1/3;display:grid;grid-template-columns:repeat(6,1fr);gap:9px}.ces{border-radius:4px;padding:10px 8px 9px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;color:var(--t3)}.ces svg{font-size:36px;color:var(--t3)}.ces b{font:400 16px 'Russo One';letter-spacing:.06em;color:var(--t2)}.ces small{font:15px/1.1 'PT Sans Narrow'}.ces.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ces.on b{color:var(--t1)}.ces.on svg{color:var(--zar)}.ces.jde{background:linear-gradient(#7d5719,#4d330d);color:var(--t1);animation:pul 1.4s infinite}.ces.jde b,.ces.jde svg{color:var(--t0)}
-@media(max-width:900px){.vyv2{grid-template-columns:1fr;overflow-y:auto}.dvs{grid-template-columns:1fr}.cst2{grid-column:1;grid-template-columns:repeat(3,1fr)}.vls{grid-template-columns:repeat(3,1fr)}.vyv2>*{min-width:0}.vyv2 .pr2{overflow:visible}.vyv2 .pr2:has(.vb2){order:-1}.vb2{grid-template-columns:1fr}.vk{display:grid;grid-template-columns:56px 1fr;gap:4px 14px;min-height:0;padding:12px;text-align:left}.vk svg{font-size:48px;grid-row:1/7}}
+@media(max-width:900px){.vyv2{grid-template-columns:1fr;overflow:hidden auto}.vyv2 .hl{flex-wrap:wrap;gap:6px 10px}.vyv2 .hl em{flex-basis:100%}.dvs{grid-template-columns:1fr}.cst2{grid-column:1;grid-template-columns:repeat(3,minmax(0,1fr))}.cst2 .ces{min-width:0;padding-left:4px;padding-right:4px}.pre2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vyv2 .pr2{padding-left:10px;padding-right:10px}.vls{grid-template-columns:repeat(3,1fr)}.vyv2>*{min-width:0}.vyv2 .pr2{overflow:visible}.vyv2 .pr2:has(.vb2){order:-1}.vb2{grid-template-columns:1fr}.vk{display:grid;grid-template-columns:56px 1fr;gap:4px 14px;min-height:0;padding:12px;text-align:left}.vk svg{font-size:48px;grid-row:1/7}}
 `;

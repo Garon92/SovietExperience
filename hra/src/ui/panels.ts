@@ -695,7 +695,7 @@ export class Panels {
     if (this.G.mode === 'boj' || !cekaUroven()) return;
     // body, které zbyly z pasu, jdou první: jsou to jen vlastnosti, zvyk přijde až s opravdovou úrovní
     const zPasu = (S.pasB || 0) > 0;
-    if (!zPasu && !S.pick?.length) S.pick = this.G.offer();
+    if (!zPasu) S.pick = this.G.offer(S.pick);
     const e = this.win('level', '', { x: true }),
       /** v pase končí vlastnosti na deseti, s body z něj to platí i později; za úrovně jdou výš */ strop = () =>
         !zPasu ? stropVl() : (Object.keys(ATTR) as Attr[]).some(q => S.a[q] < STROP_PAS) ? STROP_PAS : stropVl(),

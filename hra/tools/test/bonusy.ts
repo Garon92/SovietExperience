@@ -3,8 +3,24 @@ import { over, konec, nova, boj, pocet, umi } from './svet';
 import { S, mk, mod, kdyby, odkud, maxHp, maxAp, maxKg, propusti, ztiseni, hojeniV, clamp } from '../../src/core/state';
 import { MOD, Mod, MYRULES, PERKS, ATTR, Attr } from '../../src/data/rules';
 import { stropVl } from '../../src/game/vyvoj';
-import { bod, bodNadpis, bonusT, celkem, hodnota, kartaT, potom, PREHLED, UCINEK, zdroje } from '../../src/game/bonusy';
-import { cenaKoupe, cenaProdeje, prirazka } from '../../src/game/obchod';
+import {
+  bod,
+  bodNadpis,
+  bonusT,
+  celkem,
+  celkemL,
+  cisla,
+  hodnota,
+  kartaT,
+  potom,
+  PREHLED,
+  pravidloT,
+  UCINEK,
+  uzitecny,
+  zdroje
+} from '../../src/game/bonusy';
+import { cenaKoupe, cenaNab, cenaProdeje, mojeZak, nabidky, prirazka, procZak, vezmiZak, zakV } from '../../src/game/obchod';
+import { R } from '../../src/core/rng';
 import { obranaM } from '../../src/game/obyvatele';
 import { dalekKrok, slysiRanu } from '../../src/game/plizeni';
 import { cenaOpravy } from '../../src/game/dilna';
@@ -90,8 +106,10 @@ for (const p of PERKS) {
           for (; n1 < Number(m[1] || 1) && S.a[a] < stropVl(); n1++) S.a[a]++;
           const pak = bod(a)[i][1].replace(/^za \d bod[yů] /, '');
           over(n1 === Number(m[1] || 1), `${j}${n} „${t}“ je až za stropem`);
-          const ma = (s: string) => s.replace(/[^\d+−,].*$/, '').replace(/,$/, '');
-          over(ma(pak) === ma(m[3]), `${j}${n} slibuje ${m[3]}, bude ${pak}`);
+          const ma = (s: string) => s.replace(/[^\d+−,].*$/, '').replace(/,$/, ''),
+            // na stropu ukáže další bod jiné číslo téhož bonusu: pak se to slíbené přečte přímo
+            u = (Object.keys(MOD) as Mod[]).flatMap(m => cisla(m).map(u => celkem(m, u))).find(x => x[0] === n);
+          over(ma(bod(a)[i][0] === n ? pak : u?.[1] || '') === ma(m[3]), `${j}${n} slibuje ${m[3]}, bude ${pak}`);
           S.a[a] = v;
         });
       }
@@ -122,6 +140,112 @@ for (const p of PERKS) {
   const zbr = mk('sekera');
   over(kdyby('trade', 200, () => cenaProdeje(zbr)) <= cenaKoupe('sekera', 1) * 1.6, 'výbava jde prodat za moc');
 }
+// ——— 4b. obchod má smysl zlepšovat pořád: cena má dno, zakázky strop nemají a platí se to, co bylo vidět ———
+{
+  for (const m of ['trade', 'lock'] as Mod[]) {
+    const { G } = nova('jakutsk', 88) as any;
+    void G;
+    S.pov['m:jakutsk'] = 100;
+    // se vším, co jde nasbírat, karta pořád něco přidá
+    for (const t of [0, 5, 10, 20, 30, 45]) {
+      const z = kdyby(m, t, () => potom(m, 0)),
+        K = PERKS.find(p => Object.keys(p.m).join() === m)!;
+      S.perks = {};
+      S.uc = [];
+      S.dov.obc = 0;
+      S.a.vyr = S.a.mrs = 3 + Math.round(t / 4);
+      over(uzitecny(K) && /→/.test(potom(m, K.m[m]!)), `${K.cs} při ${m} +${t} nic nedá: ${potom(m, K.m[m]!)} (${z})`);
+    }
+  }
+  let bylo = 0;
+  for (let t = 0; t <= 200; t += 5) {
+    nova();
+    const z = kdyby('trade', t, zakV),
+      c = kdyby('trade', t, () => [prirazka(), -zakV()]);
+    over(z > bylo && z < 2, `zakázky při +${t}: ×${z}`);
+    over(c[0] >= 0.02, `přirážka při +${t}: ${c[0]}`);
+    bylo = z;
+  }
+  let vzato = 0;
+  for (let h = 0; h < 12; h++) {
+    const { G } = nova(['jakutsk', 'vorkuta', 'omsk', 'kazan'][h % 4], 300 + h) as any;
+    S.inv = [];
+    S.str = [...new Set([...S.str, 'penize'])] as any;
+    S.perks.kupec = h % 3;
+    for (const z of [...nabidky()]) {
+      if (procZak(z, 'sklad')) continue;
+      const slib = cenaNab(z),
+        zaklad = z.cena;
+      over(slib >= zaklad, `${z.typ}: lepší ceny zakázku zlevnily z ${zaklad} na ${slib}`);
+      if (vezmiZak(G, z, 'sklad')) continue;
+      vzato++;
+      over(z.cena === slib, `${z.typ}: nabízeno ${slib}, domluveno ${z.cena}`);
+      // domluvené platí, i když hráč mezitím svlékne kabát od trhovce
+      S.perks.kupec = 0;
+      over(mojeZak().find(q => q.id === z.id)?.cena === slib, 'domluvená cena se změnila');
+      S.perks.kupec = h % 3;
+    }
+  }
+  over(vzato > 15, `vzato jen ${vzato} zakázek`);
+}
+// ——— 4c. na nové úrovni leží na stole jen karty, které něco dají, a dokud je z čeho brát, jsou tři různé ———
+{
+  const offer = (uz?: string[]): string[] => (Game.prototype as any).offer.call({}, uz),
+    karta1 = (id: string) => PERKS.find(p => p.id === id)!;
+  let videl = 0;
+  const pocty: number[] = [];
+  for (let h = 0; h < 40; h++) {
+    nova(h % 2 ? 'jakutsk' : 'moskva', 9000 + h);
+    S.pov['m:' + S.city] = h % 3 ? 100 : 0;
+    let l = 1;
+    for (; l < 90; l++) {
+      S.lvl = l;
+      S.dov.obc = Math.min(100, l * 2);
+      const V = (Object.keys(ATTR) as Attr[]).filter(a => S.a[a] < stropVl());
+      S.a[R.pick(V)]++;
+      const o = offer();
+      if (!o.length) break;
+      const zbyva = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1) && uzitecny(p)).length;
+      over(new Set(o).size === o.length && o.length === Math.min(3, zbyva), `úroveň ${l}: ${o.join()} z ${zbyva}`);
+      for (const id of o) {
+        videl++;
+        const p = karta1(id);
+        over(p.t || karta(p).some(k => k.z.includes('→')), `úroveň ${l}: ${p.cs} nic nedá: ${karta(p).map(k => k.z)}`);
+        over(!karta(p).some(k => /už /.test(k.z)), `${p.cs}: ${karta(p).map(k => k.z)}`);
+      }
+      // co už na stole leží, to se neprohazuje; karta bez účinku se vymění
+      over(offer(o).join() === o.join(), `karty se pod rukou vyměnily: ${o} → ${offer(o)}`);
+      const plna = PERKS.find(p => (S.perks[p.id] || 0) >= (p.max || 1));
+      if (plna) {
+        const n = offer([plna.id, ...o.slice(0, 2)]);
+        over(!n.includes(plna.id) && o.slice(0, 2).every(id => n.includes(id)), `${plna.cs} je plná a zůstala na stole`);
+      }
+      const k = R.pick(o);
+      S.perks[k] = (S.perks[k] || 0) + 1;
+    }
+    pocty.push(l);
+  }
+  over(videl > 4000, `prohlédnuto jen ${videl} karet`);
+  over(Math.min(...pocty) > 55, `karty dojdou už na úrovni ${Math.min(...pocty)}`);
+}
+// ——— 4d. přehled postavy a pravidlo domu: na stropu se ukáže to číslo, které se ještě hýbe ———
+{
+  nova();
+  over(
+    celkemL('trade').length === 2 && celkemL('kg').length === 1 && celkemL('lock').length === 1,
+    `řádků v přehledu: ${celkemL('trade').length}, ${celkemL('kg').length}, ${celkemL('lock').length}`
+  );
+  S.pov['m:' + S.city] = 100;
+  S.perks.kupec = 2;
+  S.a.vyr = 15;
+  const h: any = Object.values(S.cities[S.city].houses)[0];
+  over(h, 'zkouška nemá dům');
+  const t = pravidloT(
+    h,
+    MYRULES.find(r => r.id === 'nekrast')!
+  );
+  over(/zakázky zaplatí .+\s→\s/.test(t[0]) && /→/.test(t[1]), `pravidlo domu: ${t.join(' | ')}`);
+}
 // ——— 5. léky a hojení ———
 {
   const leci = (h: number) => {
@@ -151,6 +275,14 @@ function hojeniZ(n: number) {
     [x, y] = s(),
     [x2, y2] = kdyby('lock', 20, s);
   over(x2 - x === 20 && Math.abs(y2 - y - 20) < 1, `šperhák: dveře ${x} → ${x2}, trezor ${y} → ${y2}`);
+  // karta ukazuje přesně to, s čím se pak počítá u dveří i u trezoru
+  for (const pak of [0, 1])
+    for (let k = -40; k <= 160; k += 10) {
+      S.inv = pak ? [mk('paklice')] : [];
+      const ma = kdyby('lock', k, () => cisla('lock').map(u => u.f())),
+        je = kdyby('lock', k, () => [1, 2, 3].map(l => D.lockChance.call(G, { lock: l })).concat(D.sanceTrezor.call(G)));
+      over(ma.join() === je.join(), `zámky při ${k}: karta ${ma}, hra ${je}`);
+    }
 }
 // ——— 7. tichý krok ———
 {

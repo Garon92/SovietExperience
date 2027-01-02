@@ -159,7 +159,7 @@ for (const i of ['vodka', 'vino']) {
       });
     }
   S.a.mrs = 60;
-  over(/už 97/.test(potom('lock', 15)), `strop zámku karta nepřizná: ${potom('lock', 15)}`);
+  over(/97 %, víc to nejde/.test(potom('lock', 15)), `strop zámku karta nepřizná: ${potom('lock', 15)}`);
 }
 
 // ——— 6. nabitá zbraň v batohu: kolik v ní je, to hráč uvidí ———

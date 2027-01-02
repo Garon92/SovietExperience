@@ -29,17 +29,19 @@ import { kmI } from '../game/svaz';
 import { kmCesty } from '../game/doprava';
 import { dluznik, kdeBydli } from '../game/dluznik';
 const cz = (v: number) => O.cz(v);
+/** Částka se na úzkém displeji nesmí rozlomit na dva řádky. */
+const vcelku = (t: string) => t.replace(/ ₽/g, '\u00a0₽').replace(/\u2009/g, '\u202f');
 export const TRHCSS = `
 .trh{width:min(1180px,calc(100vw - 36px));height:min(86vh,760px);display:grid;grid-template-rows:auto auto 1fr;gap:9px}.trh .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.trh .plate b{font-size:23px}.trh .plate span{margin-left:auto;font:400 19px 'Russo One'}
 .trh .tl{display:grid;grid-template-columns:1fr 318px;gap:10px;min-height:0}.trh .lst{overflow:auto;scrollbar-gutter:stable;padding:4px 10px 8px}.trh .bok{overflow:auto;display:flex;flex-direction:column;gap:9px}.trh .bok .dk{padding:10px 12px;border-radius:4px}.trh .bok h3{font-size:16px;color:var(--t1);margin:0 0 7px;display:flex;gap:8px;align-items:center}.trh .bok h3 .i{color:var(--zar);font-size:19px}
 .tdr{display:grid;grid-template-columns:44px minmax(74px,1fr) 58px 104px 62px minmax(118px,1.15fr) 154px;align-items:center;gap:9px;min-height:47px;border-bottom:1px solid #4a412855;padding:0 4px}.tdr.h{min-height:24px;font:14px 'PT Mono';color:var(--t2);position:sticky;top:0;background:var(--p3);z-index:1}.tdr>b{font:400 17px 'Russo One';color:var(--t1)}.tdr>b small{display:block;font:13.5px 'PT Mono';color:var(--t2)}.tdr .c{font:400 21px 'Russo One';color:var(--t1);text-align:right}.tdr .z{height:11px;background:#0003;box-shadow:inset 0 0 0 1px #4a412888;position:relative}.tdr .z i{position:absolute;inset:0 auto 0 0;background:#7a5a2c}.tdr .z.lo i{background:#a3301c}.tdr .it{width:42px;height:42px}.tdr.jen{background:linear-gradient(90deg,#3a2a0e99,#3a2a0e00);box-shadow:inset 3px 0 0 var(--zar)}.tdr.jen>b small{color:var(--zar2)}
 .kamt.odkud{color:var(--zar2);cursor:pointer;background:none;padding:4px 6px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--l2)}.kamt.odkud:hover{filter:brightness(1.25)}.kamt{display:flex;gap:6px;align-items:center;font:15px 'PT Mono';white-space:nowrap;overflow:hidden}.kamt .i{font-size:17px;flex:none}.kamt em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.kamt u{text-decoration:none;color:var(--t2);margin-left:auto;flex:none}.tdr .kpr{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tdr .kpr button{height:34px;border-radius:3px;font:400 14px 'Russo One';color:var(--t1);background:linear-gradient(#3b2c12,#251b0b);box-shadow:inset 0 0 0 1px #7a5a26,0 1px 2px #0006;padding:0 4px;white-space:nowrap}.tdr .kpr button small{font:13px 'PT Mono';opacity:.75;margin-right:5px}.kpr button.p{background:linear-gradient(#2f3a1c,#1d2511);box-shadow:inset 0 0 0 1px #5d7434,0 1px 2px #0006}.tdr .kpr button:hover{filter:brightness(1.14)}.tdr .kpr button:disabled{filter:grayscale(1) brightness(.75);opacity:.5}
 .krok{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.krok button{height:34px;padding:0 11px;border-radius:3px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 14px 'Russo One'}.krok button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.krok button:hover{filter:brightness(1.2)}.krok .sp0{flex:1}.trh .krok.po{position:sticky;top:-4px;z-index:2;padding:7px 2px 5px;background:var(--p3)}.trh .krok.po~.tdr.h{top:42px}.trh .lst .pryc{visibility:hidden}
-.zak{display:grid;grid-template-columns:46px 1fr auto;gap:3px 10px;align-items:center;padding:8px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);margin:7px 0;color:var(--t1)}.zak .it{width:46px;height:46px;grid-row:1/3}.zak b{font:400 16.5px 'Russo One';display:flex;gap:7px;align-items:center}.zak small{font:14.5px 'PT Mono';color:var(--t2);grid-column:2}.zak .od{font:400 19px 'Russo One';color:var(--dobre)}.zak .bt{min-height:36px;grid-column:3;grid-row:1/3;align-self:center}.zak.pult{background:#2a261bcc;color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.zak.pult small{color:#b3a67f}
-.trh .zp{display:flex;gap:8px;align-items:center;font:15px 'PT Mono';color:var(--t2);padding:5px 0;border-top:1px solid #7a653644}.trh .zp .i{font-size:18px;color:var(--zar);flex:none}.trh .mal .zak{background:none;box-shadow:none;border-top:1px solid #7a653644;border-radius:0;color:var(--t1);margin:0;padding:6px 0;grid-template-columns:38px 1fr}.trh .mal .zak .it{width:38px;height:38px}.trh .mal .zak small{color:#b3a67f}.trh .mal .zak b{font-size:14.5px}.trh .mal .zak .bt{padding:5px 9px;min-height:0;font-size:14px}.trh .mal .zak .nam{display:none}
+.zak{display:grid;grid-template-columns:46px 1fr auto;gap:3px 10px;align-items:center;padding:8px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);margin:7px 0;color:var(--t1)}.zak .it{width:46px;height:46px;grid-row:1/3}.zak b{font:400 16.5px 'Russo One';display:flex;gap:7px;align-items:center}.zak small{font:14.5px 'PT Mono';color:var(--t2);grid-column:2}.zak .od{font:400 19px 'Russo One';color:var(--dobre)}.zak .bt{white-space:nowrap;min-height:36px;grid-column:3;grid-row:1/3;align-self:center}.zak.pult{background:#2a261bcc;color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.zak.pult small{color:#b3a67f}
+.trh .zp{display:flex;gap:8px;align-items:center;font:15px 'PT Mono';color:var(--t2);padding:5px 0;border-top:1px solid #7a653644}.trh .zp .i{font-size:18px;color:var(--zar);flex:none}.trh .mal .zak{background:none;box-shadow:none;border-top:1px solid #7a653644;border-radius:0;color:var(--t1);margin:0;padding:6px 0;grid-template-columns:38px 1fr}.trh .mal .zak .it{width:38px;height:38px}.trh .mal .zak small{color:#b3a67f}.trh .mal .zak b{font-size:14.5px}.trh .mal .zak .bt{padding:5px 9px;min-height:0;font-size:14px}.trh .mal .zak .nam{display:none}@media(max-width:600px){.zak .nam{display:none}}
 .vyk{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}.vyk .it{cursor:pointer}.vyk .it.no{cursor:default}.vkh{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 0 3px;position:sticky;top:0;background:var(--p3);z-index:3}.vkh .mono{color:var(--t2);font-size:14.5px;margin-right:auto}.vkh .bt{min-height:34px;padding:3px 12px;font-size:13.5px}.vkn{display:flex;gap:7px;align-items:center;color:var(--t1);margin:8px 0 0;font-size:17px}.vyk .it{width:64px;height:64px}
 .gcn{display:block}.tdpev{display:flex;gap:4px;align-items:center;justify-content:flex-end;color:var(--zar2)}
-@media(max-width:900px){.trh .tl{grid-template-columns:1fr}.trh .bok>*:not(.tdpvc){display:none}.tdr>.odkud{display:flex!important;grid-column:2/-1;grid-row:2;justify-content:flex-start}.tdr{grid-template-columns:38px 1fr 48px 130px}.tdr>:nth-child(4),.tdr>:nth-child(5),.tdr>:nth-child(6){display:none}}
+@media(max-width:900px){.trh .tl{grid-template-columns:1fr}.trh .bok>*:not(.tdpvc){display:none}.tdr>.odkud{display:flex!important;grid-column:2/-1;grid-row:2;justify-content:flex-start}.tdr{grid-template-columns:38px minmax(0,1fr) 48px 130px}.tdr>b{overflow-wrap:anywhere}.tdr>:nth-child(4),.tdr>:nth-child(5),.tdr>:nth-child(6){display:none}}
 `;
 const spark = (p: number[], tr: number) => {
   if (p.length < 2) return '<i style="color:var(--t3)">–</i>';
@@ -371,7 +373,12 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         staly: 'Vždycky po pěti dnech znovu, o kousek dráž.',
         tajny: 'Hlídky by to neměly vidět.'
       }[z.typ],
-      [['zadal', z.kdo], ...(leziZ || []).map(q => [q.jm, q.n + '×', q.nalozeno ? 1 : -1]), ['pokuta', cz(z.pok) + ' ₽', -1]] as any
+      [
+        ['zadal', z.kdo],
+        ...(!moje && O.cenaNab(z) > z.cena ? [['z toho lepší ceny', `+${cz(O.cenaNab(z) - z.cena)} ₽`, 1]] : []),
+        ...(leziZ || []).map(q => [q.jm, q.n + '×', q.nalozeno ? 1 : -1]),
+        ['pokuta', cz(z.pok) + ' ₽', -1]
+      ] as any
     )}><div class="it">${im(z.i)}<i class="n">${z.n}</i></div><b>${ITEMS[z.i].cs}${z.typ === 'tajny' ? ' ' + ic('secret') : ''}</b><small>${popis}</small>${
       moje
         ? tu
@@ -379,7 +386,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
             ? `<span class="od" style="grid-column:3;grid-row:1/3">za ${dni(O.cekaZak(z))}</span>`
             : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', O.procChybi(z.i, z.n, z) || 'Dostaneš zaplaceno hned.', [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
           : `<button class="bt" data-dovoz="${z.kam}" ${T('Na mapě', 'Ukáže cestu tam, kde ti zaplatí.')}>${ic('map')}<span class="nam">Na mapě · </span>${cz(z.cena)} ₽</button>`
-        : `<button class="bt" data-vem="${i}" ${ne ? `disabled ${T('Teď ne', ne)}` : ''}>${ic('hand')}Vzít · +${cz(z.cena)} ₽</button>`
+        : `<button class="bt" data-vem="${i}" ${ne ? `disabled ${T('Teď ne', ne)}` : ''}>${ic('hand')}<span class="nam">Vzít · </span>+${cz(O.cenaNab(z))} ₽</button>`
     }</div>`;
   };
   const zakazky = () => {
@@ -453,7 +460,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   const draw = () => {
     const stary = e.querySelector('.lst') as HTMLElement | null;
     if (stary) posun[stary.dataset.zal!] = stary.scrollTop;
-    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${!O.NA_UCET.includes(tab) ? T('Rubly v kapse', 'Tady se platí jen rubly.' + (O.smena() || O.uNich() ? ' Účet u místních platí u Zboží a Výkupu.' : ''), O.uNich() ? [['na účtu', O.hotove(O.uNich()) + (O.smena() ? '' : ' ₽')]] : []) : O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.' + (O.uNich() ? ' Co máš u nich, to se tady utratí jako první.' : ''))}>${O.NA_UCET.includes(tab) ? O.penizeTu() : O.hotove(S.rub) + ' ₽'}</span></div>
+    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${!O.NA_UCET.includes(tab) ? T('Rubly v kapse', 'Tady se platí jen rubly.' + (O.smena() || O.uNich() ? ' Účet u místních platí u Zboží a Výkupu.' : ''), O.uNich() ? [['na účtu', O.hotove(O.uNich()) + (O.smena() ? '' : ' ₽')]] : []) : O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.' + (O.uNich() ? ' Co máš u nich, to se tady utratí jako první.' : ''))}>${vcelku(O.NA_UCET.includes(tab) ? O.penizeTu() : O.hotove(S.rub) + ' ₽')}</span></div>
     <div class="krok"><div class="tabs" style="margin:0">${TABY.filter(t => t[0] !== 'regal' || O.maRegal())
       .map(t => `<button class="tb ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`)
       .join('')}</div><i class="sp0"></i>${

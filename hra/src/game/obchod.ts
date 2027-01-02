@@ -142,6 +142,14 @@ export const prirazka = (mesto = S.city) =>
         0.02,
         0.28
       );
+/**
+ * Kolikrát víc zaplatí zakázka tomu, kdo umí obchodovat. Ceny na trhu mají dno, pod které to nejde, jinak by se vyplatilo zboží jen přetáčet.
+ * Tady dno není: každý bod lepších cen pořád něco přidá, jen čím dál míň.
+ */
+export const zakV = () => {
+  const t = Math.max(0, mod('trade'));
+  return 1 + t / (100 + t);
+};
 const MENE = 0.42;
 /** Kolik z ceny dostane za výbavu. Víc než tři čtvrtiny nikdo nedá, jinak by šlo totéž zase levněji koupit. */
 const zaVybavu = () => Math.min(0.75, MENE + mod('trade') / 100);
@@ -1025,6 +1033,8 @@ export function nabidky(): Zak[] {
   c.zakD = d;
   return L;
 }
+/** Kolik nabídnutá zakázka vynese tomuhle hráči. Co se ukáže, to se při převzetí domluví a už se to nezmění. */
+export const cenaNab = (z: Zak) => zaokr(z.cena * zakV());
 export const mojeZak = () => (S.zak ||= []) as Zak[];
 /** Kolik kusů z hromady smí na pult jedním klikem. Totéž číslo platí pro cenovku i pro klik; `vse` = „co se vejde“, a to svěřený náklad vynechá. */
 export const kProdeji = (kam: Kam, i: string, vse = false) =>
@@ -1081,6 +1091,7 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
     z.u = [[kam === 'mesto' ? '@' + odVlaku(S.city) : kam === 'sklad' ? vlakSklad()?.id || '@' + S.city : kam, z.n]];
   }
   cityS().zak = nabidky().filter(q => q.id !== z.id);
+  z.cena = cenaNab(z);
   mojeZak().push(z);
   // kam se to má dovézt, to ti řeknou: na mapě to najdeš
   const nove = objev(z.kam);
