@@ -2,7 +2,7 @@
 import { S } from '../core/state';
 import type { City, Crew } from '../core/state';
 import type { Dov } from '../data/postava';
-import { PRACED, naCo, platny, praceTed } from './domov';
+import { PRACED, denRemesla, naCo, platny, praceTed, uciSe } from './domov';
 import { kdePryc, lezi } from './parta';
 
 /** Od kolika bodů může učit a o kolik musí být před učněm. */
@@ -13,7 +13,8 @@ export const U_MISTRA = 6;
 const kdeZije = (q: Crew): City | undefined => Object.values(S.cities).find(c => c.crew.includes(q));
 const bodu = (q: Crew, p: string) => q.dov?.[PRACED[p]] || 0;
 /** Kolik stačí umět, aby byl vyučený. */
-export const vyuceni = (m: Crew, p: string) => Math.min(55, bodu(m, p) - 5);
+const cilUcne = (mistr: number) => Math.min(55, mistr - 5);
+export const vyuceni = (m: Crew, p: string) => cilUcne(bodu(m, p));
 /** Dělá teď doma opravdu tuhle práci? Kdo stůně, je na cestě nebo stojí u pultu, ten ji nedělá. */
 const delaTo = (q: Crew, p: string, c: City) => platny(q) > 0 && q.job === p && praceTed(q, c) === p;
 /** U koho by se doma mohl vyučit: kdo opravdu dělá práci, kterou on umí o dost hůř. Ke každé práci ten nejlepší. Kdo ji umí dost, tomu stačí říct (`umi`). */
@@ -60,11 +61,16 @@ export function zUceni(q: Crew) {
   delete q.pred;
   q.job = svojePrace(q);
 }
-/** Za kolik dní bude hotový, když bude mistr doma. */
-export function dniUceni(q: Crew, m: Crew, p: string, k = 1): number {
+/** Za kolik dní bude hotový, když bude mistr doma. Mistr se při práci lepší taky, a s ním i to, co má učeň dohnat. */
+export function dniUceni(q: Crew, m: Crew, p: string): number {
   let b = bodu(q, p),
+    u = bodu(m, p),
     n = 0;
-  while (b < vyuceni(m, p) && n < 99) (n++, (b += 0.7 * k * U_MISTRA * (1 - b / 110)));
+  while (b < cilUcne(u) && n < 99) {
+    n++;
+    b += denRemesla(b, uciSe(q)) * U_MISTRA;
+    u = Math.min(100, u + denRemesla(u, uciSe(m)));
+  }
   return n;
 }
 /** Kolikrát rychleji se dneska učí: mistr i učeň musí být doma u té práce. */

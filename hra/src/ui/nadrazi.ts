@@ -7,11 +7,12 @@ import { mn } from '../core/rod';
 import { misto, kMestu, jeMale, odVlaku } from '../data/mista';
 import { AUT, NEJEDE, poKoleji } from '../data/auta';
 import { DILO } from '../data/krajove';
-import { TAH } from '../data/vagony';
+import { TAH, VAG, vykupVagonu } from '../data/vagony';
+import { ROZTEC } from '../world/vagony3d';
 import { UZEL } from '../data/vyroba';
 import * as D from '../game/doprava';
 import * as K from '../game/koleje';
-import { odstavene, vypisVag } from '../game/odstavna';
+import { nejdeProdatOdst, odstavene, prodejOdstaveny, vlakTady, type Odst } from '../game/odstavna';
 import * as O from '../game/obchod';
 import type { Auto } from '../game/obchod';
 import { cenaDepa, cenaLok, kdeMaji, kupLok, maDepo, ST_DEPA, sVozem } from '../game/depo';
@@ -27,10 +28,10 @@ import { hotovoSt } from '../game/tuning';
 import { trva } from './cas';
 import { audio } from '../audio/audio';
 import { dni, ic, trvaR, U, vh, vw } from './kit';
-import { castka, sDluhem, zapl } from './platba';
+import { castka, opravdu, sDluhem, vyplatou, zapl } from './platba';
 import { T } from './rozhovor';
 import { celaHtml, posliCety } from './trat';
-import { delkaStroje, fotoStroj, fotoVylep, VYSKA } from './vagon3d';
+import { delkaStroje, fotoStroj, fotoVagonu, fotoVylep, VYSKA } from './vagon3d';
 import { stavFakt, vagony } from './vlak';
 import { prepniZavazadla, zavazadla } from './zavazadla';
 import { hlidatBt, staciV, veciHtml, zdrojeHtml } from './zdroje';
@@ -46,7 +47,7 @@ export const NADCSS = `
 .nadr .csty{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;min-height:168px}.nadr .cstk{display:flex;flex-direction:column;gap:7px;padding:11px 13px 12px;border-radius:4px;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);min-width:0}.nadr .cstk.nej{box-shadow:inset 0 0 0 1px var(--zar)}.nadr .cstk h4{margin:0;display:flex;gap:8px;align-items:center;font:400 16px 'Russo One';color:var(--t1)}.nadr .cstk h4 .i{color:var(--zar);font-size:19px}.nadr .cstk h4 b{margin-left:auto;font:400 17px 'Russo One';color:var(--zar);white-space:nowrap}.nadr .cstk h4 b.z{color:var(--zle)}.nadr .cstk h4 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--dobre)}
 .nadr .cstk p{margin:0;font:16px/1.25 'PT Sans Narrow';color:var(--t2)}.nadr .cstk p.z{color:var(--zle)}.nadr .cstk .bt{margin-top:auto;min-height:40px;font-size:14.5px;padding:6px 10px}.nadr .cstk .bt+.bt{margin-top:0}
 .nadr .dln{display:grid;grid-template-columns:1.2fr repeat(3,minmax(0,1fr));gap:8px;align-content:start;min-height:168px}.nadr .dln .jeda{grid-row:1/3}.nadr .dln button{display:grid;justify-items:start;align-content:center;gap:1px;min-height:80px;padding:8px 13px;border:0;border-radius:4px;background:linear-gradient(#1b1912,#14130e);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.nadr .dln button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--zar)}.nadr .dln button .i{font-size:22px;color:var(--zar);margin-bottom:3px}.nadr .dln b{font:400 15.5px 'Russo One'}.nadr .dln small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .dln small.z{color:var(--zle)}.nadr .dln .jeda{background:linear-gradient(#ffc46b,#d98b2c);color:#241704;box-shadow:none}.nadr .dln .jeda .i,.nadr .dln .jeda small{color:#4a2f08}.nadr .dln .jeda .i{font-size:34px}.nadr .dln .jeda b{font-size:21px}.nadr .dln .jeda:hover{filter:brightness(1.07);box-shadow:none}.nadr .dln button:disabled{opacity:.5}
-.nadr .odv{display:flex;align-items:center;gap:7px;margin:0;font:16px/1.3 'PT Sans Narrow';color:var(--t2)}.nadr .plcs{display:flex;gap:16px;min-width:0}.nadr .plc{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-width:0;flex:1 1 auto}.nadr .plc.mo{flex:0 0 auto;max-width:46%}.nadr .plcs.dve{flex-direction:column;gap:7px}.nadr .plcs.dve .plc.mo{max-width:none}.nadr .plc h4{margin:0;font:400 14.5px 'Russo One';color:var(--zar2)}.nadr .rad1{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;padding:1px}.nadr .st1{position:relative;display:grid;gap:0;padding:4px 9px 7px;border:0;border-radius:4px;background:linear-gradient(#24211a,#16150f);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left;min-width:0}.nadr .st1:hover{filter:brightness(1.15)}.nadr .st1.on{box-shadow:inset 0 0 0 2px var(--zar)}
+.nadr .hro.ovz+.dln{min-height:0}.nadr .hro.ovz img{inset:auto 6% 16% auto;width:auto;height:auto;max-width:62%;max-height:64%;object-fit:contain}.nadr .plcs{display:flex;gap:16px;min-width:0}.nadr .plc{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-width:0;flex:1 1 auto}.nadr .plc.mo{flex:0 0 auto;max-width:46%}.nadr .plcs.dve{flex-direction:column;gap:7px}.nadr .plcs.dve .plc.mo{max-width:none}.nadr .plc h4{margin:0;font:400 14.5px 'Russo One';color:var(--zar2)}.nadr .rad1{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;padding:1px}.nadr .st1{position:relative;display:grid;gap:0;padding:4px 9px 7px;border:0;border-radius:4px;background:linear-gradient(#24211a,#16150f);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left;min-width:0}.nadr .st1:hover{filter:brightness(1.15)}.nadr .st1.on{box-shadow:inset 0 0 0 2px var(--zar)}
 .nadr .st1 .obz{height:52px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:5px}.nadr .st1 .obz img{max-width:100%;max-height:52px;display:block}.nadr .st1.ne .obz img{filter:brightness(.3) grayscale(1)}.nadr .st1 b{display:flex;align-items:center;min-height:27px;font:400 13px/1.04 'Russo One';overflow:hidden;overflow-wrap:anywhere;color:var(--t1)}.nadr .st1 small{font:15px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .st1 small.d{color:var(--dobre)}.nadr .st1 small.c{color:var(--zar)}
 .nadr .pra{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:fit-content(58%) minmax(0,1fr);gap:10px;min-height:0;min-width:0}.nadr .odz,.nadr .trk{border-radius:4px;padding:11px 13px 13px;min-width:0}.nadr .odz{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 22px #000}.nadr .odz h4,.nadr .trk h4{margin:0 0 7px;font:400 14.5px 'Russo One';color:var(--zar2);display:flex;align-items:center;gap:8px}.nadr .odz p,.nadr .trk>p{margin:0;font:16.5px/1.25 'PT Sans Narrow';color:var(--t2)}
 .nadr .rdj{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;border:0;border-radius:3px;background:none;text-align:left;font:16.5px 'PT Mono';color:#d9a54a;border-bottom:1px solid #7a653633}.nadr button.rdj:hover{background:#ffb45414}.nadr .rdj.on{background:#ffb4541f}.nadr .rdj b{font:400 16px 'Russo One';color:#ffc772;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .rdj small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .rdj.nk,.nadr .rdj.nk b{color:#7d7257}.nadr .rdj.ted i{color:var(--dobre);font-style:normal}
@@ -54,7 +55,7 @@ export const NADCSS = `
 .nadr .jzd{position:relative;margin:7px 0 4px;display:grid;gap:3px;padding:11px 15px 12px;border-radius:3px;color:#2a1d0c;background:radial-gradient(120% 90% at 30% 10%,#fff1,#0000 60%),repeating-linear-gradient(93deg,#0000000a 0 1px,#0000 1px 4px),linear-gradient(#b7975f,#9c7c48)}.nadr .jzd b{font:400 18px 'Russo One'}.nadr .jzd span{font:16px/1.25 'PT Sans Narrow'}.nadr .jzd span.z{color:#7a1509}.nadr .jzd .bt{margin-top:7px}
 .nadr .trk{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);display:flex;flex-direction:column;gap:9px}.nadr .trk h4{margin:0}.nadr .smr{display:flex;flex-wrap:wrap;gap:6px}.nadr .smr .tb{min-height:36px;padding:4px 12px;font-size:14.5px}.nadr .smr .tb u{width:8px;height:8px;border-radius:50%;background:var(--zle)}.nadr .smr .tb u.d{background:var(--dobre)}.nadr .smr .tb u.p{background:var(--zar)}.nadr .trk .pzn{margin-top:auto;font-size:15.5px;color:var(--t3)}
 @media(max-width:560px){.nadr .plate b{font-size:17px}.nadr .plate .tb{padding:5px 9px}}
-@media(max-width:940px),(max-height:560px){.nadr{height:auto;max-height:calc(var(--vh)*94);overflow:auto;grid-template-rows:none}.nadr .dva{grid-template-columns:1fr}.nadr .lev{grid-template-rows:none}.nadr .hro{height:230px}.nadr .csty{grid-auto-flow:row}.nadr .dln{grid-template-columns:1fr 1fr 1fr}.nadr .dln .jeda{grid-row:auto;grid-column:1/-1}.nadr .pra{grid-template-rows:none}.nadr .trk{overflow:visible}}@media(max-width:560px){.nadr .dln{grid-template-columns:1fr 1fr}.nadr .hrt{width:74%}}
+@media(max-width:940px),(max-height:560px){.nadr{height:auto;max-height:calc(var(--vh)*94);overflow:auto;grid-template-rows:none}.nadr .dva,.nadr .lev{grid-template-columns:minmax(0,1fr)}.nadr .lev{grid-template-rows:none}.nadr .hro{height:230px}.nadr .csty{grid-auto-flow:row}.nadr .dln{grid-template-columns:1fr 1fr 1fr}.nadr .dln .jeda{grid-row:auto;grid-column:1/-1}.nadr .pra{grid-template-rows:none}.nadr .trk{overflow:visible}}@media(max-width:560px){.nadr .dln{grid-template-columns:1fr 1fr}.nadr .hrt{width:74%}}
 `;
 const cas = (t: number) => {
   const m = Math.floor(((t % 1440) + 1440) % 1440);
@@ -63,8 +64,8 @@ const cas = (t: number) => {
 /** Stroje na koleje od nejmenšího: každý další chce větší město, nebo si ho člověk spraví a postaví sám. */
 const STROJE = ['drezina', 'motorova', 'parni', 'vlak', 'obrneny', 'kolos'];
 const moje = (): Auto[] => ((S.auta || []) as Auto[]).filter(a => !a.vrak && poKoleji(a.t));
-/** Co je vybrané: vlastní stroj, nebo druh stroje, ke kterému se dá přijít. */
-type Vyb = { a: string } | { t: string };
+/** Co je vybrané: vlastní stroj, vlastní odstavený vagon (pořadí v seznamu), nebo druh stroje, ke kterému se dá přijít. */
+type Vyb = { a: string } | { o: number } | { t: string };
 /**
  * @param nastoupit hráč klikl na stojící osobní vlak: rovnou se ukáže jeho jízdenka
  * @param co druh stroje, nebo id vlastního, který má být vybraný
@@ -84,7 +85,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const e = ui.win('nadrazi', '<div class="nadr"></div>', {}).firstElementChild as HTMLElement,
     mat = ui.G.view.pm,
     tady = () => moje().filter(jeTu),
-    zpet: [string, () => void] = ['Nádraží', () => nadraziOkno(ui, false, 'a' in vyb ? vyb.a : vyb.t)];
+    zpet: [string, () => void] = ['Nádraží', () => nadraziOkno(ui, false, 'a' in vyb ? vyb.a : 'o' in vyb ? 'odst' : vyb.t)];
   audio.scene('map');
   const SM = K.smery(m);
   let vyb: Vyb =
@@ -92,14 +93,18 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         ? { t: co }
         : co && moje().some(a => a.id === co)
           ? { a: co }
-          : tady().length
-            ? { a: tady().sort((a, b) => (TAH[b.t] || 0) - (TAH[a.t] || 0))[0].id }
-            : { t: STROJE.find(t => D.vrakyKoleje(t).some(a => a.kde === S.city) || maDepo(t)) || 'drezina' },
+          : co === 'odst' && odstavene(m).length
+            ? { o: 0 }
+            : tady().length
+              ? { a: tady().sort((a, b) => (TAH[b.t] || 0) - (TAH[a.t] || 0))[0].id }
+              : { t: STROJE.find(t => D.vrakyKoleje(t).some(a => a.kde === S.city) || maDepo(t)) || 'drezina' },
     /** kam se zrovna ukazuje jízdenka */ jizd: string | null = (nastoupit && (uExpresu() ? 'ex:' + uExpresu()!.kam : uNastupiste()?.z)) || null,
     /** která trať je rozbalená: napřed ta, na které je co spravit */ smer = Math.max(
       0,
       SM.findIndex(L => K.celaTrat(L).U.length)
-    );
+    ),
+    /** podruhé se klikem opravdu prodá */ ptam = false;
+  const odst = () => ('o' in vyb ? odstavene(m)[vyb.o] : undefined);
   // ——— obrázek nahoře ———
   const obr = (a: { t: string; st: number; up: string[]; vag?: string[] }) => {
     const uzke = vw() < 940 || vh() < 560,
@@ -152,6 +157,23 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         : []),
       ...(V ? [['vlak', 'vagonů', `${V} z ${vagTah(a)}`, 'Víc utáhne s lepšími koly a spřáhly, nebo s další lokomotivou.'] as F] : [])
     ])}</div>`;
+  };
+  // ——— odstavený vagon ———
+  const hlVagon = (o: Odst): string =>
+    `<div class="hro ovz"><img src="${fotoVagonu(o.v, mat, o.n ? ['n:' + o.n] : [])}" alt="" style="aspect-ratio:${ROZTEC / VYSKA}"><div class="hrt"><h3>${VAG[o.v].cs}<small>tvůj, stojí na odstavné koleji</small></h3><p>${VAG[o.v].t}</p></div></div>`;
+  const dilnaVagonu = (o: Odst): string => {
+    const v = vlakTady(),
+      ne = nejdeProdatOdst(o),
+      B = (d: string, i: string, cs: string, pod: string, tip: string, ne = '', cls = '') =>
+        `<button data-${d} class="${cls}" ${ne ? 'disabled' : ''} ${T(cs, ne ? ne + '.' : tip)}>${ic(i)}<b>${cs}</b><small>${pod}</small></button>`;
+    return `<div class="dln">${B('kvlak', 'vlak', 'Připojit', v ? `k vlaku ${O.autoJm(v)}` : 'chce lokomotivu', 'Otevře soupravu vlaku, který tu stojí.', v ? '' : 'Nestojí tu žádný tvůj vlak', v ? 'jeda' : '')}${B(
+      'prodat',
+      'coin',
+      ptam ? opravdu() : 'Prodat',
+      castka(vykupVagonu(o.v)),
+      `Depo ho vykoupí, i když tu žádný vlak nemáš. ${vyplatou()}`,
+      ne
+    )}</div>`;
   };
   const dilna = (a: Auto): string => {
     const tu = jeTu(a),
@@ -253,16 +275,16 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     const M = moje().sort((a, b) => +jeTu(b) - +jeTu(a) || (TAH[b.t] || 0) - (TAH[a.t] || 0)),
       karta = (d: string, on: boolean, t: string, st: number, up: string[], b: string, small: string, cls: string, ne = false) =>
         `<button class="st1 ${on ? 'on' : ''} ${ne ? 'ne' : ''}" ${d}><span class="obz"><img src="${fotoStroj(t, st, up, mat)}" alt="" style="aspect-ratio:${delkaStroje(t) / VYSKA}"></span><b>${b}</b><small class="${cls}">${small}</small></button>`;
-    const od = odstavene(m).map(o => o.v),
-      stojici = od.length
-        ? `<p class="odv" ${T('Odstavené vagony', 'Připojíš je v Soupravě vlaku, který tu stojí.')}>${ic('vlak')}Na odstavné koleji: ${vypisVag(od)}</p>`
-        : '';
+    const stojici = odstavene(m).map(
+      (o, i) =>
+        `<button class="st1 ${'o' in vyb && vyb.o === i ? 'on' : ''}" data-odst="${i}" ${T(VAG[o.v].cs, 'Stojí na odstavné koleji. Jde připojit k vlaku, nebo prodat.')}><span class="obz"><img src="${fotoVagonu(o.v, mat, o.n ? ['n:' + o.n] : [])}" alt="" style="aspect-ratio:${ROZTEC / VYSKA}"></span><b>${VAG[o.v].cs}</b><small>odstavený</small></button>`
+    );
     return `${
-      M.length
+      M.length + stojici.length
         ? `<div class="plc mo"><h4>Tvoje</h4><div class="rad1" style="grid-auto-columns:128px">${M.map(a =>
             karta(`data-moje="${a.id}"`, 'a' in vyb && vyb.a === a.id, a.t, Math.max(60, a.st), upV(a).filter(u => /^(n:|nL:)/.test(u)), O.autoJm(a), a.trasa ? 'jezdí na trase' : jeTu(a) ? (a.vag?.length ? mn(a.vag.length, 'vagon', 'vagony', 'vagonů') : 'stojí tady') : misto(a.kde)?.cs || '', jeTu(a) ? 'd' : '')
-          ).join('')}</div>${stojici}</div>` // prettier-ignore
-        : stojici && `<div class="plc mo"><h4>Tvoje</h4>${stojici}</div>`
+          ).concat(stojici).join('')}</div></div>` // prettier-ignore
+        : ''
     }<div class="plc"><h4>Stroje na koleje a jak k nim přijít</h4><div class="rad1">${STROJE.map(t => {
       const [s, c] = jak(t);
       return karta(`data-stroj="${t}"`, 't' in vyb && vyb.t === t, t, 90, [], AUT[t].cs, s, c, !c && !moje().some(a => a.t === t));
@@ -351,12 +373,12 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     }${celaHtml(L)}${jizdenkaTrati(L)}${K.celaTrat(L).U.length ? '<p class="pzn">Vlak nebo drezína si trať spraví i cestou, když vezou materiál. Četa ji spraví bez tebe.</p>' : ''}</div>`;
   };
   const kresli = () => {
-    if ('a' in vyb && !moje().some(a => a.id === (vyb as { a: string }).a)) vyb = { t: 'drezina' };
+    if (('a' in vyb && !moje().some(a => a.id === (vyb as { a: string }).a)) || ('o' in vyb && !odst())) vyb = { t: 'drezina' };
     const st = uNastupiste() || uExpresu(),
       a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a)! : null,
       sc = [...e.querySelectorAll('.trk,.rad1,.odz')].map(x => [x.scrollTop, x.scrollLeft]);
     e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>${uExpresu() ? 'expres' : 'osobní vlak'} stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u><span class="pen">${O.penizeTu()}</span></div>
-    <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
+    <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : odst() ? hlVagon(odst()!) + dilnaVagonu(odst()!) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length + odstavene(m).length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
     e.querySelectorAll('.trk,.rad1,.odz').forEach((x, i) => sc[i] && ((x.scrollTop = sc[i][0]), (x.scrollLeft = sc[i][1])));
   };
   kresli();
@@ -376,9 +398,19 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     const q = b.dataset,
       a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a) : undefined,
       t = 't' in vyb ? vyb.t : '';
-    const klik = () => audio.sfx('click', { vol: 0.5 });
+    const klik = () => audio.sfx('click', { vol: 0.5 }),
+      jiste = ptam;
+    ptam = false;
     if (q.moje) return ((vyb = { a: q.moje }), klik(), kresli());
     if (q.stroj) return ((vyb = { t: q.stroj }), klik(), kresli());
+    if (q.odst) return ((vyb = { o: +q.odst }), klik(), kresli());
+    const o = odst();
+    if (o && q.kvlak != null) return void (vlakTady() && vagony(ui, vlakTady()!, 'vagony', zpet));
+    if (o && q.prodat != null) {
+      if (!jiste) return ((ptam = true), klik(), kresli());
+      const c = prodejOdstaveny(o);
+      return hotovo(c ? 'ok' : nejdeProdatOdst(o) || 'Nejde prodat', `${VAG[o.v].cs}: prodáno, +${castka(c)}`, 'coin', 'trade');
+    }
     if (q.odj)
       return (
         (jizd = jizd === q.odj || (q.odj.startsWith('ex:') && naRadku(q.odj.slice(3))) ? null : q.odj),

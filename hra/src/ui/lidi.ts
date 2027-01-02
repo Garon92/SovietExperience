@@ -54,7 +54,7 @@ export const LIDCSS = `
 .vzp{display:flex;gap:6px;margin-bottom:8px}
 .ld{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
 .ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px minmax(0,1fr);gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
-.ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}.ld .stj{margin-left:auto;display:flex;gap:6px;align-items:center}.ld .stj .bt{padding:4px 10px;min-height:0;font-size:14px}.ld .stj .bt svg{font-size:16px}.ld .stj em{font:15px 'PT Sans Narrow';color:var(--zar2)}
+.ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}.ld .dela{flex-wrap:wrap}.ld .dela>span:not(.stj){flex:1 1 0;min-width:150px}.ld .stj{margin-left:auto;display:flex;gap:6px;align-items:center;min-width:0;max-width:none}.ld .stj.rem{flex:1 1 100%;flex-wrap:wrap;margin:0}.ld .stj.rem .bt{white-space:nowrap}.ld .stj .bt{padding:4px 10px;min-height:0;font-size:14px}.ld .stj .bt svg{font-size:16px}.ld .stj em{font:15px 'PT Sans Narrow';color:var(--zar2)}
 .ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 2px var(--zar),0 0 14px #ffb45455}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #7a653655;flex:1 1 100%;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .prn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:7px 10px 7px 12px;border-radius:4px;background:#4a35120f;box-shadow:inset 0 0 0 1px #7a653648;color:var(--t2)}
 .prn>svg{font-size:26px;color:var(--zle);flex:none}
@@ -129,7 +129,7 @@ export function delaCo(G: any, q: Crew): string {
       'Doma zatím hledá',
       'Pěstovat začne, až bude zahrádka.',
       T('Čeká na zahrádku', 'Dokud nestojí, nosí domů materiál a jídlo.', um),
-      `<button class="bt" data-kzahradce="1">${ic('plant')}Zahrádka</button>`
+      `<button class="bt" data-kzahradce="1">${ic('plant')}Zahrádka</button>` + uceni(q)
     );
   return radek(
     JOBS[q.job]?.[1] || 'hand',
@@ -143,7 +143,7 @@ export function delaCo(G: any, q: Crew): string {
 function uceni(q: Crew): string {
   const m = mistrU(q),
     k = (x: Crew) => x.name.split(' ')[0],
-    dni = (x: Crew, p: string) => mn(dniUceni(q, x, p, uciSe(q)), 'den', 'dny', 'dní');
+    dni = (x: Crew, p: string) => mn(dniUceni(q, x, p), 'den', 'dny', 'dní');
   if (q.uci)
     return `<span class="stj"><button class="bt sm g" data-uc="0" ${T(
       m ? `Učí se: ${m.name}` : 'Učení stojí',
@@ -151,11 +151,11 @@ function uceni(q: Crew): string {
       m ? [['vyučení za', dni(m, q.uci.p), 1]] : [],
       'Dalším klikem učení skončí.'
     )}>${ic('book')}${m ? `Učí ${q.f ? 'ji' : 'ho'} ${k(m)}` : 'Učení stojí'}</button></span>`;
-  const L = mistri(q).slice(0, 3),
+  const L = mistri(q),
     // vyučený se svého řemesla drží: kdo umí něco líp, toho jde pustit k tomu
     lip = q.vyuc && q.job === q.vyuc && naCo(q.dov) !== q.vyuc ? naCo(q.dov) : '';
   return L.length || lip
-    ? `<span class="stj">${
+    ? `<span class="stj ${L.length + +!!lip > 1 ? 'rem' : ''}">${
         lip
           ? `<button class="bt sm" data-uc="0" ${T(`Pustit ${PAK[lip]}`, 'Teď zůstává u řemesla, které se tu naučil[|a]. Klikem půjde dělat to, co umí nejlíp.'.replace('[|a]', q.f ? 'a' : ''), [['umí', Math.round(q.dov?.[PRACED[lip]] || 0)]])}>${ic(JOBS[lip][1])}Pustit ${PAK[lip]}</button>`
           : ''

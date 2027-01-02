@@ -40,6 +40,7 @@ import {
   MAX_SESTAV,
   nejdeUlozit,
   odstav,
+  nejdeProdatOdst,
   odstavene,
   planSestavy,
   postavSestavu,
@@ -50,6 +51,7 @@ import {
   sestavy,
   ulozSestavu,
   vylozPred,
+  prodejOdstaveny,
   type Odst
 } from '../game/odstavna';
 import { nastup } from '../game/jizda-vlaku';
@@ -237,7 +239,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
           ne = !tady ? `Stojí v místě ${misto(o.kde)?.cs || '?'}. Připojit půjde jen tam.` : nejdeTu(a) || proc(v.id)?.[1] || '';
         return `<div class="vkd zkus"><h3>${v.cs}<small>${tady ? 'tvůj, stojí na odstavné koleji' : 'tvůj, stojí jinde'}</small></h3><p>${v.t}</p>${cisla(v.id)}${ne ? `<p class="z">${ne.replace(/\.?$/, '.')}</p>` : ''}
         <div class="vkb">${tady ? B('data-pripoj', 'vlak', 'Připojit', 'Je tvůj, stačí ho zapřáhnout.', ne, 'g cel') : B(`data-mapa="${o.kde}"`, 'map', 'Ukázat na mapě', 'Kde stojí.', '', 'cel')}${
-          tady ? B('data-odprodej', 'coin', ptam === 'o' ? opravdu() : `Prodat za ${castka(vykupVagonu(v.id)).replace(/\s/g, '\u00a0')}`, `Depo ho vykoupí. ${vyplatou()}`, nejdeTu(a)) : ''
+          tady ? B('data-odprodej', 'coin', ptam === 'o' ? opravdu() : `Prodat za ${castka(vykupVagonu(v.id)).replace(/\s/g, '\u00a0')}`, `Depo ho vykoupí. ${vyplatou()}`, nejdeProdatOdst(o)) : ''
         }${nic}</div></div>`; // prettier-ignore
       }
       const x = zk.d === 'moje' ? volneLok(a).find(q => q.id === (zk as { id: string }).id) : null,
@@ -749,15 +751,14 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       zmena(true);
     } else if (q.odprodej !== undefined && zk?.d === 'odst') {
       const o = odst(zk.id);
-      if (!o || o.kde !== a.kde || nejdeTu(a)) return true;
+      if (!o || nejdeProdatOdst(o)) return true;
       if (ptam !== 'o') {
         ptam = 'o';
         klik();
         kresli();
         return true;
       }
-      S.odst = S.odst!.filter(x => x !== o);
-      O.vyplat(vykupVagonu(o.v));
+      prodejOdstaveny(o);
       zk = null;
       ptam = '';
       audio.sfx('trade');

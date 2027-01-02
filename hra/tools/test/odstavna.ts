@@ -1,7 +1,7 @@
 // Vlastní odstavná kolej: odpojený vagon zůstane, kde je, nic nestojí a nic nedává; sestavy přestaví vlak tam i zpátky beze ztráty.
 import { S, mk } from '../../src/core/state';
 import { rng } from '../../src/core/rng';
-import { MAX_VAGONU, VAG, VAGONY } from '../../src/data/vagony';
+import { MAX_VAGONU, VAG, VAGONY, vykupVagonu } from '../../src/data/vagony';
 import { naterV, sNaterem } from '../../src/data/nater';
 import { kapacita, zabira, type Auto } from '../../src/game/obchod';
 import { bezVagonu, vagTah } from '../../src/game/souprava';
@@ -110,6 +110,21 @@ for (let n = 0; n < 200; n++) {
       over(x === y || (Z.pryc.join() === (x || '') && Z.sem.join() === (y || '')), `${x} → ${y}: odejde ${Z.pryc}, přijde ${Z.sem}`);
       over(t && !/undefined|NaN/.test(t) && t.length < 80, `${x} → ${y}: ${t}`);
     }
+}
+// prodat se dá, i když tu hráč žádnou lokomotivu nemá: stačí být v té stanici
+for (const v of VAGONY) {
+  vlak(['sluzba', v.id]);
+  Q.odstav(S.auta![0] as any, 1);
+  S.auta = [] as any;
+  S.odst!.push({ v: 'sluzba', kde: 'tula' });
+  const [o, jinde] = Q.odstavene(),
+    r0 = S.rub;
+  over(!Q.vlakTady() && !Q.nejdeProdatOdst(o), `${v.id}: bez lokomotivy prodat nejde, ${Q.nejdeProdatOdst(o)}`);
+  over(!!Q.nejdeProdatOdst(jinde) && Q.prodejOdstaveny(jinde) === 0 && Q.odstavene().length === 2, `${v.id}: prodal se vagon, který stojí jinde`);
+  const c = Q.prodejOdstaveny(o);
+  over(c === vykupVagonu(v.id) && Math.abs(S.rub - r0 - c) < 0.01, `${v.id}: depo dalo ${S.rub - r0} místo ${c}`);
+  over(Q.odstavene().length === 1 && Q.odstavene()[0] === jinde, `${v.id}: po prodeji stojí ${Q.odstavene().map(x => x.v)}`);
+  over(Q.prodejOdstaveny(o) === 0 && Math.abs(S.rub - r0 - c) < 0.01, `${v.id}: prodal se dvakrát`);
 }
 void G;
 konec();

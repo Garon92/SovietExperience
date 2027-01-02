@@ -2,9 +2,10 @@
 // Platí pro ně totéž co pro odpojenou lokomotivu. Sestava je uložené složení vlaku, které se dá jedním kliknutím zase postavit.
 import { S } from '../core/state';
 import { mn } from '../core/rod';
-import { nejV, soucetV, TAH, VAG } from '../data/vagony';
+import { nejV, soucetV, TAH, VAG, vykupVagonu } from '../data/vagony';
+import { jeMale, odVlaku } from '../data/mista';
 import { naterV, sNaterem } from '../data/nater';
-import { kapacita, zabira, type Auto } from './obchod';
+import { kapacita, vyplat, zabira, type Auto } from './obchod';
 import { mistVeVlaku } from './parta';
 import { bezVagonu, odpoj, presun, pripoj, vagTah } from './souprava';
 
@@ -19,6 +20,17 @@ export const odstavene = (kde?: string): Odst[] => ((S.odst || []) as Odst[]).fi
 /** Vlastní vlak, ke kterému se tu dají vagony připojit: ten nejsilnější. */
 export const vlakTady = (): Auto | undefined =>
   ((S.auta || []) as Auto[]).filter(a => TAH[a.t] && a.kde === S.city && !a.vrak && !a.trasa).sort((a, b) => TAH[b.t] - TAH[a.t])[0];
+/** Proč odstavený vagon nejde prodat. Lokomotivu k tomu hráč nepotřebuje: depo si ho odtáhne samo. */
+export const nejdeProdatOdst = (o: Odst): string =>
+  S.vlak?.j ? 'Vlak jede' : o.kde !== odVlaku(S.city) ? 'Stojí jinde' : jeMale(o.kde) ? 'Depo mají jen ve městech' : '';
+/** Prodá odstavený vagon depu. Vrátí, kolik za něj dali; 0 = nejde to. */
+export function prodejOdstaveny(o: Odst): number {
+  if (nejdeProdatOdst(o) || !odstavene().includes(o)) return 0;
+  S.odst = (S.odst as Odst[]).filter(x => x !== o);
+  const c = vykupVagonu(o.v);
+  vyplat(c);
+  return c;
+}
 /** O kolik beden by se náklad do vlaku nevešel. */
 const navic = (a: Auto) => Math.max(0, Math.ceil(zabira(a) - kapacita(a) - 0.01));
 /** Kolik beden je potřeba vyložit, než půjde vagon odpojit. */

@@ -800,7 +800,7 @@ export class Panels {
   odstavene() {
     const a = vlakTady();
     if (a) vagony(this as any, a);
-    else nadraziOkno(this as any);
+    else nadraziOkno(this as any, false, 'odst');
   }
   /** Náklad vlaku nebo auta: co má jet s ním a co zůstane doma. */
   naklad(kdo: string) {

@@ -156,6 +156,8 @@ const pomaha = (job: string, c: City): number => (job === 'hlida' || (job === 'p
 export const seProudem = (q: Crew, job = q.job, c: City = bydli(q)): number => platny(q, job) * pomaha(job, c);
 /** Kolikrát rychleji se učí svoje dovednosti, doma i venku. */
 export const uciSe = (q: Crew) => (maRys(q, 'chytry') || povol('ucitel') ? 2 : 1);
+/** O kolik se za jeden den práce zlepší ten, kdo už umí `b`: čím víc umí, tím pomaleji. */
+export const denRemesla = (b: number, tempo: number) => 0.7 * tempo * (1 - b / 110);
 /** O kolik minut léčení ráno zkrátí doktor, který je platný na `k`. */
 const LECI = 1440 * 0.5;
 /**
@@ -367,7 +369,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     if (!k) continue;
     roste(G, [q], Math.round(9 + 4 * sam));
     const d = PRACED[prace];
-    if (d && q.dov) q.dov[d] = Math.min(100, (q.dov[d] || 0) + 0.7 * ch * krokUcne(q, c) * (1 - (q.dov[d] || 0) / 110));
+    if (d && q.dov) q.dov[d] = Math.min(100, (q.dov[d] || 0) + denRemesla(q.dov[d] || 0, ch) * krokUcne(q, c));
     if (prace === 'hleda') {
       const n = Math.round(R.f(0.6, 1.7) * (1 + sam) * P);
       for (let i = 0; i < n; i++) get(zHledani());

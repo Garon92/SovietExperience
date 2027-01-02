@@ -114,7 +114,13 @@ export function kramDoma(): number {
   const z = d && !S.kram && S.kramy?.[d];
   if (z) {
     z.t = S.t;
-    z.den = dayN();
+    // poslední den před odchodem patří do knihy; co se pak prodalo, je za zavřené dny nula
+    const pryc = dayN() - z.den;
+    if (pryc > 0) {
+      uzaverka(z, dayN());
+      for (let i = 1; i < Math.min(15, pryc); i++) z.D.push([0, 0, 0]);
+      z.D = z.D.slice(-14);
+    }
     S.kram = z;
     delete S.kramy![d];
   }
@@ -789,14 +795,14 @@ function odstup(k: Kram, t: number): number {
   const c = S.cities[k.m];
   return ((DO - OD) * 60) / Math.max(0.5, navstevnost(k, t).n * ((c ? stormV(c, t) : 0) > 0.45 ? 0.5 : 1));
 }
-/** Dožene, co se od posledně u krámu událo. `vid` dostane každého, kdo přišel, když je hráč poblíž. */
-export function behKramu(vid?: (n: Navsteva) => void) {
+/** Dožene, co se od posledně u krámu událo. `vid` dostane každého, kdo přišel, když je hráč poblíž; `az` = jen do té chvíle. */
+export function behKramu(vid?: (n: Navsteva) => void, az = S?.t) {
   const k = S?.kram;
-  if (!k || S.t <= k.t) return;
+  if (!k || az <= k.t) return;
   srovnejPult(k);
   const r = nahoda();
   let i = 0;
-  while (k.t < S.t && i++ < 900) {
+  while (k.t < az && i++ < 900) {
     const h = (k.t % 1440) / 60,
       den = Math.floor(k.t / 1440) + 1;
     if (den !== k.den) uzaverka(k, den);
@@ -833,7 +839,8 @@ export function denKram(N: string[]) {
   const k = S.kram;
   if (!k) return;
   const c = S.cities[k.m];
-  behKramu();
+  // kdo je na cestě, tomu se den počítá najednou až při příjezdu: napřed včerejšek, pak ranní zboží, a teprve potom dnešní zákazníci
+  behKramu(undefined, Math.floor(S.t / 1440) * 1440);
   // přesně o půlnoci krám ještě nezačal nový den: včerejšek se uzavře teď, ať je v ranním hlášení ten správný
   if (k.den < dayN()) uzaverka(k, dayN());
   const v = k.D.at(-1);
@@ -858,6 +865,7 @@ export function denKram(N: string[]) {
       let n = doplniSe(k, i).n;
       for (const s of sk.filter(s => s.i === i && jdeProdat(s))) if (n > 0) n -= vystav(sk, s, n);
     }
+  behKramu();
 }
 /** Co se ráno doplní celé po řadě: co zabere poslední místo na regálu, to už druhému druhu nezbude. Druh → kolik a proč ne. */
 export function ranoDoplni(k: Kram): Record<string, { n: number; ne: string }> {

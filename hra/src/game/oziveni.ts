@@ -8,6 +8,7 @@ import { hash, rng } from '../core/rng';
 import { makeNpc } from './people';
 import { bytyPatra, obytny } from '../world/domy';
 import { adresa } from './adresa';
+import { proNavrat } from './obyvatele';
 import { pribylo } from './moc';
 import { ohlas, oNem, otevreno, predCim, zapamatuj } from './vzpominky';
 import type { Estate } from '../world/estate';
@@ -46,6 +47,8 @@ function kamSeVrati(G: Game, id: string, vchod = ''): string | null {
       .filter(e => obytny(G.city.blds[e.b]) && (!vchod || vchod === e.b + '/' + e.sec) && !c.dobro?.some(q => e2(q[0]) === e.b + '/' + e.sec))
       .map(e => ({ e, d: Math.hypot(e.out[0] - G.me.x, e.out[1] - G.me.z) + r.f(0, 45) }))
       .sort((a, b) => a.d - b.d);
+  /** tvůj vlastní volný byt: až když v okolí žádný jiný není */
+  let tvuj: string | null = null;
   for (const { e } of V.slice(0, 40)) {
     const B = G.city.blds[e.b],
       top = B.top?.[e.sec] ?? B.floors,
@@ -57,10 +60,13 @@ function kamSeVrati(G: Game, id: string, vchod = ''): string | null {
       const k = [e.b, e.sec, f, n].join('/');
       if (okna && !okna.has(k)) continue;
       // kam už se hráč díval, tam bylo prázdno: nikdo se tam za jeho zády nezjeví
-      if (!c.own.includes(k) && !c.dead[k] && !c.doors[k] && G.occZaklad(e.b, e.sec, f, n) === 'nic') return k;
+      if (c.own.includes(k) || c.dead[k] || c.doors[k] || G.occZaklad(e.b, e.sec, f, n) !== 'nic') continue;
+      const q = proNavrat(G as any, k);
+      if (!q) return k;
+      if (q === 'tvuj') tvuj ??= k;
     }
   }
-  return null;
+  return tvuj;
 }
 /** Úkol je splněný: město si to zapíše. */
 export function zapisDobro(H: Hra, j: Job) {

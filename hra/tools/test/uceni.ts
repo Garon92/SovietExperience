@@ -33,7 +33,7 @@ const DEN = (G: any, N: string[]) => {
   let dni = 0;
   while (q.uci && dni < 60) (dni++, (m.ver = q.ver = sam.ver = 90), (m.mood = q.mood = sam.mood = 1), DEN(G, N));
   over(!q.uci && q.vyuc === 'opravuje', `vyučil se (${dni} dní)`);
-  over(Math.abs(dni - slib) <= 2, `slíbeno ${slib} dní, trvalo ${dni}`);
+  over(dni === slib, `slíbeno ${slib} dní, trvalo ${dni}`);
   over(dni > 5 && dni < 25, `učení trvá rozumně dlouho (${dni} dní)`);
   over(N.filter(x => /vyučen/.test(x)).length === 1, 'ráno se to hráč dozví jednou');
   over((q.dov!.mec || 0) > (sam.dov!.mec || 0) + 20, 'sám by se to tak rychle nenaučil');
@@ -126,7 +126,7 @@ for (const p of PRACE)
     const v = mistri(q, c).find(x => x.m === m && x.p === p);
     over(v && !v.umi, `${p}: mistr se nabízí`);
     doUceni(q, m, p);
-    const slib = dniUceni(q, m, p, uciSe(q));
+    const slib = dniUceni(q, m, p);
     over(krokUcne(q, c) > 1 && mistrU(q, c) === m && !procStoji(q, c), `${p}: učí se`);
     let stalo = 0;
     const stoji = (co: string) => {
@@ -214,5 +214,53 @@ for (const pryc of ['trasa', 'pan', 'hlidka', 'lezi', 'pult']) {
   over(!jinaPrace(dr) && dr.job === 'opravuje', 'mistr u učně zůstane');
   zUceni(q);
   over(jinaPrace(dr), 'bez učně už jít může');
+}
+// Na kartě je každé řemeslo, které se doma dá naučit, ať v partě stojí kdokoliv první, a i když ten člověk zrovna čeká na zahrádku.
+// A kolik dní karta slíbí, tolik jich to opravdu trvá, i když se mistr mezitím sám zlepší.
+{
+  const OBORY = ['hlida', 'leci', 'opravuje', 'pestuje', 'vari'] as const,
+    nabidka = (G: any, q: any) => [...delaCo(G, q).matchAll(/data-uc="(\w+):/g)].map(m => m[1]).sort();
+  let doba = 0;
+  for (const mesto of ['tula', 'vorkuta', 'surgut', 'samarkand']) {
+    const { G } = nova(mesto, 4242) as any,
+      c = G.c;
+    G.naDvore = () => true;
+    (c.stations as any).truhlik = 1;
+    const M = OBORY.map((p, i) => osoba(G, i + 1, { job: p, dov: { [PRACED[p]]: 67 }, ver: 80, mood: 1, rysy: [] })),
+      q = osoba(G, 20, { job: 'hleda', dov: { zam: 31, str: 6 }, ver: 80, mood: 1, rysy: [] });
+    for (let i = 0; i < M.length; i++) {
+      c.crew = [...M.slice(i), ...M.slice(0, i), q];
+      const moz = mistri(q, c)
+        .map(x => x.p)
+        .sort();
+      over(
+        moz.length === OBORY.length && nabidka(G, q).join() === moz.join(),
+        `${mesto}, pořadí ${i}: jde se učit ${moz}, na kartě je ${nabidka(G, q)}`
+      );
+    }
+    // čeká na zahrádku: zatím hledá, ale učit se může hned
+    delete (c.stations as any).truhlik;
+    const z = osoba(G, 30, { job: 'pestuje', dov: { var: 32, str: 6 }, ver: 80, mood: 1, rysy: [] });
+    c.crew = [M[0], M[1], z];
+    over(
+      delaCo(G, z).includes('data-kzahradce') && nabidka(G, z).join() === 'hlida,leci',
+      `${mesto}: kdo čeká na zahrádku, má na kartě ${nabidka(G, z)}`
+    );
+    for (const u of [40, 47, 55, 64])
+      for (const rysM of [[], ['chytry']])
+        for (const rysQ of [[], ['chytry']]) {
+          const m = osoba(G, 50, { job: 'opravuje', dov: { mec: u }, ver: 90, mood: 1, rysy: rysM }),
+            n = osoba(G, 51, { job: 'hleda', dov: { zam: 32, mec: 6 }, ver: 90, mood: 1, rysy: rysQ });
+          c.crew = [m, n];
+          S.store = [{ i: 'tusonka', n: 400 } as any];
+          doUceni(n, m, 'opravuje');
+          const slib = dniUceni(n, m, 'opravuje');
+          let d = 0;
+          while (n.uci && d < 60) (d++, (m.ver = n.ver = 90), (m.mood = n.mood = 1), DEN(G, []));
+          over(d === slib, `${mesto}, mistr ${u}${rysM}, učeň ${rysQ}: slíbeno ${slib} dní, trvalo ${d}`);
+          doba++;
+        }
+  }
+  over(doba === 64, 'málo učňů');
 }
 konec();

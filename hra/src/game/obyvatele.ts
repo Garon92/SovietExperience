@@ -116,6 +116,15 @@ function volneByty(G: Hra, b: number, s: number): string[] {
     }
   return L;
 }
+/**
+ * Vejde se do toho bytu člověk, který se do města vrátil na vlastní pěst? 'ne' = jsou tam stroje nebo už tam někdo bydlí,
+ * 'tvuj' = volný je, ale počítá se s ním pro lidi, co přijdou k tobě: jen když jinde není kam.
+ */
+export function proNavrat(G: Hra, k: string): '' | 'ne' | 'tvuj' {
+  const [b, s, f] = k.split('/').map(Number);
+  if (drziVyd(G.c, k) || patraHaly(G, dum(b, s)).includes(f) || bydli(G, k)) return 'ne';
+  return volneByty(G, b, s).includes(k) ? 'tvuj' : '';
+}
 /** Byty v chalupě nebo jurtě, které opravdu jsou a hráč v nich nebydlí. */
 const bytyDomu = (G: Hra, b: number, s: number) =>
   bytyPatra(G.city.blds[b], s, 0)
