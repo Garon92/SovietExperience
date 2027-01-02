@@ -11,7 +11,7 @@ import { kJidlu } from '../../src/game/paluba';
 import { cimZaplatit } from '../../src/game/koleje';
 import { volnoNa } from '../../src/game/obchod';
 import { objem } from '../../src/data/zbozi';
-import { bydliDoma, denLidi, prestehujPozvane, svedci, tikLidi, vratPozvane, znamyVBoji } from '../../src/game/osudy';
+import { bydliDoma, denLidi, svedci, tikLidi, vratPozvane, znamyVBoji } from '../../src/game/osudy';
 import { odnesRanu, zbylaRana, zivoty } from '../../src/game/parta';
 import { novyCrew } from '../../src/game/domov';
 import { novyClovek } from '../../src/game/lide';
@@ -384,12 +384,14 @@ const bez = () => {},
   {
     const { G } = nova('vorkuta', 171995);
     S.lide = {};
-    const c = clovek(1, { prist: 1 }),
-      d = clovek(2),
-      e = clovek(3, { prist: 1, mrtvy: 1 });
+    const c = clovek(1, { prist: 1 });
     druhe('inta');
-    prestehujPozvane('vorkuta', 'inta');
-    over(c.mesto === 'inta' && d.mesto === 'vorkuta' && e.mesto === 'vorkuta', `stěhování: ${c.mesto}, ${d.mesto}, ${e.mesto}`);
+    // domov je jinde: kdo bydlí ve starém, zůstane tam a sám neodejde
+    S.dom = 'inta';
+    S.moc.osady.vorkuta = { kdo: 'Jan', den: 1 } as any;
+    over(bydliDoma(c), 'pozvaný ve starém domově u hráče najednou nebydlí');
+    S.dom = 'vorkuta';
+    delete S.moc.osady.vorkuta;
     // starší hra: odešel za jídlem, a hra ho mezi obyvateli vedla dál
     for (const [os, zpet] of [
       ['hlad', true],

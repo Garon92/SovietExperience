@@ -139,10 +139,9 @@ import * as stojan from './game/stojan';
 import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
 import { odVlaku } from './data/mista';
 import { NADCSS } from './ui/nadrazi';
-import { STEHCSS } from './ui/stehovani';
+import { NDCSS } from './ui/novydomov';
 import { OMSTCSS } from './ui/omeste';
 import * as steh from './game/stehovani';
-import * as stehfilm from './game/stehfilm';
 import * as koleje from './game/koleje';
 import * as nadr from './game/nadrazi';
 import * as doprava from './game/doprava';
@@ -264,7 +263,7 @@ st.textContent =
       KRAMCSS +
       VZTCSS +
       NADCSS +
-      STEHCSS +
+      NDCSS +
       OMSTCSS +
       MOCCSS +
       BATCSS +
@@ -367,7 +366,7 @@ ui.G = G;
     panHlas,
     nocT
   },
-  /** cesty zvenku: koleje, vlaky ve městě a doprava pro zkoušky a fotky */ cesta: { koleje, nadr, doprava, steh, stehfilm, obchod: OBCH },
+  /** cesty zvenku: koleje, vlaky ve městě a doprava pro zkoušky a fotky */ cesta: { koleje, nadr, doprava, steh, obchod: OBCH },
   T: {
     stopaOpravy,
     vyberOkno: (G: any, z: any) => vyberOkno.f(G, z),
@@ -867,9 +866,8 @@ async function start(t: HTMLElement, neu: boolean) {
       title = nejde = true;
       return;
     }
-    // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
-    steh.dolozSteh(G);
-    KRM.stehujKram(G);
+    // krám patří k domovu: kdo mezitím bydlí jinde, má ho tam zavřený
+    KRM.kramDoma();
     // a uprostřed slavnosti: co se rozsvítilo, to se i vyplatí
     vyplatVystavu(G);
     // u brány města ještě někdo čeká, až se s ním hráč domluví

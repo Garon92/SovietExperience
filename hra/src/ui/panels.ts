@@ -13,7 +13,6 @@ import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab, najdiVchod } from './obyvatele';
-import { bydletTady } from '../game/stehfilm';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { bezSverenych, smena, sverene, zeZasilky, type Auto } from '../game/obchod';
@@ -92,7 +91,7 @@ import { trh, TrhTab } from './trh';
 import { mapaSvazu } from './mapa';
 import { nadraziOkno } from './nadrazi';
 import { jizdenkyOkno } from './zastavka';
-import { stehovaniOkno } from './stehovani';
+import { novyDomovOkno } from './novydomov';
 import type { MapaS } from './mapa';
 import type { Cesta } from '../game/doprava';
 import { garaz } from './garaz';
@@ -334,10 +333,10 @@ export class Panels {
     } else this.wn.onclick = null;
     return e.querySelector('.in') as HTMLElement;
   }
-  cost(c: [string, number][]) {
+  cost(c: [string, number][], mam: (i: string) => number = i => this.G.count(i)) {
     return `<div class="cst">${c
       .map(([i, n]) => {
-        const h = this.G.count(i);
+        const h = mam(i);
         return `<span class="c1 ${h >= n ? '' : 'no'}" ${TT(ITEMS[i].cs, h >= n ? '' : 'Kde to sehnat, řekne zápisník.', [
           ['třeba', n],
           ['máš', h],
@@ -518,8 +517,7 @@ export class Panels {
         }
         return;
       }
-      if ((x = q('[data-hned]'))) return x.disabled ? undefined : void bydletTady(G as any);
-      if (q('[data-vse]')) return this.stehovani(S.city);
+      if (q('[data-nov]')) return this.novyDomov(S.city);
       if (q('[data-lihem]')) {
         if (S.lihem) delete S.lihem;
         else S.lihem = 1;
@@ -594,7 +592,7 @@ export class Panels {
                   ? 'Bude z toho osada hned, i když tu ostatní domy nejsou tvoje. Povede ji správce a co vyrobí, pošle domů.'
                   : 'Bude z toho osada, povede ji správce. Domov si z ní můžeš udělat hned potom.'
                 : 'Vejdi do prázdného bytu a klikni na žárovku.'
-          }</p>${!o && d ? denne : ''}${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
+          }</p>${!o && d ? denne : ''}${this.cost(G.flatCost(), bezSverenych)}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
         )
       );
     if (!K.length) K.push(k('stan', 'Bydlet se tu nedá', '<p>Žádný byt tu není a vyrábět tu není co.</p>'));
@@ -1105,9 +1103,9 @@ export class Panels {
   jizdenky() {
     jizdenkyOkno(this as any);
   }
-  /** Stěhování domova; kam = místo, o kterém se zrovna mluví, byt = ten, ve kterém hráč stojí. */
-  stehovani(kam?: string, byt?: City['base']) {
-    stehovaniOkno(this as any, kam, byt);
+  /** Nový domov; kam = místo, o kterém se zrovna mluví, byt = ten, ve kterém hráč stojí. */
+  novyDomov(kam?: string, byt?: City['base']) {
+    novyDomovOkno(this as any, kam, byt);
   }
   /** Která polovina mapy se otevře klávesou: ta, na kterou se hráč díval naposled. */
   private pul: 'mesto' | 'zeme' = 'zeme';
@@ -1317,12 +1315,18 @@ export class Panels {
       [b, s] = k.split('/').map(Number),
       B = G.city.blds[b],
       H = G.haldyU(b, s),
+      /** Které platí tady a kolik domů ho už má, ať se to nemusí pamatovat. */
+      uz = (id: string) => {
+        const n = Object.entries(G.c.houses).filter(([q, h]) => q !== k && h.my === id).length,
+          ted = id === G.c.houses[k]?.my;
+        return ted || n ? `<small class="uzp">${ted ? 'platí tu teď' : `máš v ${n === 1 ? 'jednom domě' : n + ' domech'}`}</small>` : '';
+      },
       LZ = H.length ? `Teď smíš stavět i tady: ${H.map(h => LOZ_CS[h.k].toLowerCase()).join(', ')}.<br>` : '';
     const e = this.win(
       'captured',
       `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2>${rec ? `<p style="text-align:center;margin:8px 0 2px;font:italic 19px 'PT Sans Narrow';color:#a9d2ff">„${rec}“</p>` : ''}<div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit? Pomáhá ti to jen v tomhle městě.</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
         r =>
-          `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${pravidloT(G.c.houses[k] || {}, r).join('<br>')}</small></button>`
+          `<button class="pp ${r.id === G.c.houses[k]?.my ? 'plati' : ''}" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${pravidloT(G.c.houses[k] || {}, r).join('<br>')}</small>${uz(r.id)}</button>`
       ).join('')}</div>`,
       { x: again }
     );

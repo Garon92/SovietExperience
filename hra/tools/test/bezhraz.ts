@@ -53,7 +53,7 @@ const ticho = () => {
     'motor má jen to, co ho opravdu má'
   );
   // nikde jinde si vůz nehraje brzdy vlaku sám
-  for (const f of ['src/ui/cesta.ts', 'src/world/pohled-jizda.ts', 'src/game/stehfilm.ts'])
+  for (const f of ['src/ui/cesta.ts', 'src/world/pohled-jizda.ts', 'src/game/novydomov.ts'])
     over(!/sfx\([^)]*'brzdy'/.test((fs as any).readFileSync(f, 'utf8')), f + ': brzdy vlaku pro kdeco');
 }
 

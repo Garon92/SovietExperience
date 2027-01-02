@@ -5,7 +5,7 @@ import { ohni } from '../core/rod';
 import type { Hra } from '../game/base';
 import { hk, fk } from '../game/game';
 import { S, clamp, it, mod } from '../core/state';
-import { RULES } from '../data/rules';
+import { MYRULES, RULES } from '../data/rules';
 import { ic, el, small, U, vw, vh } from './kit';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
@@ -812,6 +812,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
                 : 'Tady jsi ještě nebyl.',
           r: [
             ...radkyCilu(G, cileU(b)),
+            ...MYRULES.filter(q => h?.mine && q.id === h.my).map(q => ['pravidlo', q.cs] as [string, string]),
             ...(h?.known && bytDomovnika(G, b.b, b.sec) ? [['domovník', kdeDomovnik(G, bytDomovnika(G, b.b, b.sec))] as [string, string]] : [])
           ],
           d: 'Klik: jak je to daleko, co tam platí a cesta tam.'

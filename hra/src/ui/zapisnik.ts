@@ -60,7 +60,7 @@ export const ZAPCSS = `
 /* nízké okno: seznam vedle podrobností, ať z něj zbude aspoň řada a půl */
 @media(max-height:560px){.zapi{height:calc(100vh - 70px);gap:6px}.zapi .hl{gap:5px}.zapi .hl .tb{min-height:32px;padding:3px 9px;font-size:13px}.zapi .hl input{min-height:32px}.zapi .kt{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:5px}.zapi .kt button{flex:none}}
 @media(max-height:560px) and (min-width:600px){.zapi .vc{grid-template-columns:minmax(0,1fr) minmax(210px,36%);grid-template-rows:minmax(0,1fr)}.zapi .vd{max-height:none;min-height:0}}
-@media(max-width:560px){.zapi .hl{gap:5px;padding-right:30px}.zapi .hl .tb{min-height:34px;padding:3px 7px;font-size:12px}.zapi .hl input{flex:1 1 120px;max-width:none;min-height:34px}}
+@media(max-width:560px){.smky{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.smk{padding:9px 4px 8px}.smk>svg{font-size:30px;margin-bottom:2px}.smk b{font-size:14px}.zapi .hl{gap:5px;padding-right:30px}.zapi .hl .tb{min-height:34px;padding:3px 7px;font-size:12px}.zapi .hl input{flex:1 1 120px;max-width:none;min-height:34px}}
 `;
 type Tab = 'ukoly' | 'kronika' | 'lide' | 'veci' | 'souperi' | 'cisla';
 const cz = (n: number) =>

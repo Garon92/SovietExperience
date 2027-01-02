@@ -11,7 +11,7 @@ import * as U from '../../src/game/mojeulice';
 import * as P from '../../src/game/pani';
 import { nakresli } from '../../src/game/tovarna';
 import { nabidka, okraden, stavZadosti } from '../../src/game/moc';
-import { priStehovani, denDoma } from '../../src/game/domov';
+import { denDoma } from '../../src/game/domov';
 import { sledujDruzinu } from '../../src/game/pamet';
 import { odlozeno, zapis } from '../../src/game/odlozene';
 import { mista } from '../../src/game/misto';
@@ -181,18 +181,17 @@ over(praci >= 20, `prací se vyzkoušelo jen ${praci}`);
 
 // ——— domov na cestách ———
 {
-  // při stěhování jede parta s ostatními a jí z toho, co se veze; když jede hráč sám, doma ji nikdo nekrmí
-  for (const steh of [false, true]) {
+  // kdo je s hráčem na cestě, toho doma nikdo nekrmí
+  {
     const { G } = nova('vorkuta', 70);
     G.c.crew = [osoba(G, 1), osoba(G, 2)];
     S.parta = [osoba(G, 3), osoba(G, 4)];
     S.store = [mk('brambory', 40)];
     const ver = S.parta.map(q => q.ver),
-      N: string[] = [],
-      den = () => denDoma(G, N, bez, true) as any;
-    steh ? priStehovani(den) : den();
-    over(pocet(S.store, 'brambory') === (steh ? 36 : 38), `stěhování ${steh}: z 40 brambor zbylo ${pocet(S.store, 'brambory')}`);
-    if (!steh) over(text(S.parta.map(q => q.ver)) === text(ver), 'parta jedla doma, i když je s hráčem');
+      N: string[] = [];
+    denDoma(G, N, bez, true);
+    over(pocet(S.store, 'brambory') === 38, `z 40 brambor zbylo ${pocet(S.store, 'brambory')}`);
+    over(text(S.parta.map(q => q.ver)) === text(ver), 'parta jedla doma, i když je s hráčem');
   }
 }
 {

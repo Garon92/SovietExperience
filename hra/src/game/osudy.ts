@@ -48,15 +48,11 @@ export function pozornost(c: Clovek) {
 }
 /** `tady` = lidé, které má hráč před očima: těm se nic nestane, ani jako tomu druhému. */
 type Vaha = (c: Clovek, k: { doma: string; svit: string[]; tady: Set<Clovek> }) => number;
-/** Koho hráč pozval a kdo u něj opravdu bydlí: počítá se mezi obyvatele, takže se sám nikam nestěhuje. */
-export const bydliDoma = (c: Clovek) => !!c.prist && !c.mrtvy && !!domov() && odVlaku(c.mesto) === domov();
-/** Pozvaní se stěhují s hráčem: kdo mezi jeho lidmi bydlel, ten bydlí v novém domově. Když jede jen `kolik` lidí, jedou ti, co ho mají nejradši. */
-export function prestehujPozvane(z: string, na: string, kolik = Infinity) {
-  const L = Object.values(S.lide)
-    .filter(c => c.prist && !c.mrtvy && odVlaku(c.mesto) === z)
-    .sort((a, b) => b.vz - a.vz);
-  for (const c of L.slice(0, kolik)) c.mesto = na;
-}
+/** Koho hráč pozval a kdo u něj opravdu bydlí, doma i v osadě, která domovem byla: počítá se mezi obyvatele, takže se sám nikam nestěhuje. */
+export const bydliDoma = (c: Clovek) => {
+  const m = odVlaku(c.mesto);
+  return !!c.prist && !c.mrtvy && !!domov() && (m === domov() || !!S.moc.osady[m]);
+};
 /** Ve starší hře mohl pozvaný odejít za světlem nebo za jídlem a mezi obyvateli se počítal dál: vrátí se tam, kde ho hra vede. */
 export function vratPozvane() {
   const d = domov();
@@ -194,7 +190,8 @@ function uklidPryc(G: any, odjel: Set<Clovek>) {
 /** Už nežije. Kdo ho měl rád, to ví. */
 function zemrel(c: Clovek, vinik = false) {
   // kdo bydlel u hráče, ten tam teď chybí
-  if (bydliDoma(c)) S.cities[domov()].lidi = Math.max(0, (S.cities[domov()].lidi || 0) - 1);
+  const m = bydliDoma(c) && S.cities[odVlaku(c.mesto)];
+  if (m) m.lidi = Math.max(0, (m.lidi || 0) - 1);
   c.mrtvy = 1;
   c.nem = undefined;
   poSmrti(c.id);

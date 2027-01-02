@@ -266,7 +266,7 @@ export interface UI {
   auta(kdo?: string): void;
   /** nádraží; nastoupit = klik na stojící vlak, co = který stroj má být vybraný */ nadrazi(nastoupit?: boolean, co?: string): void;
   /** jízdenky na malé stanici: oba směry */ jizdenky(): void;
-  /** stěhování domova, rovnou s cílem i bytem */ stehovani(kam?: string, byt?: City['base']): void;
+  /** nový domov, rovnou s místem i bytem */ novyDomov(kam?: string, byt?: City['base']): void;
   board(): void;
   radio(prvni?: boolean): void;
   map(z?: any, id?: string): void;

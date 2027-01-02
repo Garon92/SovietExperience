@@ -94,6 +94,7 @@ import {
   dnes
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
+import { bezSverenych } from '../game/obchod';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
 import { jasneLepsi, lepsiNaDruha, score, VLASTNI } from './porovnej';
@@ -2476,9 +2477,9 @@ export class Ui extends Panels implements UI {
       osada = !!domov(),
       e = this.pop(
         [(r.x0 + r.x1) / 2, G.lvl.y + 1.5, (r.z0 + r.z1) / 2],
-        `<h3>${ic(osada ? 'stan' : 'bulb')}${osada ? 'Založit osadu' : 'Zabydlet se tady'}</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">${osada ? 'Postel, sklad a dvůr. Povede ji správce' : 'Domov: postel, sklad, dvůr'} · 1,5 h</div>${this.naDvore(F.b.id, F.sec)}</div><button class="bt g" style="width:100%" ${G.can(c) ? '' : 'disabled ' + TT('Chybí materiál', 'Červená čísla ještě musíš sehnat.')}>${ic('bulb')}Rozsvítit</button>${
+        `<h3>${ic(osada ? 'stan' : 'bulb')}${osada ? 'Založit osadu' : 'Zabydlet se tady'}</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c, bezSverenych)}<div style="font:14px 'PT Mono';margin-top:6px">${osada ? 'Postel, sklad a dvůr. Povede ji správce' : 'Domov: postel, sklad, dvůr'} · 1,5 h</div>${this.naDvore(F.b.id, F.sec)}</div><button class="bt g" style="width:100%" ${G.mamNaByt() ? '' : 'disabled ' + TT('Chybí materiál', 'Červená čísla ještě musíš sehnat.')}>${ic('bulb')}Rozsvítit</button>${
           osada && daSeBydlet(S.city)
-            ? `<button class="tb" data-sem style="width:100%;margin-top:7px" ${TT('Přestěhovat sem domov', 'Ty se vracet nemusíš: doma naloží, co vybereš, a přijedou za tebou. Ze starého domova bude osada.')}>${ic('home')}Přestěhovat sem domov</button>`
+            ? `<button class="tb" data-sem style="width:100%;margin-top:7px" ${TT('Bydlet tady', 'Domov bude tady a začneš s tím, co máš s sebou. Z toho starého bude osada.')}>${ic('home')}Bydlet tady</button>`
             : ''
         }`,
         'settle'
@@ -2491,7 +2492,7 @@ export class Ui extends Panels implements UI {
     e.querySelector('[data-sem]')?.addEventListener('click', ev => {
       ev.stopPropagation();
       this.close();
-      this.stehovani(S.city, { b: F!.b.id, sec: F!.sec, floor: F!.f, flat: n });
+      this.novyDomov(S.city, { b: F!.b.id, sec: F!.sec, floor: F!.f, flat: n });
     });
   }
   /** Klik na „Domovník: 4. patro“: o patro výš, a kdo už na jeho patře stojí, jde k jeho dveřím. */

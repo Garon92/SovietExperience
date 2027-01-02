@@ -174,15 +174,3 @@ export function vratSkryte() {
         if (i >= 0) c.komora!.splice(i, 1);
       }
 }
-/** Sbalí ze starého domova všechno, co se nenechává: ze zdí, z pokojů i z komory. */
-export function pamatky(c: City): Kus[] {
-  const L: Kus[] = [];
-  for (const k of c.own)
-    if (c.puts[k]) {
-      L.push(...c.puts[k].filter(p => jePam(p)).map(p => ({ k: p.k as string, seed: p.seed, ...pametKusu(p) })));
-      c.puts[k] = c.puts[k].filter(p => !jePam(p));
-    }
-  const K = (c.komora || []).filter(q => jePam(q));
-  if (K.length) c.komora = c.komora!.filter(q => !jePam(q));
-  return [...L, ...K];
-}

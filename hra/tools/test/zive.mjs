@@ -17,7 +17,7 @@ const K = path.join(import.meta.dirname, '../..'),
         ['patra'],
         ['obyvatele'],
         ['smery'],
-        ['stehovani', 'trate']
+        ['trate']
       ],
   Q = C.map((casti, i) => [casti, i]),
   V = [];

@@ -31,7 +31,7 @@ import { okoli } from '../../src/data/mista';
 import { Yard } from '../../src/game/yard';
 import { SMERY, UKOLY, smerCile } from '../../src/data/smery';
 import { hl } from '../../src/game/hlasy';
-import { stehovani, trateZeStartu } from './zive-cesta';
+import { trateZeStartu } from './zive-cesta';
 import { hodnost, jdiSmerem, nazev, titul, vyhoda, zkusHodnosti } from '../../src/game/smery';
 
 const G = G0 as any,
@@ -1060,7 +1060,6 @@ export async function zive(casti: string[]) {
     patra,
     obyvatele,
     smery,
-    stehovani: () => stehovani(P),
     trate: () => trateZeStartu(P)
   };
   for (const c of casti) await pokus(c, C[c]);

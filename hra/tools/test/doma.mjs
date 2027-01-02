@@ -1,4 +1,4 @@
-// Doma a na ulici ve skutečné hře: stanice opravená po někom cizím, její zásuvky, palandy při stěhování, první oheň
+// Doma a na ulici ve skutečné hře: stanice opravená po někom cizím, její zásuvky, palandy, které zůstanou ve starém domově, první oheň
 // a chůze, kterou přeruší okno, náklad, plížení nebo vlastní plot.
 // Pouští se: node tools/build.mjs --robot && node tools/test/doma.mjs
 import { open } from '../drive.mjs';
@@ -14,7 +14,6 @@ const K = path.join(import.meta.dirname, '../..'),
 async function uvnitr() {
   const { G, ui, T, SPD } = se,
     { STAN, ZARID, MOJEU } = T,
-    { planSteh, prestehuj } = se.cesta.steh,
     vady = [],
     plati = (co, v, x) => v || vady.push(co + (x === undefined ? '' : ' ' + JSON.stringify(x))),
     kus = (i, n) => ({ i, n, q: se.IT(i).q || 0 }),
@@ -85,16 +84,17 @@ async function uvnitr() {
       plati(`Inta ${b}/${s}/${f}/${n}: nejde se zabydlet`, await G.settle(n));
       volno();
     },
-    stehuj = () => {
+    /** Domov je od teď jinde: co bylo ve starém, v něm zůstane do posledního kusu. */
+    jinam = () => {
+      const c = G.c,
+        pred = JSON.stringify([c.puts, c.boxes, c.stations, c.komora]);
       T.OS.staneSeDomovem(G.c);
-      se.S.trate = [se.cesta.koleje.klicTrati('inta', 'vorkuta')];
-      se.S.store.push(kus('uhli', 85));
-      const P = planSteh(G, 'vorkuta', { vozu: 2, bez: ['lide', 'stroje'] });
-      plati('stěhování nejde: ' + P.ne, !P.ne && P.K.find(k => k.id === 'vybava').ks > 0);
-      const v = prestehuj(G, P);
-      plati('nepřestěhovalo se', !!v);
+      se.S.parta = [];
+      plati('nový domov nejde', se.cesta.steh.daSeBydlet('vorkuta'));
+      T.prestup(G, 'vorkuta', 'inta');
+      plati('ve Vorkutě nejde bydlet: ' + se.cesta.steh.tadyNe(G), se.cesta.steh.zacniTady(G) && se.S.dom === 'vorkuta');
+      plati('starý byt se změnil', JSON.stringify([c.puts, c.boxes, c.stations, c.komora]) === pred);
       volno();
-      return P;
     },
     kusu = (id, k) => {
       const c = se.S.cities[id];
@@ -173,10 +173,6 @@ async function uvnitr() {
       b = bedna('ponk');
     }
     plati(`opravený ponk (${kdy}) už nejde prohledat`, G.neprohledana(b));
-    vloz([]);
-    const P = stehuj(),
-      naSklade = se.S.store.reduce((a, s) => a + s.n, 0);
-    plati(`neprohledané zásuvky (${kdy}) se cestou ztratily`, naSklade > 85 - P.pal[1], [naSklade, P.pal]);
   }
   for (const [byt, kind, id] of [
     [SPONKEM, 'ponk', 'ponk'],
@@ -198,9 +194,9 @@ async function uvnitr() {
     plati(id + ': starší hra zůstala s rozbitým kusem', !G.c.puts[STAN.kdeStoji(G.c, id)].findLast(q => q.k === kind).broken);
     vloz([]);
     const pred = [vsude('latka'), vsude('med')];
-    stehuj();
-    plati(id + ': věci ze zásuvek se cestou ztratily', vsude('latka') === pred[0] && vsude('med') === pred[1], [pred, vsude('latka'), vsude('med')]);
-    plati(id + ': věci ze zásuvek nejsou po ruce', se.S.store.some(s => s.i === 'med') && se.S.store.some(s => s.i === 'latka'));
+    jinam();
+    plati(id + ': věci ze zásuvek se ztratily', vsude('latka') === pred[0] && vsude('med') === pred[1], [pred, vsude('latka'), vsude('med')]);
+    plati(id + ': věci ze zásuvek přijely samy', !se.S.store.some(s => s.i === 'med' || s.i === 'latka'));
     uloz();
     plati(id + ': po načtení se věci ze zásuvek ztratily', vsude('med') === pred[1]);
   }
@@ -221,16 +217,40 @@ async function uvnitr() {
     const bylo = kusu('inta', 'palanda');
     plati('v bytě nejsou čtyři palandy', bylo === 4, bylo);
     for (let i = 0; i < stupen; i++) plati('palanda nejde postavit', await postav('palanda'));
-    const celkem = kusu('inta', 'palanda') + kusu('vorkuta', 'palanda');
-    stehuj();
-    plati(
-      `palandy ${stupen}. stupně: v novém bytě ${kusu('vorkuta', 'palanda')}, ve starém ${kusu('inta', 'palanda')}`,
-      kusu('vorkuta', 'palanda') === stupen && kusu('inta', 'palanda') + kusu('vorkuta', 'palanda') === celkem
-    );
+    const kde = [kusu('inta', 'palanda'), kusu('vorkuta', 'palanda')].join();
+    jinam();
+    plati(`palandy ${stupen}. stupně se při změně domova hnuly`, [kusu('inta', 'palanda'), kusu('vorkuta', 'palanda')].join() === kde, kde);
     uloz();
-    plati(`palandy ${stupen}. stupně se po načtení změnily`, kusu('vorkuta', 'palanda') === stupen);
+    plati(`palandy ${stupen}. stupně se po načtení změnily`, [kusu('inta', 'palanda'), kusu('vorkuta', 'palanda')].join() === kde, kde);
   }
 
+  // ——— jaké pravidlo v domě platí, je vidět na jeho kartě ———
+  {
+    znovu();
+    const D = G.city.entries.slice(0, 4).map(e => G.house(e.b, e.sec)),
+      karty = () => [...document.querySelectorAll('.obk')].map(k => k.querySelector('.obpr')?.innerText.replace(/\s+/g, ' ').trim() || ''),
+      mesto = () => document.querySelector('.obpm')?.innerText.replace(/\s+/g, ' ') || '';
+    for (const h of Object.values(G.c.houses)) delete h.my;
+    D.forEach((h, i) => Object.assign(h, { mine: true, my: ['ucit', 'ucit', 'topit', undefined][i] }));
+    delete G.c.prav;
+    ui.base('domy');
+    const K = karty();
+    plati(
+      'karty domů neříkají, co v nich platí',
+      ['Děti se učí zkušenosti +12 %', 'Topí se všem teplo +3°', 'Bez pravidla'].every(t => K.some(k => k.includes(t))),
+      K
+    );
+    plati('součet za město nesedí', /Děti se učí 2× zkušenosti \+24 %/.test(mesto()) && /Topí se všem 1× teplo \+3°/.test(mesto()), mesto());
+    const i = K.findIndex(k => k.includes('Bez pravidla'));
+    document.querySelectorAll('.obk')[i].querySelector('.obpr').click();
+    plati('výběr neříká, kde už pravidlo platí', /máš v 2 domech/.test(document.querySelector('#wn [data-r="ucit"]')?.innerText || ''));
+    document.querySelector('#wn [data-r="ucit"]')?.click();
+    plati('nové pravidlo na kartě není', /Děti se učí/.test(karty()[i] || '') && /Děti se učí 3× zkušenosti \+36 %/.test(mesto()), [
+      karty()[i],
+      mesto()
+    ]);
+    volno();
+  }
   // ——— celý batoh do skladu jedním klikem ———
   {
     znovu();

@@ -169,8 +169,7 @@ function vratiSe(x: { u?: number; uk?: Record<string, number> }): number {
   let jde = Math.ceil((x.u || 0) * 0.75),
     o = 0;
   for (const [id, n] of Object.entries(kde)) {
-    // kdo je zrovna na cestě do nového domova, není ještě v žádném městě
-    const d: { lidi?: number } | undefined = S.steh?.kam === id && S.steh.lidi ? S.steh : S.cities[id],
+    const d = S.cities[id],
       z = Math.min(d?.lidi || 0, n, jde);
     if (z <= 0) continue;
     d!.lidi! -= z;
@@ -178,28 +177,6 @@ function vratiSe(x: { u?: number; uk?: Record<string, number> }): number {
     o += z;
   }
   return o;
-}
-/** Hráč se stěhuje: z `bylo` lidí ve městě jich odjede `jede`, a hosté ze zhaslých měst mezi nimi podle poměru. */
-export function hosteJedou(od: string, kam: string, jede: number, bylo: number) {
-  if (od === kam) return;
-  const X = Object.values(S.tma?.m || {});
-  // dokud se nestěhovalo, ví se to i u staršího záznamu: jsou tady
-  for (const x of X) if (x.u && !x.uk && !S.stats.stehovani) x.uk = { [od]: x.u };
-  const L = X.filter(x => x.uk?.[od]).map(x => ({ x, n: x.uk![od], z: 0 })),
-    hostu = L.reduce((a, q) => a + q.n, 0);
-  if (jede <= 0 || bylo <= 0 || !hostu) return;
-  // zaokrouhluje se jednou za všechny, ať z jednoho města neodjede víc lidí, než jich nastoupilo
-  const podil = Math.min(1, jede / bylo),
-    vsech = Math.min(hostu, jede, Math.round(hostu * podil));
-  for (const q of L) q.z = Math.floor(q.n * podil + 1e-9);
-  let zbyva = vsech - L.reduce((a, q) => a + q.z, 0);
-  for (const q of [...L].sort((a, b) => b.n * podil - b.z - (a.n * podil - a.z))) if (zbyva > 0 && q.z < q.n) (q.z++, zbyva--);
-  for (const { x, n, z } of L) {
-    if (!z) continue;
-    x.uk![od] = n - z;
-    if (!x.uk![od]) delete x.uk![od];
-    x.uk![kam] = (x.uk![kam] || 0) + z;
-  }
 }
 /** Které kraje hrají v hudbě: kde se svítí nebo už nevládne pán, a zároveň tam zrovna nic nezhaslo. */
 export function krajeHraji(): string[] {

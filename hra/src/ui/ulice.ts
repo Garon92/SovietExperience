@@ -35,7 +35,7 @@ import {
   type VRuceU
 } from '../game/mojeulice';
 import { T } from './rozhovor';
-import { neLide, rada } from '../game/kram';
+import { kramV, neLide, rada } from '../game/kram';
 import { dni, el, ic, im, prekresli } from './kit';
 import { coChybi, mas } from './zdroje';
 const PIC: Record<string, string> = {};
@@ -270,7 +270,8 @@ export class UliceE {
       [w, h] = sw ? [d.d, d.w] : [d.w, d.d],
       x = Math.round(a.x - w / 2) + w / 2,
       z = Math.round(a.z - h / 2) + h / 2,
-      kram = v.odkud?.kram && S.kram ? { p: [x, z, this.r] as [number, number, number], l: S.kram.l } : null,
+      muj = v.odkud?.kram && kramV(G.c),
+      kram = muj ? { p: [x, z, this.r] as [number, number, number], l: muj.l } : null,
       vadi = smiU(G, v.k, x, z, this.r) || (kram ? neLide(G.city, kram) : '') || (v.novy ? coChybi(i => G.count(i), cenaU(v.k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz(v, x, z, this.r, vadi ? 0 : 1);

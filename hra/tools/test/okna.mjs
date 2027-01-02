@@ -13,6 +13,8 @@ function useknute() {
   for (const w of document.querySelectorAll('#wn .w, #st')) {
     if (!w.offsetWidth) continue;
     const r = w.getBoundingClientRect();
+    // číslo, které se nespočítalo, nebo jméno, které se nenašlo
+    for (const s of w.innerText.match(/.{0,18}\b(NaN|undefined|null|Infinity)\b.{0,10}/g) || []) o.add('nesmysl v textu: ' + s);
     if (r.bottom > H + 2 || r.top < -2 || r.right > W + 2 || r.left < -2) o.add('okno přesahuje obrazovku');
     // co se posouvá, musí celé ležet v okně, jinak se na konec seznamu nedá dojet
     for (const e of w.querySelectorAll('*')) {

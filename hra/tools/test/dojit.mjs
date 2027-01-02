@@ -124,10 +124,10 @@ try {
   over(/až se tam podíváš/.test(t1) && +t1.split('|')[1] >= 3, `karta neznámého města: ${t1}`);
   await J("se.ui.close(); se.ui.map('zeme', 'inta');");
   await p.wait(900);
-  await J("document.querySelector('[data-steh]')?.click();");
+  await J("document.querySelector('[data-nov]')?.click();");
   await p.wait(500);
-  over((await p.eval('se.ui.cur')) === 'stehovani', 'z karty města se dá přejít na stěhování');
-  await foto('stehovani');
+  over((await p.eval('se.ui.cur')) === 'novydomov', 'z karty města se dá přejít na nový domov');
+  await foto('novydomov');
   await J('se.ui.close();');
 
   // ——— granát: popisek nad lištou, na malém okně jde hod zrušit ———

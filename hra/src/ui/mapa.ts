@@ -920,13 +920,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           : ''
       }${
         byd
-          ? `<button class="tb mtm ${byd === 'jde' ? (proc ? 'd' : 'n') : 'n ne'}" ${byd === 'jde' ? 'data-steh' : ''} ${T(
-              'Přestěhovat sem domov',
-              'Vlakem nebo kolonou, i s lidmi a dvorem. Starý domov povede správce.',
+          ? `<button class="tb mtm ${byd === 'jde' ? (proc ? 'd' : 'n') : 'n ne'}" ${byd === 'jde' ? 'data-nov' : ''} ${T(
+              'Bydlet tady',
+              'Doma všechno zůstane a bude z toho osada. Tady začneš s tím, co si přivezeš.',
               [],
-              byd === 'jde'
-                ? 'Rozhodnout se můžeš doma, nebo až na místě: doma naloží a přijedou za tebou.'
-                : 'Nejdřív se tam podívej, před cestou nemusíš nic volit. Když se ti tam zalíbí, doma naloží a přijedou za tebou.'
+              byd === 'jde' ? 'Klik: co by se kolem domova změnilo.' : 'Nejdřív se tam podívej. Rozhodneš se až na místě.'
             )}>${ic('home')}<span>Bydlet tady</span><small>${byd === 'jde' ? proc : 'až se tam podíváš'}</small></button>`
           : ''
       }
@@ -1318,7 +1316,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ui.close();
         return void ui.situace(o as any, 'mesto');
       }
-      if (t.closest('[data-steh]')) return ui.stehovani(id);
+      if (t.closest('[data-nov]')) return ui.novyDomov(id);
       if (t.closest('[data-rad]')) return burza(ui, e, id, () => pick(id));
       if (t.closest('[data-tr]')) return trasaOkno(ui, e, c.auto!, zde, id, () => (kresliT(), pick(id)));
       if (t.closest('[data-jed]') && ok) return void jed(c);

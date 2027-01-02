@@ -349,16 +349,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     const st = uNastupiste() || uExpresu(),
       a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a)! : null,
       sc = [...e.querySelectorAll('.trk,.rad1,.odz')].map(x => [x.scrollTop, x.scrollLeft]);
-    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>${uExpresu() ? 'expres' : 'osobní vlak'} stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
-      domov() && !jeMale(S.city)
-        ? `<button class="tb" data-steh ${T(
-            'Přestěhovat domov',
-            domov() === S.city
-              ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada. Podívat se tam napřed můžeš, nic tím neztratíš.'
-              : 'Tohle město by mohlo být tvůj nový domov. Vracet se nemusíš: doma naloží a přijedou za tebou.'
-          )}>${ic('home')}Stěhování</button>`
-        : ''
-    }<span class="pen">${O.penizeTu()}</span></div>
+    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>${uExpresu() ? 'expres' : 'osobní vlak'} stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u><span class="pen">${O.penizeTu()}</span></div>
     <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
     e.querySelectorAll('.trk,.rad1,.odz').forEach((x, i) => sc[i] && ((x.scrollTop = sc[i][0]), (x.scrollLeft = sc[i][1])));
   };
@@ -393,7 +384,6 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.vyst) return ((jizd = q.vyst), klik(), kresli());
     if (q.smer) return ((smer = +q.smer), klik(), kresli());
     if (q.zavaz != null) return (prepniZavazadla(), kresli());
-    if (q.steh != null) return void ui.stehovani();
     if (q.mapa) return void ui.map('zeme', q.mapa);
     if (q.jetSpoj)
       return void ui.vyjed(q.jetSpoj.startsWith('ex:') ? D.planCesty(G, q.jetSpoj.slice(3), EXPRES()) : D.planCesty(G, q.jetSpoj, K.SPOJ()));

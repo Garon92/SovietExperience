@@ -479,17 +479,6 @@ for (const kde of ['bydlí', 'v partě', 'umřel'])
 }
 
 // ═════════ stěhování: svítání podle cíle, vůz bez kol nejede, uhlí na cestu nepotřebuje svůj vagon ═════════
-{
-  nova('vorkuta');
-  for (const m of Object.keys(MESTO).filter((_, i) => i % 9 === 0))
-    for (const t of [20 * 1440 + 5, 20 * 1440 + 700, 130 * 1440 + 1300, 200 * 1440 + 60]) {
-      const r = ST.svitani(t, m),
-        den = Math.floor(r / 1440),
-        up = (hodiny(misto(m)?.lat, den + 1).up ?? 8.2) * 60;
-      over(r >= t && r - t < 2881 && Math.abs(r - den * 1440 - up - 6) < 0.01, `${m}: svítá v ${r % 1440}, slunce vychází v ${up}`);
-    }
-}
-
 // ═════════ slíbený odvoz: jede jen kolik je sedadel, napřed ten, kdo čeká nejdéle, a cestou nepracuje ═════════
 for (const t of ['uaz', 'zil', 'drezina', ''])
   for (const lidi of [0, 1, 2, 4, 7])

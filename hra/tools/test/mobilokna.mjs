@@ -28,6 +28,26 @@ function nedosazne() {
     if (!jde || y > H || y < 0 || x > W || x < 0)
       o.add(`${(e.textContent || e.className || e.tagName).trim().slice(0, 26)} [${Math.round(x)}, ${Math.round(y)}]`);
   }
+  // text, který okno uřízne: je tam, ale nejde dočíst ani posunout (tři tečky jsou v pořádku)
+  const T = document.createTreeWalker(document.querySelector('#wn'), NodeFilter.SHOW_TEXT);
+  for (let n = T.nextNode(); n; n = T.nextNode()) {
+    if (!n.data.trim() || getComputedStyle(n.parentElement).visibility === 'hidden') continue;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    const b = r.getBoundingClientRect();
+    if (b.width < 3) continue;
+    for (let a = n.parentElement; a && a.id !== 'wn'; a = a.parentElement) {
+      const c = getComputedStyle(a),
+        q = a.getBoundingClientRect();
+      if (c.overflowX === 'visible' || q.width < 3) continue;
+      // mapa se táhne prstem, na ní smí popisky přes okraj
+      if (c.textOverflow === 'ellipsis' || /auto|scroll/.test(c.overflowX) || a.matches('.mv')) break;
+      if (b.right > q.right + 3 || b.left < q.left - 3) {
+        o.add(`uříznuté „${n.data.trim().slice(0, 30)}“`);
+        break;
+      }
+    }
+  }
   // okno širší než obrazovka: křížek i pravý okraj jsou napůl pryč
   for (const e of document.querySelectorAll('#wn>.w')) {
     const b = e.getBoundingClientRect();

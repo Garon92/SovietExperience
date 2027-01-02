@@ -27,7 +27,6 @@ import { nastup } from '../../src/game/jizda-vlaku';
 import { mos } from '../../src/game/moskva';
 import { VODA } from '../../src/game/vystava-stav';
 import { vyplatVystavu } from '../../src/game/moskva-vystava';
-import { planSteh } from '../../src/game/stehovani';
 import { jasneHorsi } from '../../src/ui/porovnej';
 import { bezHrace } from '../../src/game/pani';
 import { dvorekZdalky, odhad } from '../../src/game/obrana';
@@ -282,42 +281,6 @@ const volno = (Y: Yard, k: string, od = 2): [number, number] => {
   for (let z = od; z < Y.E.h - 3; z++) for (let x = od; x < Y.E.w - 3; x++) if (!Y.why(k as any, x, z, 0)) return [x, z];
   throw Error('Nelze postavit ' + k);
 };
-for (const co of ['nic', 'pasy', 'stroje', 'rozbite', 'pasy+rozbite']) {
-  const { G } = dveMesta(),
-    Y: Yard = G.yard;
-  S.vyz = ['potrubi'];
-  if (/stroje|rozbite/.test(co))
-    for (let i = 0; i < 3; i++) {
-      const m = Y.put('sklad', ...volno(Y, 'sklad'), 0)!;
-      if (/rozbite/.test(co)) m.hp = 0;
-    }
-  if (/pasy/.test(co)) {
-    let k = 0;
-    for (let z = 4; z < Y.E.h - 4 && k < 8; z++) for (let x = 4; x < Y.E.w - 4 && k < 8; x++) if (!Y.why('pas', x, z, 0) && Y.lay(x, z, 0)) k++;
-  }
-  Y.index();
-  S.store = [kusy('uhli', 90)];
-  const p = planSteh(G, 'inta', { vozu: 4 }),
-    q = p.K.find(k => k.id === 'stroje')!,
-    ma = co === 'stroje' || /pasy/.test(co);
-  over(ma === q.chce > 0, `stěhování ${co}: místo ${q.chce}`);
-  over(q.chce > 0 ? q.je > 0 && (!q.jede || q.ks > 0) : !q.ks, `stěhování ${co}: místo ${q.chce}, ale jede ${q.ks} z ${q.je}`);
-}
-for (let k = 0; k < 6; k++) {
-  const { G } = dveMesta(),
-    L = Array.from({ length: k }, (_, i) => ({ id: 's' + i, name: 'P' + i, job: 'hlida', mood: 1, lvl: 3, rysy: [], dov: {} }));
-  S.trate = [];
-  S.store = [kusy('kanystr', 90)];
-  S.auta = [auto('uaz')];
-  S.parta = L as any;
-  const p = planSteh(G, 'inta', { vozu: 3 });
-  over(!/Místo je|Po zemi/.test(p.ne), `kolona s partou ${k}: ${p.ne}`);
-  S.parta = [];
-  G.c.crew = L;
-  const o = planSteh(G, 'inta', { vozu: 3 });
-  over(p.ne === o.ne && p.km === o.km, `kolona ${k}: s partou „${p.ne}“, s lidmi doma „${o.ne}“`);
-}
-
 // ═════════ slabší výbava: poslední nástroj zůstane ═════════
 for (const i of ['pacidlo', 'sekera', 'krumpac', 'lopatka', 'kladivo', 'hasak', 'kukla', 'svarbryle', 'holinky', 'valenky', 'plast', 'petrolejka']) {
   nova();

@@ -5,7 +5,7 @@ import { SEFOVE } from '../../src/data/nepratele';
 import { GB } from '../../src/render/geo';
 import { addProp, PROPS, type PropKind } from '../../src/world/props';
 import { NASTENNE } from '../../src/world/najemnici';
-import { dorovnejTrofeje, jmenoPameti, pamatky, pametKusu, txtZbrane, vetaPameti } from '../../src/game/pamet';
+import { dorovnejTrofeje, jmenoPameti, pametKusu, txtZbrane, vetaPameti } from '../../src/game/pamet';
 let bad = 0,
   ok = 0;
 const T = (n: string, v: boolean, x: any = '') => {
@@ -67,7 +67,7 @@ for (const [i, d] of Object.entries(ITEMS))
     }
 T('zbraně se vyzkoušely', zbrani > 30, zbrani);
 T('trofej i zbraň patří na zeď', NASTENNE.has('trofej') && NASTENNE.has('zbran_zed') && !NASTENNE.has('koutek'));
-// ——— trofej jen jednou, stěhování ———
+// ——— trofej jen jednou, i když je domov už jinde ———
 const c = { own: ['1/0/0/1'], puts: { '1/0/0/1': [{ k: 'stul', x: 1, z: 1, ry: 0, seed: 1, room: 0 }] } } as unknown as City;
 S.moc.sef = { sever: 4, jih: -9 };
 T('poražený i ten v penzi', dorovnejTrofeje(c).length === 2 && c.komora!.length === 2, c.komora);
@@ -77,9 +77,7 @@ T('další přijde sama', dorovnejTrofeje(c).join() === jmenoPameti('trofej', { 
 const zbran = mk('samopal'),
   kus = { k: 'zbran_zed' as PropKind, x: 2, z: 0.5, ry: 0, seed: 1, room: 0, txt: txtZbrane(zbran), vec: zbran, den: 3 };
 T('kus si nese, co na něm je', JSON.stringify(pametKusu(kus)) === JSON.stringify({ txt: kus.txt, vec: zbran, den: 3 }), pametKusu(kus));
-c.puts['1/0/0/1'].push(kus);
-const P = pamatky(c);
-T('stěhuje se všechno', P.length === 4 && P.some(p => p.vec === zbran), P);
-T('ve starém bytě zůstal jen stůl', c.puts['1/0/0/1'].length === 1 && c.puts['1/0/0/1'][0].k === 'stul' && !c.komora!.length);
+const novy = { own: ['2/0/0/1'], puts: {} } as unknown as City;
+T('v novém domově se trofeje nezdvojí', !dorovnejTrofeje(novy).length && !novy.komora && c.komora!.length === 3, novy.komora);
 console.log(`paměť bytu: ${ok} v pořádku, ${bad} chyb`);
 if (bad) process.exit(1);

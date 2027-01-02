@@ -361,29 +361,6 @@ export function dojed(G: Hra): boolean {
   if (c) G.vzkazy.push(`Cesta skončila: ${misto(c.kam)!.cs}`);
   return !!c && cestuj(G, c) === 'ok';
 }
-/**
- * Stěhování: co se v cíli dělo do odjezdu, prožili jen ti, kdo tam byli, a s tím, co tam stálo.
- * Musí se to dopočítat dřív, než se vyloží nová posádka a výbava; ty si pak odžijí jen cestu.
- */
-export function dozenDoOdjezdu(G: Hra, od: number, doKdy = 'než jste přijeli') {
-  const n = G.c,
-    ted = S.t,
-    pryc = n.left ? od - n.left : 0,
-    N: string[] = [];
-  if (pryc <= 60) return;
-  S.t = od;
-  try {
-    // dvůr, který se počítá po dnech, má tohle za sebou
-    const g = n.tok ? '' : G.catchUp(pryc);
-    if (g) N.push(g);
-    doma(G, zmeskanychRan(n), N);
-  } finally {
-    S.t = ted;
-  }
-  n.left = od;
-  // aby se to nepletlo s tím, co přibude po nastěhování
-  G.vzkazy.push(...N.map(x => x.replace(/^Doma přibylo/, `${misto(n.id)!.cs}, ${doKdy}`)));
-}
 /** Kolik rán hráč ve městě zmeškal. Podle kalendáře, ne podle hodin: i kdo odjel večer a vrátil se po půlnoci, ten jedno zmeškal. */
 const zmeskanychRan = (n: City) => (n.left ? Math.max(0, dayN() - dayN(n.left)) : 0);
 /** Dožene, co se tu dělo, když tu hráč nebyl. */

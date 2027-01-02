@@ -75,6 +75,10 @@ const krokuj = <T>(g: Kousky<T>, kde: string): [T, number] => {
 // první hra v běhu si teprve chystá tabulky
 hra(99);
 (globalThis as any).requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+// obří dvůr smí denně měřit jen pár vteřin skutečného času a zbytek nechá na zítřek. Na vytíženém počítači by to
+// potkalo i tyhle malé, pokaždé jinak; při porovnávání proto jdou hodiny stokrát pomaleji
+const hodiny = performance.now.bind(performance);
+performance.now = () => hodiny() / 100;
 for (let sem = 1; sem <= 4; sem++) {
   const V: string[] = [],
     Z: string[] = [];
@@ -92,6 +96,7 @@ for (let sem = 1; sem <= 4; sem++) {
   over(Z[0] === Z[2], `${sem}: zprávy z cesty jsou po kouskách jiné`);
   over(kusu > 40, `${sem}: dva dny měly jen ${kusu} kousků`);
 }
+performance.now = hodiny;
 /** Půlnoc zastihne hráče uprostřed kroků: hra běží dál, den se dopočítá mezi obrázky a minuty, které zatím utekly, se připíšou. */
 const KROKU = 30;
 const doPulnoci = () => void (S.t = (dayN() + 1) * 1440 - 1 - 1440);

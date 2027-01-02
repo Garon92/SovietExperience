@@ -236,7 +236,7 @@ const radekU = (n: Npc, s: St, mine: boolean): string => {
 };
 /** Jak tvrdě smlouvá: násobí se tím všechno, co chce za svoje. Níž než na polovinu nikdo nejde. */
 export const tvrdost = (n: Npc) =>
-  Math.max(0.5, ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] + n.thr);
+  Math.max(0.5, ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] + (n.thr || 0));
 /** Z čeho se skládá cena: kolik stojí běžný kus, kolik jich se jen vrací a za kolik rublů šel každý vrácený z ruky do ruky. */
 const rozpis = (n: Npc, s: St, mine: boolean) => {
   const u = n.ucet?.[radekU(n, s, mine)],

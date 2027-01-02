@@ -18,7 +18,6 @@ import { novyClovek } from '../../src/game/lide';
 import { novyCrew } from '../../src/game/domov';
 import { denLidi, dniJidla, stropy } from '../../src/game/obyvatele';
 import { noveMisto } from '../../src/game/osady';
-import { bytV, dolozSteh, planSteh, prestehuj } from '../../src/game/stehovani';
 import { smi, zaplat, ucin } from '../../src/game/rezie';
 import { mohliBy, posun, pustScenu, vyberScenu, vztah } from '../../src/game/vztahy';
 import { hotovyUkol } from '../../src/game/ukoly';
@@ -73,12 +72,6 @@ function nova(id = 'vorkuta', seed = 171995) {
   V.ui.G = G;
   return { G, c, zpravy };
 }
-/** Zavřít hru a znovu ji otevřít. */
-const znovu = (G: any) => {
-  setS(zTextu(JSON.stringify(S))!);
-  G.load();
-  dolozSteh(G);
-};
 /** Dojede do jiného města, jako by se tam cestovalo. */
 const jed = (G: any, id: string) => {
   S.cities[S.city].sklad = S.store;
@@ -87,64 +80,8 @@ const jed = (G: any, id: string) => {
   delete S.cities[id].sklad;
   G.load();
 };
-const vsude = (i: string) =>
-  has(S.inv, i) + has(S.store, i) + Object.values(S.cities).reduce((a, c: any) => a + (c.id === S.city ? 0 : has(c.sklad || [], i)), 0);
 
-// ——— 1. stěhování: jen tam, kde je volný byt, a náklad se vyloží právě jednou ———
-let plno = 0,
-  jelo = 0;
-for (const [start, seed] of [
-  ['saratov', 123457],
-  ['vorkuta', 171995]
-] as const) {
-  const M = [...okoli(start).map(m => m.id), ...(start === 'saratov' ? ['kapustin-jar~3'] : [])].slice(-5);
-  for (const kam of M) {
-    const { G } = nova(start, seed);
-    S.cities[kam] ||= nove(kam);
-    S.store = [mk('kanystr', 60), mk('uhli', 900), mk('ocel', 10)];
-    const byt = bytV(G, kam),
-      P = planSteh(G, kam);
-    if (!byt) {
-      plno++;
-      over(P.ne, `${kam}: není kde bydlet, a jede se`);
-      over(!prestehuj(G, P) && has(S.store, 'kanystr') === 60 && !S.steh, `${kam}: odmítnutá cesta něco stála`);
-      continue;
-    }
-    if (P.ne) continue;
-    jelo++;
-    over(prestehuj(G, P), `${kam}: nejelo se`);
-    over(S.dom === kam && !S.steh, `${kam}: domov je ${S.dom}, na cestě ${!!S.steh}`);
-    for (let i = 0; i < 2; i++) {
-      znovu(G);
-      over(vsude('ocel') === 10, `${kam}: po ${i + 1}. načtení je ocelí ${vsude('ocel')}`);
-    }
-    jed(G, start);
-    znovu(G);
-    over(vsude('ocel') === 10, `${kam}: po návratu je ocelí ${vsude('ocel')}`);
-  }
-}
-over(plno && jelo, `stěhování se nezkusilo obojí: plno ${plno}, jelo ${jelo}`);
-{
-  // pozice ze starší hry: náklad už v cíli leží, lidé a výbava visí na cestě
-  const { G, c } = nova('saratov', 123457),
-    kam = 'kapustin-jar~3';
-  S.cities[kam] ||= nove(kam);
-  c.lidi = 0;
-  jed(G, kam);
-  S.store = [mk('ocel', 10)];
-  S.steh = { kam, od: 'saratov', L: [mk('ocel', 10)], lidi: 5, stan: {}, kusy: [] } as any;
-  for (let i = 0; i < 3; i++) {
-    znovu(G);
-    over(vsude('ocel') === 10 && S.dom === 'saratov', `stará pozice: ocelí ${vsude('ocel')}, domov ${S.dom}`);
-  }
-  jed(G, 'saratov');
-  for (let i = 0; i < 2; i++) {
-    znovu(G);
-    over(vsude('ocel') === 10 && !S.steh && S.cities.saratov.lidi === 5, `stará pozice doma: ocelí ${vsude('ocel')}, lidí ${S.cities.saratov.lidi}`);
-  }
-}
-
-// ——— 2. osada se počítá jednou, ať se začne z kteréhokoliv konce ———
+// ——— 1. osada se počítá jednou, ať se začne z kteréhokoliv konce ———
 for (const uz of [false, true]) {
   const { G } = nova('saratov', 123457),
     c = nove('saratov~1');

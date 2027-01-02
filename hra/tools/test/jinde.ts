@@ -25,7 +25,7 @@ import { cestouZ, dojel, pristi, rozjed, zabrzdi } from '../../src/game/jizda-vl
 import { klicTrati } from '../../src/game/koleje';
 import { vlakU } from '../../src/game/souprava';
 import { srovnej as uklid } from '../../src/game/veci';
-import { hosteJedou, posily, vratSvetlo, zhasniMesto } from '../../src/game/tma';
+import { posily, vratSvetlo, zhasniMesto } from '../../src/game/tma';
 import { vloz } from '../../src/game/karty';
 import { SPD } from '../../src/game/units';
 import { audio } from '../../src/audio/audio';
@@ -97,7 +97,7 @@ for (const i of ['dvojhlaven', 'sekera', 'pistole', 'samopal'].filter(q => ITEMS
     }
 
 // ——— 2. hosté ze zhaslého města odejdou odtamtud, kde opravdu jsou ———
-for (const jede of ['nikdo', 'půlka', 'všichni'])
+for (const jinde of ['nikdo', 'půlka', 'všichni'])
   for (const stary of [false, true])
     for (const drive of [false, true]) {
       const { c } = nova('saratov', 123457),
@@ -110,18 +110,16 @@ for (const jede of ['nikdo', 'půlka', 'všichni'])
       // kolik jich přišlo, záleží na místě doma; tady jich je vždycky šest
       c.lidi = 16;
       x.u = 6;
-      x.uk = stary ? undefined : { saratov: 6 };
-      const bylo = c.lidi,
-        k = jede === 'nikdo' ? 0 : jede === 'půlka' ? 8 : 16;
-      hosteJedou('saratov', 'penza', k, bylo);
+      x.uk = stary ? undefined : jinde === 'nikdo' ? { saratov: 6 } : jinde === 'půlka' ? { saratov: 3, penza: 3 } : { penza: 6 };
+      const k = jinde === 'nikdo' ? 0 : jinde === 'půlka' ? 8 : 16;
       c.lidi -= k;
       b.lidi += k;
       S.dom = 'penza';
       stat('stehovani');
       const pred = [c.lidi, b.lidi],
-        jdou = stary && drive ? [0, 0] : jede === 'nikdo' ? [5, 0] : jede === 'půlka' ? [3, 2] : [0, 5],
+        jdou = stary ? [0, 0] : jinde === 'nikdo' ? [5, 0] : jinde === 'půlka' ? [3, 2] : [0, 5],
         o = vratSvetlo('volgograd'),
-        kdo = `${jede}${stary ? ', starší záznam' : ''}${drive ? ', už se stěhoval' : ''}`;
+        kdo = `${jinde}${stary ? ', starší záznam' : ''}${drive ? ', už se stěhoval' : ''}`;
       over(o === jdou[0] + jdou[1], `hosté, ${kdo}: odešlo ${o}`);
       over(c.lidi === pred[0] - jdou[0] && b.lidi === pred[1] - jdou[1], `hosté, ${kdo}: ${pred} → ${[c.lidi, b.lidi]}`);
       over(o === 0 || c.lidi + b.lidi === 24 - 5, `hosté, ${kdo}: ubyli i domácí`);

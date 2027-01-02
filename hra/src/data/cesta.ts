@@ -584,9 +584,9 @@ export const NA_CESTE: Sit[] = [
 /** Nabídka bydlení na lepším místě: proč (větší město, nebo trať) a co se stane po „ano“. Přijde jednou, a kdo nechce, tomu už to nikdo nepřipomene. */
 export const NABIDKA = (proc: 'dvur' | 'trat' | 'remeslo', ano: () => void): Sit => {
   const T0: Record<typeof proc, [string, string, string]> = {
-    dvur: ['key', 'Domovnice odemyká prázdný vchod. Teplo do něj jde, jen lidi chybí.', '„Doveďte si svoje. I s kamny.“'],
-    remeslo: ['gears', 'Vrátný obchází tmavé haly s baterkou. Řemeslo tu lidé mají v rukou, jen stroje chybí.', '„Přivezte je. My víme, jak na ně.“'],
-    trat: ['key', 'Přednosta ukazuje na tři tmavá okna nad peronem. Klíče nosí v kapse už rok.', '„Přijeďte vlakem. Vyložíme vás rovnou pod okny.“']
+    dvur: ['key', 'Domovnice odemyká prázdný vchod. Teplo do něj jde, jen lidi chybí.', '„Klíč je váš. Topit si musíte sami.“'],
+    remeslo: ['gears', 'Vrátný obchází tmavé haly s baterkou. Řemeslo tu lidé mají v rukou, jen stroje chybí.', '„Postavte je. My víme, jak na ně.“'],
+    trat: ['key', 'Přednosta ukazuje na tři tmavá okna nad peronem. Klíče nosí v kapse už rok.', '„Co máte ve vagonech, složíme rovnou pod okny.“']
   };
   const [ikona, t, ano1] = T0[proc];
   return {
@@ -594,6 +594,6 @@ export const NABIDKA = (proc: 'dvur' | 'trat' | 'remeslo', ano: () => void): Sit
     kde: ['mesto'],
     ic: ikona,
     t,
-    o: [V('Přestěhovat se sem', 'home', 100, { t: ano1, fce: ano }), V('Až jindy', 'end', 100, { t: 'Klíče nechali na hřebíku u dveří.' })]
+    o: [V('Bydlet tady', 'home', 100, { t: ano1, fce: ano }), V('Až jindy', 'end', 100, { t: 'Klíče nechali na hřebíku u dveří.' })]
   };
 };

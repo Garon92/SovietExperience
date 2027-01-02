@@ -27,7 +27,7 @@ import { plnovous } from '../game/tvar';
 import { jeFiltr, ochranaKusu } from '../game/vystroj';
 import { prinos } from './vycisli';
 import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, maSvetlo, celovka, nabiti } from '../core/state';
-import { priplatky } from '../game/obchod';
+import { bezSverenych, priplatky } from '../game/obchod';
 import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
@@ -786,7 +786,7 @@ const znacka: Say = (e, t) => {
           ? [['klid', Math.round(h.klid) + ' %', h.klid < 30 ? -1 : 0], ...(h.rules || []).map(q => ['pravidlo', RULES[q].how.toLowerCase()] as Row)]
           : []) as Row[]),
         // čím je vchod cenný: kdo ho ovládne, smí stavět u těchhle ložisek
-        ...(h?.mine ? [] : lozU(G, b, s))
+        ...(h?.mine ? (MYRULES.filter(q => q.id === h.my).map(q => ['pravidlo', q.cs]) as Row[]) : lozU(G, b, s))
       ],
       d: klik('vejít dovnitř')
     };
@@ -985,7 +985,7 @@ const znacka: Say = (e, t) => {
       p: osada ? 'Postel, sklad a dvůr v tomhle městě. Povede je správce.' : X.set[1],
       r: [
         ...G.flatCost().map(([i, n]) => {
-          const m = G.count(i);
+          const m = bezSverenych(i);
           return [ITEMS[i].cs, `${m}/${n}`, m < n ? -1 : 0] as Row;
         }),
         ...(G.floor ? lozU(G, G.floor.b.id, G.floor.sec, true) : [])

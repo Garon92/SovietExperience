@@ -957,6 +957,7 @@ export interface Save {
   slavi?: { a: string; b: string; m: string; do: number };
   /** která chvíle mezi lidmi byla naposledy kdy */ vztB?: Record<string, number>;
   /** vlastní krám (game/kram.ts) */ kram?: import('../game/kram').Kram;
+  /** zavřené krámy v bývalých domovech: město → krám */ kramy?: Record<string, import('../game/kram').Kram>;
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
   /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];
@@ -1024,22 +1025,6 @@ export interface Save {
       /** do kdy přepravka stojí; jinak do poledne */ do?: number;
     };
     /** co si hráč ve vlaku vzal sám: kdy a co, nejnovější první; „samovar“ = čaj */ vzal?: [number, string][];
-  };
-  /** co je při stěhování domova zrovna na cestě */ steh?: {
-    kam: string;
-    od: string;
-    /** náklad, který ještě nikdo nevyložil */ L: St[];
-    /** byt, který byl před odjezdem prázdný */ byt?: City['base'];
-    lidi: number;
-    /** kolik z nich jsou malé děti */ deti?: number;
-    odk?: number;
-    stan: Record<string, number>;
-    kusy: Sablona[];
-    lim?: Record<string, number>;
-    min?: Record<string, number>;
-    komora?: Kus[];
-    /** kolik palandových kusů jede kromě té hlavní a kromě komory */ pal?: number;
-    /** na kolik dní je v agregátu, který jede s sebou */ benz?: number;
   };
   /** kde už hráči nabídli, ať se přistěhuje, a kdy naposled */ nabK?: string[];
   nabD?: number;

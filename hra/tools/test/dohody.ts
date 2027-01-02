@@ -27,7 +27,6 @@ import { fStanice, fTunelu, coJeDole } from '../../src/world/moskva-metro';
 import { zapisDite } from '../../src/game/moskva-tunely';
 import { denLidi, prijdou, prepocti } from '../../src/game/obyvatele';
 import { krokVanice } from '../../src/game/vanice';
-import { planSteh } from '../../src/game/stehovani';
 import { klicTrati } from '../../src/game/koleje';
 import { dejUc } from '../../src/game/ucinky';
 import * as O from '../../src/game/obchod';
@@ -558,19 +557,6 @@ for (const [od, h, zac] of [
   krokVanice(G);
   over(!S.van && !S.stats.vanice2 && G.c.lidi === 20, 'odměna za vánici v cizím kraji');
 }
-for (const v of [0, 1])
-  for (const vlak of [0, 1])
-    for (const um of [0, 1]) {
-      const { G } = dveMesta();
-      S.inv = [kusy('uhli', 40), kusy('kanystr', 30)];
-      S.auta = [{ id: 'a', t: vlak ? 'parni' : 'ural', kde: 'vorkuta', st: 100, up: [], vag: vlak ? ['sluzba'] : [], nak: [] }] as any;
-      if (um) S.umi = ['rizSnih'];
-      if (v) bourka(S.t - 60, 60, 1);
-      const P = planSteh(G, 'inta');
-      if (vlak) over(!!P.ne === !!v, `stěhování vlakem, vánice ${v}: „${P.ne}“`);
-      else if (v && !um) over(P.ne, 'stěhování autem ve vánici bez zkušenosti jde');
-    }
-
 // ═════════ obchod, kapsy, dárky ═════════
 {
   const zak = (G: any, zam: boolean) => {

@@ -233,18 +233,8 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       ne = K.neKram(G, 1);
     return `<div class="kx0"><img src="${foto(ui, 1, 'ЗАРЯ|0|' + PLNY)}" alt=""><h2>Vlastní krám</h2><p>Postavíš ho před domem. Určíš ceny a lidé si přijdou nakoupit. Čím víc oken svítí a čím lepší máš pověst, tím víc jich chodí.</p>${ui.cost(d.cena)}<button class="bt ${ne ? '' : 'g'}" data-x="postav" ${ne ? 'disabled' : ''}>${ne || 'Postavit stánek'}</button></div>`;
   };
-  // domov je jinde než krám: postaví se tady, ještě než se na něj kdo podívá
-  if (K.kram() && K.kram()!.m !== S.dom) K.stehujKram(G);
-  const jede = (k: K.Kram) =>
-    `<div class="kx0"><img src="${foto(ui, k.l, `${k.jm}|${k.b}|${PLNY}`)}" alt=""><h2>Krám čeká na místo</h2><p>${
-      G.c.id === S.dom ? 'Kolem domu na něj není dost místa. Něco odkliď a postaví se sám.' : 'Postaví se před domem, až budeš zpátky.'
-    } Zboží i pokladna na něj čekají.</p></div>`;
   const draw = () => {
     const k = K.kram();
-    if (k && k.m !== S.dom) {
-      e.innerHTML = jede(k);
-      return;
-    }
     if (!k) {
       e.innerHTML = novy();
       return;
@@ -537,7 +527,8 @@ export async function pultOkno(ui: Ui) {
 // ——— značka nad krámem ———
 export function znackyKram(ui: Ui, o: Mk[], D: (x: number, z: number) => number): Mk[] {
   const G = G0(ui),
-    k = K.uKramu(G.c);
+    zavr = K.zavrenyKram(G.c),
+    k = zavr || K.uKramu(G.c);
   if (!k || G.floor || P.zaPultem) return o;
   const d = D(k.p[0], k.p[1]);
   if (d > 24) return o;
@@ -547,9 +538,10 @@ export function znackyKram(ui: Ui, o: Mk[], D: (x: number, z: number) => number)
     k: 'kram',
     p: [k.p[0], PROPS[KRAMY[k.l - 1].k as PropKind].h * 0.62 + 0.4, k.p[1] + PROPS[KRAMY[k.l - 1].k as PropKind].d / 2],
     ic: 'kram',
-    c: k.Z.length ? 'p' : 'p l',
-    l: k.Z.length ? 'Tvůj krám' : 'Naplnit regály',
-    f: (r?: boolean) => G.act(kam, true, () => kramOkno(ui), r)
+    c: zavr || k.Z.length ? 'p' : 'p l',
+    l: zavr ? 'Zavřený krám' : k.Z.length ? 'Tvůj krám' : 'Naplnit regály',
+    f: (r?: boolean) =>
+      G.act(kam, true, () => (zavr ? ui.toast('Prodává se jen u domova. Až tu zase budeš bydlet, otevře se sám', 'kram') : kramOkno(ui)), r)
   } as Mk);
   return o;
 }
@@ -572,7 +564,7 @@ export const KRAMCSS = `
 .kxj{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;align-items:center}.kxj button:not(.bt){padding:6px 11px;border-radius:3px;background:#1d1a12e0;color:#e6d5a8;font:400 15px 'Russo One';letter-spacing:1px;cursor:pointer}.kxj button.on:not(.bt){background:var(--zar);color:#241a0a}.kxj .kxba{width:44px;height:32px;background:var(--p)!important;box-shadow:inset 0 0 0 2px #0005,inset 0 -5px 0 var(--n)}.kxj .kxba.on{outline:2px solid var(--t1);outline-offset:2px}.kxj .gap{flex:1}
 .kxq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kxq button{display:flex;gap:7px;align-items:center;padding:4px 11px 4px 4px;border-radius:24px;background:#1d1a12d8;color:#e6d5a8;font:15px 'PT Sans Narrow';cursor:pointer}.kxq button.on{box-shadow:0 0 0 2px var(--zar)}.kxq button.st .por{filter:grayscale(.7) brightness(.7)}.kxq button.st{color:#a99c80}.kxq button:disabled{cursor:default}.kxq .por{width:38px;height:38px}
 .kxv{display:grid;grid-template-columns:210px 1fr;gap:12px}.kxv img{width:100%;background:radial-gradient(ellipse at 50% 70%,#46402f 0,#1b1a14 72%);border-radius:4px}.kxv p{margin:0 0 5px;color:var(--t1);font:16px 'PT Sans Narrow'}.kxv .bt{margin-top:9px}.kxv .cst{margin:6px 0}.kxv>div>span{display:flex;gap:5px;font:16px 'PT Mono';color:var(--t2)}.kxv .kxne{color:var(--zle)}
-.kx0{grid-row:1/-1;display:grid;justify-items:center;align-content:center;gap:10px;text-align:center}.kx0 img{height:min(300px,40vh)}.kx0 h2{margin:0;font:400 27px 'Russo One';color:var(--t1)}.kx0 p{margin:0;max-width:520px;color:var(--t2);font:17px/1.35 'PT Sans Narrow'}
+.kx0{grid-row:1/-1;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:10px;text-align:center}.kx0 img{max-width:100%;height:min(300px,40vh);object-fit:contain}.kx0 h2{margin:0;font:400 27px 'Russo One';color:var(--t1)}.kx0 p{margin:0;max-width:520px;color:var(--t2);font:17px/1.35 'PT Sans Narrow'}
 #wn.kxdole{place-items:end center}.w.kxw{padding:10px 12px;max-width:min(1040px,97vw)}
 .kxu{width:min(1000px,calc(100vw - 36px));min-height:196px;display:grid;grid-template-rows:auto 1fr;gap:8px}.kxup{display:flex;gap:18px;align-items:center;font:16px 'PT Mono';color:var(--t2)}.kxup span{display:flex;gap:5px;align-items:center}.kxup .i{font-size:18px;color:var(--zar)}.kxup .gap{flex:1}.kxup .bt .i{color:inherit}
 .kxud{display:grid;grid-template-columns:118px 1fr 312px;gap:16px;align-items:center}.kxuo{text-align:center}.kxuo .por{width:112px;height:136px;margin:auto}.kxuo b{display:block;margin-top:4px;font:400 15px 'Russo One';color:var(--t1)}
@@ -580,5 +572,5 @@ export const KRAMCSS = `
 .kxuv{display:flex;gap:9px;align-items:center;color:var(--t2);font:16px 'PT Sans Narrow'}.kxuv .it{width:58px;height:58px}.kxuv.dom .it{box-shadow:0 0 0 2px var(--dobre)}.kxuv.ven .it{opacity:.75}
 .kxub{display:grid;gap:6px}.kxub .bt{justify-content:flex-start;width:100%;min-height:42px;gap:8px}.kxub .bt b{font-weight:400;flex:1;text-align:left}.kxub .bt span{font:15px 'PT Mono';opacity:.9}.kxub kbd{font:13px 'PT Mono';opacity:.7}.kxuc{display:grid;place-items:center;font:italic 21px 'PT Serif',serif;color:var(--t2)}
 @media(max-width:900px),(max-height:520px){.kxt{grid-template-columns:1fr 210px}.kxr{grid-template-columns:40px 1fr 150px 34px 34px}.kxk{grid-template-columns:1fr 1fr}.kxud{grid-template-columns:76px 1fr 230px;gap:9px}.kxuo .por{width:72px;height:86px}.kxu{min-height:150px}.kxus p{font-size:17px;margin-bottom:5px}.kxub .bt{min-height:34px;padding:2px 8px}.kxub .bt span{font-size:13px}.kxub kbd{display:none}.kxv{grid-template-columns:1fr}.kxh{gap:9px;font-size:14px}.kxs .kxp{display:none}.kxs h4{font-size:14px}.kxf{flex-wrap:nowrap;overflow-x:auto}.kxf button{flex:none;width:32px;height:28px;font-size:16px}.kxi{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}.kxuo b{font-size:12px;overflow:hidden;text-overflow:ellipsis}.kxn{font-size:18px;padding:4px 10px}}
-@media(max-width:620px){.kxt,.kxk{grid-template-columns:1fr;overflow:auto}.kxud{grid-template-columns:70px 1fr}.kxub{grid-column:1/-1}}
+@media(max-width:620px){.kxt,.kxk{grid-template-columns:minmax(0,1fr);overflow:auto}.kxr{grid-template-columns:40px minmax(0,1fr) 116px 30px 30px;gap:5px}.kxr .it{width:38px;height:38px}.kxr .ib{width:30px;height:30px}.kxc{grid-template-columns:30px 1fr 30px;gap:2px}.kxud{grid-template-columns:70px 1fr}.kxub{grid-column:1/-1}}
 `;

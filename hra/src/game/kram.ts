@@ -24,7 +24,8 @@ import {
   tempV,
   val,
   volne,
-  kapsa
+  kapsa,
+  dost
 } from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
 import { OPIJE, ITEMS } from '../data/items';
@@ -40,7 +41,7 @@ import { naCo, platny } from './domov';
 import { lezi, zdravy } from './parta';
 import { oken } from './obyvatele';
 import { drzi, kPrevozu, vlastnich } from './dvory';
-import { trate } from './koleje';
+import { trate, zKterych } from './koleje';
 import { domov } from './svet';
 
 export interface Objednavka {
@@ -81,14 +82,48 @@ export interface Kram {
   /** stálí zákazníci: kolikrát už odešli spokojení */ st?: Record<string, number>;
 }
 export const kram = (): Kram | undefined => S?.kram;
-/** Krám, který stojí tady. */
+/** Krám, který stojí tady a prodává. */
 export const uKramu = (c: City) => (S?.kram && S.kram.m === c.id ? S.kram : undefined);
+/** Krám, který zůstal v bývalém domově: stojí tam zavřený a čeká, až tu hráč zase bude bydlet. */
+export const zavrenyKram = (c: City): Kram | undefined => S?.kramy?.[c.id];
+/** Krám, který tu stojí, otevřený i zavřený. */
+export const kramV = (c: City) => uKramu(c) || zavrenyKram(c);
+/**
+ * Krám patří k domovu, před kterým vyrostl. Když je domov jinde, zavře se a na novém místě se staví znovu;
+ * zboží z regálů leží ve skladu tam, dlužníci zaplatí hned a co bylo objednané, to padá bez ostudy. Vrátí, kolik zaplatili.
+ */
+export function kramDoma(): number {
+  const d = domov(),
+    k = S.kram;
+  let rub = 0;
+  if (d && k && k.m !== d) {
+    const c = S.cities[k.m];
+    if (c) {
+      for (const { cn: _, ...s } of k.Z.splice(0)) add(c.id === S.city ? S.store : (c.sklad ||= []), s);
+      for (const q of k.dl.splice(0)) if (q.ok) rub += q.c;
+      kapsa((rub = Math.round(rub)));
+      k.ob = [];
+      k.ch = {};
+      delete k.ja;
+      (S.kramy ||= {})[k.m] = k;
+    }
+    delete S.kram;
+  }
+  const z = d && !S.kram && S.kramy?.[d];
+  if (z) {
+    z.t = S.t;
+    z.den = dayN();
+    S.kram = z;
+    delete S.kramy![d];
+  }
+  return rub;
+}
 export const DK = (k: Kram) => KRAMY[k.l - 1];
 export const OD = 8,
   DO = 20;
 export const otevreno = (k: Kram) =>
   !k.zav && hour() >= OD && hour() < DO && !(S.van && S.cities[k.m]?.kraj === S.van.kr && S.t > S.van.od && S.t < S.van.do);
-const sviti = (k: Kram) => !k.zav && hour() > 6 && hour() < 23;
+const sviti = (k: Kram) => k === S.kram && !k.zav && hour() > 6 && hour() < 23;
 
 // ——— kde stojí ———
 const vpredu = (E: Estate, k: string, x: number, z: number): boolean => {
@@ -140,7 +175,7 @@ const txt = (k: Kram) => `${k.jm}|${k.b}|${regaly(k).join()}`;
 const najdi = (E: Estate): Prop | undefined => E.props.find(p => (p as any).kram && !p.off);
 /** Postaví krám při skládání ulice. */
 export function postavKram(c: City, E: Estate) {
-  const k = uKramu(c);
+  const k = kramV(c);
   if (!k) return;
   const j = pridej(E, DK(k).k, k.p[0], k.p[1], k.p[2], { on: sviti(k) });
   E.props[j].txt = txt(k);
@@ -148,12 +183,12 @@ export function postavKram(c: City, E: Estate) {
 }
 /** Políčka, která krám zabírá, i když ještě nestojí. */
 export const obrysKramu = (c: City) => {
-  const k = uKramu(c);
+  const k = kramV(c);
   return k && propBox({ k: DK(k).k, x: k.p[0], z: k.p[1], ry: k.p[2] } as Prop);
 };
 /** Hráč krám zvedl (null), nebo ho postavil jinam. */
 export function presunKram(G: Hra, p: [number, number, number] | null) {
-  const k = uKramu(G.c),
+  const k = kramV(G.c),
     q = G.city && najdi(G.city);
   if (!k) return;
   if (q) {
@@ -169,12 +204,11 @@ export function presunKram(G: Hra, p: [number, number, number] | null) {
   }
   G.outLamps();
 }
-export const kdeKram = (c: City) => uKramu(c)?.p;
 /** Stojí na ulici? Když ho hráč zrovna přenáší, tak ne. */
 export const stojiKram = (G: Hra) => !!G.city && !!najdi(G.city);
 /** Regály, štít nebo světla se změnily: krám se překreslí tam, kde stojí. */
 export function prekresliKram(G: Hra, vzdy = false) {
-  const k = uKramu(G.c),
+  const k = kramV(G.c),
     p = G.city && najdi(G.city);
   if (!k || !p) return;
   const t = txt(k),
@@ -271,14 +305,12 @@ export function neKram(G: Hra, l: number): string {
   const d = KRAMY[l - 1];
   if (domov() !== G.c.id) return 'Krám se staví doma';
   if ((G.c.lidi || 0) + G.c.crew.length + S.parta.length < d.obyv) return `Nejdřív ať tu žije aspoň ${d.obyv} lidí`;
-  if (!G.can(d.cena)) return 'Chybí materiál';
+  if (!G.can(d.cena)) return dost(zKterych(), d.cena) ? 'Materiál je ve voze, napřed ho vylož' : 'Chybí materiál';
   if (S.rub < d.rub) return `Chybí ${Math.ceil(d.rub - S.rub)} ₽`;
   return '';
 }
 /** Postaví nebo zvětší krám. Vrací, co se nepovedlo. */
 export function stavKram(G: Hra, l: 1 | 2 | 3): string {
-  // krám už má, jen ještě stojí jinde: přestěhuje se, nový ho nesmí přepsat
-  if (S.kram && !uKramu(G.c)) return stehujKram(G) ? '' : 'Kolem domu není dost místa';
   const ne = neKram(G, l);
   if (ne) return ne;
   const k0 = uKramu(G.c),
@@ -330,20 +362,6 @@ export function stavKram(G: Hra, l: 1 | 2 | 3): string {
   stat('kram');
   G.xp([60, 220, 900][l - 1]);
   return '';
-}
-/** Přestěhování domova: zboží jede s hráčem, krám se v novém městě postaví znovu ve stejné velikosti. */
-export function stehujKram(G: Hra): boolean {
-  const k = S.kram;
-  if (!k || k.m === domov() || G.c.id !== domov()) return false;
-  const m = mistoKramu(G, k.l);
-  if (!m) return false;
-  k.m = G.c.id;
-  k.p = [m[0], m[1], 0];
-  k.t = S.t;
-  G.bezDvora(() => postavKram(G.c, G.city));
-  G.view.rechunk(najdi(G.city)!);
-  G.outLamps();
-  return true;
 }
 
 // ——— zboží a ceny ———
@@ -440,15 +458,13 @@ export const naTrati = (k: Kram) => trate().some(u => u.split('|').includes(k.m)
 export const UKLIZENO = 1.15;
 /** Proč dnes do krámu nikdo nepřijde; '' = přijdou. Totéž rozhoduje i o tom, jestli někdo opravdu přijde. */
 export const procNikdo = (k: Kram, t = S.t): string =>
-  k.m !== domov()
-    ? 'Krám nemá kde stát, zboží čeká.'
-    : k.zav
-      ? 'Je zavřeno.'
-      : !k.Z.length
-        ? 'Regály jsou prázdné. Vystav zboží a lidé začnou chodit.'
-        : S.van && S.cities[k.m]?.kraj === S.van.kr && t > S.van.od && t < S.van.do
-          ? 'Venku je vánice.'
-          : '';
+  k.zav
+    ? 'Je zavřeno.'
+    : !k.Z.length
+      ? 'Regály jsou prázdné. Vystav zboží a lidé začnou chodit.'
+      : S.van && S.cities[k.m]?.kraj === S.van.kr && t > S.van.od && t < S.van.do
+        ? 'Venku je vánice.'
+        : '';
 /** Lidí za den a proč zrovna tolik. */
 export function navstevnost(k: Kram, t = S.t, /** za pultem stojí hráč sám */ osobne = false): { n: number; z: [string, number][] } {
   const d = DK(k),
@@ -683,8 +699,6 @@ const nahoda = (): Rng => {
 export function behKramu(vid?: (n: Navsteva) => void) {
   const k = S?.kram;
   if (!k || S.t <= k.t) return;
-  // domov je už jinde a krám ještě nemá kde stát: zboží čeká a neprodává se
-  if (k.m !== domov()) return void (k.t = S.t);
   srovnejPult(k);
   const r = nahoda();
   let i = 0;
@@ -747,7 +761,7 @@ export function denKram(N: string[]) {
   for (const o of [...k.ob]) if (o.do < dayN()) (k.ob.splice(k.ob.indexOf(o), 1), povest(k, -NESPLNENO));
   // doplňování ze skladu
   const sk = c && (c.id === S.city ? S.store : c.sklad);
-  if (sk && k.m === domov())
+  if (sk)
     for (const i in k.d) {
       let n = doplniSe(k, i).n;
       for (const s of sk.filter(s => s.i === i && jdeProdat(s))) if (n > 0) n -= vystav(sk, s, n);
@@ -773,7 +787,7 @@ export function doplniSe(k: Kram, i: string): { n: number; ne: string } {
   const c = S.cities[k.m],
     sk = c && (c.id === S.city ? S.store : c.sklad),
     ne = (t: string) => ({ n: 0, ne: t });
-  if (!sk || k.m !== domov()) return ne('sklad je jinde než krám');
+  if (!sk) return ne('');
   const chce = (k.d[i] || 0) - k.Z.filter(s => s.i === i).reduce((a, s) => a + s.n, 0),
     L = sk.filter(s => s.i === i),
     P = L.filter(jdeProdat);

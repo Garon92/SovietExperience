@@ -36,7 +36,6 @@ import { rublu } from '../../src/game/zastavky';
 import { odpovedi } from '../../src/game/tahy';
 import { sanceV, smi } from '../../src/game/rezie';
 import { NADRZ, dolej, proud, topeni, zatop } from '../../src/game/stanice';
-import { planSteh, prestehuj } from '../../src/game/stehovani';
 import { odjinud, prinesl } from '../../src/game/dalsikraj';
 import { kOdneseni, pridaUtulna } from '../../src/game/zarid';
 import { vratSkryte } from '../../src/game/pamet';
@@ -598,52 +597,6 @@ for (const [van, ut] of [
       `${i}${van ? ', vánice' : ''}${ut ? ', utěsněno' : ''}: ručně ${dave(true)}, samo ${dave(false)}`
     );
   }
-// ═════════ agregát: co je v nádrži, jede s ním ═════════
-for (const vCili of [0, 1])
-  for (const [a, b] of [
-    [4, 0],
-    [3, 3],
-    [4, 4],
-    [0.5, 2],
-    [0, 0]
-  ]) {
-    if (!vCili && b) continue;
-    const { G } = vorkuta();
-    S.trate = [klicTrati('vorkuta', 'inta')];
-    S.auta = [{ id: 'v', t: 'parni', kde: 'vorkuta', st: 100, up: [], nak: [], vag: [{ t: 'zavazadlovy', id: 'z' }] }] as any;
-    S.parta = [{ id: 'c', name: 'Jana', lvl: 2, job: 'hlida', mood: 1, eq: {}, dov: {} }] as any;
-    S.store = [kusy('uhli', 200), kusy('chleb', 80)] as any;
-    presun(G, 'inta');
-    const I = S.cities.inta,
-      E = postav(I, true);
-    I.base = E.home!;
-    I.own = [[I.base.b, I.base.sec, I.base.floor, I.base.flat].join('/')];
-    I.houses = { [I.base.b + '/' + I.base.sec]: { mine: true, klid: 90 } } as any;
-    (S.moc as any).osady.inta = { kdo: 'Jan', den: 1 };
-    if (vCili) ((I.stations.generator = 1), (I.benz = b));
-    presun(G, 'vorkuta');
-    G.placeStation = () => true;
-    G.c.stations.generator = 2;
-    G.c.benz = a;
-    const P = planSteh(G, 'inta', { bez: ['sklad'] as any }),
-      kan = () => has(S.store, 'kanystr') + has(S.inv, 'kanystr') + has(S.cities.vorkuta.sklad || [], 'kanystr'),
-      pred = kan(),
-      v = P.ne ? null : prestehuj(G, P);
-    over(v, `stěhování s agregátem: ${P.ne || 'neproběhlo'}`);
-    if (!v) continue;
-    const c = S.cities.inta,
-      dni = (c.benz || 0) + (kan() - pred) * NADRZ;
-    // benzínu je v cíli přesně tolik, kolik ho bylo v obou nádržích; půlka dne je jen značka, že dnešek ještě doběhne
-    const cel = (x: number) => (x < 1 ? 0 : x);
-    over(
-      c.stations.generator === 2 && Math.abs(cel(c.benz || 0) + (kan() - pred) * NADRZ - cel(a) - cel(b)) < 1e-6,
-      `agregát ${a} + ${b} dne: v cíli ${dni}`
-    );
-    over((c.benz || 0) <= NADRZ && !S.cities.vorkuta.benz, `agregát ${a} + ${b}: v nádrži ${c.benz}, ve starém domově ${S.cities.vorkuta.benz}`);
-    over(proud(c) > 1 === a + b > 0, `agregát ${a} + ${b}: ${proud(c) > 1 ? 'běží' : 'stojí'}`);
-    if (a + b >= 1) over(dolej(c), `agregát ${a} + ${b}: druhý den stojí`);
-  }
-
 // ═════════ světelná mapa: všechno, co přijelo najednou, se rozsvítí najednou ═════════
 {
   const { G } = vorkuta(),

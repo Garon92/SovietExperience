@@ -879,7 +879,6 @@ function prijde(G: Hra, k: Kram, v: K.Navsteva) {
   u.goto(c.slice(1));
 }
 export function kramTick(G: Hra, dt: number) {
-  if (S.kram && S.kram.m !== S.dom && S.dom === G.c.id && !G.floor && !G.rd && G.mode === 'volno') K.stehujKram(G);
   // kdo si uložil hru za pultem, stojí po načtení zase venku: krám, který měl zavřený, je znovu na petlici
   if (S.kram?.ja && !zaPultem) (delete S.kram.ja, (S.kram.zav = 1));
   const k = K.uKramu(G.c);

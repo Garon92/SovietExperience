@@ -28,7 +28,7 @@ import { bytDomovnika, hrozil } from './domovnik';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { ceka, horsi, val, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, kPraci, zRuky, pribude, kapsa } from '../core/state';
+import { ceka, horsi, val, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, kPraci, zRuky, dost, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { denRoku } from './rok';
@@ -69,6 +69,7 @@ import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
 import { denDluhu } from './vymahaci';
 import { denDvoruPo } from './dvory';
 import { denKram } from './kram';
+import { zKterych } from './koleje';
 import { cilPatro } from './obsazeni';
 import { SPRAVCI } from '../data/spravci';
 import { denKrajove, ukolVraku } from './krajove';
@@ -1602,9 +1603,12 @@ export class Hra extends Dvur {
     }
     return o;
   }
-  /** Co stojí zabydlet se v místě, kde hráč ještě nic nemá. */
+  /** Co stojí zabydlet se v místě, kde hráč ještě nic nemá. Platí se i z vozů, které stojí před domem. */
   flatCost(): [string, number][] {
     return cenaBytu();
+  }
+  mamNaByt() {
+    return dost(zKterych(), this.flatCost());
   }
   /** Ložiska na dosah vchodu: u kterých by se vešlo rypadlo, kdyby tu hráč bydlel nebo vchod ovládl. Druh → kolik jich je a jak bohatá. */
   haldyU(b: number, sec: number, dum = false): { k: Lozisko; n: number; q: number }[] {
@@ -1638,7 +1642,7 @@ export class Hra extends Dvur {
     const F = this.floor!,
       k = fk(F.b.id, F.sec, F.f, n),
       c = this.flatCost();
-    if (this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok' || !this.can(c)) return false;
+    if (this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok' || !this.mamNaByt()) return false;
     this.lock = true;
     this.me.play('search');
     audio.sfx('build');
@@ -1648,7 +1652,7 @@ export class Hra extends Dvur {
     if (cele === false || this.mode !== 'volno') return false;
     // platí se až ve chvíli, kdy se rozsvítí: zavřená hra uprostřed nic nevezme
     if (this.floor !== F || this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok') return false;
-    const z = stranou([S.store, S.inv], c);
+    const z = stranou(zKterych(), c);
     if (!z) {
       this.ui.toast('Materiál mezitím došel', 'hammer', -1);
       return false;

@@ -60,7 +60,6 @@ import { nastup } from '../../src/game/jizda-vlaku';
 import { mos } from '../../src/game/moskva';
 import { VODA } from '../../src/game/vystava-stav';
 import { vyplatVystavu } from '../../src/game/moskva-vystava';
-import { planSteh } from '../../src/game/stehovani';
 import { jasneHorsi } from '../../src/ui/porovnej';
 import { bezHrace } from '../../src/game/pani';
 import { dvorekZdalky, odhad } from '../../src/game/obrana';

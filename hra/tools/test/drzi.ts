@@ -26,9 +26,6 @@ import { moznosti } from '../../src/game/rozhovor';
 import { strana } from '../../src/ui/rozhovor';
 import { denKrajove, predpoved } from '../../src/game/krajove';
 import { klicCest } from '../../src/game/kudytam';
-import { planSteh } from '../../src/game/stehovani';
-import { prestehujPozvane } from '../../src/game/osudy';
-import { hosteJedou } from '../../src/game/tma';
 import { denLidi } from '../../src/game/obyvatele';
 import { SPD } from '../../src/game/units';
 import { uvodZnacky } from '../../src/game/uvod';
@@ -390,53 +387,6 @@ for (const co of ['nic', 'náklad', 'věc v zásuvce', 'past']) {
   prodejAuto(a);
   over(jde === (co === 'nic'), `prodej vlaku, ${co}: „${SO.nejdeProdat(a)}“`);
   over(!(S.auta as any[]).includes(a) === jde && S.rub > rub === jde, `prodej vlaku, ${co}: okno a prodej se neshodnou`);
-}
-
-// ——— stěhování: jede tolik lidí, kolik je napsáno ———
-for (const veci of [0, 1, 7])
-  for (const vozu of [1, 2]) {
-    const { G } = nova('vorkuta', 171995);
-    druhe('inta');
-    G.c.lidi = 30;
-    G.isHome = () => true;
-    S.store = [kusy('zapalky', veci || 1), kusy('drevo', 300)];
-    if (!veci) S.store.shift();
-    const P = planSteh(G, 'inta', { vozu }),
-      l = P.K.find(k => k.id === 'lide');
-    if (!l) {
-      over(false, 'plán nezná lidi');
-      continue;
-    }
-    over(l.ks === Math.floor(l.jede + 1e-9) && Number.isInteger(l.ks), `stěhování, ${vozu} vozů: ${l.ks} lidí na ${l.jede} místech`);
-    over(P.K.reduce((a, k) => a + k.jede, 0) <= P.kap + 1e-6, 'veze se víc, než se vejde');
-  }
-for (const kolik of [0, 1, 2, 9]) {
-  nova('vorkuta', 171995);
-  druhe('inta');
-  const L = [10, 80, 40].map((vz, i) => Object.assign(novyClovek('vorkuta/p' + i, rng(i), 'sever'), { prist: 1, vz, mesto: 'vorkuta', id: 'p' + i }));
-  for (const c of L) S.lide[c.id] = c as any;
-  prestehujPozvane('vorkuta', 'inta', kolik);
-  const jeli = L.filter(c => c.mesto === 'inta').map(c => c.vz);
-  over(text(jeli.sort((a, b) => b - a)) === text([80, 40, 10].slice(0, kolik)), `pozvaní, místo pro ${kolik}: jeli ${jeli}`);
-}
-for (const [hoste, jede, bylo] of [
-  [[1, 1, 1], 1, 6],
-  [[1, 1, 1], 3, 6],
-  [[5, 3, 1], 4, 12],
-  [[2, 2], 9, 9],
-  [[7], 3, 20]
-] as [number[], number, number][]) {
-  nova('vorkuta', 171995);
-  S.tma = { m: Object.fromEntries(hoste.map((u, i) => ['m' + i, { u, uk: { vorkuta: u } }])) } as any;
-  hosteJedou('vorkuta', 'inta', jede, bylo);
-  const M = Object.values(S.tma!.m) as any[],
-    v = (m: string) => M.reduce((a, x) => a + (x.uk?.[m] || 0), 0),
-    vsech = hoste.reduce((a, n) => a + n, 0);
-  over(v('inta') <= jede && v('inta') + v('vorkuta') === vsech, `hosté ${hoste}, jede ${jede} z ${bylo}: jelo ${v('inta')}, zbylo ${v('vorkuta')}`);
-  over(Math.abs(v('inta') - (vsech * jede) / bylo) <= 1, `hosté ${hoste}: jelo jich ${v('inta')}`);
-  M.forEach((x, i) =>
-    over((x.uk.inta || 0) <= hoste[i] && (x.uk.vorkuta || 0) >= 0, `hosté ${hoste}: z jednoho města jich jelo víc, než jich tam bylo`)
-  );
 }
 
 // ——— souboj: překvapení skončí s prvním hlukem ———

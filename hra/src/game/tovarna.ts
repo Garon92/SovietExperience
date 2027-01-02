@@ -652,7 +652,7 @@ export function vystrihni(G: Game, x0: number, z0: number, x1: number, z1: numbe
   return kusDvora(G, M, B, P)?.s || null;
 }
 /** Z těchhle strojů, pásů a potrubí udělá kus, který jde postavit znovu. x a z říkají, kde jeho roh stál. */
-export function kusDvora(G: Game, M: Mach[], B: Belt[], P: [number, number][]): { s: Sablona; x: number; z: number } | null {
+function kusDvora(G: Game, M: Mach[], B: Belt[], P: [number, number][]): { s: Sablona; x: number; z: number } | null {
   const Y = G.yard;
   if (M.length + B.length + P.length < 1) return null;
   const C = [...M.flatMap(m => Y.cells(m)), ...B.map(b => [b.x, b.z]), ...P],

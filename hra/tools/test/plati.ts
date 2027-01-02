@@ -27,7 +27,6 @@ import { klicTrati, zMist } from '../../src/game/koleje';
 import { planCesty } from '../../src/game/doprava';
 import { vlakU } from '../../src/game/souprava';
 import { dojel, pristi, rozjed, zabrzdi } from '../../src/game/jizda-vlaku';
-import { planSteh, prestehuj } from '../../src/game/stehovani';
 import { zpetOkno } from '../../src/game/tahy';
 import { audio } from '../../src/audio/audio';
 import { S, setS, newSave, mk, kusy, add, has, zaplat, proDrzi, zamkni, dayN, type St } from '../../src/core/state';
@@ -422,38 +421,6 @@ const stehuj = () => {
   });
   return o;
 };
-for (const kriz of [false, true]) {
-  const { G } = stehuj(),
-    Y = G.yard;
-  Y.put('vydej', 13, 22, 0, { f: 'motor' });
-  S.store = [kusy('motor', 6), kusy('ocel', 30)];
-  for (let i = 0; i < 3; i++) Y.lay(14 + i, 22, 1, false);
-  for (let i = 0; i < 3; i++) Y.lay(kriz ? 15 : 17, 21 + i, 2, kriz);
-  Y.run(12);
-  const naPasech = Y.y.b.reduce((a: number, b: any) => a + b.its.length, 0),
-    o = G.c;
-  over(naPasech > 0, 'stěhování: na pásech nic nejede');
-  Y.y.m[0].nv = 7;
-  o.min = { ocel: 30 };
-  o.lim = { ocel: 50 };
-  const Pl = planSteh(G, 'inta', { bez: ['sklad'] });
-  over(!Pl.ne && prestehuj(G, Pl) && S.dom === 'inta', 'stěhování se nepovedlo: ' + Pl.ne);
-  const nov = S.cities.inta as any,
-    kolik = (i: string) =>
-      has(S.store, i) +
-      has(S.inv, i) +
-      has((S.cities.vorkuta as any).sklad || [], i) +
-      nov.yard.b.reduce((a: number, b: any) => a + b.its.filter((x: any) => x.i === i).length, 0);
-  over(kolik('motor') === 6 && !kolik('srot'), `stěhování, kříž ${kriz}: motorů ${kolik('motor')}, šrotu ${kolik('srot')}`);
-  over(
-    nov.yard.m.some((m: any) => m.nv === 7),
-    'přestěhovaný stroj je najednou nový'
-  );
-  over(o.min.ocel === 30 && nov.min?.ocel === 30, 'nastavení se nepřestěhovalo');
-  nov.min.ocel = 5;
-  nov.lim.ocel = 10;
-  over(o.min.ocel === 30 && o.lim.ocel === 50, 'změna v novém městě přepsala staré');
-}
 for (const [t, pal, kolik] of [
   ['motorova', 'kanystr', 2],
   ['parni', 'uhli', 90]

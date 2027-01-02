@@ -24,6 +24,7 @@ import { Level } from '../../src/world/level';
 import { uc, vezmi } from '../../src/game/vyvoj';
 import * as OS from '../../src/game/osady';
 import * as KR from '../../src/game/kram';
+import { KRAMY } from '../../src/data/kram';
 import * as PU from '../../src/game/pult';
 import { dejUc } from '../../src/game/ucinky';
 import { novyCrew } from '../../src/game/domov';
@@ -444,39 +445,65 @@ for (const mluvci of [false, true])
   S.t += 430;
   over(blizko(KR.navstevnost(k).n / n0, 1.25, 0.05), `po úklidu večer: ${(KR.navstevnost(k).n / n0).toFixed(2)}×`);
 }
-// krám se po stěhování nepřepíše novým, ani když se hra načte dřív, než hráč vyjde ven
-for (const misto2 of [true, false])
-  for (const uvnitr of [true, false]) {
-    const { G, k } = kram('vorkuta', [kusy('caj', 17)]);
-    S.cities.inta ||= nove('inta');
-    S.cities.inta.base = structuredClone(S.cities.vorkuta.base);
-    S.dom = S.city = 'inta';
-    G.c = S.cities.inta;
-    G.city = postav(G.c, true);
-    if (!misto2) G.city = { ...G.city, lvl: { ...G.city.lvl, free: () => false, solid: G.city.lvl.solid.map(() => 1) } };
-    if (uvnitr) G.floor = { f: 1 };
-    G.bezDvora = (f: any) => f();
-    G.view = { rechunk: bez, prestav: bez };
-    for (const [i, n] of [
-      ['prkna', 14],
-      ['hrebiky', 12],
-      ['latka', 6],
-      ['zarovka', 2]
-    ] as const)
-      add(S.store, kusy(i, n));
-    const pred = J(S.store);
-    let e = '';
-    try {
-      e = KR.stavKram(G, 1);
-    } catch (x: any) {
-      e = 'pád ' + x.message;
-    }
-    const T = `stěhování krámu${uvnitr ? ' z bytu' : ''}${misto2 ? '' : ', není místo'}`;
-    over(!e.startsWith('pád'), `${T}: ${e}`);
-    over(S.kram === k && k.Z[0]?.n === 17, `${T}: v krámě je ${J(S.kram?.Z)}`);
-    over(J(S.store) === pred, `${T}: stavebniny zmizely`);
-    over((S.kram!.m === 'inta') === (misto2 && !e), `${T}: krám stojí v ${S.kram!.m} („${e}“)`);
-  }
+// krám patří k domovu: když je domov jinde, zavře se, nic se z něj neveze a na novém místě se staví za plnou cenu
+for (const uvnitr of [true, false]) {
+  const { G, k } = kram('vorkuta', [Object.assign(kusy('caj', 17), { cn: 1.5 }), kusy('chleb', 3)]),
+    stary = S.cities.vorkuta,
+    T = `krám a nový domov${uvnitr ? ', z bytu' : ''}`;
+  Object.assign(k, { d: { ocel: 9 }, pov: 71, c: { caj: 1.5 } });
+  k.ob = [{ i: 'caj', n: 2, c: 30, do: dayN() + 1, kdo: 'X', por: '' }];
+  k.dl = [
+    { c: 40, den: dayN() + 2, kdo: 'A', ok: true },
+    { c: 90, den: dayN() + 2, kdo: 'B', ok: false }
+  ];
+  const starySklad = (stary.sklad = S.store),
+    rub = S.rub;
+  S.cities.inta ||= nove('inta');
+  S.cities.inta.base = structuredClone(stary.base);
+  S.dom = S.city = 'inta';
+  S.store = [];
+  G.c = S.cities.inta;
+  G.city = postav(G.c, true);
+  if (uvnitr) G.floor = { f: 1 };
+  G.bezDvora = (f: any) => f();
+  G.view = { rechunk: bez, prestav: bez };
+  for (const [i, n] of KRAMY[0].cena) add(S.store, kusy(i as string, n as number));
+  add(S.store, kusy('ocel', 30));
+  const zaplatili = KR.kramDoma();
+  over(!S.kram && S.kramy?.vorkuta === k && KR.zavrenyKram(stary) === k && !KR.uKramu(stary), `${T}: krám se přenesl`);
+  over(!k.Z.length && has(starySklad, 'caj') === 17 && has(starySklad, 'chleb') === 3, `${T}: zboží není ve starém skladu`);
+  over(!starySklad.some(s => s.cn != null), `${T}: ve skladu zůstaly cenovky`);
+  over(zaplatili === 40 && S.rub - rub === 40 && !k.dl.length && !k.ob.length, `${T}: dlužníci dali ${S.rub - rub} ₽`);
+  // nic se neprodává ani nedoplňuje z toho, co hráč přivezl
+  const pred = J(S.store);
+  for (let d = 0; d < 4; d++) ((S.t += 1440), KR.denKram([]), KR.behKramu());
+  over(J(S.store) === pred && J(k.Z) === '[]' && S.rub - rub === 40, `${T}: zavřený krám prodává přivezené věci`);
+  const E = postav(stary, true);
+  over(E.props.filter(p => (p as any).kram).length === 1 && !E.props.find(p => (p as any).kram)!.on, `${T}: starý krám nestojí, nebo svítí`);
+  over(!G.city.props.some((p: any) => p.kram), `${T}: v novém městě stojí krám, který nikdo nepostavil`);
+  // materiál ve voze před domem nestačí, ale hra řekne, že tam je
+  const doma = S.store;
+  S.store = [];
+  over(KR.neKram(G, 1) === 'Chybí materiál', `${T}: bez materiálu „${KR.neKram(G, 1)}“`);
+  S.auta = [{ id: 'z', t: 'zil', kde: 'inta', st: 90, up: [], nak: doma }] as any;
+  over(/ve voze/.test(KR.neKram(G, 1)), `${T}: s materiálem ve voze „${KR.neKram(G, 1)}“`);
+  S.auta = [];
+  S.store = doma;
+  // nový se staví za svoje a začíná od nuly
+  const e = KR.stavKram(G, 1);
+  over(!e && S.kram !== k && S.kram?.m === 'inta' && !Object.keys(S.kram!.d).length, `${T}: nový krám nestojí („${e}“)`);
+  for (const [i] of KRAMY[0].cena) over(!has(S.store, i as string), `${T}: ${i} zbylo ${has(S.store, i as string)}`);
+  // návrat: každý domov má svůj krám
+  const druhy = S.kram!;
+  S.dom = 'vorkuta';
+  KR.kramDoma();
+  over(
+    S.kram === k && S.kramy?.inta === druhy && !S.kramy?.vorkuta && k.pov === 71 && k.c.caj === 1.5 && k.d.ocel === 9,
+    `${T}: po návratu je krám jiný`
+  );
+  over(k.t === S.t, `${T}: krám by dohnal měsíc prodeje najednou`);
+  over(KR.kramDoma() === 0 && S.kram === k, `${T}: podruhé se něco změnilo`);
+}
 
 // ——— 4. boj ———
 const tah = (f: any) => ((f.my = true), (f.busy = f.over = false), (f.ap = 30), (f.after = bez), (f.blow = async () => {}), (f.zasek = () => false));

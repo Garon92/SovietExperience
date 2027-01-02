@@ -136,6 +136,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   plany: 1,
   sablony: 1,
   kram: 1,
+  kramy: 1,
   svaz: 1,
   cenik: 1,
   krivky: 1,
@@ -146,7 +147,6 @@ const SVET: Record<keyof Save, 0 | 1> = {
   dodavky: 1,
   dluhy: 1,
   smenky: 1,
-  steh: 1,
   // ——— cesty, auta a trať ———
   auta: 1,
   koupA: 1,
