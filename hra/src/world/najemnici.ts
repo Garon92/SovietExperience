@@ -974,9 +974,14 @@ export const vsem = (B: Flat | undefined, R: Room): boolean => {
 export function zaridMisto(F: Floor, R: Room, B: Flat, r: Rng) {
   // kam chodí lidé, tam se svítí pořád
   const z = new Zarizovac(F, R, r, true);
-  for (const s of MISTA_BYT[B.misto!][PISMENO[R.type] as 'L'] || []) z.krok(s);
-  // kdo má jediný pokoj, ten v něm i spí
-  if (R.type === 'garsonka') for (const s of ['=postel | matrace', 'skrin @NW']) z.krok(s);
+  const K = MISTA_BYT[B.misto!][PISMENO[R.type] as 'L'] || [],
+    // kdo má jediný pokoj, ten v něm i spí
+    svetlo = K.findIndex(s => /^lucerna|^svicky/.test(s)),
+    vic = K.filter((_, i) => i && i !== svetlo);
+  if (R.type === 'garsonka') (vic.splice(2, 0, '=postel | matrace'), vic.push('skrin @NW'));
+  for (const s of [K[0], K[svetlo]]) if (s) z.krok(s);
+  // do malého pokoje se vejde jen to hlavní: hosté musejí mít kudy projít
+  for (const s of vic) if (R.cells.filter(p => F.lvl.free(...p)).length > 8) z.krok(s);
 }
 export const stylNajemnika = (t: string): Partial<StylBytu> => (NAJEMNICI[t] || SPOLECNE[t])?.s || {};
 /** Zařídí jeden pokoj bytu. i = kolikátý pokoj bytu to je (v komunálce má každý jiného nájemníka). */

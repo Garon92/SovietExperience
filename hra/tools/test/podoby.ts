@@ -46,7 +46,7 @@ const chybi = (A: number[][], B: number[][]) => {
   return [n / A.length, top, lo];
 };
 /** Co se při zapnutí hýbe schválně: stroje, závory, víka, vrata a voda. */
-const HYBE = ['ventilator', 'vytah', 'p_poklop', 'vodotrysk', 'pav_model', 'zavora', 'navestidlo', 'bazen', 'lis'];
+const HYBE = ['ventilator', 'vytah', 'p_poklop', 'p_stavidlo', 'vodotrysk', 'pav_model', 'zavora', 'navestidlo', 'bazen', 'lis'];
 let n = 0;
 for (const k of Object.keys(PROPS)) {
   const a = tvar(k, { on: false }),

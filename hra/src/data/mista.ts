@@ -627,3 +627,30 @@ export const povahaCasti = (id: string): Povaha | undefined => (zaznamC(id)[0] a
 export const jmenoCasti = (id: string): string => (jeMale(id) && misto(id)?.cs) || zaznamC(id).slice(2) || (jeCast(id) ? 'Za tratí' : 'Střed');
 /** Město, ke kterému místo patří (město samo sobě). */
 export const kMestu = (id: string) => id.split(/[~#]/)[0];
+/** Co stojí na směrovce u silnice. Obce a dvory tam mají svoje jméno, zbytek to, co k nim vede. */
+export const NA_SMEROVCE: Record<string, string> = {
+  benzinka: 'БЕНЗИН',
+  nadrazi: 'СТАНЦИЯ',
+  dul: 'ШАХТА',
+  objekt: 'ПРОЕЗДА НЕТ',
+  pila: 'ЛЕСХОЗ',
+  rybarna: 'РЫБХОЗ',
+  sanatorium: 'САНАТОРИЙ',
+  stanice: 'МЕТЕОСТАНЦИЯ',
+  klaster: 'МОНАСТЫРЬ',
+  kolchoz: 'КОЛХОЗ',
+  jurty: 'СТОЙБИЩЕ',
+  letiste: 'АЭРОДРОМ',
+  tabor: 'СТОЙ',
+  konvoj: 'ОБЪЕЗД',
+  hraz: 'ПЛОТИНА',
+  krater: 'СТОЙ',
+  rafinerie: 'НЕФТЕБАЗА',
+  sklad: 'СКЛАД',
+  raketa: 'ЗАПРЕТНАЯ ЗОНА',
+  vraky: 'ПРИЧАЛ',
+  pec: 'ДОМНА',
+  bavlna: 'ХЛОПОК',
+  cajovna: 'ЧАЙХАНА',
+  solivar: 'СОЛЬ'
+};

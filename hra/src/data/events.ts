@@ -74,6 +74,7 @@ export interface Vol {
   ic: string;
   p: number;
   m?: Mod;
+  /** dovednost, která šanci zvedá: procento za každých pět bodů */ zd?: Dov;
   ok: Fx;
   no?: Fx;
   /** musí mít u sebe nebo doma */ ma?: string[];

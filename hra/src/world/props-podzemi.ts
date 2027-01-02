@@ -18,6 +18,8 @@ export const DEF_PODZ = slovnik({
   p_nika: { w: 1, d: 1, h: 1.7, solid: false, cs: 'Výklenek' },
   p_trubky: { w: 2, d: 1, h: 2, solid: false, cs: 'Trubky' },
   p_ventil: { w: 1, d: 1, h: 1.5, solid: true, cs: 'Uzávěr' },
+  p_pumpa: { w: 1, d: 1, h: 1.5, solid: true, cs: 'Ruční pumpa' },
+  p_stavidlo: { w: 2, d: 1, h: 2.2, solid: true, cs: 'Stavidlo' },
   p_masky: { w: 2, d: 1, h: 1.8, solid: true, box: 'vojsko', cs: 'Skříň s maskami' },
   p_vzduch: { w: 2, d: 1, h: 1.9, solid: true, cs: 'Větrák na kliku' },
   p_stojka: { w: 1, d: 1, h: 2.4, solid: false, cs: 'Vzpěra' },
@@ -504,7 +506,93 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     if (r.ch(0.4)) g.kour(-0.7, 1.96, zz + 0.1, 0.16);
     lano(g, [-1, 2.12, zz - 0.08], [1, 2.08, zz - 0.08], 0.06, 0.016, '#1a1917');
   },
-  p_ventil(g, r) {
+  /** Litinová pístová pumpa na dvě ruce: žlutá páka, savice do podlahy a hadice pryč. */
+  p_pumpa(g) {
+    const lit = worn('#46544c', 0.3, { low: 0.3 }),
+      zl = worn('#c2942c', 0.24);
+    kv(g, 0, 0, -0.08, 0.74, 0.1, 0.62, zatek('#6d6a62', { k: 0.4 }));
+    g.at(-0.05, 0.1, -0.1, g =>
+      rot(
+        g,
+        [
+          [0.24, 0],
+          [0.24, 0.05],
+          [0.15, 0.1],
+          [0.15, 0.66],
+          [0.2, 0.7],
+          [0.2, 0.76],
+          [0.07, 0.82],
+          [0.05, 0.96],
+          [0, 0.96]
+        ],
+        lit,
+        { seg: 18 }
+      )
+    );
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      g.at(-0.05 + Math.cos(a) * 0.17, 0.85, -0.1 + Math.sin(a) * 0.17, g => g.cyl(0.018, 0.018, 0.03, '#26241f', { seg: 6 }));
+    }
+    // vidlice, čep a páka přes obě strany
+    for (const x of [-0.11, 0.01]) kv(g, x, 0.84, -0.1, 0.03, 0.42, 0.07, lit);
+    valec(g, [-0.15, 1.2, -0.1], [0.05, 1.2, -0.1], 0.024, '#8a8474', 8);
+    valec(g, [-0.05, 0.98, -0.1], [-0.05, 1.19, -0.1], 0.02, '#a8a294', 8);
+    nos(g, [-0.05, 1.2, -0.1], [-0.05, 1.42, 0.38], 0.05, 0.06, zl);
+    nos(g, [-0.05, 1.2, -0.1], [-0.05, 1.06, -0.36], 0.05, 0.06, zl);
+    valec(g, [-0.3, 1.42, 0.38], [0.2, 1.42, 0.38], 0.024, '#5a4028', 8);
+    // výtok a hadice, která mizí ve zdi
+    pipe(
+      g,
+      crv(
+        [
+          [0.1, 0.62, -0.1],
+          [0.27, 0.62, -0.06],
+          [0.33, 0.4, 0.04],
+          [0.34, 0.1, 0.12],
+          [0.4, 0.06, -0.14],
+          [0.44, 0.1, -0.42]
+        ],
+        14
+      ),
+      0.055,
+      worn('#2b2a26', 0.12),
+      { seg: 8 }
+    );
+    pipe(
+      g,
+      [
+        [-0.19, 0.3, -0.1],
+        [-0.32, 0.3, -0.1],
+        [-0.36, 0.24, -0.1],
+        [-0.36, 0, -0.1]
+      ],
+      0.05,
+      worn('#6f6c60', 0.3),
+      { seg: 8 }
+    );
+  },
+  /** Stavidlo staré stoky: prkenná deska v železném rámu, závitová tyč a žluté kolo. Zvednuté (`on`) pouští vodu pryč. */
+  p_stavidlo(g, r, o) {
+    const zvih = o.on ? 0.62 : 0,
+      zel = worn('#4c463d', 0.4, { low: 0.4 }),
+      drv = ['#4b3a29', '#55422e', '#403222'];
+    for (const x of [-0.76, 0.76]) {
+      kv(g, x, 0, -0.22, 0.14, 1.94, 0.2, zel);
+      kv(g, x - Math.sign(x) * 0.09, 0, -0.16, 0.05, 1.8, 0.05, zel);
+    }
+    kv(g, 0, 1.84, -0.22, 1.72, 0.16, 0.24, zel);
+    kv(g, 0, 0, -0.34, 1.4, 1.2, 0.06, '#0d0f0e', { plain: true });
+    for (let i = 0; i < 4; i++) kv(g, 0, 0.04 + i * 0.27 + zvih, -0.22, 1.36, 0.255, 0.09, worn(r.pick(drv), 0.25, { low: 0.5 }));
+    for (const x of [-0.44, 0.44]) kv(g, x, 0.02 + zvih, -0.16, 0.08, 1.1, 0.03, zel);
+    // tyč se závitem a kolo nahoře
+    valec(g, [0, 1.05 + zvih, -0.2], [0, 2.02, -0.2], 0.032, '#8a8474', 8);
+    for (let y = 1.12 + zvih; y < 1.82; y += 0.07) g.at(0, y, -0.2, g => g.cyl(0.042, 0.042, 0.02, '#6a6456', { seg: 8 }));
+    kv(g, 0, 1.06 + zvih, -0.18, 0.2, 0.12, 0.1, zel);
+    g.at(0, 2.04, -0.2, g => kolo(g, 0.34, 0.04, worn('#c2942c', 0.24), { lou: 4, seg: 22 }));
+    if (!o.on)
+      for (let i = 0; i < 3; i++) g.at(r.f(-0.5, 0.5), 0.02, 0.02 + r.f(0, 0.14), g => g.box(r.f(0.12, 0.3), 0.012, r.f(0.1, 0.2), '#1b2723'));
+  },
+  p_ventil(g, r, o) {
     pipe(
       g,
       [
@@ -534,7 +622,7 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     valec(g, [0, 0.95, -0.2], [0, 1.24, -0.2], 0.026, '#8a8474', 6);
     g.at(0, 1.24, -0.2, g => {
       g.push().rx(PI / 2 - 0.5);
-      kolo(g, 0.28, 0.04, worn('#b03a28', 0.18), { lou: 5, seg: 20 });
+      kolo(g, 0.28, 0.04, worn(o.on ? '#c9982a' : '#b03a28', 0.18), { lou: 5, seg: 20 });
       g.pop();
     });
     pipe(

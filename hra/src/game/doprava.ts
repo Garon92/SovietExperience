@@ -443,6 +443,8 @@ export interface Cesta {
   /** palivo nestačí: kolik ho je třeba a o kolik dní se cesta protáhne */ sucho?: { n: number; dni: number };
   /** po kolejích: po kolika minutách je vlak na kterém podílu cesty */ prub?: Prubeh;
   /** přepadnout ho může někdo jen v noci */ noc?: 1;
+  /** místo, ke kterému vede směrovka u téhle cesty: kdo projede, tomu zůstane na mapě */ odb?: string;
+  /** na kterém podílu cesty ta směrovka stojí */ odbK?: number;
   /** kolik minut se cestou ušetřilo zkratkou */ zk?: number;
   /** kolik minut se napřed čeká na nástupišti, než vlak odjede */ ceka?: number;
 }
@@ -1438,8 +1440,8 @@ const cimZMesta = (kam?: string): (Auto | null)[] => [
   ...autaTu().filter(a => !a.trasa)
 ];
 /** Co se na cestě jí bez ptaní: nic zamčeného a nic, po čem bývá zle. Stejně v náhledu i při odjezdu. */
-const naJidlo = (s: St) => !!it(s).food && !jeZam(s) && !radsiNe(s);
-const kusu = (L: St[]) => L.reduce((a, s) => a + s.n, 0);
+export const naJidlo = (s: St) => !!it(s).food && !jeZam(s) && !radsiNe(s);
+export const kusu = (L: St[]) => L.reduce((a, s) => a + s.n, 0);
 /** Kolik porcí z `porce` padne na krmení tažných zvířat. Ptá se přesně těch hromad, ze kterých se krmení při odjezdu vezme. */
 function krmeni(pal: Cesta['pal'], porce: St[], a: Auto | null): number {
   if (!pal || !it(pal[0]).food) return 0;

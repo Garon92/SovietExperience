@@ -186,6 +186,7 @@ interface Dole {
   tece: THREE.Mesh[];
   sloupy: THREE.Mesh[];
   /** kolik vteřin ještě poběží čerpadlo */ cerpa: number;
+  /** voda odtéká druhou cestou: u které věci to hráč pustil */ obch?: string;
   zv: number;
   hluk: number;
   kap: number;
@@ -286,7 +287,8 @@ export function opustPodz(/** jen se překresluje, hráč tu zůstává */ prekr
 export function vstupPodz(G: Hra, F: Floor) {
   // překreslilo se patro, na kterém hráč stojí: čerpadlo běží dál
   const tady = !!D && F.f === -2 && D.F.f === -2 && D.F.b.id === F.b.id && D.F.sec === F.sec,
-    bezi = tady ? D!.cerpa : 0;
+    bezi = tady ? D!.cerpa : 0,
+    obch = tady ? D!.obch : undefined;
   if (tady) D!.cerpa = 0;
   opustPodz(tady);
   if (!F.b.podz || F.f !== -2) return;
@@ -294,8 +296,12 @@ export function vstupPodz(G: Hra, F: Floor) {
   if (!pz) return;
   for (const i of pz.vid || []) if (F.rooms[i]) F.rooms[i].seen = true;
   const d = F.b.podz.d,
-    q: Dole = (D = { G, F, d, pz, g: new THREE.Group(), stoji: [], tece: [], sloupy: [], cerpa: bezi, zv: 3, hluk: 0, kap: 1 });
+    q: Dole = (D = { G, F, d, pz, g: new THREE.Group(), stoji: [], tece: [], sloupy: [], cerpa: bezi, obch, zv: 3, hluk: 0, kap: 1 });
   G.e.scene.add(q.g);
+  // druhá cesta stojí v bočních komorách; kolikrát tam je, tolikrát má vlastní značku
+  const o = DRUHY_P[d].obch;
+  if (o && F.body)
+    F.puts.filter(p => p.k === o.vec && (F.rooms[p.room]?.type as string) === `p_${d}2`).forEach((p, i) => (F.body!['o' + i] = [p.x, p.z, p.ry]));
   if (!SPD.sim) {
     const V = vodyP(F),
       mr = (F as unknown as { mr: { u: any }[] }).mr;
@@ -510,10 +516,38 @@ export function cerpej(G: Hra) {
   G.ui.toast('Čerpadlo běží. Je ho slyšet všude', 'ear', -1);
   G.ui.hud();
 }
+/** Všechna místa, kde jde vodu pustit druhou cestou. */
+export const obchvaty = (F: Floor): string[] => Object.keys(F.body || {}).filter(k => /^o\d+$/.test(k));
+/** Druhá cesta: bez čerpadla i bez proudu, zato se svojí cenou. */
+export async function obejdi(G: Hra, k: string) {
+  const q = D,
+    o = q && DRUHY_P[q.d].obch;
+  if (!q || !o || q.pz.vo || q.cerpa || !q.F.body?.[k]) return;
+  G.lock = true;
+  G.me.play('search');
+  audio.sfx(o.hluk ? 'vlece' : 'skrip', { vol: 0.7 });
+  const cele = await G.ui.busy(o.min > 30 ? 3000 : 1800, o.dela);
+  G.lock = false;
+  G.me.play('idle');
+  if (cele === false || D !== q || G.mode !== 'volno') return;
+  G.pass(o.min);
+  if (o.nrg) uber('nrg', o.nrg, 4);
+  if (D !== q || G.mode !== 'volno') return;
+  q.cerpa = CERPA / 2;
+  q.obch = k;
+  q.hluk = 0;
+  G.ui.toast(
+    o.hluk === 'voda' ? 'Voda se valí pryč. Je ji slyšet až u komory' : o.hluk ? 'Voda odtéká. Syčí to tady u tebe' : 'Voda potichu odtéká',
+    'water',
+    o.hluk ? -1 : 1
+  );
+  G.ui.hud();
+}
 const zaVodu = (G: Hra) => void G.xp(Math.round(110 * (1 + S.lvl * 0.1)));
 function odcerpano(q: Dole) {
   const G = q.G;
   q.cerpa = 0;
+  delete q.obch;
   q.pz.vo = 1;
   audio.sfx('splouch', { vol: 0.7 });
   G.rebuild();
@@ -555,7 +589,8 @@ export const srdceTx = (c: City, d: DruhP) =>
 /** Poslední místo: podzemí je hotové a něco z něj zůstane napořád. */
 export function srdce(G: Hra) {
   const q = D;
-  if (!q || q.pz.sr || !q.pz.vo) return null;
+  // voda může zmizet i bez proudu, ale potmě by tu hráč nic neviděl
+  if (!q || q.pz.sr || !q.pz.vo || !q.pz.sv) return null;
   const P = DRUHY_P[q.d];
   q.pz.sr = 1;
   q.pz.x = dayN();
@@ -735,10 +770,22 @@ export function tikPodz(G: Hra, dt: number) {
   const volno = G.mode === 'volno' && !G.lock;
   if (volno && q.cerpa > 0) {
     q.cerpa -= dt;
-    const b = q.F.body!.cerp,
-      k = clamp(q.cerpa / CERPA, 0, 1);
+    const b = q.F.body![q.obch || 'cerp'],
+      o = q.obch ? DRUHY_P[q.d].obch : undefined,
+      k = clamp(q.cerpa / (o ? CERPA / 2 : CERPA), 0, 1);
     for (const m of q.stoji) m.position.y = -0.46 * (1 - k);
-    if ((q.hluk -= dt) < 0) {
+    if (o && (q.hluk -= dt) < 0) {
+      q.hluk = 2.2;
+      const v = o.hluk === 'voda' ? q.F.rooms.find(r => (r.type as string) === 'p_voda') : undefined,
+        [x, z] = v ? [(v.x0 + v.x1) / 2, (v.z0 + v.z1) / 2] : b;
+      if (o.hluk) hluk(G, x, z, v ? 60 : 16);
+      audio.sfx(o.hluk === 'tady' ? 'steam' : 'splouch', {
+        vol: o.hluk ? 0.6 : 0.25,
+        pan: clamp(strana(x - G.me.px, z - G.me.pz) / 18, -0.8, 0.8),
+        rate: 0.8
+      });
+      castice(G).dej(o.hluk === 'tady' ? 'para' : 'voda', b[0], q.F.y + 0.9, b[1] + 0.1, { n: 5, roz: 0.15, rv: 0.4, d: 1.4 });
+    } else if (!o && (q.hluk -= dt) < 0) {
       q.hluk = 2.2;
       hluk(G, b[0], b[1]);
       audio.sfx('motor', {

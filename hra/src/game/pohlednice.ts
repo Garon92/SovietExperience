@@ -177,14 +177,17 @@ export function uPohledu(G: Hra): UPohledu | null {
   }
   return o;
 }
-/** Města, odkud má pohlednici a ještě tam nefotil: tiché přání na mapě. */
-export const mestaPoh = (): string[] => [
-  ...new Set(
-    nalezene()
-      .filter(p => zaznam(p.id)!.t == null && pohMesto(p))
-      .map(p => kMestu(p.m))
-  )
-];
+/** Města, odkud má pohlednici a ještě tam nefotil: tiché přání na mapě. `znovu` = fotil tam za tmy a teď už se tam svítí. */
+export const mestaPoh = (): { m: string; znovu: boolean }[] => {
+  const o = new Map<string, boolean>();
+  for (const p of nalezene()) {
+    const q = zaznam(p.id)!,
+      m = kMestu(p.m);
+    if (!pohMesto(p) || (q.t != null && (q.s || !sviti(p.m)))) continue;
+    o.set(m, (o.get(m) ?? true) && q.t != null);
+  }
+  return [...o].map(([m, znovu]) => ({ m, znovu }));
+};
 /** Kudy hráč prošel, tam už to místo viděl: na plánu města je pak napíchnuté. */
 export function pohNaPlanu(G: Hra): { p: Pohled; x: number; z: number }[] {
   const l = G.city.lvl,
@@ -268,19 +271,47 @@ export const obrazTed = (G: Hra, id: string) =>
       c = S.cities[POHLED[id].m];
     return Z && c ? fotoZnovu(G.e, postav(c), Z, SIRKA, VYSKA, !!zaznam(id)?.s) : null;
   });
+/** Jeho první fotka, ještě za tmy. Zůstala po tom, co to místo vyfotil znovu za světla. */
+export const obrazPred = (G: Hra, id: string) =>
+  obraz('p' + id, () => {
+    const Z = zaberPoh(id),
+      c = S.cities[POHLED[id].m];
+    return Z && c ? fotoZnovu(G.e, postav(c), Z, SIRKA, VYSKA, false) : null;
+  });
+/** Který ze tří snímků: pohlednice, jeho první za tmy, jeho poslední. */
+export type Snimek = 't' | 'p' | 'n';
+/** Co je vlevo ve dvojici: stará pohlednice, nebo jeho první večer. */
+export const vlevo = (id: string): Snimek => (zaznam(id)?.m && zaznam(id)?.p != null ? 'p' : 't');
+export const obrazS = (G: Hra, id: string, s: Snimek) => (s === 'n' ? obrazTed(G, id) : s === 'p' ? obrazPred(G, id) : obrazTehdy(G, id));
 /** Už nakreslený obrázek hned, bez čekání. */
-export const hned = (id: string, ted = false) => PAM.get(S.seed + '/' + (ted ? 'n' : TEHDY) + id) || '';
+export const hned = (id: string, s: Snimek | boolean = false) =>
+  PAM.get(S.seed + '/' + (s === true || s === 'n' ? 'n' : s === 'p' ? 'p' : TEHDY) + id) || '';
 
 // ——— fotka ———
 /** Cvakne to, co je zrovna před kamerou, a zapíše dvojici. */
-export function cvakni(G: Hra, id: string): string {
+export const cvakni = (G: Hra, id: string): string => zapisFotku(G, id, doTextu(fotoTed(G.e, zaberPoh(id)!, SIRKA, VYSKA)));
+/** Hotový snímek patří do alba. Ten první, ještě za tmy, zůstane vedle něj. */
+export function zapisFotku(G: Hra, id: string, u: string): string {
   const p = POHLED[id],
     q = zaznam(id)!,
-    Z = zaberPoh(id)!,
-    znovu = q.t != null,
-    u = doTextu(fotoTed(G.e, Z, SIRKA, VYSKA));
-  PAM.set(S.seed + '/n' + id, u);
-  void ulozObrazek('n' + id, u);
+    znovu = q.t != null;
+  const kl = S.seed + '/',
+    bylo = PAM.get(kl + 'n' + id),
+    zapisNovy = () => void ulozObrazek('n' + id, u);
+  if (znovu && !q.s && q.p == null) {
+    // první večer se nepřepíše: nejdřív se schová, teprve potom přijde na jeho místo nový
+    q.p = q.t;
+    q.m = 1;
+    if (bylo) {
+      PAM.set(kl + 'p' + id, bylo);
+      void ulozObrazek('p' + id, bylo);
+      zapisNovy();
+    } else
+      void obrazek('n' + id)
+        .then(v => (v ? (PAM.set(kl + 'p' + id, v), ulozObrazek('p' + id, v)) : undefined))
+        .then(zapisNovy, zapisNovy);
+  } else zapisNovy();
+  PAM.set(kl + 'n' + id, u);
   q.t = dayN();
   if (sviti(p.m)) q.s = 1;
   vyfoceno(id);

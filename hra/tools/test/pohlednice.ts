@@ -185,7 +185,7 @@ for (const k of KRAJE.filter(k => k.id !== 'moskva')) {
   S.city = 'perm';
   S.cities.perm = mesto('perm', 9);
   P.dejPohlednici('ural1');
-  T('bez vlastní fotky není co věšet', P.poves(G, 'ural1') === '' && !P.kPovesu().length && P.mestaPoh().includes('perm'));
+  T('bez vlastní fotky není co věšet', P.poves(G, 'ural1') === '' && !P.kPovesu().length && P.mestaPoh().some(q => q.m === 'perm' && !q.znovu));
   T(
     've městě se hledá',
     P.zdejsi('perm').some(p => p.id === 'ural1')
@@ -193,7 +193,7 @@ for (const k of KRAJE.filter(k => k.id !== 'moskva')) {
   S.poh!.ural1.t = 3;
   T('vyfocené čeká na pověšení', P.kPovesu().length === 1 && !P.mestaPoh().length && !P.zdejsi('perm').length);
   S.svit = { ...(S.svit || {}), perm: 1 } as any;
-  T('když se rozsvítí, jde vyfotit znovu', P.zdejsi('perm').length === 1);
+  T('když se rozsvítí, jde vyfotit znovu', P.zdejsi('perm').length === 1 && P.mestaPoh().some(q => q.m === 'perm' && q.znovu));
   T('dvojice visí a něco udělá', !!P.poves(G, 'ural1') && P.naZdi()[0]?.id === 'ural1' && P.poves(G, 'ural1') === '');
   // všechny
   const z0 = P.zabavaZdi(),
@@ -235,6 +235,43 @@ for (const k of KRAJE.filter(k => k.id !== 'moskva')) {
   while (P.dejPohlednici()) n++;
   T('bez moskevského kraje jich je 42 a nic nespadne', n === 42 && POHLEDY.filter(pohMesto).length === 42, n);
   (MESTO as any).moskva = m;
+}
+// ——— první večer se druhou fotkou nepřepíše ———
+for (const p of POHLEDY) {
+  svet('tula', 21);
+  S.city = p.m;
+  P.dejPohlednici(p.id);
+  const Gf: any = { pass() {}, save() {}, isHome: () => true, hrajKazetu() {}, c: S.cities[S.city], city: G.city, xp: (n: number) => (xp += n) },
+    den = (d: number) => (S.t = (d - 1) * 1440 + 1200);
+  let xp = 0;
+  den(18);
+  P.zapisFotku(Gf, p.id, 'tma-' + p.id);
+  const q = S.poh![p.id],
+    x1 = xp;
+  P.poves(Gf, p.id);
+  xp = 0;
+  T(p.id + ' po první fotce visí pohlednice a ona', P.vlevo(p.id) === 't' && q.p == null && x1 > 0 && P.hned(p.id, 'n') === 'tma-' + p.id);
+  S.svit = { [p.m.split('#')[0]]: 1 } as any;
+  den(32);
+  P.zapisFotku(Gf, p.id, 'svetlo-' + p.id);
+  T(
+    p.id + ' první večer zůstal vedle nového',
+    P.hned(p.id, 'p') === 'tma-' + p.id && P.hned(p.id, 'n') === 'svetlo-' + p.id && q.p === 18 && q.t === 32 && P.vlevo(p.id) === 'p',
+    q
+  );
+  T(p.id + ' odměna a místo na zdi podruhé nejsou', xp === 0 && P.naZdi().length === 1 && P.dvojice().length === 1, xp);
+  delete q.m;
+  T(p.id + ' jde vrátit starou pohlednici', P.vlevo(p.id) === 't');
+  T(p.id + ' potřetí se nefotí', !P.zdejsi(p.m).some(x => x.id === p.id) && !P.mestaPoh().length);
+}
+{
+  // kdo přišel až po obnově, má hotovo hned
+  svet('tula', 22);
+  S.city = 'perm';
+  S.svit = { perm: 1 } as any;
+  P.dejPohlednici('ural1');
+  P.zapisFotku({ pass() {}, save() {}, xp() {} } as any, 'ural1', 'x');
+  T('fotka až za světla nic neschovává', S.poh!.ural1.p == null && P.vlevo('ural1') === 't' && !P.zdejsi('perm').length);
 }
 T('věci zůstaly', Object.keys(POHLED).length === 49 && !!has);
 if (bad) {

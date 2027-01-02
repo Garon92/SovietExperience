@@ -40,7 +40,8 @@ import { T } from './rozhovor';
 import * as D from '../game/doprava';
 import * as O from '../game/obchod';
 import * as TR from '../game/trasy';
-import { nalezV, zna } from '../game/cestuj';
+import { nalezV, objev, zna } from '../game/cestuj';
+import { druhOdb, naDalsi, odbocka, pakKam, zastavCestou, type Odbocka } from '../game/odbocky';
 import { procSem, sem } from '../game/stehovani';
 import { VELIKOST, fakta, stitky } from './omeste';
 import { SLOVA, vybavaTam } from '../game/sila';
@@ -171,6 +172,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     jede = false,
     /** nastupuje se do vlaku: mapa se zavřela, ale cesta teprve začne */ odjizdi = false,
     /** cíl, jehož karta je otevřená */ naKarte = '',
+    /** na téhle cestě se hráč zastaví u místa ze starého atlasu */ zastavi = false,
     radio: Naslouch | null = null;
   /** místo, u kterého hráč je: i když sedí ve vlaku */ const zde = odVlaku(S.city),
     /** co si vybral přímo na kartě tohohle města; undefined = nic, nebo ten vůz už tu není */ rucne = (id: string): O.Auto | null | undefined => {
@@ -814,7 +816,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       : '';
   const pick = (id: string, znova = true) => {
     // dovolení přitopit zásilkou patří k jedné cestě: u jiného cíle se rozhoduje znovu
-    if (id !== naKarte) (delete S.topSv, (naKarte = id));
+    if (id !== naKarte) (delete S.topSv, (naKarte = id), (zastavi = false));
     card?.remove();
     card = null;
     sel = null;
@@ -881,6 +883,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       cestuji = D.zaCestujici(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
+      /** neznámé místo skoro po cestě: ze starého atlasu, než se vyjede */ odb = ok && !naVlaku() ? odbocka(G, c) : null,
+      odbN = odb && naDalsi(odb),
       /** jak dlouho bude cesta opravdu trvat, ve dnech */ trva = D.minutCesty(c) / 1440,
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
@@ -960,6 +964,22 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ${jinym?.ne ? `<div class="neb jin">${ic(jinym.ic)}<span>${jinym.cs}: ${jinym.ne}</span></div>` : ''}
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
+        odb
+          ? `<button class="tb mtm ${odbN!.ne ? 'n ne' : zastavi ? 'd' : 'n'}" data-odb ${odbN!.ne ? 'disabled' : ''} ${T(
+              'Ze starého atlasu',
+              odbN!.ne
+                ? odbN!.ne + '.'
+                : zastavi
+                  ? 'Cestou se tam zastavíš a pak pojedeš dál. Klik: jet rovnou.'
+                  : 'Leží skoro po cestě. Klik: cestou se tam zastavíš a pak pojedeš dál.',
+              [
+                ['zajížďka', `+${cz(odb.km)} km`],
+                ['na cestě navíc', `${odb.min} min`],
+                ...odbN!.V.map(([i, n]) => [`naloží se ${it(i).cs.toLowerCase()}`, `${n}×`] as [string, string])
+              ]
+            )}>${ic(druhOdb(odb).ic)}<span>${zastavi && !odbN!.ne ? 'Cestou zastavíš' : 'Cestou zastavit'}</span><small>${druhOdb(odb).cs.toLowerCase()}${zastavi ? '' : `, +${Math.max(1, odb.min)} min`}</small></button>`
+          : ''
+      }${
         dol.length
           ? `<div class="kol"><b ${T('Ze stálých zásob', 'Doma toho voze něco chybí. Naloží se to samo, až vyrazíš.')}>${ic('crate')}Doloží se</b>${dol
               .map(([i, n]) => `<span ${T(it(i).cs, 'Naloží se při odjezdu.')}>${im(i)}${n}×</span>`)
@@ -1286,6 +1306,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         return pick(id, false);
       }
       if (t.closest('[data-zed]')) return pick(c.zed!);
+      if (t.closest('[data-odb]')) {
+        zastavi = !zastavi;
+        audio.sfx('click', { vol: 0.5 });
+        return pick(id, false);
+      }
       if (t.closest('[data-kdo]')) {
         // co je na kartě, to na ní zůstane i po návratu, třeba s novou partou
         volbaCesty = { zde, kam: id, id: cimKlic(c.auto || null) };
@@ -1333,7 +1358,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       if (t.closest('[data-nov]')) return ui.novyDomov(id);
       if (t.closest('[data-rad]')) return burza(ui, e, id, () => pick(id));
       if (t.closest('[data-tr]')) return trasaOkno(ui, e, c.auto!, zde, id, () => (kresliT(), pick(id)));
-      if (t.closest('[data-jed]') && ok) return void jed(c);
+      if (t.closest('[data-jed]') && ok) return void jed(c, zastavi ? odb : null);
     });
     card.addEventListener('pointerdown', ev => ev.stopPropagation());
     e.append(card);
@@ -1342,7 +1367,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   ui.wmJed = c => jed(c);
   // ——— jede se ———
   const uvnitr = (c: D.Cesta) => !naVlaku() && !!c.auto?.vag?.length && !nejdeNastoupit(c.auto) && S.uvnitr !== 0;
-  const jed = (c: D.Cesta) => {
+  const jed = (c: D.Cesta, stav: Odbocka | null = null) => {
     if (G.rd) return void ui.toast('Na dvoře se bojuje', 'sirena', -1);
     // teprve teď se do vozu doloží, co má vozit vždycky, a cesta se spočítá s tím
     const dopl = doplnVuz(c.auto, false);
@@ -1379,6 +1404,15 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         else if (nal.L.length) ui.toast('Naloženo: ' + nal.L.map(([i, n]) => `${it(i).cs.toLowerCase()} ${n}×`).join(', '), 'crate', 1);
       });
     }
+    // zastávka se počítá znovu, s tím, co se právě doložilo
+    const o = odbocka(G, c);
+    if (stav && o?.id === stav.id) {
+      const ne = zastavCestou(o);
+      if (ne) return void ui.toast(ne, 'crate', -1);
+      c = Object.assign(D.planCesty(G, o.id, c.auto, zde, opravit), { odb: o.id, odbK: 0.93 });
+      objev(o.id);
+      malaZnam();
+    } else if (o) Object.assign(c, { odb: o.id, odbK: o.k });
     jede = true;
     auto = c.auto;
     vybral = true;
@@ -1480,6 +1514,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     return k === 'enter';
   };
   let uvod: any = 0;
+  // kdo se cestou jen zastavil, tomu se ukáže, kam měl namířeno
+  cil ??= pakKam();
   if (rd) {
     wm.focus(tu, 0);
     M.prijimac(true, rd.prvni);

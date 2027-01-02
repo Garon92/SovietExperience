@@ -412,7 +412,7 @@ export const NOVE: Sit[] = [
         52,
         { t: 'O půl kola. Hodil ti láhev.', give: 'vodka', h: -2, dov: ['riz', 4] },
         { t: 'Příkop. Vlak zahoukal soucitně.', hp: -10, h: 3 },
-        { m: 'nafta' }
+        { zd: 'riz' }
       ),
       V('Zamávat', 'hand', 100, { t: 'Zatroubil celou písničku.', uc: ['hudba', 1] })
     ],

@@ -119,6 +119,8 @@ export interface Poh {
   /** den, kdy ji našel */ d: number;
   /** den, kdy tam vyfotil svou */ t?: number;
   /** na jeho fotce už město svítí */ s?: 1;
+  /** den jeho první fotky, ještě za tmy: zůstává vedle té nové */ p?: number;
+  /** ve dvojici jsou jeho dva večery místo staré pohlednice, v albu i doma na zdi */ m?: 1;
   /** kolikátá visí doma */ v?: number;
   /** kolik lidí z toho města je teprve na cestě sem */ l?: number;
   /** 2 = hráč ji ještě nedržel v ruce, 1 = v albu si ji ještě neprohlédl */ n?: 1 | 2;
@@ -966,6 +968,7 @@ export interface Save {
   /** zavřené krámy v bývalých domovech: město → krám */ kramy?: Record<string, import('../game/kram').Kram>;
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
   /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
+  /** hráč se cestou zastavil: kde, a kam měl namířeno */ pak?: { z: string; kam: string };
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];
   prace?: { typ: string; k: string; do: number; od?: number }[];
   /** koupená auta z nabídek, ať se neobjeví znovu */ koupA?: string[];

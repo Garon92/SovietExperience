@@ -577,6 +577,8 @@ export function sanceV(v: Vol): { p: number; z: [string, number][] } {
     const b = Math.round(mod(v.m) * (v.m === 'trade' ? 2 : v.m === 'dodge' || v.m === 'light' ? 1 : 0.5));
     if (b) z.push([MOD[v.m][0], b]);
   }
+  const d = v.zd ? Math.round(S.dov[v.zd] / 5) : 0;
+  if (d) z.push([DOVCS[v.zd!], d]);
   const s = (S.a.ste - 4) * 2;
   if (s) z.push(['štěstí', s]);
   return {

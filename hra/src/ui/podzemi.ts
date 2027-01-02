@@ -48,8 +48,11 @@ export function pruhPodz(ui: Ui) {
     pz.x
       ? `<span class="hot" ${darT(D.dar)}>${ic(D.dar.ic)}${D.dar.cs}</span>`
       : `<span class="kr">${KROKY.map(
-          ([k, i, cs, tx], n) => `<i class="${pz[k] ? 'h' : ted === n + 1 ? 't' : ''}" ${T(cs, pz[k] ? 'Hotovo' : tx)}>${ic(pz[k] ? 'check' : i)}</i>`
-        ).join('')}</span><span class="co">${q.cerpa > 0 ? 'Čerpadlo běží' : KROKY[ted - 1][3]}</span>`
+          ([k, i, cs, tx], n) =>
+            `<i class="${pz[k] ? 'h' : ted === n + 1 ? 't' : ''}" ${T(cs, pz[k] ? 'Hotovo' : k === 'vo' && D.obch ? `${tx}. Jde to i bez proudu: najdi ${D.obch.co}` : tx)}>${ic(pz[k] ? 'check' : i)}</i>`
+        ).join(
+          ''
+        )}</span><span class="co">${q.cerpa > 0 ? (q.obch ? 'Voda odtéká' : 'Čerpadlo běží') : ted === 2 && D.obch ? `Pusť čerpadlo, nebo najdi ${D.obch.co}` : KROKY[ted - 1][3]}</span>`
   }<button ${T('Plán chodeb', 'Kreslí se podle toho, kde už jsi byl. Klikem na něm dojdeš, kam chceš.', [['klávesa', 'M']])}>${ic('map')}</button>`;
 }
 
@@ -93,7 +96,9 @@ export function planPodz(ui: Ui): boolean {
       }
   const VODA: string = 'p_voda',
     /** zaplavená místnost: dokud neběželo čerpadlo, dovnitř se nedá */ voda = (t?: string) => t === VODA && !pz.vo,
-    cekaVoda = () => (pz.sv ? 'Je tam voda. Nejdřív spusť čerpadlo' : 'Je tam voda. Nahoď agregát a spusť čerpadlo');
+    cekaVoda = () =>
+      (pz.sv ? 'Je tam voda. Nejdřív spusť čerpadlo' : 'Je tam voda. Nahoď agregát a spusť čerpadlo') +
+      (DRUHY_P[P.dole()!.d].obch ? `, nebo najdi ${DRUHY_P[P.dole()!.d].obch!.co}` : '');
   const cesta = (c: number[][]) => {
       // řádkové pruhy: místo stovek čtverečků pár obdélníků
       const o: string[] = [],
@@ -148,6 +153,12 @@ export function planPodz(ui: Ui): boolean {
     h = videno('srdce');
   if (s) znak(s[0], s[1], 'bulb', pz.sv ? 'Agregát běží' : 'Agregát', pz.sv ? 'h' : 't', 'stroj');
   if (c) znak(c[0], c[1], 'water', pz.vo ? 'Odčerpáno' : 'Čerpadlo', pz.vo ? 'h' : pz.sv ? 't' : '', 'cerp');
+  const ob = DRUHY_P[P.dole()!.d].obch;
+  if (ob && !pz.vo)
+    for (const k of P.obchvaty(F)) {
+      const b = videno(k);
+      if (b) znak(b[0], b[1], 'water', ob.cs, 't', k);
+    }
   if (h) znak(h[0], h[1], pz.sr ? D.dar.ic : 'star', D.jm[2], pz.sr ? 'h' : 't', 'srdce');
   // u schodů a u strojů leží vlastní značka přes jejich: popisek i klik pak patří jim
   znak(G.me.px, G.me.pz, 'walk', 'Tady jsi', kZnaku.some(q => Math.hypot(q[0] - G.me.px, q[1] - G.me.pz) < 2) ? 'ja skrz' : 'ja');
@@ -293,7 +304,20 @@ function cinDole(ui: Ui, k: string): { ic: string; l: string; c: string; y?: num
                 )
               : ui.toast('Nejde proud. Nejdřív agregát', 'bolt', -1)
         };
+  if (/^o\d/.test(k)) {
+    const o = DRUHY_P[q.d].obch;
+    return !o || pz.vo || q.cerpa
+      ? null
+      : {
+          ic: 'water',
+          l: o.cs,
+          c: 'p l',
+          f: () => okenko(ui, k, `<h3>${ic('water')}${o.cs}</h3>`, [['check', 'Pustit vodu pryč', o.tx, () => void P.obejdi(G, k)]])
+        };
+  }
   if (k !== 'srdce') return null;
+  if (pz.vo && !pz.sr && !pz.sv)
+    return { ic: 'star', l: DRUHY_P[q.d].jm[2], c: 'e', y: 2.4, f: () => ui.toast('Je tu tma. Nejdřív nahoď agregát', 'bulb', -1) };
   if (pz.vo && !pz.sr) return { ic: 'star', l: DRUHY_P[q.d].jm[2], c: 'p l', y: 2.4, f: () => nalez(ui) };
   return null;
 }
@@ -379,7 +403,7 @@ export function znackyPodz(ui: Ui, L: Mk[]): Mk[] {
         kde = b && P.mistoU(F, k);
       if (m && b && kde) L.push({ k: 'pz' + k, p: [b[0], F.y + (m.y || 1.8), b[1]], ic: m.ic, c: m.c, l: m.l, f: r => G.act([kde], false, m.f, r) });
     };
-  for (const k of ['z0', 'z1', 'z2', 'stroj', 'cerp', 'srdce']) dej(k);
+  for (const k of ['z0', 'z1', 'z2', 'stroj', 'cerp', ...P.obchvaty(F), 'srdce']) dej(k);
   if (!dnes('lazen'))
     for (const p of P.bazeny(F, pz)) {
       const r = F.rooms[p.room];

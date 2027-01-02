@@ -356,7 +356,7 @@ export function okno(
   if (o.parapet !== null) nos(g, [-x - 0.07, -0.03, 0.04], [x + 0.07, -0.03, 0.04], 0.2, 0.06, o.parapet ?? '#7a776c');
 }
 // Písmo z tahů v mřížce 4×6 (dvojice číslic = bod); má i písmena, která v šabloně ulice chybí.
-const TAHY: Record<string, string> = {
+export const TAHY: Record<string, string> = {
   А: '002640 1232',
   Б: '460600404303',
   В: '000636453303 3342413000',

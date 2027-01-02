@@ -12,6 +12,7 @@ import { hrajVuz, maMotor } from '../audio/vozy';
 import { MESTO, dLon } from '../data/cities';
 import { AUT } from '../data/auta';
 import { kMestu, misto } from '../data/mista';
+import { napis } from './dominanty';
 import { slunce, tma } from '../game/nebe';
 import { SEZ, sezona, nastavSezonu } from './sezona';
 import { AUTA3D, DEF_AUTA, KLIKY, kolaDil, RAFKY } from './auta3d';
@@ -42,6 +43,7 @@ export interface JizdaO {
   /** jede se na přívozu: auto i lidé stojí na palubě */ parom?: boolean;
   /** co je kolem lodi: řeka má břehy, moře maják */ povrch?: Povrch;
   /** kolikátý úsek cesty to je: každý má svůj kus krajiny */ usek?: number;
+  /** směrovka k místu stranou: na kterém podílu cesty stojí a co je na ní */ smer?: { k: number; cs: string };
   od: string;
   kam: string;
   /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
@@ -405,6 +407,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
           g.at(x, K.Y(x, z) - 0.12, z, g => addProp(g, d, 3 + i, {}), r.f(-1.2, 1.2));
         }
         Z.add(kus(g, { snih: SEZ.snih * 0.9 }));
+        if (o.smer && !kolej) Z.add(...smerovka(K.Y, (zapad ? 1 : -1) * (VV * o.s * o.smer.k + 2), o.smer.cs, seed & 255));
       }
     }
     if (!zapad) Z.rotation.y = Math.PI;
@@ -757,3 +760,57 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
 }
 /** Jak velkou část výšky obrazovky pruh s výhledem zabírá. */
 export const PRUH = 0.38;
+/** Zašlá směrovka u krajnice a za ní cesta, po které dlouho nikdo nejel. Čte se od silnice, šipka ukazuje k místu. */
+function smerovka(Y: (x: number, z: number) => number, x: number, cs: string, seed: number): THREE.Object3D[] {
+  const g = new GB(seed),
+    r = rng(seed ^ 0x3a7),
+    s = SEZ.snih,
+    Z0 = 6.4,
+    t = cs.slice(0, 16),
+    h = Math.min(0.46, 23 / (6 * Math.max(5, t.length))),
+    W = t.length * h * 0.99 + 1.5,
+    mis = (a: string, b: string) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), s).getHexString();
+  g.at(
+    x,
+    Y(x, Z0) - 0.15,
+    Z0,
+    g => {
+      // sloupky jsou každý jinak nakloněný: nikdo je dlouho nerovnal
+      for (const q of [-1, 1])
+        g.at((q * W) / 3, 0, 0, g => {
+          g.rz(q * 0.02 + 0.03);
+          g.box(0.13, 3.1, 0.13, '#57534a', { j: 0.06 });
+        });
+      g.at(0, 2.1, 0.1, g => {
+        g.rz(-0.035);
+        g.box(W, 1.02, 0.07, '#d8d0ba', { j: 0.05 });
+        g.at(0, 0.05, 0.045, g => g.box(W - 0.14, 0.92, 0.02, '#27415c', { j: 0.07 }));
+        g.at(-0.42, 0.53 - h / 2, 0.07, g => napis(g, t, h, '#dfd7c0', { t: h * 0.17 }));
+        // šipka: cesta odbočuje hned za cedulí
+        g.at(W / 2 - 0.62, 0.53, 0.07, g => {
+          g.at(-0.1, -0.05, 0, g => g.box(0.5, 0.1, 0.012, '#dfd7c0'));
+          for (const q of [-1, 1]) g.at(0.1, 0, 0, g => (g.rz(q * 0.75 + Math.PI), g.at(0.13, -0.05, 0, g => g.box(0.32, 0.1, 0.012, '#dfd7c0'))));
+        });
+        // rez stéká od šroubů
+        for (const q of [-1, 1]) g.at((q * W) / 3, 0.3, 0.06, g => g.box(0.07, 0.5 * r.f(0.5, 1), 0.012, '#6d4630', { j: 0.2 }));
+      });
+    },
+    Math.PI
+  );
+  const c = new GB(seed + 1),
+    X = (z: number) => x - 5.4 + Math.sin(z * 0.045 + seed) * 2.2 - Math.sin(seed) * 2.2,
+    K = mis('#4a4238', '#a4adb6'),
+    H = mis('#57523f', '#b9c2ca');
+  for (let z = 3.4; z < 92; z += 2.6)
+    for (const [a, b, col] of [
+      [-1.9, -0.9, H],
+      [-0.9, -0.3, K],
+      [-0.3, 0.3, H],
+      [0.3, 0.9, K],
+      [0.9, 1.9, H]
+    ] as [number, number, string][]) {
+      const p = (d: number, z: number): V3 => [X(z) + d, Math.max(0.03, Y(X(z) + d, z) + 0.06), z];
+      c.quad(p(a, z), p(a, z + 2.6), p(b, z + 2.6), p(b, z), col);
+    }
+  return [kus(g, { snih: s * 0.6 }), kus(c, { snih: 0, stin: false })];
+}

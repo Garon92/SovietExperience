@@ -156,6 +156,8 @@ export function prestup(
   }
   if (nov) S.cities[id] = nove(id);
   S.city = id;
+  // jel jinam, než měl původně namířeno: dál už se nepokračuje
+  if (S.pak && S.pak.z !== id) delete S.pak;
   if (!potichu) prijelH();
   const n = S.cities[id];
   S.store = n.sklad || [];
@@ -390,7 +392,7 @@ export const dorazil = (...a: Parameters<typeof dorazilPo>): string[] => naraz(d
 /** Totéž po kouskách. */
 export function* dorazilPo(
   G: Hra,
-  c: { km: number; auto: any },
+  c: { km: number; auto: any; odb?: string },
   pryc: string,
   d0: number,
   nov: boolean,
@@ -418,6 +420,9 @@ export function* dorazilPo(
   N.push(...G.vzkazy.splice(0), ...(yield* dozenPo(G)));
   svaz();
   if (!jeMale(S.city)) zapisCeny();
+  // směrovka, kterou hráč u silnice minul, mu na mapě zůstane
+  const smer = c.odb && c.odb !== S.city ? objev(c.odb) : null;
+  if (smer) N.push(`Stranou od cesty: ${smer.cs}`);
   // cestou je vidět, co leží u silnice
   const L = [...okoli(kde), ...okoli(kMestu(pryc))].filter(x => !zna(x.id) && x.id !== S.city);
   for (const x of L) {

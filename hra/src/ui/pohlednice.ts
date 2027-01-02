@@ -43,6 +43,7 @@ export const POHCSS = `
 .pvlet{position:fixed;z-index:60;padding:14px;pointer-events:none}.pvlet .pvo{width:100%;height:100%}
 .pvd{display:grid;justify-items:center;gap:14px}.pvd .pvv{width:min(900px,calc(var(--vw)*88),calc((var(--vh)*88 - 190px)*1.5));padding:13px}.pvd .pvo{width:100%;touch-action:none}.pvd .par2 .pvo{cursor:ew-resize}.pvd .pvo .ta{clip-path:inset(0 calc(100% - var(--k)*1%) 0 0)}
 .pvd .pvo>u{position:absolute;top:0;bottom:0;left:calc(var(--k)*1%);width:2px;margin-left:-1px;background:#fff6dcd9;box-shadow:0 0 10px #000}.pvd .pvo>u:after{content:'';position:absolute;left:-15px;top:calc(50% - 16px);width:32px;height:32px;border-radius:50%;background:#efe6cf url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 9l-7 7 7 7M20 9l7 7-7 7' fill='none' stroke='%23241b10' stroke-width='3'/%3E%3C/svg%3E");box-shadow:0 2px 9px #000a}
+.pvd .pvk{display:flex;gap:8px;margin:-2px 0 -4px}.pvd:has(.pvk) .pvv{width:min(900px,calc(var(--vw)*88),calc((var(--vh)*88 - 246px)*1.5))}
 .pvd .pvt{display:flex;align-items:center;gap:14px;width:min(900px,calc(var(--vw)*88));min-height:46px}.pvd .pvt p{margin:0;flex:1;font:italic 20px/1.3 'Bradley Hand','Segoe Print','Ink Free','PT Sans Narrow',cursive;color:var(--t2)}.pvd h2{font-size:21px;padding:0 54px}.pvd h2 small{color:var(--t3);font:16px 'PT Mono';margin-left:12px}.pvd .pvt .ef{display:flex;align-items:center;gap:8px;color:var(--dobre);font-size:17px}.pvd .pvt .cek{color:var(--zar2)}.pvd .pvt .ef svg{font-size:20px}
 .pvh{position:absolute;left:12px;bottom:calc(118px + var(--sb));width:138px;padding:5px;z-index:8;transform:rotate(-3deg);transform-origin:0 100%;transition:width .35s,opacity .4s,transform .35s,box-shadow .3s;opacity:calc(.62 + .38*var(--k));background:#efe6cf;border-radius:2px;box-shadow:0 0 0 2px color-mix(in srgb,var(--zar) calc(var(--k)*100%),#3c4a58),0 0 calc(var(--k)*26px) color-mix(in srgb,var(--zar) calc(var(--k)*80%),#0000),0 6px 18px #000b}.pvh.tady{width:206px;transform:none;opacity:1}
 .pvh>em{position:absolute;left:0;right:0;bottom:100%;margin-bottom:9px;display:none;font:400 15px 'Russo One';color:var(--zar2);text-shadow:0 1px 5px #000;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.pvh.tady>em{display:flex;animation:pve 1.1s infinite alternate}.pvh>em svg{font-size:21px}@keyframes pve{to{transform:translateY(-4px)}}#ui.stavba .pvh,.uvtma .pvh{display:none}
@@ -63,14 +64,13 @@ function kMistu(ui: Ui, p: Pohled) {
 const znamka = (p: Pohled) =>
   `<div class="pvz" style="--c:${BARVY[hash(p.kraj) % BARVY.length]}">${KRAJOVA[p.kraj] ? im(KRAJOVA[p.kraj].vec) : ic('radio')}<small>ПОЧТА 4 К</small></div><div class="pvu">${pohMesto(p).cs.toUpperCase()}<b>${p.rok}</b></div>`;
 /** Obrázek, který se teprve kreslí, si své místo podrží a dokreslí se, jakmile je hotový. */
-export function obr(G: Hra, id: string, ted = false, cls = ''): string {
-  const u = P.hned(id, ted);
+export function obr(G: Hra, id: string, s: P.Snimek = 't', cls = ''): string {
+  const u = P.hned(id, s);
   if (!u)
-    void (ted ? P.obrazTed(G, id) : P.obrazTehdy(G, id)).then(v => {
-      if (v)
-        document.querySelectorAll<HTMLImageElement>(`img[data-ob="${ted ? 'n' : 't'}${id}"]`).forEach(x => ((x.src = v), (x.style.visibility = '')));
+    void P.obrazS(G, id, s).then(v => {
+      if (v) document.querySelectorAll<HTMLImageElement>(`img[data-ob="${s}${id}"]`).forEach(x => ((x.src = v), (x.style.visibility = '')));
     });
-  return `<img class="${cls}" data-ob="${ted ? 'n' : 't'}${id}" alt="" draggable="false" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`;
+  return `<img class="${cls}" data-ob="${s}${id}" alt="" draggable="false" ${u ? `src="${u}"` : 'style="visibility:hidden"'}>`;
 }
 /** Co pověšená dvojice doma opravdu udělala, tak jak to je právě teď. */
 export function efekt(G: Hra, p: Pohled): [string, string, boolean] {
@@ -180,8 +180,8 @@ export function pohAlbum(ui: Ui) {
       if (!q)
         return `<span class="pvm nic" ${T('Ještě ti nepřišla', '', [], 'bývají v cizích bytech, u lidí a na trhu')}><span class="pvo"></span></span>`;
       const dv = q.t != null;
-      return `<button class="pvm ma ${dv ? 'par2' : ''} ${P.jeNova(p.id) ? 'nova' : ''}" data-p="${p.id}" ${T(p.cs, dv ? '' : 'Najdi to místo a vyfoť, jak vypadá teď.')}><span class="pvo">${obr(G, p.id)}${
-        dv ? obr(G, p.id, true, 'te') : ''
+      return `<button class="pvm ma ${dv ? 'par2' : ''} ${P.jeNova(p.id) ? 'nova' : ''}" data-p="${p.id}" ${T(p.cs, dv ? '' : 'Najdi to místo a vyfoť, jak vypadá teď.')}><span class="pvo">${obr(G, p.id, P.vlevo(p.id))}${
+        dv ? obr(G, p.id, 'n', 'te') : ''
       }</span>${dv ? '' : ic('foto')}${P.jeNova(p.id) ? '<em>nová</em>' : ''}</button>`;
     },
     ho = ui.win(
@@ -222,7 +222,19 @@ export function pohDetail(ui: Ui, id: string) {
     ho = ui.win(
       'album',
       `<div class="pvd"><h2>${p.cs}<small>${ctvrt(p) ? ctvrt(p) + ' · ' : ''}${p.rok}</small></h2>
-      <div class="pvv pvp ${dv ? 'par2' : ''}"><div class="pvo" style="--k:50">${dv ? obr(G, id, true) : ''}${obr(G, id, false, dv ? 'ta' : '')}${dv ? '<u></u>' : ''}</div></div>
+      <div class="pvv pvp ${dv ? 'par2' : ''}"><div class="pvo" style="--k:50">${dv ? obr(G, id, 'n') : ''}${obr(G, id, P.vlevo(id), dv ? 'ta' : '')}${dv ? '<u></u>' : ''}</div></div>${
+        q.p != null
+          ? `<div class="pvk">${[
+              [0, `${p.rok} a teď`, 'Pohlednice a tvoje poslední fotka.'],
+              [1, `den ${q.p} a ${q.t}`, 'Tvoje první fotka za tmy a ta, na které už město svítí.']
+            ]
+              .map(
+                ([k, n, t]) =>
+                  `<button class="tb ${!!q.m === !!k ? 'on' : ''}" data-par="${k}" ${T(n as string, t as string, q.v ? [['na zdi doma', 'visí tahle dvojice']] : [])}>${n}</button>`
+              )
+              .join('')}</div>`
+          : ''
+      }
       <div class="pvt"><p>${p.v}</p>${
         q.v
           ? `<span class="ef ${e[2] ? '' : 'cek'}">${ic(e[0])}${e[1]}</span>${p.ef === 'pisen' && e[2] ? `<button class="bt" data-a="pust">${ic('music')}Pustit</button>` : ''}`
@@ -239,6 +251,14 @@ export function pohDetail(ui: Ui, id: string) {
     f.style.setProperty('--k', Math.max(2, Math.min(98, ((ev.clientX - r.left) / r.width) * 100)) + '');
   });
   ho.addEventListener('click', ev => {
+    const par = (ev.target as HTMLElement).closest<HTMLElement>('[data-par]');
+    if (par) {
+      ev.stopPropagation();
+      if (par.dataset.par === '1') q.m = 1;
+      else delete q.m;
+      audio.sfx('paper', { vol: 0.5 });
+      return pohDetail(ui, id);
+    }
     if ((ev.target as HTMLElement).closest('[data-a=pust]')) return void (ev.stopPropagation(), G.hrajKazetu(p.kraj));
     if (!(ev.target as HTMLElement).closest('[data-a=mapa]')) return;
     ev.stopPropagation();
@@ -357,6 +377,8 @@ export async function vyfotScena(ui: Ui, id: string): Promise<void> {
     for (let i = 0; i < 30 && Math.abs(e.ppm - W / Z.w) > (W / Z.w) * 0.01; i++) await wait(50);
     audio.sfx('foto');
     nova.src = P.cvakni(G, id);
+    // kdo už tu jednou fotil, ten uvidí vedle sebe svoje dva večery
+    if (P.vlevo(id) === 'p') void P.obrazPred(G, id).then(v => v && (stara.src = v));
     e.flash = 0.9;
     await wait(120);
     // dvojice vedle sebe
@@ -420,7 +442,7 @@ function zedDoma(G: Hra): PohZed | null {
   }
   const L = P.naZdi(),
     vse = L.length + P.kPovesu().length,
-    klic = [vse, ...L.map(p => p.id + S.poh![p.id].t)].join();
+    klic = [vse, ...L.map(p => p.id + S.poh![p.id].t + P.vlevo(p.id))].join();
   if (zed?.F === F && zedK === klic) return zed;
   const pred = zed?.F === F;
   zed?.dispose();
@@ -434,7 +456,9 @@ function zedDoma(G: Hra): PohZed | null {
       vse,
       pred
     )),
-    I = L.slice(0, Z.mista.length).flatMap((p, i) => [false, true].map(ted => ({ i, ted, id: p.id, k: p.id + ted + (ted ? S.poh![p.id].t : '') }))),
+    I = L.slice(0, Z.mista.length).flatMap((p, i) =>
+      [false, true].map(ted => ({ i, ted, id: p.id, k: p.id + (ted ? 'n' + S.poh![p.id].t : P.vlevo(p.id)) }))
+    ),
     vlep = () => {
       if (zed !== Z) return;
       for (const q of I) if (MALE.has(q.k)) Z.vlep(q.i, q.ted, MALE.get(q.k)!);
@@ -449,7 +473,7 @@ function zedDoma(G: Hra): PohZed | null {
       vlep();
     }, 350);
   };
-  for (const q of I) if (!MALE.has(q.k)) zmensi(q.k, q.ted ? P.obrazTed(G, q.id) : P.obrazTehdy(G, q.id)).then(pak, pak);
+  for (const q of I) if (!MALE.has(q.k)) zmensi(q.k, P.obrazS(G, q.id, q.ted ? 'n' : P.vlevo(q.id))).then(pak, pak);
   return Z;
 }
 /** Odkud na rám dosáhne: nejbližší volné místo v té místnosti, kam se dá dojít. Přímo pod rámem může stát skříň nebo postel. */

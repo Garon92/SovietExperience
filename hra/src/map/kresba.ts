@@ -679,10 +679,10 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
             const p = bod(u.mesto);
             zeton(x, u.ic, v.X(p[0]) - 17, v.Y(p[1]) - 14, 11, ZAR2);
           }
-        // odkud je pohlednice, kterou hráč drží, a ještě tam nestál
-        for (const m of mestaPoh()) {
-          const p = bod(m);
-          zeton(x, 'foto', v.X(p[0]) + 17, v.Y(p[1]) + 14, 11, '#d8c396');
+        // odkud je pohlednice, kterou hráč drží, a ještě tam nestál; teple svítí místo, které vyfotil za tmy a teď už se tam svítí
+        for (const q of mestaPoh()) {
+          const p = bod(q.m);
+          zeton(x, 'foto', v.X(p[0]) + 17, v.Y(p[1]) + 14, 11, q.znovu ? ZAR2 : '#d8c396');
         }
         // na koho sahá tma, kolem toho se stahuje; kde už zhaslo, tam zbyl jen měsíc
         for (const o of TM) {

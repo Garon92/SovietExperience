@@ -5,6 +5,16 @@ import { hash } from '../core/rng';
 export type DruhP = 'stoky' | 'kryt' | 'kata' | 'klaster' | 'sul' | 'karez' | 'led' | 'kolektor' | 'sklepeni' | 'lazne';
 /** Místnosti: p_x chodba, p_x2 komora, p_x3 srdce. Společné: šachta s žebříkem, strojovna, čerpadla, zatopená komora, zem mezi zdmi. */
 export type RTP = `p_${DruhP}` | `p_${DruhP}2` | `p_${DruhP}3` | 'p_sachta' | 'p_stroj' | 'p_cerp' | 'p_voda' | 'p_zem';
+export interface Obchvat {
+  /** čím se to dělá */ vec: 'p_ventil' | 'p_pumpa' | 'p_stavidlo';
+  cs: string;
+  /** čtvrtý pád do nápovědy: najdi … */ co: string;
+  /** co to stojí, na tlačítku */ tx: string;
+  /** co se při tom dělá */ dela: string;
+  min: number;
+  nrg?: number;
+  /** koho to přiláká: nikoho, jen ty opodál, nebo všechny k zatopené komoře */ hluk: '' | 'tady' | 'voda';
+}
 export interface DruhPodz {
   cs: string;
   ic: string;
@@ -21,6 +31,7 @@ export interface DruhPodz {
   /** °C: v lázních se člověk zahřeje, v ledu mrzne */ teplo: number;
   /** co je slyšet */ zv: 'kapky' | 'para' | 'pruvan' | 'led' | 'ticho';
   /** co dá, když je celé hráčovo */ dar: { cs: string; ic: string; tx: string; den?: [string, number] };
+  /** druhá cesta, jak se zbavit vody: stojí v bočních komorách, obejde se bez čerpadla i bez proudu a má svoji cenu */ obch?: Obchvat;
   /** co se najde v srdci */ srdce: { cs: string; tx: string; xp: number; vec: [string, number][] };
 }
 export const DRUHY_P: Record<DruhP, DruhPodz> = {
@@ -42,6 +53,15 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     teplo: 6,
     zv: 'kapky',
     dar: { cs: 'Hlívy', ic: 'cook', tx: 'V teplých komorách rostou hlívy. Denně jich pár přijde domů', den: ['houby', 4] },
+    obch: {
+      vec: 'p_stavidlo',
+      cs: 'Stavidlo',
+      co: 'stavidlo',
+      tx: '5 min, ale voda zahučí zatopenou komorou',
+      dela: 'Zvedám stavidlo',
+      min: 5,
+      hluk: 'voda'
+    },
     srdce: {
       cs: 'Podzemní přístav',
       tx: 'Loďky u mola, na každé lampa a jméno. Někdo tu převážel lidi, když nahoře hořelo.',
@@ -67,6 +87,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     teplo: 11,
     zv: 'ticho',
     dar: { cs: 'Úkryt', ic: 'shield', tx: 'Zásoby se tu při nájezdu schovají: odnesou jen polovinu' },
+    obch: { vec: 'p_pumpa', cs: 'Ruční pumpa', co: 'ruční pumpu', tx: '60 min a hodně sil, potichu', dela: 'Pumpuju', min: 60, nrg: 14, hluk: '' },
     srdce: { cs: 'Velitelský sál', tx: 'Mapa města svítí jediným světlem: výlezem nad tebou.', xp: 460, vec: [['vesta', 1]] }
   },
   kata: {
@@ -197,6 +218,15 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     teplo: 27,
     zv: 'para',
     dar: { cs: 'Teplo z trubek', ic: 'teplo', tx: 'Sousedé v tomhle městě spálí o třetinu míň topiva. Tvoje kamna topí dál po svém' },
+    obch: {
+      vec: 'p_ventil',
+      cs: 'Obtok',
+      co: 'žlutý uzávěr',
+      tx: '10 min, syčet to bude jen kolem tebe',
+      dela: 'Točím kolem',
+      min: 10,
+      hluk: 'tady'
+    },
     srdce: { cs: 'Skleník na trubkách', tx: 'Rajčata, citroník a lehátko. Někdo si tu udělal jih.', xp: 430, vec: [['kompot', 6]] }
   },
   sklepeni: {

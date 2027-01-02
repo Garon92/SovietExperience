@@ -552,7 +552,8 @@ const CHODBA: Record<DruhP, Fn> = {
   }
 };
 const KOMORA: Record<DruhP, Fn> = {
-  stoky({ P, N, m, r }) {
+  stoky({ P, N, m, r, F }) {
+    P('p_stavidlo', { walls: 'NW', on: !!F.o.pz?.vo });
     P(r.pick(['palanda', 'ponk', 'police_kompoty']), { walls: 'NW' });
     P('barel', { mid: true, on: true });
     N('bedna', 2);
@@ -561,6 +562,7 @@ const KOMORA: Record<DruhP, Fn> = {
     P('sut');
   },
   kryt({ M, N, P, m }) {
+    P('p_pumpa', { walls: 'NW' });
     M('palanda_voj', 3, 2, { okraj: 1, n: 6, sance: 0.8 }) || N('palanda_voj', 3);
     N('p_masky', 1, { walls: 'NW' });
     P('lekar', { walls: 'NW' });
@@ -602,7 +604,8 @@ const KOMORA: Record<DruhP, Fn> = {
     N('bedna', 2);
   },
   kolektor({ N, P, m, r }) {
-    N('p_ventil', 2, { walls: 'NW' });
+    // žluté kolo: obtok, kterým voda odteče i bez čerpadla
+    N('p_ventil', 2, { walls: 'NW', on: true });
     N('p_trubky', 2, { walls: 'NW' });
     P(r.pick(['palanda', 'pohovka']), { walls: 'NW' });
     P('bedna');

@@ -8,7 +8,8 @@ import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
 import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
-import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
+import { DRUH, misto, jeMale, kMestu, hlasMista, type Male } from '../data/mista';
+import { naSmerovce } from '../game/odbocky';
 import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
 import { jeSnih } from '../world/sezona';
@@ -166,7 +167,8 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     jede = () => Math.max(1, minutCesty(c) - cek),
     s = doba(c),
     zije = () => e.isConnected;
-  let J: Jizda | null = null,
+  let minul = false,
+    J: Jizda | null = null,
     svet: ReturnType<typeof jeviste> | null = null,
     den = d0,
     k = 0;
@@ -226,6 +228,8 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         kam: c.kam,
         den: jede() / 1440,
         odj: S.t + cek,
+        // směrovka stojí jen u cesty, která se jede celá po zemi
+        smer: c.odb && U.length === 1 ? { k: c.odbK ?? 0.5, cs: naSmerovce(c.odb) } : undefined,
         // krajiny je tolik, kolik se jí za ten úsek mine
         s: s * dil
       });
@@ -345,6 +349,12 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         // den podle hodin: kolik už se ujelo a kolik zabraly zastávky
         den = Math.max(den, dayN(S.t + cek + jede() * q));
         jd.textContent = `den ${den}`;
+        // kdo směrovku jen mine, ten aspoň ví, k čemu vedla
+        if (c.odb && c.odb !== c.kam && !minul && q >= (c.odbK ?? 0.5)) {
+          minul = true;
+          const m = misto(c.odb) as Male | undefined;
+          if (m) ui.toast(`Stranou od cesty: ${m.cs}`, DRUH[m.typ]?.ic || 'map');
+        }
         hlas(q);
       }
     );
