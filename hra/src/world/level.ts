@@ -75,6 +75,7 @@ export class Level {
     number,
     [number, number, number, number][]
   >;
+  /** právě se tu bojuje: kdo stojí u dveří cizího bytu, které nejsou zamčené, prostě je otevře */ boj = false;
   /** kout zastavěný nábytkem: není tam nic, ale dojít se tam nedá, tak tam nikdo nestojí a nic nespadne */ kout?: Uint8Array;
   /** 1 = vlastní stroj, 2 = věc na ulici. Kde se stroj něčeho dotýká jen rohem, zbývá škvíra. */ stroje?: Uint8Array;
   /** Dá se z dlaždice protáhnout šikmo mezi dvěma stroji? */
@@ -117,7 +118,10 @@ export class Level {
       Z = z + dz;
     if (!this.free(X, Z)) return false;
     const ok = (e: number) => e === E_NONE || e === E_OPEN || (shut && e === E_SHUT) || (shut === 2 && e === E_LOCK);
-    if (!dx || !dz) return ok(this.edge(x, z, dx, dz));
+    if (!dx || !dz) {
+      const e = this.edge(x, z, dx, dz);
+      return ok(e) || (!!shut && this.boj && e === E_LOCK && this.doorAt(x, z, dx, dz)?.lock === 0);
+    }
     return (
       ((this.free(x + dx, z) && this.free(x, z + dz)) || this.skvira(x, z, dx, dz)) &&
       ok(this.edge(x, z, dx, 0)) &&
@@ -186,14 +190,22 @@ export class Level {
       }
     return n;
   }
+  /** Zavřené dveře přímo mezi dvěma sousedními poli, které se dají otevřít. */
+  zaDvermi([x, z]: P2, [X, Z]: P2): Door | undefined {
+    const dx = X - x,
+      dz = Z - z;
+    if (Math.abs(dx) + Math.abs(dz) !== 1 || !this.step(x, z, dx, dz, true)) return;
+    const d = this.doorAt(x, z, dx, dz);
+    return d && !d.open ? d : undefined;
+  }
   /** Nejkratší cesta (A*). goal = kam, near = stačí dojít vedle některé z cílových dlaždic. shut = smí vést přes zavřené dveře (2 = i přes dveře cizích bytů, jen ke zjištění, které vadí). */
-  /** near = stačí stát vedle rovně, boj = stačí stát tak, aby se na cíl dalo dosáhnout rukou (i šikmo). */
+  /** near = stačí stát vedle rovně, boj = stačí stát tak, aby se na cíl dalo dosáhnout rukou (i šikmo), 'dvere' = stačí stát u zavřených dveří, za kterými hned je. */
   path(
     a: P2,
     goal: P2 | P2[],
     o: {
       near?: boolean;
-      boj?: boolean;
+      boj?: boolean | 'dvere';
       shut?: boolean | 2;
       busy?: (x: number, z: number) => boolean;
       max?: number;
@@ -213,7 +225,12 @@ export class Level {
       if (o.boj) {
         for (let dx = -1; dx <= 1; dx++)
           for (let dz = -1; dz <= 1; dz++)
-            if ((dx || dz) && this.free(x + dx, z + dz) && this.los([x + dx, z + dz], [x, z])) end[this.i(x + dx, z + dz)] = 1;
+            if (
+              (dx || dz) &&
+              this.free(x + dx, z + dz) &&
+              (o.boj === 'dvere' ? !!this.zaDvermi([x + dx, z + dz], [x, z]) : this.los([x + dx, z + dz], [x, z]))
+            )
+              end[this.i(x + dx, z + dz)] = 1;
       } else if (o.near) {
         for (const [dx, dz] of [
           [0, 1],
@@ -294,7 +311,7 @@ export class Level {
           const w =
             g[c] +
             (dx && dz ? 1.414 : 1) +
-            (o.shut && (dx === 0 || dz === 0) && this.edge(x, z, dx, dz) === E_SHUT ? (o.dvere ?? 4) : 0) +
+            (o.shut && (dx === 0 || dz === 0) && [E_SHUT, this.boj ? E_LOCK : E_SHUT].includes(this.edge(x, z, dx, dz)) ? (o.dvere ?? 4) : 0) +
             (o.zar?.(X, Z) || 0);
           if (w < g[n]) {
             g[n] = w;

@@ -2,7 +2,8 @@
 import { over, konec, nova, boj, pocet, umi } from './svet';
 import { S, mk, mod, kdyby, odkud, maxHp, maxAp, maxKg, propusti, ztiseni, hojeniV, clamp } from '../../src/core/state';
 import { MOD, Mod, MYRULES, PERKS, ATTR, Attr } from '../../src/data/rules';
-import { bod, bonusT, celkem, hodnota, kartaT, potom, PREHLED, UCINEK, zdroje } from '../../src/game/bonusy';
+import { stropVl } from '../../src/game/vyvoj';
+import { bod, bodNadpis, bonusT, celkem, hodnota, kartaT, potom, PREHLED, UCINEK, zdroje } from '../../src/game/bonusy';
 import { cenaKoupe, cenaProdeje, prirazka } from '../../src/game/obchod';
 import { obranaM } from '../../src/game/obyvatele';
 import { dalekKrok, slysiRanu } from '../../src/game/plizeni';
@@ -69,6 +70,32 @@ for (const p of PERKS) {
       `${a}: další bod nic neudělá`
     );
   }
+  // ——— slibuje se jen to, na co se dá dostat: strop je 15, dokud na něm nejsou všechny vlastnosti ———
+  const V = Object.keys(ATTR) as Attr[];
+  for (const ostatni of [5, 14, 15])
+    for (const a of V)
+      for (let v = 1; v <= 16; v++) {
+        for (const q of V) S.a[q] = ostatni;
+        S.a[a] = v;
+        const L = bod(a),
+          j = `${a} ${v}, ostatní ${ostatni}: `;
+        over(S.a[a] === v, j + 'dívání změnilo vlastnost');
+        const jde = S.a[a] < stropVl();
+        over(bodNadpis(a).startsWith(jde ? 'S dalším' : 'Víc zatím'), j + 'nadpis lže: ' + bodNadpis(a));
+        L.forEach(([n, t], i) => {
+          const m = /^(?:za (\d) bod[yů] )?(.+) → (.+)$/.exec(t);
+          if (!m) return over(jde || !/beze změny/.test(t), `${j}${n} ${t}`);
+          // doopravdy se ten bod za bodem koupí a číslo musí vyjít stejně
+          let n1 = 0;
+          for (; n1 < Number(m[1] || 1) && S.a[a] < stropVl(); n1++) S.a[a]++;
+          const pak = bod(a)[i][1].replace(/^za \d bod[yů] /, '');
+          over(n1 === Number(m[1] || 1), `${j}${n} „${t}“ je až za stropem`);
+          const ma = (s: string) => s.replace(/[^\d+−,].*$/, '').replace(/,$/, '');
+          over(ma(pak) === ma(m[3]), `${j}${n} slibuje ${m[3]}, bude ${pak}`);
+          S.a[a] = v;
+        });
+      }
+  Object.assign(S.a, JSON.parse(pred));
 }
 // ——— 4. ceny: +5 je pět bodů, a koupit a hned prodat se nikdy nevyplatí ———
 {

@@ -191,6 +191,7 @@ export function zacPatro(G: G, F: Floor) {
     const d = dvereC(F, r);
     if (d && !z.z.dvere) {
       F.setDoor(d, false);
+      d.lock ||= 1;
       F.lvl.setEdge(d.x, d.z, d.side, E_LOCK);
     }
   }

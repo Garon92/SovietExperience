@@ -12,7 +12,7 @@ import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi, uroven, ZDOK_MIN } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
-import { DVUR_DOMA, DVUR_VCHOD, mistoProRypadlo } from './yard';
+import { dosahDveri, mistoProRypadlo } from './yard';
 import { jeLuzko, usadDoma, vstan, vzbud } from './cinnost';
 import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
@@ -1612,7 +1612,7 @@ export class Hra extends Dvur {
       o = new Map<Lozisko, { k: Lozisko; n: number; q: number }>();
     if (e)
       for (const h of this.city.heaps) {
-        if (!mistoProRypadlo(this.city, h, e.out, dum ? DVUR_DOMA : DVUR_VCHOD)) continue;
+        if (!mistoProRypadlo(this.city, h, dosahDveri(this.city, e, dum))) continue;
         const k = h.k as Lozisko,
           x = o.get(k) || { k, n: 0, q: 0 };
         x.n++;

@@ -956,6 +956,18 @@ export const NA_HALDE: Record<Lozisko, { l: string; ic: string; d: string }> = {
   halda_bauxit: { l: 'Kopat bauxit', ic: 'pick', d: 'Kopu bauxit' },
   halda_diamant: { l: 'Prosívat písek', ic: 'lopata', d: 'Prosívám písek' }
 };
+/** Barva značky na plánu města: uhlí je černé, šrot rezavý, měď zelená. */
+export const LOZ_BARVA: Record<Lozisko, string> = {
+  halda_uhli: '#3b3c42',
+  halda_srot: '#96502a',
+  halda_ruina: '#8b8271',
+  halda_med: '#2f7f6c',
+  halda_polom: '#66752f',
+  halda_letadla: '#56718a',
+  halda_vorkut: '#232a36',
+  halda_bauxit: '#b0452c',
+  halda_diamant: '#6ba6c0'
+};
 /** Jak se ložisko na místě jmenuje a co se s ním dělá: z vraku letadla bývá u obydlí dílna. */
 export const jmHaldy = (h: { k: string; dil?: 1 }) => (h.dil ? 'Dílna z letadla' : LOZ_CS[h.k as Lozisko] || 'Halda');
 export const naHalde = (h: { k: string; dil?: 1 }): { l: string; ic: string; d: string } | undefined =>

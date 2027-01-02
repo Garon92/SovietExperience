@@ -129,6 +129,7 @@ import { vchodHaly } from '../game/tovarna';
 import { znackyKasy } from './kasa';
 import type { Crew, Hala } from '../core/state';
 import * as umim from '../game/umim';
+import { sluchDveri } from '../game/paceni';
 import { UCINKY } from '../data/ucinky';
 import { rozsvit } from '../game/ucinky';
 import { znackyOhne } from './ohen';
@@ -2400,7 +2401,7 @@ export class Ui extends Panels implements UI {
       L = umim.zaDvermi(this.G, d),
       al = L.length > 0,
       // po zaklepání se ozve každý, kdo uvnitř je
-      ok = r() * 10 < 3.2 + S.a.roz * 0.9 || !!this.G.house(F.b.id, F.sec).rung?.[d.id];
+      ok = r() * 100 < sluchDveri() || !!this.G.house(F.b.id, F.sec).rung?.[d.id];
     if (!ok) return ['search', 'nic neslyšíš'];
     if (!al) return ['quiet', 'ticho'];
     if (L.every(umim.uspany)) return ['sleep', 'někdo chrápe'];

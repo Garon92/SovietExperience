@@ -22,7 +22,8 @@ import {
   Lozisko,
   VYKRESY
 } from '../data/vyroba';
-import { DIR, key, slovyRoste, umiStavet } from '../game/yard';
+import { DIR, key, nejblizDvere, slovyRoste, umiStavet } from '../game/yard';
+import { jmenoDomu } from '../world/domy';
 import * as tov from '../game/tovarna';
 import { cil, davek, hotovoD, maVyz, otevreny } from '../game/vyzkum';
 import { brzdy } from '../game/planovac';
@@ -1147,7 +1148,17 @@ export class Stavby {
   private why(k: K, x: number, z: number): string {
     const C = this.Y.cells({ k, x, z, r: this.r }),
       w = this.Y.why(k, x, z, this.r, (a, b) => !tov.nekdoTu(this.G, a, b), this.uklidim);
-    return w === 'Překáží' ? this.coPrekazi(C) : this.kdoStoji(w, C) || this.G.uklidCena(this.vCeste(C)).ne;
+    return w === 'Překáží' ? this.coPrekazi(C) : w === 'Mimo tvůj dvůr' ? this.ciJe(C) : this.kdoStoji(w, C) || this.G.uklidCena(this.vCeste(C)).ne;
+  }
+  /** Ke kterému vchodu místo patří: dvůr jde až tam, kam to má ze všech dveří nejblíž hráč. */
+  private ciJe(C: P2[]): string {
+    const E = this.Y.E,
+      [a, b] = C.find(q => !this.Y.inZone(...q))!,
+      e = E.lvl.in(a, b) ? nejblizDvere(E, a, b) : undefined,
+      B = this.G.c.base;
+    if (!e) return 'Mimo tvůj dvůr';
+    const moje = this.G.c.houses[e.b + '/' + e.sec]?.mine || (e.b === B.b && e.sec === B.sec);
+    return moje ? 'Ke dveřím musí zůstat průchod' : `Mimo tvůj dvůr. Patří k: ${jmenoDomu(E.blds[e.b], e.sec)}`;
   }
   /** Která věc nebo dům stavbě stojí v cestě a proč nejde pryč. */
   private coPrekazi(C: P2[]): string {

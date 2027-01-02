@@ -36,7 +36,7 @@ import { uziti } from '../data/uziti';
 import { jidloZ, prijdesO, ucinkyJidla } from '../game/hrnec';
 import { tadyUdela, hroziZle, spravi } from '../game/pouziti';
 import { UCINKY } from '../data/ucinky';
-import { bod, hodnota, zdroje } from '../game/bonusy';
+import { bod, bodNadpis, hodnota, zdroje } from '../game/bonusy';
 import { dalekKrok } from '../game/plizeni';
 import { ATTR, BEH_NRG, Attr, FOES, MOD, Mod, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
 import { TAHY } from '../data/najezdy';
@@ -547,21 +547,7 @@ const potreba: Say = (e, t) => {
   }
   return { ic: ic(k), h, p, r, d: k === 'nrg' ? 'Klik: odpočinek.' : 'Klik: co z batohu pomůže.' };
 };
-/** Co vlastnost zvedá a mezi bonusy to není: rovnou po bodech. */
-const MIMO: Partial<Record<Attr, Row[]>> = {
-  sil: [
-    ['vyrážení dveří', '+6 %'],
-    ['vyhrožování', '+5 %']
-  ],
-  roz: [['sluch za dveřmi', '+9 %']]
-};
-const vlastnost = (a: Attr): T => ({
-  ic: ic(ATTR[a][1]),
-  h: ATTR[a][0],
-  s: String(S.a[a]),
-  p: 'S dalším bodem:',
-  r: [...bod(a), ...(MIMO[a] || [])]
-});
+const vlastnost = (a: Attr): T => ({ ic: ic(ATTR[a][1]), h: ATTR[a][0], s: String(S.a[a]), p: bodNadpis(a), r: bod(a) });
 const STAT: Record<string, string> = {
   zdraví: 'Kolik ran vydržíš. Zvedá Výdrž a úroveň.',
   akce: 'Kolik toho stihneš v jednom tahu. Zvedá Mrštnost.',

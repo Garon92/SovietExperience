@@ -76,7 +76,7 @@ import { propojDvory } from './ulicky';
 import { podLedem } from '../world/estate';
 import { PROPS, propBox } from '../world/props';
 import { sezona } from '../world/sezona';
-import type { Estate } from '../world/estate';
+import type { Entry, Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { barvy, cil, dohotov, pridejDavky, silaN } from './vyzkum';
 import { Hodnoty, bezi, rozsvit, trida } from './rizeni';
@@ -404,11 +404,36 @@ export function planOprav(c: City, L: St[], n: number, Ls: St[][] = [L]): [Mach,
 }
 /** Co je na dvoře potlučené nebo rozbité. */
 export const rozbite = (c: City): Mach[] => (c.yard?.m || []).filter(m => m.hp < vydrzStroje(m));
-/** Jak daleko od dveří se smí stavět: u domova a u ovládnutého vchodu. */
+/** Jak daleko od dveří se smí stavět: u domova a u ovládnutého vchodu. Dál jen tam, kam to má ze všech dveří nejblíž hráč. */
 export const DVUR_DOMA = 34,
   DVUR_VCHOD = 22;
-/** Vešlo by se k haldě rypadlo, kdyby patřil hráči vchod s prahem v `o`? Harampádí se před stavbou uklidí, dům, koleje a voda ne. */
-export function mistoProRypadlo(E: Estate, h: { x: number; z: number }, o: P2, R: number): boolean {
+const NEJBLIZ = new WeakMap<Estate, { n: number; m: Int16Array }>();
+/** Ke kterým dveřím to je z každého místa nejblíž: číslo vchodu, -1 = okraj mapy. */
+function nejblizMapa(E: Estate): Int16Array {
+  const ma = NEJBLIZ.get(E);
+  if (ma?.n === E.entries.length) return ma.m;
+  const m = new Int16Array(E.w * E.h).fill(-1),
+    D = new Float32Array(E.w * E.h).fill(1e9);
+  E.entries.forEach(({ out: [ox, oz] }, i) => {
+    for (let z = 1; z < E.h - 1; z++)
+      for (let x = 1; x < E.w - 1; x++) {
+        const d = (x - ox) ** 2 + (z - oz) ** 2,
+          k = z * E.w + x;
+        if (d < D[k]) ((D[k] = d), (m[k] = i));
+      }
+  });
+  NEJBLIZ.set(E, { n: E.entries.length, m });
+  return m;
+}
+/** Čí dveře rozhodují o tom, komu místo patří. */
+export const nejblizDvere = (E: Estate, x: number, z: number): Entry | undefined => E.entries[nejblizMapa(E)[z * E.w + x] ?? -1];
+/** Kam sahá dvůr, když hráči patří vchod `e`. */
+export const dosahDveri =
+  (E: Estate, e: Entry, dum: boolean) =>
+  (x: number, z: number): boolean =>
+    Math.hypot(x - e.out[0], z - e.out[1]) <= (dum ? DVUR_DOMA : DVUR_VCHOD) || nejblizDvere(E, x, z) === e;
+/** Vešlo by se k haldě rypadlo, kdyby hráči patřilo všechno, kde platí `moje`? Harampádí se před stavbou uklidí, dům, koleje a voda ne. */
+export function mistoProRypadlo(E: Estate, h: { x: number; z: number }, moje: (x: number, z: number) => boolean): boolean {
   const { w, d } = STROJE.rypadlo,
     zed = (x: number, z: number) =>
       E.blds.some(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D)) ||
@@ -416,20 +441,9 @@ export function mistoProRypadlo(E: Estate, h: { x: number; z: number }, o: P2, R
     jde = (X: number, Z: number) => {
       for (let z = Z; z < Z + d; z++)
         for (let x = X; x < X + w; x++)
-          if (
-            x < 1 ||
-            z < 1 ||
-            x >= E.w - 1 ||
-            z >= E.h - 1 ||
-            Math.hypot(x - o[0], z - o[1]) > R ||
-            naKolejich(E, x, z) ||
-            podLedem(E, x, z) ||
-            zed(x, z)
-          )
-            return false;
+          if (x < 1 || z < 1 || x >= E.w - 1 || z >= E.h - 1 || !moje(x, z) || naKolejich(E, x, z) || podLedem(E, x, z) || zed(x, z)) return false;
       return true;
     };
-  if (Math.hypot(h.x + 1 - o[0], h.z + 1 - o[1]) > R + 5) return false;
   for (let i = -1; i < 3; i++) if (jde(h.x - w, h.z + i) || jde(h.x + 3, h.z + i) || jde(h.x + i, h.z - d) || jde(h.x + i, h.z + 3)) return true;
   return false;
 }
@@ -506,15 +520,17 @@ export class Yard {
     const d = STROJE[k as StrojKind];
     return r % 2 ? [d.d, d.w] : [d.w, d.d];
   }
-  /** Kam všude jde stavět: kolem domova, kolem ovládnutých vchodů a v uličkách mezi nimi. */
+  /** Kam všude jde stavět: kolem domova, kolem ovládnutých vchodů, na místech, kam to odjinud není blíž, a v uličkách mezi nimi. */
   setZone() {
     const { E, c } = this,
       Z = this.zone.fill(0),
-      dvere: P2[] = [];
-    for (const e of E.entries) {
+      dvere: P2[] = [],
+      svoje = new Set<number>();
+    for (const [i, e] of E.entries.entries()) {
       const home = e.b === c.base.b && e.sec === c.base.sec,
         mine = c.houses[e.b + '/' + e.sec]?.mine;
       if (!home && !mine) continue;
+      svoje.add(i);
       const R = home ? DVUR_DOMA : DVUR_VCHOD,
         [ox, oz] = e.out;
       if (home) dvere.unshift(e.out);
@@ -522,6 +538,8 @@ export class Yard {
       for (let z = Math.max(1, oz - R); z < Math.min(E.h - 1, oz + R); z++)
         for (let x = Math.max(1, ox - R); x < Math.min(E.w - 1, ox + R); x++) if (Math.hypot(x - ox, z - oz) <= R) Z[z * E.w + x] = 1;
     }
+    const N = nejblizMapa(E);
+    for (let k = 0; k < Z.length; k++) if (svoje.has(N[k])) Z[k] = 1;
     propojDvory(c, E, Z, dvere);
     for (const e of E.entries)
       for (const [x, z] of e.tiles)
@@ -2317,7 +2335,10 @@ export class Yard {
     const q = k !== 'rypadlo' ? 0 : Math.max(0, ...this.heaps.filter(h => (!halda || h.k === halda) && !this.kope(h)).map(h => h.q || 1));
     return (1 + silaN('n_tempo') + this.remeslo(k) + (TEZBA.has(k) ? silaN('n_tezba') : 0)) * (q || 1);
   }
-  private kope = (h: Yard['heaps'][number]) => this.y.m.some(m => m.k === 'rypadlo' && this.heapBy(this.cells(m)) === h);
+  /** Kope už z téhle haldy některé rypadlo? */
+  kope(h: Yard['heaps'][number]) {
+    return this.y.m.some(m => m.k === 'rypadlo' && this.heapBy(this.cells(m)) === h);
+  }
   private set(r: Rt, s: Stav, miss = '') {
     if (r.st !== s) {
       r.st = s;

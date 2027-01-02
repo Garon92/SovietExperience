@@ -6,6 +6,9 @@ import { prirazka } from './obchod';
 import { naftaV } from './doprava';
 import { obranaM } from './obyvatele';
 import { domov } from './svet';
+import { pacRozpis, pacSance, sluchDveri } from './paceni';
+import { stropVl } from './vyvoj';
+import { STROP_VL } from '../data/postava';
 
 interface Ucinek {
   /** jedna věta: co se zlepší */ t: string;
@@ -58,9 +61,10 @@ export const UCINEK: Record<Mod, Ucinek> = {
 };
 const cs = (v: number) => String(v).replace('.', ',').replace('-', '−');
 /** Kroky jsou krátké, tam rozhodují desetiny; jinde stačí celá čísla. */
-const kolik = (m: Mod, v: number) => {
-  const x = m === 'quiet' ? Math.round(v * 10) / 10 : Math.round(v);
-  return (UCINEK[m].pr && x > 0 ? '+' : '') + cs(x);
+const kolik = (m: Mod, v: number) => kolikU(UCINEK[m], v, m === 'quiet');
+const kolikU = (u: Pick<Ucinek, 'pr'>, v: number, desetiny = false) => {
+  const x = desetiny ? Math.round(v * 10) / 10 : Math.round(v);
+  return (u.pr && x > 0 ? '+' : '') + cs(x);
 };
 const plus = (v: number) => (v > 0 ? '+' : '−') + cs(Math.abs(Math.round(v * 10) / 10));
 /** Číslo bonusu do seznamu: „+12 %“, „+8 kg“. Znaménko a jednotka všude stejně. */
@@ -124,23 +128,40 @@ const Z_BODU: Record<Attr, Mod[]> = {
   vyr: ['talk', 'trade', 'veleni'],
   ste: ['loot', 'rare', 'crit']
 };
-/** Co udělá další bod vlastnosti: jméno čísla a „teď → potom“. */
+/** Co vlastnost zvedá a mezi bonusy to není. */
+const MIMO: Partial<Record<Attr, Omit<Ucinek, 't'>[]>> = {
+  sil: [
+    { n: 'zamčené dveře vyrazíš', j: ' %', f: () => pacSance(pacRozpis(1)) },
+    { n: 'vyhrožování', j: ' %', f: () => S.a.sil * 5, pr: 1 }
+  ],
+  roz: [{ n: 'uslyšíš, kdo je za dveřmi', j: ' %', f: sluchDveri }]
+};
+/** Dá se vlastnost ještě zvednout úrovní? Strop padne, až na něm budou všechny. */
+export const jdeVys = (a: Attr) => S.a[a] < stropVl();
+/** Nadpis k tomu, co udělá další bod; kdo je na stropu, dozví se, kdy půjde dál. */
+export const bodNadpis = (a: Attr) => (jdeVys(a) ? 'S dalším bodem:' : `Víc zatím nejde. Strop padne, až bude na ${STROP_VL} všech šest.`);
+/** Co udělá další bod vlastnosti: jméno čísla a „teď → potom“. Slibuje jen body, které se dají opravdu dostat. */
 export function bod(a: Attr): [string, string][] {
-  const L = Z_BODU[a],
-    f = () => L.map(m => kolik(m, UCINEK[m].f())),
-    ted = f();
+  const U = [...Z_BODU[a].map(m => ({ ...UCINEK[m], des: m === 'quiet' })), ...(MIMO[a] || []).map(u => ({ ...u, des: false }))],
+    f = () => U.map(u => kolikU(u, u.f(), u.des)),
+    ted = f(),
+    pred = S.a[a];
   /** jak by čísla vypadala o 1, 2, 3… body výš */
   const dal: string[][] = [];
+  /** kolik z nich se dá opravdu dostat, než přijde strop */
+  let jde = 0;
   for (let k = 0; k < 5; k++) {
+    if (jde === k && jdeVys(a)) jde++;
     S.a[a]++;
     dal.push(f());
   }
-  S.a[a] -= 5;
-  return L.map((m, i) => {
-    const k = dal.findIndex(x => x[i] !== ted[i]),
-      j = UCINEK[m].j;
-    // číslo, se kterým nehne ani pět bodů, už výš nejde
-    return [UCINEK[m].n, k < 0 ? `${ted[i]}${j}, strop` : `${k ? `za ${k + 1} ${k < 4 ? 'body' : 'bodů'} ` : ''}${ted[i]} → ${dal[k][i]}${j}`];
+  S.a[a] = pred;
+  return U.map(({ n, j }, i) => {
+    const k = dal.findIndex(x => x[i] !== ted[i]);
+    // číslo, se kterým nehne ani pět bodů, už výš nejde; když je bodů do stropu míň, jen se do něj nic nezmění
+    if (k < 0) return [n, `${ted[i]}${j}, strop`];
+    if (k >= jde) return [n, ted[i] + j + (jde ? ', beze změny' : '')];
+    return [n, `${k ? `za ${k + 1} ${k < 4 ? 'body' : 'bodů'} ` : ''}${ted[i]} → ${dal[k][i]}${j}`];
   });
 }
 /** Všechny bonusy postavy po skupinách, v pořadí podle toho, kde je hráč potká. */

@@ -164,6 +164,7 @@ import { dokonciSestup, naladaMetra, teploDole, tikMetro, vstupMetro } from './m
 import { srovnejVenku, zapis as odlozil } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, svetlaPlanu, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
+import { cimPaci, pacRozpis, pacSance, type Cim } from './paceni';
 import { vyberTip } from './schovky';
 import { svitBaterky } from './strach';
 import { podoba, podobaDoma, podobaVenku, naTelo } from './podoba';
@@ -4024,16 +4025,7 @@ export class Game {
     return o;
   }
   crowRozpis(d: Door): [string, number][] {
-    const k = this.crowKind();
-    if (um('tezDvere')) return [['Klepu jednou', 100]];
-    if (maNastroj('hladove')) return [['Hladové páčidlo', 100]];
-    const o: [string, number][] = [
-      [k === 'pacidlo' ? 'páčidlo' : k === 'sekera' ? 'sekera' : 'noha', k === 'pacidlo' ? 87 : k === 'sekera' ? 74 : 40],
-      ['síla', S.a.sil * 6]
-    ];
-    if (d.lock) o.push(['pevné dveře', -d.lock * 17]);
-    if (S.dov.tez >= 10) o.push(['těžké zbraně', Math.round(S.dov.tez * 0.25)]);
-    return o;
+    return pacRozpis(d.lock, this.crowKind());
   }
   trezorRozpis(): [string, number][] {
     const o: [string, number][] = [
@@ -4059,18 +4051,11 @@ export class Game {
       )
     );
   }
-  crowKind(): 'pacidlo' | 'sekera' | 'noha' {
-    const h = (i: string) => S.eq.zbran?.i === i || S.eq.zbran2?.i === i || has(S.inv, i) > 0;
-    return h('pacidlo') ? 'pacidlo' : h('sekera') ? 'sekera' : 'noha';
+  crowKind(): Cim {
+    return cimPaci();
   }
   crowChance(d: Door) {
-    return Math.round(
-      clamp(
-        this.crowRozpis(d).reduce((a, x) => a + x[1], 0),
-        4,
-        um('tezDvere') || maNastroj('hladove') ? 100 : STROP
-      )
-    );
+    return pacSance(this.crowRozpis(d));
   }
   /** Kdo otevřel, ten přijde ke dveřím a stoupne si tak, aby ho hráč viděl. `kdo` = koho volá nejdřív, `pak` = co se stane, až dojde. */
   private kDverim(d: Door, kdo?: string, pak: () => void = () => {}) {
@@ -4251,6 +4236,24 @@ export class Game {
     void k;
     void fl;
     return 'nic';
+  }
+  /** Jedna rána do zamčených dveří uprostřed boje: stejná šance, síla i rámus jako jindy, jen se na nic nečeká. */
+  vyrazVBoji(d: Door): boolean {
+    const k = this.crowKind(),
+      v = hod(this.crowChance(d), 'paceni');
+    audio.sfx(k === 'pacidlo' ? 'paceni' : 'clank');
+    cvic('tez', 20 + d.lock * 10, 'dvere');
+    this.calm(this.rule('ticho') ? -28 : -11, 'Rána', 'crow');
+    S.nrg = clamp(S.nrg - (k === 'noha' ? 6 : 2), 0, 100);
+    if (!v.ok) {
+      audio.sfx('locked');
+      this.ui.toast('Drží', 'lock', -1);
+      return false;
+    }
+    this.xp(6 + d.lock * 3);
+    this.odemkl(d);
+    this.setDoor(d, true, 'pacidlo');
+    return true;
   }
   /** Cesty, které neselžou, ale něco stojí. */
   private async doorSilou(d: Door, how: string, h: House) {

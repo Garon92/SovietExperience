@@ -19,7 +19,7 @@ const over = (ok, t) => (ok ? console.log('ok', t) : (vad++, console.log('VADA',
 try {
   await p.until('!!(window.bohaty && window.se && se.G && se.G.me && !se.G.lock)', 60000);
   await J(
-    'se.S.goals.uvod = 1; window.bezOken = 1; se.G.rizika = () => {}; se.G.alarm = se.G.fight = () => {}; window.hl = []; { const t = se.ui.toast.bind(se.ui); se.ui.toast = (m, ...a) => (hl.push(m), t(m, ...a)); } bohaty(0.5); delete se.S.uvod; se.S.t = 1440 * 40 + 720; se.ui.close();'
+    'se.S.goals.uvod = 1; window.bezOken = 1; se.G.rizika = () => {}; se.ui.situace = async () => {}; se.G.alarm = se.G.fight = () => {}; window.hl = []; { const t = se.ui.toast.bind(se.ui); se.ui.toast = (m, ...a) => (hl.push(m), t(m, ...a)); } bohaty(0.5); delete se.S.uvod; se.S.t = 1440 * 40 + 720; se.ui.close();'
   );
   await p.wait(500);
   await J('if (se.G.floor) se.G.exit();');

@@ -83,8 +83,10 @@ async function krok(F: Fight) {
       k = 1;
     if (!ch && !zdalky) {
       const p = F.cesta([u.x, u.z], true);
-      if (!p || bezpecne(u) === null) continue;
-      k = F.stihne(u) ? 0.7 : 0.3 / (1 + p.length / 12);
+      // hned za zavřenými dveřmi: otevře je a udeří
+      const dv = !p && F.dvereK(u);
+      if ((!p && !(dv && !dv.d.lock)) || bezpecne(u) === null) continue;
+      k = F.stihne(u) ? 0.7 : 0.3 / (1 + (p || (dv as { p: unknown[] }).p).length / 12);
       ch = 70;
     }
     if (!ch) continue;

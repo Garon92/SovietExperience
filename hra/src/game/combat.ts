@@ -20,6 +20,7 @@ import type { Lamp } from '../render/engine';
 import type { Game } from './game';
 import type { Dvur } from './dvur';
 import type { Mach } from '../core/state';
+import { RANA } from './plizeni';
 import { Unit, wait, SPD } from './units';
 import { opotrV } from './vliv';
 import {
@@ -148,6 +149,8 @@ export const zvire = (u: Unit) => u.a.look.kind !== 'clovek' && u.a.look.kind !=
 /** Plyn uspí na pár hodin. Kdo jen dřímá na hlídce, spí, dokud ho něco nevzbudí: výstřel, nebo rvačka u vedlejší židle. */
 const usnul = (u: Unit) => (u.spi || 0) > 1e11,
   podPlynem = (u: Unit) => (u.spi || 0) > S.t && !usnul(u);
+/** Kolik akcí stojí jedna rána do zamčených dveří. */
+const VYRAZIT = 4;
 const skupina = (u: Unit) => u.id.replace(/:[^:]*$/, '');
 /** Rána kyselinou a kolik pancíře přitom rozežere. */
 const KYSELINA: [number, number] = [8, 16],
@@ -401,6 +404,7 @@ export class Fight {
     }
     G.me.fx = {};
     G.mode = 'boj';
+    G.lvl.boj = true;
     naSvuj(G);
     G.goalAct = null;
     G.me.run = false;
@@ -585,7 +589,11 @@ export class Fight {
     if (N && !this.used.has('tma') && !this.foes.some(u => u.vis)) {
       this.used.add('tma');
       const f = this.foes[0];
-      this.G.ui.toast(N === 1 ? (f.name || f.foe!.cs) + ' je mimo dohled' : `Mimo dohled: ${N}×`, 'ear', -1);
+      this.G.ui.toast(
+        N === 1 ? (f.name || f.foe!.cs) + (this.zamcene(f) ? ' je za zamčenými dveřmi' : ' je mimo dohled') : `Mimo dohled: ${N}×`,
+        'ear',
+        -1
+      );
     }
   }
   occ(x: number, z: number) {
@@ -1067,6 +1075,63 @@ export class Fight {
     }
     return [q, c];
   }
+  /** Dveře, které k němu brání v cestě, a jak k nim dojít: zamčené, nebo zavřené, když stojí hned za nimi. null = vede k němu i jiná cesta, nebo vůbec žádná. */
+  dvereK(u: Unit): { d: Door; p: P2[] } | null {
+    const G = this.G,
+      L = G.lvl,
+      busy = (x: number, z: number) => (x !== u.x || z !== u.z) && this.plno(x, z);
+    if (!G.floor || this.cesta([u.x, u.z], true)) return null;
+    const q = L.mine(() => L.path([G.me.x, G.me.z], [u.x, u.z], { shut: 2, max: 5000, busy })),
+      p: P2[] = [];
+    let [x, z]: P2 = [G.me.x, G.me.z];
+    for (const s of q || []) {
+      const d = s[0] === x || s[1] === z ? L.doorAt(x, z, s[0] - x, s[1] - z) : undefined;
+      if (d && !d.open && (d.lock > 0 || (s[0] === u.x && s[1] === u.z))) return { d, p };
+      p.push(s);
+      [x, z] = s;
+    }
+    return null;
+  }
+  /** Zamčené dveře, za kterými je. */
+  zamcene(u: Unit) {
+    const z = this.dvereK(u);
+    return z?.d.lock ? z : null;
+  }
+  /** Klik na toho, kdo je za dveřmi: dojde k nim. Odemčené rovnou otevře, a kdo stojí u zamčených, ten je zkusí vyrazit. */
+  private async keDverim(u: Unit) {
+    const z = this.dvereK(u);
+    if (!z) return void this.G.ui.toast('Nedostaneš se k němu', 'x', -1);
+    if (!z.p.length && z.d.lock) return this.udelej('zamek');
+    const q: P2[] = [];
+    let c = 0,
+      [x, y]: P2 = [this.G.me.x, this.G.me.z];
+    for (const s of z.p) {
+      const n = c + (s[0] !== x && s[1] !== y ? 1.4 : 1);
+      if (n > this.ap) break;
+      c = n;
+      q.push(s);
+      [x, y] = s;
+    }
+    const u0 = z.d.lock || q.length < z.p.length || this.ap - c < 1;
+    if (u0 && !q.length) return void this.G.ui.toast('Málo akcí', 'bolt', -1);
+    if (q.length) await this.dojdi(q, c);
+    if (this.over || S.hp <= 0) return;
+    if (!u0 && this.otevriMezi(this.G.me, u)) {
+      this.ap = +(this.ap - 1).toFixed(1);
+      if (this.ap >= this.cost()) return this.attack(u);
+    }
+    this.after();
+  }
+  /** Stojí proti sobě a dělí je jen zavřené dveře: otevře je, aniž by se hnul z místa. */
+  private otevriMezi(a: Unit, b: Unit): boolean {
+    const d = this.G.lvl.zaDvermi([a.x, a.z], [b.x, b.z]);
+    if (!d || !this.G.floor) return false;
+    a.face(b.x, b.z);
+    this.otevri(d);
+    audio.sfx('door');
+    this.G.look2();
+    return true;
+  }
   /** Je na dohled, ale do téhle rvačky nepatří: neútočí a útočit se na něj nedá, dokud se nepřidá. */
   mimo(u: Unit) {
     return u.side === 'zly' && u.st !== 'mrtvy' && !this.foes.includes(u);
@@ -1094,9 +1159,33 @@ export class Fight {
         : 'Prázdný zásobník.';
     if (this.ap < ap) return 'Na ránu nemáš akce.';
     if (this.chance(u)) return strela && !bodak ? 'Klik: vystřelíš.' : `Klik: ${rana}.`;
-    if (strili(d)) return G.lvl.los([me.x, me.z], [u.x, u.z], true) ? 'Je moc daleko.' : 'Nevidíš na něj.';
+    if (strili(d))
+      return G.lvl.los([me.x, me.z], [u.x, u.z], true)
+        ? 'Je moc daleko.'
+        : this.zamcene(u)
+          ? 'Je za zamčenými dveřmi. Dojdi k nim a vyraz je.'
+          : this.dvereK(u)
+            ? 'Stojí hned za dveřmi. Otevři je.'
+            : 'Nevidíš na něj.';
     const [q, c] = this.kNemu(u);
-    if (!q) return 'Nedostaneš se k němu.';
+    if (!q) {
+      const z = this.dvereK(u);
+      if (z && !z.d.lock) {
+        const zbude = this.ap - this.delka(z.p, me.x, me.z) - 1;
+        return zbude < 0
+          ? 'Klik: přiblížíš se, na dveře už akce nezbudou.'
+          : zbude < ap
+            ? 'Klik: otevřeš dveře, na ránu už akce nezbudou.'
+            : `Klik: otevřeš dveře a ${rana}.`;
+      }
+      return !z
+        ? 'Nedostaneš se k němu.'
+        : z.p.length
+          ? 'Je za zamčenými dveřmi. Klik: dojdeš k nim.'
+          : this.ap < VYRAZIT
+            ? 'Na vyražení dveří nemáš akce.'
+            : `Klik: zkusíš vyrazit dveře (${G.crowChance(z.d)} %).`;
+    }
     const [x, z] = q[q.length - 1] || [me.x, me.z],
       stihne = this.dostane(x, z, u, d) && this.ap - c >= ap;
     if (stihne && q.some(s => this.partak(s[0], s[1]))) return `Klik: protáhneš se kolem parťáka a ${rana}.`;
@@ -1125,7 +1214,7 @@ export class Fight {
     let ch = this.chance(u);
     if (!ch && d.rng! <= 2) {
       const [q, c] = this.kNemu(u);
-      if (!q) return;
+      if (!q) return this.keDverim(u);
       if (q.length) {
         await this.dojdi(q, c);
         if (this.over || S.hp <= 0) return;
@@ -1136,7 +1225,9 @@ export class Fight {
       if (!ch || this.ap < ap) return this.after();
     }
     if (!ch) {
-      G.ui.toast(G.lvl.los([me.x, me.z], [u.x, u.z], true) ? 'Moc daleko' : 'Nevidím na něj', 'eye', -1);
+      const vidim = G.lvl.los([me.x, me.z], [u.x, u.z], true),
+        zam = !vidim && this.zamcene(u);
+      G.ui.toast(vidim ? 'Moc daleko' : zam ? 'Je za zamčenými dveřmi' : 'Nevidím na něj', zam ? 'lock' : 'eye', -1);
       return;
     }
     this.busy = true;
@@ -2102,6 +2193,8 @@ export class Fight {
     if (S.a.sil >= 8 && !!this.lezici(1)) T('odnes', 'Na záda', 'hand', 2, 'Odneseš parťáka z boje do bezpečí. Vyleží se za polovinu času.');
     const d = this.blizkeDvere();
     if (d && G.floor) T('dvere', d.open ? 'Zavřít' : 'Otevřít', 'door', 1, d.open ? 'Soupeře to stojí dvě akce.' : 'Otevře cestu.');
+    const zam = this.zavrene();
+    if (zam) T('zamek', `Vyrazit ${G.crowChance(zam)} %`, 'door', VYRAZIT, 'Jedna rána do zamčených dveří. Je ji slyšet po celém patře.');
     if (G.me.fx.hori) T('has', 'Uhasit se', 'hori', 2, 'Přestaneš hořet.');
     for (const f of this.foes) {
       if (!f.rad || (!f.zn && this.round < 2)) continue;
@@ -2199,6 +2292,15 @@ export class Fight {
       d =>
         !d.brick && ((d.x === x && d.z === z) || (d.side === 'N' ? d.x === x && d.z - 1 === z : d.x - 1 === x && d.z === z)) && !(d.lock && !d.open)
     );
+  }
+  /** Zamčené dveře cizího bytu, u kterých hráč stojí. Když jsou dvoje, platí ty, za kterými někdo je. */
+  private zavrene(): Door | undefined {
+    const { me, floor: F, lvl } = this.G,
+      { x, z } = me;
+    if (!F || S.prolog) return;
+    const u = (d: Door) => (d.x === x && d.z === z) || (d.side === 'N' ? d.x === x && d.z - 1 === z : d.x - 1 === x && d.z === z),
+      L = lvl.doors.filter(d => d.kind === 'byt' && !d.brick && !d.open && d.lock > 0 && u(d));
+    return L.find(d => this.foes.some(f => F.room(f.x, f.z)?.flat === d.flat)) || L[0];
   }
   async udelej(id: string) {
     const t = this.umi().find(x => x.id === id),
@@ -2299,6 +2401,17 @@ export class Fight {
         audio.sfx('door');
         G.look2();
       }
+    } else if (id === 'zamek') {
+      const d = this.zavrene()!;
+      this.marne = this.stejne = 0;
+      this.busy = true;
+      G.me.face(...((d.side === 'N' ? [d.x, d.z === G.me.z ? d.z - 1 : d.z] : [d.x === G.me.x ? d.x - 1 : d.x, d.z]) as P2));
+      await G.me.anim('attack');
+      this.busy = false;
+      if (this.over || S.hp <= 0) return;
+      G.vyrazVBoji(d);
+      this.hluk(RANA.dvere, { x: d.x, z: d.z });
+      this.join();
     } else if (id === 'has') delete G.me.fx.hori;
     else if (id === 'pozdrav') {
       this.radKolo.pozdrav = this.round;
@@ -2743,6 +2856,11 @@ export class Fight {
           continue;
         }
         const p = this.cestaK(u, f, true);
+        if (p && !p.length && ap >= 1 && this.otevriMezi(u, f)) {
+          ap -= 1;
+          await wait(200);
+          continue;
+        }
         if (!p?.length && ap >= 1 && (await this.vystrida(u, f))) {
           ap -= 1.4;
           continue;
@@ -2957,7 +3075,7 @@ export class Fight {
     this.far = this.zive || this.foes.some(uNas) ? 0 : this.far + 1;
     this.zive = false;
     if (this.far >= 2) return this.end('Setřásl jsi je');
-    if (this.marnost()) return this.end('Nemůžou k tobě');
+    if (this.marnost()) return this.end(this.foes.some(u => this.zamcene(u)) ? 'Ven nevylezou' : 'Nemůžou k tobě');
     this.mine();
   }
   /** Zlomí se? Člověk prosí nebo utíká, zvíře uteče, nájemník se vrátí k televizi. */
@@ -3189,6 +3307,11 @@ export class Fight {
       } else {
         const p = this.cestaK(u, c, f.ai !== 'smecka');
         if (!p || !p.length) {
+          if (p && ap >= 2 && this.otevriMezi(u, c)) {
+            ap -= 2;
+            await wait(260);
+            continue;
+          }
           // nedostane se k nikomu a střílí se po něm: nebude čekat, až na něj dojde
           if (!p && u.hp < u.max * 0.75 && !f.boss && !u.prib) u.uteka = true;
           break;
@@ -3267,7 +3390,9 @@ export class Fight {
       plno = this.busyFor(u),
       p = L.path([u.x, u.z], [c.x, c.z], { boj: true, shut, busy: plno, max: 5000 });
     if (p) return p;
-    const q = L.path([u.x, u.z], [c.x, c.z], { boj: true, shut, max: 5000 });
+    const q =
+      L.path([u.x, u.z], [c.x, c.z], { boj: true, shut, max: 5000 }) ||
+      (shut ? L.path([u.x, u.z], [c.x, c.z], { boj: 'dvere', shut, busy: plno, max: 5000 }) : null);
     return q && q.length && !plno(q[0][0], q[0][1]) ? q : q && [];
   }
   /** Kolik kol po sobě si nikdo nic neudělal a nikdo na nikoho nedosáhne. */
@@ -3288,7 +3413,8 @@ export class Fight {
       [G.me, ...this.mates].some(
         c =>
           (G.lvl.los([u.x, u.z], [c.x, c.z], true) && (u.foe!.ai === 'strelec' || u.foe!.ai === 'odstrel' || u.foe!.hod)) ||
-          !!G.lvl.path([u.x, u.z], [c.x, c.z], { boj: true, shut: u.foe!.ai !== 'smecka', max: 5000 })
+          !!G.lvl.path([u.x, u.z], [c.x, c.z], { boj: true, shut: u.foe!.ai !== 'smecka', max: 5000 }) ||
+          (u.foe!.ai !== 'smecka' && !!G.lvl.path([u.x, u.z], [c.x, c.z], { boj: 'dvere', shut: true, max: 5000 }))
       )
     );
     this.marne = dosah ? 0 : this.marne + 1;
@@ -3577,6 +3703,7 @@ export class Fight {
     this.sam = false;
     SPD.sam = 1;
     const G = this.G;
+    G.lvl.boj = false;
     for (const o of [this.tiles, this.tring, this.kruhy]) zahod(o);
     this.kruhy.dispose();
     this.ef.konec();

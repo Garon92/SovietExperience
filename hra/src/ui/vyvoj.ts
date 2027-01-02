@@ -5,10 +5,10 @@ import { ic } from './kit';
 import { audio } from '../audio/audio';
 import { S, um, cesta as jdeCestou } from '../core/state';
 import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH, SPOLU, Schop } from '../data/postava';
-import { cekaUroven, cestaJde, cestSmi, vezmi } from '../game/vyvoj';
+import { cekaUroven, cestaJde, cestSmi, stropVl, vezmi } from '../game/vyvoj';
 import { dozrajiPlany, prikladSberu } from '../game/dilna';
 import { mody } from './pas';
-import { bod, celkem, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
+import { bod, bodNadpis, celkem, hodnota, PREHLED, UCINEK, zdroje } from '../game/bonusy';
 import { ATTR, Attr, MOD } from '../data/rules';
 import { POV, STR, VLASTNOSTI, STUPNE, rodem } from '../data/postava';
 import { jistota, pokusu, zbyva } from '../core/stesti';
@@ -142,11 +142,11 @@ export function vyvojOkno(U: Panels) {
     <div class="vls">${(Object.keys(ATTR) as Attr[])
       .map(
         a =>
-          `<div data-tip="${ATTR[a][0]}|S dalším bodem:|${bod(a)
+          `<div data-tip="${ATTR[a][0]}|${bodNadpis(a)}|${bod(a)
             .map(q => q.join('='))
             .join(
               ';'
-            )};${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}|strop ${STROP_VL}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`
+            )};${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}|${stropVl() > STROP_VL ? 'strop padl' : `strop ${STROP_VL}`}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`
       )
       .join('')}</div><div class="povr">${povaha()}${predelTl(!!pred)}</div></div>
     <div class="dk pr2 ${pred ? 'prdo' : ''}">${prave()}</div>
