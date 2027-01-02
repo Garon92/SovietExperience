@@ -1,6 +1,6 @@
 // Vlastní krám ve třech velikostech: stánek pod plachtou, zděný krám a univermag s neonem na střeše.
 // Čelo k +Z je otevřené, takže je zvenku vidět na regály; leží na nich opravdu to, co hráč prodává.
-// o.txt = „jméno|barva|druh zboží v 1. regálu,druh ve 2. regálu,…“ (prázdný regál = prázdné místo).
+// o.txt = „jméno|barva|druh zboží v 1. regálu,druh ve 2. regálu,…|obor“ (prázdný regál = prázdné místo, prázdný obor = smíšené zboží).
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import { napis } from './dominanty';
@@ -204,9 +204,123 @@ const zarovka = (g: GB, on: boolean, l = 0.4) => {
   g.at(0, -l - 0.1, 0, g => g.sph(0.065, on ? '#ffe2a6' : '#9a968a', { e: on ? 3 : -0.5, seg: 8 }));
 };
 const rozloz = (o: O) => {
-  const [jm = 'ЗАРЯ', b = '0', z = ''] = (o.txt || '').split('|'),
+  const [jm = 'ЗАРЯ', b = '0', z = '', obor = ''] = (o.txt || '').split('|'),
     [, pod, pis, neon] = BARVY_K[+b] || BARVY_K[0];
-  return { jm: jm || 'ЗАРЯ', pod, pis, neon, Z: z.split(','), on: !!o.on };
+  return { jm: jm || 'ЗАРЯ', pod, pis, neon, Z: z.split(','), on: !!o.on, obor };
+};
+/** Vývěska oboru na tyči: poznat ji musí i ten, kdo jde po druhé straně ulice. Stojí na svém místě, čelem k +Z. */
+function vyveska(g: GB, obor: string, on: boolean, tyc = 0.5) {
+  const f = VYVESKY[obor];
+  if (!f) return;
+  g.box(0.07, tyc, 0.07, KOV);
+  g.at(0, tyc, 0, g => {
+    g.at(0, 0, -0.06, g => g.box(1.06, 1.06, 0.06, '#2b2620', { j: 0.05 }));
+    g.at(0, 0.03, -0.025, g => g.box(1, 1, 0.02, '#1b2022', { j: 0.05 }));
+    g.at(0, 0.53, 0.02, g => f(g, on));
+  });
+}
+const VYVESKY: Record<string, (g: GB, on: boolean) => void> = {
+  // zelený kříž
+  leky(g, on) {
+    const c = on ? '#1fa354' : '#3c6b50',
+      e = { e: on ? 1.1 : -0.2 };
+    g.at(0, -0.4, 0, g => g.box(0.27, 0.8, 0.06, c, e));
+    g.at(0, -0.135, 0.002, g => g.box(0.8, 0.27, 0.06, c, e));
+    if (on) {
+      g.at(0, -0.33, 0.034, g => g.box(0.07, 0.66, 0.01, '#c8ffd9', { e: 1.2 }));
+      g.at(0, -0.035, 0.036, g => g.box(0.66, 0.07, 0.01, '#c8ffd9', { e: 1.2 }));
+    }
+  },
+  // bublik s mákem
+  jidlo(g, on) {
+    const K = 24,
+      bod = (i: number, r: number, z: number): [number, number, number] => [
+        Math.cos((i / K) * Math.PI * 2) * r,
+        Math.sin((i / K) * Math.PI * 2) * r,
+        z
+      ];
+    g.tube(Array.from({ length: K + 1 }, (_, i) => bod(i, 0.28, 0.04)), 0.13, on ? '#dc9440' : '#a8742f', { e: on ? 0.4 : -0.3 }); // prettier-ignore
+    for (let i = 0; i < K; i++) g.at(...bod(i, 0.28 + (i % 3) * 0.035 - 0.035, 0.155), g => g.box(0.022, 0.022, 0.02, '#2b2018'));
+  },
+  // klíč a kladivo na ponku
+  dilna(g, on) {
+    const c = on ? '#c9d3d6' : '#8b9091',
+      e = { e: on ? 0.3 : -0.5 },
+      oko = (y: number, r: number, od: number, po: number) =>
+        g.tube(Array.from({ length: 13 }, (_, i): [number, number, number] => [Math.sin(od + (i / 12) * po) * r, y + Math.cos(od + (i / 12) * po) * r, 0.03]), 0.055, c, e); // prettier-ignore
+    g.push();
+    g.rz(0.62);
+    g.at(0, -0.26, 0, g => g.box(0.11, 0.44, 0.06, c, e));
+    // čelisti nahoře otevřené, dole očko
+    oko(0.29, 0.13, 0.75, Math.PI * 2 - 1.5);
+    oko(-0.33, 0.09, 0, Math.PI * 2);
+    g.pop();
+    g.push();
+    g.rz(-0.72);
+    g.at(0, -0.44, 0.08, g => g.box(0.07, 0.72, 0.05, on ? '#c98a4a' : '#94714a', { e: on ? 0.25 : 0 }));
+    g.at(0.02, 0.24, 0.07, g => g.box(0.36, 0.14, 0.11, '#6d7679', { e: on ? 0.15 : -0.4 }));
+    g.pop();
+  },
+  // paroží na prkénku
+  lov(g, on) {
+    const c = on ? '#f0deb0' : '#9a8a68',
+      e = { e: on ? 0.5 : -0.2 };
+    g.at(0, -0.42, 0, g => g.lathe([[0.1, 0], [0.17, 0.12], [0.13, 0.3], [0, 0.36]], '#7a5632', { seg: 8 })); // prettier-ignore
+    for (const s of [-1, 1]) {
+      g.tube([[s * 0.05, -0.12, 0.06], [s * 0.2, 0, 0.06], [s * 0.33, 0.14, 0.06], [s * 0.32, 0.38, 0.06]], 0.032, c, e); // prettier-ignore
+      g.tube(
+        [
+          [s * 0.2, 0, 0.06],
+          [s * 0.16, 0.2, 0.06]
+        ],
+        0.026,
+        c,
+        e
+      );
+      g.tube(
+        [
+          [s * 0.32, 0.12, 0.06],
+          [s * 0.2, 0.32, 0.06]
+        ],
+        0.024,
+        c,
+        e
+      );
+    }
+  },
+  // kabát na ramínku
+  odev(g, on) {
+    const c = on ? '#d98a5c' : '#7a5a3a';
+    g.tube([[0, 0.24, 0], [0, 0.34, 0], [0.07, 0.4, 0], [0.11, 0.33, 0]], 0.02, '#c6b27a', { e: on ? 0.6 : -0.4 }); // prettier-ignore
+    g.quad([-0.2, -0.42, 0.03], [0.2, -0.42, 0.03], [0.13, 0.2, 0.03], [-0.13, 0.2, 0.03], c, { e: on ? 0.35 : 0 });
+    for (const s of [-1, 1]) {
+      const a: [number, number, number][] = [[s * 0.12, 0.22, 0.02], [s * 0.36, -0.14, 0.02], [s * 0.25, -0.2, 0.02], [s * 0.12, 0.02, 0.02]]; // prettier-ignore
+      g.quad(...((s > 0 ? [...a].reverse() : a) as [(typeof a)[0], (typeof a)[0], (typeof a)[0], (typeof a)[0]]), c, { e: on ? 0.25 : 0 });
+    }
+    g.at(0, -0.4, 0.045, g => g.box(0.015, 0.56, 0.01, '#2b2018'));
+    for (let i = 0; i < 3; i++) g.at(0.045, -0.2 + i * 0.14, 0.05, g => g.box(0.03, 0.03, 0.01, '#f0deb0', { e: on ? 0.6 : 0 }));
+  },
+  // staré hodiny
+  starina(g, on) {
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2,
+        b = ((i + 1) / 20) * Math.PI * 2;
+      g.tri(
+        [0, 0, 0.03],
+        [Math.cos(a) * 0.38, Math.sin(a) * 0.38, 0.03],
+        [Math.cos(b) * 0.38, Math.sin(b) * 0.38, 0.03],
+        on ? '#f6e3b0' : '#a89a78',
+        { e: on ? 0.7 : 0 }
+      );
+    }
+    g.tube(Array.from({ length: 21 }, (_, i): [number, number, number] => [Math.cos((i / 20) * Math.PI * 2) * 0.4, Math.sin((i / 20) * Math.PI * 2) * 0.4, 0.03]), 0.035, '#b88a34', { e: -0.5 }); // prettier-ignore
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.at(Math.cos(a) * 0.3, Math.sin(a) * 0.3 - 0.02, 0.04, g => g.box(0.03, 0.04, 0.01, '#2b2018'));
+    }
+    g.at(0, 0, 0.05, g => g.box(0.03, 0.27, 0.012, '#2b2018'));
+    g.at(0.09, -0.01, 0.052, g => g.box(0.2, 0.03, 0.012, '#2b2018'));
+  }
 };
 /** Bedýnky před krámem: jablka, brambory, zelí. */
 function bedynka(g: GB, r: Rng, c: string) {
@@ -236,7 +350,7 @@ const figurina = (g: GB, r: Rng, c: string, zena: boolean) => {
 
 export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
   kram1(g, r, o) {
-    const { jm, pod, pis, Z, on } = rozloz(o),
+    const { jm, pod, pis, Z, on, obor } = rozloz(o),
       W = 4.4;
     // prkenná podlaha a záda s regálem
     for (let i = 0; i < 9; i++) g.at(-W / 2 + (i + 0.5) * (W / 9), 0, -0.2, g => g.box(W / 9 - 0.02, 0.12, 2.1, DREVO, { j: 0.2 }));
@@ -281,13 +395,14 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
       if (Math.abs(x) > jm.length * 0.18 + 0.3)
         g.tri([x - 0.1, y, 0.8], [x, y - 0.22, 0.8], [x + 0.1, y, 0.8], kus(r, ['#a8412f', '#c9a13c', '#3f6b7d', '#e0d6ba']), { j: 0.1 });
     }
+    g.at(1.62, 2.55, 0.8, g => vyveska(g, obor, on, 0.42));
     // bedýnky a tabule před pultem
     g.at(-1.9, 0.12, 1.22, g => bedynka(g, r, '#a8412f'), 0.1);
     g.at(-1.15, 0, 1.22, g => bedynka(g, r, '#9a7b4c'), -0.06);
     g.at(2.02, 0, 1.25, g => tabule(g, r), -0.2);
   },
   kram2(g, r, o) {
-    const { jm, pod, pis, Z, on } = rozloz(o),
+    const { jm, pod, pis, Z, on, obor } = rozloz(o),
       W = 7.4,
       D = 4.2,
       H = 3.2,
@@ -385,6 +500,7 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
         for (let i = 0; i <= n; i++)
           g.at(-w / 2 + (i * w) / n, y, 0.09, g => g.sph(0.045, on ? '#ffcf7a' : '#8f897a', { e: on ? 1.3 : -0.3, seg: 6 }));
     });
+    g.at(W / 2 - 0.55, H + 1.24, D / 2 + 0.05, g => vyveska(g, obor, on, 0.3));
     // markýza nad výdejem a nad výlohou
     g.at(1.35, 3.02, F + 0.16, g => markyza(g, 4.4, 0.5, 0.24, pod, '#ddd3b6'));
     g.at(-2.25, 3.02, F + 0.16, g => markyza(g, 2.6, 0.5, 0.24, pod, '#ddd3b6'));
@@ -395,7 +511,7 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
     g.at(-1.35, 0, F + 0.6, g => tabule(g, r), 0.15);
   },
   kram3(g, r, o) {
-    const { jm, pod, neon, Z, on } = rozloz(o),
+    const { jm, pod, neon, Z, on, obor } = rozloz(o),
       W = 12.2,
       D = 6,
       P = 3.5,
@@ -509,7 +625,8 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
       });
     });
     // neonová písmena na střeše na lešení
-    const h = Math.min(1.25, (W - 1.6) / (jm.length * 0.99)),
+    // s vývěskou na rohu je na písmena o kus míň místa
+    const h = Math.min(1.25, (W - (obor ? 4.6 : 1.6)) / (jm.length * 0.99)),
       nw = jm.length * h * 0.98;
     g.at(0, P + H2 + 0.68, F - 0.05, g => {
       const n = Math.max(3, Math.round(nw / 1.4));
@@ -525,7 +642,8 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
         if (on) g.at(0, 0, 0.075, g => napis(g, jm, h, '#fff0dc', { t: h * 0.035, e: 1.1 }));
       });
     });
-    // hodiny na rohu
+    // na levém rohu vývěska, na pravém hodiny
+    g.at(-W / 2 + 0.7, P + H2 + 0.68, F, g => g.push().s(1.35) && (vyveska(g, obor, on, 0.35), g.pop()));
     g.at(W / 2 - 0.9, P + H2 + 0.68, F, g => void (nw < W - 3.4 && hodiny(g, on)));
     // zeleň a lavičky u vchodu
     for (const s of [-1, 1])
@@ -541,7 +659,7 @@ const hodiny = (g: GB, on: boolean) => {
   g.at(0, 0.95, 0, g => {
     g.rx(Math.PI / 2);
     g.at(0, -0.09, 0, g => g.cyl(0.5, 0.5, 0.18, TMA, { seg: 20 }));
-    g.at(0, 0.09, 0, g => g.cyl(0.44, 0.44, 0.012, on ? '#fff0cc' : PLECH, { seg: 20, e: on ? 0.8 : 0 }));
+    g.at(0, 0.09, 0, g => g.cyl(0.44, 0.44, 0.012, on ? '#f2dfb4' : PLECH, { seg: 20, e: on ? 0.22 : 0 }));
   });
   g.at(0, 0.93, 0.115, g => g.box(0.035, 0.32, 0.01, '#1a1714'));
   g.at(0.09, 0.93, 0.115, g => (g.rz(-1.2), g.box(0.03, 0.22, 0.01, '#1a1714')));

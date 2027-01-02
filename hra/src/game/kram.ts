@@ -30,7 +30,7 @@ import {
 import { rng, hash, type Rng } from '../core/rng';
 import { OPIJE, ITEMS } from '../data/items';
 import { druhyV, type DruhV } from '../data/druhy';
-import { LIDE_K, KRAMY, JMENA_K, type DruhK } from '../data/kram';
+import { LIDE_K, KRAMY, JMENA_K, OBORY, type DruhK, type Obor } from '../data/kram';
 import { lakaU } from './mojeulice';
 import { dropProp, type Estate, type Prop } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
@@ -80,6 +80,7 @@ export interface Kram {
   /** do kdy u krámu hraje muzika */ hud?: number;
   /** do kdy je před krámem uklizeno */ uk?: number;
   /** stálí zákazníci: kolikrát už odešli spokojení */ st?: Record<string, number>;
+  /** na co se krám dal; nic = smíšené zboží */ obor?: string;
 }
 export const kram = (): Kram | undefined => S?.kram;
 /** Krám, který stojí tady a prodává. */
@@ -121,9 +122,51 @@ export function kramDoma(): number {
 export const DK = (k: Kram) => KRAMY[k.l - 1];
 export const OD = 8,
   DO = 20;
-export const otevreno = (k: Kram) =>
-  !k.zav && hour() >= OD && hour() < DO && !(S.van && S.cities[k.m]?.kraj === S.van.kr && S.t > S.van.od && S.t < S.van.do);
-const sviti = (k: Kram) => k === S.kram && !k.zav && hour() > 6 && hour() < 23;
+/** Obor krámu; smíšené zboží žádný nemá. */
+export const oborK = (k: Kram): Obor | undefined => OBORY[k.obor || ''];
+/** Lékárna má noční okénko: zvoní se u ní celou noc. */
+export const vNoci = (k: Kram) => k.obor === 'leky';
+/** Chodí v tuhle hodinu lidé nakupovat? */
+export const prodejni = (k: Kram, h = hour()) => vNoci(k) || (h >= OD && h < DO);
+const jeNoc = (t: number) => {
+  const h = (t % 1440) / 60;
+  return h < OD || h >= DO;
+};
+/** Nese tahle věc do oboru, na který se krám dal? Ve smíšeném zboží patří na regál všechno. */
+export const doOboru = (k: Kram, i: string) => !oborK(k) || oborK(k)!.kat.includes(ITEMS[i].cat);
+/** Kolik druhů zboží z oboru vůbec existuje: malý obor nemusí mít plný univermag, aby v něm bylo z čeho vybírat. */
+const druhuOboru = (o: Obor) => Object.keys(ITEMS).filter(i => o.kat.includes(ITEMS[i].cat) && ITEMS[i].val > 0).length;
+/** Jaký díl lidí shání něco z oboru. */
+export function zajem(k: Kram, o = oborK(k)): number {
+  if (!o) return 1;
+  let vse = 0,
+    nas = 0;
+  for (const d of Object.values(LIDE_K)) {
+    const s = Object.values(d.co).reduce((a, b) => a + b, 0);
+    vse += d.v[k.l - 1];
+    nas += (d.v[k.l - 1] * o.kat.reduce((a, c) => a + (d.co[c] || 0), 0)) / s;
+  }
+  return nas / vse;
+}
+/** Kolik lidí přijde do krámu jednoho oboru proti smíšenému zboží: ti, kdo ho hledají, a k nim i lidé z druhého konce města. */
+export const navalOboru = (k: Kram, o = oborK(k)) => (o ? Math.min(1, 0.25 + zajem(k, o) * 2) : 1);
+/** Čím je který obor zvláštní: kolikrát víc lidí zrovna teď přijde. */
+const CHVILE: Record<string, (k: Kram, t: number) => number> = {
+  leky: (_, t) => (jeNoc(t) ? 0.3 : 1),
+  jidlo: (_, t) => ((t % 1440) / 60 < 10 ? 1.8 : 1),
+  odev: (k, t) => ((S.cities[k.m] ? tempV(S.cities[k.m], Math.min(t, S.t)) : temp()) < -10 ? 2 : 1)
+};
+/** Dá krám na obor, nebo zpátky na smíšené zboží. */
+export function naObor(G: Hra, id?: string) {
+  const k = S.kram;
+  if (!k) return;
+  if (id && OBORY[id] && k.obor !== id) k.obor = id;
+  else delete k.obor;
+  k.ch = {};
+  prekresliKram(G);
+}
+export const otevreno = (k: Kram) => !k.zav && prodejni(k) && !(S.van && S.cities[k.m]?.kraj === S.van.kr && S.t > S.van.od && S.t < S.van.do);
+const sviti = (k: Kram) => k === S.kram && !k.zav && (vNoci(k) || (hour() > 6 && hour() < 23));
 
 // ——— kde stojí ———
 const vpredu = (E: Estate, k: string, x: number, z: number): boolean => {
@@ -171,7 +214,8 @@ export function regaly(k: Kram): string[] {
   const r = rng(hash(k.jm + o.join()));
   return r.shuf([...o, ...Array(n - plno).fill('')]);
 }
-const txt = (k: Kram) => `${k.jm}|${k.b}|${regaly(k).join()}`;
+/** Jak krám vypadá: jméno, barva štítu, regály a vývěska oboru. */
+export const txt = (k: Kram) => `${k.jm}|${k.b}|${regaly(k).join()}|${k.obor || ''}`;
 const najdi = (E: Estate): Prop | undefined => E.props.find(p => (p as any).kram && !p.off);
 /** Postaví krám při skládání ulice. */
 export function postavKram(c: City, E: Estate) {
@@ -470,7 +514,12 @@ export function navstevnost(k: Kram, t = S.t, /** za pultem stojí hráč sám *
   const d = DK(k),
     okoli = clamp((3 + byva(k)) / [8, 24, 70][k.l - 1], 0.2, 1),
     pov = 0.45 + k.pov / 90,
-    vyber = clamp(0.35 + (k.Z.length / d.mist) * 0.9, 0.35, 1.15),
+    O = oborK(k),
+    vyber = O
+      ? clamp(0.35 + (k.Z.filter(s => doOboru(k, s.i)).length / Math.min(d.mist, druhuOboru(O) * 0.8)) * 0.9, 0.35, 1.15)
+      : clamp(0.35 + (k.Z.length / d.mist) * 0.9, 0.35, 1.15),
+    obor = O ? navalOboru(k, O) : 1,
+    chvile = CHVILE[k.obor || '']?.(k, t) ?? 1,
     vlak = naTrati(k) ? 1.2 : 1,
     hud = (k.hud || 0) > t ? 1.25 : 1,
     uk = (k.uk || 0) > t ? UKLIZENO : 1,
@@ -478,11 +527,13 @@ export function navstevnost(k: Kram, t = S.t, /** za pultem stojí hráč sám *
     P = prodavaci(k).length + +osobne,
     obsluha = P ? 1 + (Math.min(P, mistUPultu(k)) - 1) * FRONTA : 0.55;
   return {
-    n: d.lidi * okoli * pov * vyber * vlak * hud * uk * ul * obsluha,
+    n: d.lidi * okoli * pov * vyber * vlak * hud * uk * ul * obsluha * obor * chvile,
     z: [
       ['lidí v okolí', okoli],
       ['pověst', pov],
       ['výběr', vyber],
+      ...(O ? [[`jen ${O.cs.toLowerCase()}`, obor] as [string, number]] : []),
+      ...(chvile !== 1 ? [[CHVILE_CS[k.obor!], chvile] as [string, number]] : []),
       ...(vlak > 1 ? [['cestující z vlaku', vlak] as [string, number]] : []),
       ...(hud > 1 ? [['muzika', hud] as [string, number]] : []),
       ...(uk > 1 ? [['čistý chodník', uk] as [string, number]] : []),
@@ -527,10 +578,21 @@ export function kPultu(k: Kram, q: Crew) {
 const FRONTA = 0.2;
 
 // ——— jeden zákazník ———
-const druhR = (k: Kram, r: Rng): DruhK =>
-  r.w(
-    Object.fromEntries(Object.entries(LIDE_K).map(([i, d]) => [i, d.v[k.l - 1] * (i === 'sberatel' || i === 'cestovatel' ? 0.4 + k.pov / 70 : 1)]))
+const druhR = (k: Kram, r: Rng): DruhK => {
+  const O = oborK(k);
+  return r.w(
+    Object.fromEntries(
+      Object.entries(LIDE_K).map(([i, d]) => {
+        // do krámu jednoho oboru jdou jen ti, kdo z něj něco chtějí; za starožitnostmi přijedou sběratelé odjinud
+        const nas = O ? O.kat.reduce((a, c) => a + (d.co[c] || 0), 0) / Object.values(d.co).reduce((a, b) => a + b, 0) : 1;
+        return [
+          i,
+          d.v[k.l - 1] * nas * (i === 'sberatel' || i === 'cestovatel' ? 0.4 + k.pov / 70 : 1) * (i === 'sberatel' && k.obor === 'starina' ? 3 : 1)
+        ];
+      })
+    )
   ) as DruhK;
+};
 export interface Prani {
   d: DruhK;
   cat: string;
@@ -539,8 +601,11 @@ export interface Prani {
 }
 export function prani(k: Kram, r: Rng, d = druhR(k, r)): Prani {
   const L = LIDE_K[d],
-    W = { ...L.co },
+    O = oborK(k),
+    W: Record<string, number> = O ? Object.fromEntries(Object.entries(L.co).filter(([c]) => O.kat.includes(c))) : { ...L.co },
     c = S.cities[k.m];
+  // koho si sem přivedla příhoda, a ne obor, ten se u pultu aspoň podívá na to, co se tu vede
+  if (O && !Object.keys(W).length) for (const c of O.kat) W[c] = 1;
   // mrzne tam, kde krám stojí, a v tu chvíli, kdy zákazník přišel
   if ((c ? tempV(c, Math.min(k.t, S.t)) : temp()) < -10) {
     if (W.odev) W.odev *= 1.7;
@@ -549,8 +614,12 @@ export function prani(k: Kram, r: Rng, d = druhR(k, r)): Prani {
   // lidé vědí, co krám vede: za tím, co tu nikdy nebylo, chodí méně
   for (const c in W) if (!k.Z.some(s => it(s).cat === c)) W[c] *= 0.45;
   const bohatost = (0.75 + 0.25 * k.l) * (1 + Math.min(0.8, byva(k) / 90));
-  return { d, cat: r.w(W), pen: r.f(...L.pen) * bohatost, och: r.f(...L.och) * 1.07 };
+  // v noci u okénka a u lovců se na cenu nehledí
+  const och = (vNoci(k) && jeNoc(k.t) ? 1.5 : k.obor === 'lov' ? 1.2 : 1) * 1.07;
+  return { d, cat: r.w(W), pen: r.f(...L.pen) * bohatost, och: r.f(...L.och) * och };
 }
+/** Jak se chvíle, kdy k oboru chodí jinak než jindy, jmenuje v přehledu. */
+const CHVILE_CS: Record<string, string> = { leky: 'noční okénko', jidlo: 'ranní fronta', odev: 'mrzne' };
 const NARAZ: Record<string, number> = { jidlo: 4, leky: 2, material: 14, naboje: 40 };
 /** Co se dá prodat dítěti: levné a nic, po čem se motá hlava. */
 export const proDite = (s: St) => ITEMS[s.i].val < 30 && !OPIJE.has(s.i);
@@ -564,7 +633,11 @@ export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas'
   if (!M.length) return 'chude';
   const i = +r.w(Object.fromEntries(M.map((s, i) => [i, (1 + it(s).q * 0.4) / (0.4 + kratK(k, s) ** 2)]))),
     s = M[i],
-    n = clamp(Math.floor((p.pen * r.f(0.4, 1)) / cenaK(k, s)), 1, Math.min(s.n, NARAZ[it(s).cat] || 1));
+    n = clamp(
+      Math.floor((p.pen * r.f(0.4, 1)) / cenaK(k, s)),
+      1,
+      Math.min(s.n, (NARAZ[it(s).cat] || 1) * (k.obor === 'dilna' && it(s).cat === 'material' ? 3 : 1))
+    );
   return { s, n };
 }
 /** Kolik nábojů je v zásobníku vystavené zbraně. Zákazník je neplatí, a tak si je nechá hráč. */
@@ -706,11 +779,11 @@ export function behKramu(vid?: (n: Navsteva) => void) {
     const h = (k.t % 1440) / 60,
       den = Math.floor(k.t / 1440) + 1;
     if (den !== k.den) uzaverka(k, den);
-    if (h < OD) {
+    if (!vNoci(k) && h < OD) {
       k.t = Math.floor(k.t / 1440) * 1440 + OD * 60 + r.f(2, 30);
       continue;
     }
-    if (h >= DO) {
+    if (!vNoci(k) && h >= DO) {
       k.t = (Math.floor(k.t / 1440) + 1) * 1440 + 1;
       continue;
     }

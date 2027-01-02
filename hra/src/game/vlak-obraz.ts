@@ -14,6 +14,7 @@ import { MUSTEK, VAG_L } from '../data/vagony';
 import { VLAK_X } from '../world/souprava';
 import { vezeCo } from './doprava';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
+import { odstavene } from './odstavna';
 import { naladaVenku, tma } from './nebe';
 import type { Mood } from '../render/engine';
 
@@ -24,7 +25,7 @@ export const vlakVen = () => V;
 /** Jméno a velikost města na cedule a nástupiště; zastávka uprostřed trati má vlastní podobu. */
 export function stanice(id: string): Stanice | undefined {
   const m = misto(id) as { ru?: string; lidi?: number } | undefined;
-  return m?.ru ? { jm: m.ru.toUpperCase(), lidi: m.lidi || 0, proud: sviti(id) } : undefined;
+  return m?.ru ? { jm: m.ru.toUpperCase(), lidi: m.lidi || 0, proud: sviti(id), odst: odstavene(id) } : undefined;
 }
 /** Při pohledu zvenku: jak blízko je kamera ke stroji (0 = u posledního vozu). */
 export const kamera = { celo: 1 };

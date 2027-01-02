@@ -45,7 +45,7 @@ export const MOCCSS = `
 .mcd{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;min-height:0}.mcp{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.mcp>button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:15px 12px 13px;border-radius:4px;background:var(--kar);box-shadow:0 3px 9px #0007,inset 0 0 0 1px #231e15;color:var(--t2)}.mcp>button>svg{font-size:47px;color:var(--zar)}.mcp h3{font-size:19px;color:var(--t1)}.mcp b{font:400 17px/1.15 'Russo One'}.mcp p{font:16px/1.15 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center;justify-content:center}.mcp p svg{font-size:21px;flex:none}.mcp .z{color:var(--zle)}.mcp .d{color:var(--dobre);margin-top:auto}.mcp>button:hover{filter:brightness(1.06);transform:translateY(-2px)}
 .vzdp{position:absolute;right:0;top:-3px;font-size:15px;padding:3px 10px 4px}.mcx{position:relative}
 .mdr{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;margin-top:18px}.mdr span{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:25px}.mdr .ma{color:var(--zar2);background:radial-gradient(#4a3a14,var(--p2));box-shadow:inset 0 0 0 1px #c59a3c,0 0 12px #e0a83c33}.mcx{display:grid;grid-template-columns:86px 1fr;gap:6px 18px;align-items:center}.mcx>svg{font-size:80px;color:var(--zar);grid-row:1/4}.mcx h2{font-size:27px;color:var(--t1)}.mcx .li{height:22px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);position:relative;overflow:hidden}.mcx .li i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e8a93a,#a8641a)}.mcx .li span{position:absolute;inset:0;text-align:center;font:15px/22px 'Russo One';color:var(--t0);text-shadow:0 1px 2px #000}.mcx .hk{display:flex;flex-wrap:wrap;gap:5px 16px;font:17px 'PT Sans Narrow';font-weight:700}.mcx .hk span{display:flex;gap:6px;align-items:center}.mcx .hk .z{color:var(--zle)}.mcx .hk .d{color:var(--dobre)}.mcx .hk svg{font-size:21px}
-.mcr.on{background:#c9a24a1f;box-shadow:inset 0 0 0 1px #c9a24a88}.mco{display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:thin}.mco .mcr{min-height:44px}.mco .mcr.no{box-shadow:inset 0 0 0 1px #d8603a;background:#5a24163a}
+.mcr.uzn{margin:0 0 9px;text-align:left}.mcr.uzn>svg{font-size:28px;color:var(--zar)}.mcr.uzn small{color:var(--ok)}.mcr.on{background:#c9a24a1f;box-shadow:inset 0 0 0 1px #c9a24a88}.mco{display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:thin}.mco .mcr{min-height:44px}.mco .mcr.no{box-shadow:inset 0 0 0 1px #d8603a;background:#5a24163a}
 .mct.sta{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:max-content;align-content:start}.mcb{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;min-height:250px}.mcb>svg{font-size:66px;color:var(--t2)}.mcb h3{font-size:21px;color:var(--t1)}.mcb p{font:16px/1.15 'PT Sans Narrow';font-weight:700;color:var(--t2);min-height:37px}.mcb small{font:14px 'PT Mono';color:var(--t3)}.mcb .fz{display:grid;gap:5px;width:100%}.mcb .fz>div{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 9px;border-radius:3px;background:#0000002e;min-height:44px}.mcb .fz b{font:400 15px 'Russo One';color:var(--t2);text-align:left}.mcb .fz span{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 7px;flex:0 1 auto;min-width:0}.mcb .fz u{text-decoration:none;display:flex;align-items:center;gap:3px;font:15px 'Russo One';color:var(--t2)}.mcb .fz .im{width:29px;height:29px}.mcb .bt{margin-top:auto;width:100%;font-size:17px}
 .mcf{display:flex;gap:4px;width:100%}.mcf i{flex:1;height:8px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.mcf i u{display:block;height:100%;background:#e0a83c}.mcf i.ok u{background:#a9c85a}
 .mcw{grid-column:1/-1;display:grid;gap:9px}.mcw>div{display:grid;grid-template-columns:56px 1.1fr 2fr auto;gap:16px;align-items:center}.mcw>div>svg{font-size:50px;color:var(--zar)}.mcw h3{font-size:21px;color:var(--t1)}.mcw .ce{display:flex;flex-wrap:wrap;gap:6px 14px}.mcw .ce>span{display:flex;align-items:center;gap:6px;font:17px 'Russo One';color:var(--t1)}.mcw .ce .im{width:34px;height:34px}.mcw .ce .no{color:var(--zle)}
@@ -330,6 +330,14 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return `<span class="${ma ? 'ma' : ''}" ${T(D.cs, D.t + '.', [[k.cs, ma ? 'svítí celý' : 'zatím ne', ma ? 1 : -1]] as any)}>${ic(D.ic)}</span>`;
     }).join('')}</div>`;
   let vzdat = false;
+  /** Co už stojí a nikdo to neplánoval: jedním klikem se uzná. */
+  const uznat = () =>
+    M.hotoveDilo()
+      .map(id => {
+        const P = P5[id];
+        return `<div class="mcr uzn">${ic(P.ic)}<div><b>${P.cil.replace('{n}', String(M.cilPlanu(id)))}</b><small>už hotovo: ${P.dar[2]}</small></div><button class="bt g" data-uznat="${id}" ${T('Uznat hotové dílo', 'Odměna navždy, i bez plánu. Zkušenosti a bod za rychlost dávají jen pětiletky.')}>${ic('check')}Uznat</button></div>`;
+      })
+      .join('');
   const plan = () => {
     const p = M.postupPlanu(),
       h = (k: string) => PLANY5.find(q => q.hacek[0] === k)!.hacek;
@@ -341,13 +349,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         .map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`)
         .join(
           ''
-        )}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : zb === 0 ? 'předčasně ještě dnes' : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
+        )}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : zb === 0 ? 'předčasně ještě dnes' : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${uznat()}${dary()}`;
     }
     if (!M.petiletkaJde()) {
       const n = M.krajuCelych();
       return `<div class="mcx" style="opacity:.8">${ic('petiletka')}<h2>PĚTILETKA</h2><div class="li"><i style="width:${(n / M.PET_KRAJU) * 100}%"></i><span>${n} z ${M.PET_KRAJU} celých krajů</span></div><div class="hk"><span>Pak si začneš plánovat celou zemi.</span></div></div>${dary()}`;
     }
-    return `<h2 style="font-size:20px;color:var(--t1);margin-bottom:9px">Pětiletka ${S.moc.hot.length + 1}: vyber plán</h2><div class="mcp">${M.nabidka()
+    return `${uznat()}<h2 style="font-size:20px;color:var(--t1);margin-bottom:9px">Pětiletka ${S.moc.hot.length + 1}: vyber plán</h2><div class="mcp">${M.nabidka()
       .map(id => {
         const P = P5[id],
           na = M.hackyNavic(id);
@@ -483,7 +491,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     // co se posouvá zvlášť, zůstane po překreslení, kde bylo: i řada měst nahoře
     const POSUV = ['.mct', '.mcn .ot', '.mco'],
       sc = POSUV.map(q => e.querySelector(q)?.scrollTop || 0);
-    e.innerHTML = `<div class="mch">${tab('mesto', 'bulb', 'Město', M.zijeProblem().length)}${tab('svaz', 'map', 'Svaz', M.petiletkaJde() && !S.moc.p5 ? 1 : 0)}${tab('stavby', 'jerab', 'Stavby')}${tab('frakce', 'hand', 'Frakce', FRAKCE.filter(f => !M.maKlid(f.id) && S.moc.zad[f.id] && M.stavZadosti(f.id).jde).length)}<div class="ho" ${T(
+    e.innerHTML = `<div class="mch">${tab('mesto', 'bulb', 'Město', M.zijeProblem().length)}${tab('svaz', 'map', 'Svaz', (M.petiletkaJde() && !S.moc.p5 ? 1 : 0) + M.hotoveDilo().length)}${tab('stavby', 'jerab', 'Stavby')}${tab('frakce', 'hand', 'Frakce', FRAKCE.filter(f => !M.maKlid(f.id) && S.moc.zad[f.id] && M.stavZadosti(f.id).jde).length)}<div class="ho" ${T(
       M.hodnost(),
       'Tvoje postavení ve Svazu.',
       [
@@ -596,6 +604,11 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return;
     }
     if (q('[data-rampa]')) return ui.rampa();
+    if ((x = q('[data-uznat]'))) {
+      const P = P5[x.dataset.uznat!];
+      if (M.uznejDilo(G, P.id)) ui.banner(P.cs, P.dar[2]);
+      return kresli();
+    }
     if ((x = q('[data-vzdat]'))) {
       if (!vzdat) {
         vzdat = true;

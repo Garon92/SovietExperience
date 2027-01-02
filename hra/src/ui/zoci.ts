@@ -227,6 +227,9 @@ export function ciloZOci(ui: Ui, sx: number, sy: number): Cil {
     if (!r || r.vi === false) continue;
     for (const q of v.telo) ber(kvadr(o, d, [q[0], y + q[4], q[1]], [q[2], y + q[5], q[3]]), { zn: r.m }, true);
   }
+  const od = !G.floor && G.vozy?.odst,
+    ro = od && ui.marks.get('odst');
+  if (od && ro && ro.vi !== false) for (const q of od.telo) ber(kvadr(o, d, [q[0], y + q[4], q[1]], [q[2], y + q[5], q[3]]), { zn: ro.m }, true);
   // vchod je celý otvor, obě křídla: z ulice dovnitř i z přízemí ven
   const F = G.floor,
     vstup = (T: [number, number][], naX: boolean, hr: number, m?: Mk) => {

@@ -11,6 +11,7 @@ import { delkaNavic, kominy, pulStroje, strojeVpredu, strojeVzadu, zadStroje } f
 import { konecRamu, meziVozyUvnitr, schodyUvnitr } from './vlak-plast';
 import { spojka } from './spojeni';
 import { bezMechu, DRUHY_VOZU } from './vozy-pancir';
+import { ROZTEC, vuzZvenku } from './vagony3d';
 import { lakN, natPancir, natV } from './nater3d';
 import { KOV, lat, pancir, stav } from './auta-dily';
 import { zar } from './dominanty';
@@ -137,6 +138,7 @@ const SCENY: Record<string, SceF> = {
 export const ZEM = -1.3;
 const KUS = 48,
   STRED = VLAK_Z + VAG_D / 2,
+  /** jak daleko za vlakem je ve stanici vedlejší kolej */ ODST_Z = -5.2,
   PRED = VLAK_Z + VAG_D,
   /** od čela rámu k talíři nárazníku */ NARAZ = 0.4,
   /** podlaha vozů nad prahem */ PODL = 0.07;
@@ -147,6 +149,7 @@ export interface Stanice {
   /** jméno azbukou */ jm: string;
   /** kolik lidí tu žilo */ lidi: number;
   /** jde ve městě proud? Bez něj jsou lampy na nástupišti zhasnuté */ proud?: boolean;
+  /** hráčovy odpojené vagony na vedlejší koleji */ odst?: { v: string; n?: string }[];
 }
 /** Co stojí na nástupišti: [věc, x, z od hrany, natočení]. Každé město to má jinak, ale pokaždé stejně; větší má víc lamp a laviček. */
 export function naPerone(st?: Stanice): [PropKind, number, number, number][] {
@@ -811,8 +814,12 @@ export class VlakVen {
           }),
         ry
       );
+    // hráčovy odpojené vagony stojí na vedlejší koleji hned za vlakem: z okna je vidět, co tu na něj čeká
+    const od = !typ && st?.odst?.length ? st.odst.slice(0, 5) : [];
+    od.forEach((o, i) => g.at(0, 0, ODST_Z, g => vuzZvenku(g, o.v, a + 9 + i * ROZTEC, { up: o.n ? ['n:' + o.n] : [], i: 40 + i })));
     const m = kus(g, { snih: SEZ.snih * 0.7, pevne: true }),
       G = new THREE.Group().add(m);
+    if (od.length) G.add(kolejnice(a, a + 11 + od.length * ROZTEC, ODST_Z, 0, true));
     G.position.z = STRED;
     this.root.add(G);
     this.peron = { g: G, s: this.s + za };

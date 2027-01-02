@@ -1,6 +1,6 @@
 // Bonusy: co slibuje karta, to se ve hře opravdu stane. Ke každému číslu se spočítá skutečný účinek před ním a po něm.
 import { over, konec, nova, boj, pocet, umi } from './svet';
-import { S, mk, mod, kdyby, odkud, maxHp, maxAp, maxKg, propusti, ztiseni, hojeniV, clamp } from '../../src/core/state';
+import { S, mk, it, mod, kdyby, odkud, maxHp, maxAp, maxKg, propusti, ztiseni, hojeniV, clamp } from '../../src/core/state';
 import { MOD, Mod, MYRULES, PERKS, ATTR, Attr } from '../../src/data/rules';
 import { stropVl } from '../../src/game/vyvoj';
 import {
@@ -28,6 +28,8 @@ import { pouzijVec } from '../../src/game/pouziti';
 import { ochota } from '../../src/game/lide';
 import { Game } from '../../src/game/game';
 import { Fight } from '../../src/game/combat';
+import { akciNaRanu } from '../../src/game/vystroj';
+import { tahZbrani, zaTah } from '../../src/ui/kit';
 import { ITEMS } from '../../src/data/items';
 import { domov } from '../../src/game/svet';
 import { naftaV } from '../../src/game/doprava';
@@ -448,6 +450,41 @@ function hojeniZ(n: number) {
   over(zkus([u(30)]) === 0, 'slyší přes půl města');
   over(zkus([u(5, { st: 'mrtvy' })]) === 0, 'mrtvý slyší');
   over(zkus([u(5, { spi: 1e9 })]) === 0, 'uspaný slyší');
+}
+// ——— 13. karta s akcí navíc píše rány za tah přesně tak, jak se pak v boji vejdou ———
+{
+  const Z = Object.keys(ITEMS).filter(i => ITEMS[i].slot === 'zbran' && ITEMS[i].dmg);
+  let zmen = 0,
+    obou = 0;
+  for (const a of Z)
+    for (const b of [undefined, ...Z.filter((_, i) => i % 4 === 0)])
+      for (const v of [1, 2]) {
+        nova();
+        S.eq = { zbran: mk(a) } as any;
+        if (b) S.eq.zbran2 = mk(b);
+        S.hold = 'zbran';
+        const L = [S.eq.zbran!, S.eq.zbran2].filter(Boolean) as any[],
+          pred = L.map(s => zaTah(s)),
+          po = kdyby('ap', v, () => L.map(s => zaTah(s))),
+          r = tahZbrani(v);
+        over(r.length <= 1, `${a}/${b}: víc řádků`);
+        if (pred.some((x, i) => x !== po[i])) {
+          zmen++;
+          const z = (r[0]?.z || '').replace(/\u00a0/g, ' ');
+          L.forEach((s, i) =>
+            over((pred[i] !== po[i]) === z.includes(`${it(s).cs} ${pred[i]} → ${po[i]}`), `${a}/${b} +${v}: „${z}“, má být ${pred[i]} → ${po[i]}`)
+          );
+        } else if (r.length) {
+          obou++;
+          const oba = L.reduce((n, s) => n + akciNaRanu(it(s)), 0);
+          over(oba > maxAp() && oba <= kdyby('ap', v, maxAp), `${a}/${b} +${v}: rána z obou se nevejde`);
+        }
+        over(S.hold === 'zbran' && S.eq.zbran!.i === a, `${a}: počítání přehodilo zbraň`);
+      }
+  over(zmen > 20 && obou > 0, `karta nic neukázala: ${zmen}, ${obou}`);
+  nova();
+  S.eq = {} as any;
+  over(!tahZbrani(1).length && !tahZbrani(0).length, 'bez zbraně karta mluví o ranách');
 }
 (void clamp, pocet, umi);
 konec();

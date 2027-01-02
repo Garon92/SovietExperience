@@ -21,6 +21,7 @@ import { hori, jeTreba, paliva, hreje, radiatory, vydrzi } from '../game/stanice
 import { odkudKratce } from '../data/odkud';
 import { JIST, PIT, SAMOVAR, proudTu } from '../game/paluba';
 import { naVlaku } from '../game/souprava';
+import { odstavene, vypisVag } from '../game/odstavna';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
@@ -921,6 +922,15 @@ const znacka: Say = (e, t) => {
     vch: ['Celý vchod', 'Schránky, sklep a co se dá s domem udělat.'],
     mezera: ['Chybí pás', 'Tady se to přetrhlo a nic neprojede.']
   };
+  if (k === 'odst') {
+    const L = odstavene(S.city);
+    return {
+      ic: ic('vlak'),
+      h: L.length > 1 ? 'Tvoje vagony' : 'Tvůj vagon',
+      p: `${vypisVag(L.map(o => o.v))}. Dokud je nepřipojíš k vlaku, nic nedávají.`,
+      d: klik('dojít k nim a připojit je')
+    };
+  }
   if (k.startsWith('voz')) {
     const v = t.G.vozy?.L.get(k.slice(3));
     if (v) {

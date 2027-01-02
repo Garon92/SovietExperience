@@ -27,5 +27,7 @@ export function vyradNezname(): number {
     }
     if (a.ves) mesto(a.ves);
   }
+  if (S.odst?.some(o => !zna(VAG, o.v))) S.odst = jen(S.odst, o => zna(VAG, o.v));
+  if (S.sest?.some(s => s.some(v => !zna(VAG, v)))) S.sest = jen(S.sest, s => s.every(v => zna(VAG, v)));
   return n;
 }

@@ -160,6 +160,8 @@ const SVET: Record<keyof Save, 0 | 1> = {
   zast: 1,
   zatar: 1,
   vagNaz: 1,
+  odst: 1,
+  sest: 1,
   expres: 1,
   exOd: 1,
   vcM: 1,

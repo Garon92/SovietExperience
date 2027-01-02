@@ -1597,6 +1597,25 @@ export class Ui extends Panels implements UI {
             l: 'Nástěnka',
             f: r => G.act(G.around1(p.x, p.z), false, () => this.board(), r)
           });
+      const od = G.vozy?.odst;
+      if (od) {
+        const [vx, vz] = G.vozy!.kraj(od, G.me.px, G.me.pz);
+        if (D(vx, vz) < 9)
+          o.push({
+            k: 'odst',
+            p: [vx, 3.4, vz],
+            ic: 'vlak',
+            c: 'p',
+            l: od.videt > 1 ? 'Tvoje vagony' : 'Tvůj vagon',
+            f: r =>
+              G.act(
+                od.cs.map(i => [i % G.lvl.w, Math.floor(i / G.lvl.w)] as P2),
+                true,
+                () => this.odstavene(),
+                r
+              )
+          });
+      }
       for (const v of G.vozy?.L.values() || [])
         // dlouhý vlak se bere od svého nejbližšího vozu, ne jen od prostředka
         if (D(v.x, v.z) < (v.vrak ? 9 : 13) || (v.cs.length > 60 && D(...G.vozy!.kraj(v, G.me.px, G.me.pz)) < 7)) {

@@ -212,6 +212,7 @@ import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla
 import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
+import { odstavene } from './odstavna';
 import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, obdobiObrazu, postavObraz, zrusObraz } from './vlak-obraz';
 import { odpV, palubaKus, palubaOdhad, proudTu, UNAVA } from './paluba';
@@ -666,7 +667,8 @@ export class Game {
         vag: a.vag,
         za: a.vrak && L.some(q => !q.vrak && q.id === a.vlek) ? a.vlek : undefined
       })),
-      this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9]
+      this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9],
+      odstavene(c.id)
     );
   }
   /** Přišlo jiné roční období: město se postaví znovu, hráč zůstane, kde je. */

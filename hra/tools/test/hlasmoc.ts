@@ -165,8 +165,14 @@ T(
   S.ukoly?.some(u => u.hl === vs.id)
 );
 denHlasu([]);
+const prizne = { ...S.pov };
 rozsvit(G, jina);
 T('město nesvítí', sviti(jina));
+T('komu světlo neudělalo radost', S.pov['f:verici'] > (prizne['f:verici'] || 0) && S.pov['f:koop'] > (prizne['f:koop'] || 0));
+T(
+  'za rozsvícené město někdo ubral přízeň',
+  Object.keys(S.pov).every(k => !k.startsWith('f:') || S.pov[k] >= (prizne[k] || 0))
+);
 T('slib světla zůstal viset', !S.ukoly!.some(u => u.hl));
 T(
   'za světlo doma nic nestojí',

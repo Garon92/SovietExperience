@@ -973,6 +973,8 @@ export interface Save {
   /** opravené zastávky na trati a kdy to bylo */ zast?: Record<string, number>;
   /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
+  /** odpojené vagony, které stojí na nádraží */ odst?: { v: string; kde: string; n?: string }[];
+  /** uložená složení vlaku */ sest?: string[][];
   /** den, kdy vyjel expres přes celou zemi */ expres?: number;
   /** kdy vyjel z první stanice a odkdy se jezdí */ exOd?: [number, number];
   /** u kterého zátarasu hráč vystoupil z osobního vlaku a na které straně */ zs?: { z: string; s: number };

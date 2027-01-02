@@ -1,0 +1,99 @@
+// Vlastní vagony, které zrovna nejedou: stojí na nádraží, kde je hráč odpojil, a dokud se nepřipojí, nic nedávají.
+// Platí pro ně totéž co pro odpojenou lokomotivu. Sestava je uložené složení vlaku, které se dá jedním kliknutím zase postavit.
+import { S } from '../core/state';
+import { mn } from '../core/rod';
+import { nejV, soucetV, TAH, VAG } from '../data/vagony';
+import { naterV, sNaterem } from '../data/nater';
+import { kapacita, zabira, type Auto } from './obchod';
+import { mistVeVlaku } from './parta';
+import { bezVagonu, odpoj, presun, pripoj, vagTah } from './souprava';
+
+export interface Odst {
+  /** druh vagonu */ v: string;
+  /** město, kde stojí */ kde: string;
+  /** nátěr, se kterým odjel z vlaku */ n?: string;
+}
+/** Kolik sestav se dá mít uložených. */
+export const MAX_SESTAV = 6;
+export const odstavene = (kde?: string): Odst[] => ((S.odst || []) as Odst[]).filter(o => !kde || o.kde === kde);
+/** Vlastní vlak, ke kterému se tu dají vagony připojit: ten nejsilnější. */
+export const vlakTady = (): Auto | undefined =>
+  ((S.auta || []) as Auto[]).filter(a => TAH[a.t] && a.kde === S.city && !a.vrak && !a.trasa).sort((a, b) => TAH[b.t] - TAH[a.t])[0];
+/** O kolik beden by se náklad do vlaku nevešel. */
+const navic = (a: Auto) => Math.max(0, Math.ceil(zabira(a) - kapacita(a) - 0.01));
+/** Kolik beden je potřeba vyložit, než půjde vagon odpojit. */
+export const vylozPred = (a: Auto, i: number) => navic(bezVagonu(a, i));
+/** Odpojí vagon a nechá ho stát tady. Vrátí, kde který teď je; −1 = je odstavený. */
+export function odstav(a: Auto, i: number): number[] {
+  const n = naterV(a.up, i);
+  ((S.odst ||= []) as Odst[]).push({ v: a.vag![i], kde: a.kde, ...(n ? { n } : {}) });
+  return odpoj(a, i);
+}
+/** Připojí odstavený vagon na konec vlaku, i s nátěrem, který měl. Vrátí jeho místo. */
+export function pripojOdstaveny(a: Auto, o: Odst): number {
+  S.odst = (S.odst as Odst[]).filter(x => x !== o);
+  pripoj(a, o.v);
+  const i = a.vag!.length - 1;
+  if (o.n && o.n !== naterV(a.up, '')) a.up = sNaterem(a.up, i, o.n);
+  return i;
+}
+/** Vezme z `L` jeden kus od každého, co je v `V`; vrátí, co v `L` chybělo. */
+const vezmi = (L: string[], V: string[]) => V.filter(v => (L.includes(v) ? (L.splice(L.indexOf(v), 1), false) : true));
+
+// ——— sestavy ———
+export const sestavy = (): string[][] => (S.sest ||= []);
+const stejne = (A: string[], B: string[]) => A.length === B.length && A.every((v, i) => v === B[i]);
+/** Kolikátá uložená sestava je zrovna zapřažená; −1 = žádná. */
+export const jeSestava = (a: Auto) => sestavy().findIndex(s => stejne(s, a.vag || []));
+/** Proč se sestava nedá uložit; prázdné = dá. */
+export const nejdeUlozit = (a: Auto) =>
+  (a.vag?.length || 0) < 2 ? 'Napřed připoj aspoň dva vagony' : jeSestava(a) >= 0 ? 'Tahle už uložená je' : sestavy().length >= MAX_SESTAV ? 'Víc než šest jich mít nejde, nějakou smaž' : ''; // prettier-ignore
+export function ulozSestavu(a: Auto): boolean {
+  if (nejdeUlozit(a)) return false;
+  sestavy().push([...a.vag!]);
+  return true;
+}
+export interface PlanSestavy {
+  /** čeho je málo: nestojí to tady ani to není ve vlaku */ chybi: string[];
+  /** kolik beden by se nevešlo */ vyloz: number;
+  /** víc, než vlak utáhne */ tezka: boolean;
+}
+/** Co by se stalo, kdyby se vlak přestavěl na tuhle sestavu. */
+export function planSestavy(a: Auto, V: string[]): PlanSestavy {
+  return { chybi: vezmi([...(a.vag || []), ...odstavene(a.kde).map(o => o.v)], V), vyloz: navic({ ...a, vag: V }), tezka: V.length > vagTah(a) };
+}
+/** Přestaví vlak: co v sestavě není, zůstane stát tady, co chybí, se připojí, a pak se vagony srovnají do pořadí. */
+export function postavSestavu(a: Auto, V: string[]): boolean {
+  const p = planSestavy(a, V);
+  if (p.chybi.length || p.vyloz || p.tezka) return false;
+  const zbyva = [...V],
+    ven = (a.vag || []).flatMap((v, i) => (vezmi(zbyva, [v]).length ? [i] : []));
+  for (const i of ven.reverse()) odstav(a, i);
+  for (const v of zbyva)
+    pripojOdstaveny(
+      a,
+      odstavene(a.kde).find(o => o.v === v)
+    );
+  V.forEach((v, i) => {
+    if (a.vag![i] !== v) presun(a, a.vag!.indexOf(v, i), i);
+  });
+  return true;
+}
+/** Čím se sestava liší od toho, co jede teď: krátce, jen to, co hráč na cestě pozná. */
+export function rozdil(a: Auto, V: string[]): string[] {
+  const M = a.vag || [],
+    jinde = mistVeVlaku(a),
+    lidi = (L: string[]) => Math.max(jinde, soucetV(L, 'parta')),
+    R: [o: number, one: string, few: string, many: string][] = [
+      [Math.round(kapacita({ ...a, vag: V }) - kapacita(a)), 'bedna', 'bedny', 'beden'],
+      [lidi(V) - lidi(M), 'člověk v partě', 'lidé v partě', 'lidí v partě'],
+      [soucetV(V, 'cest') - soucetV(M, 'cest'), 'cestující', 'cestující', 'cestujících'],
+      [soucetV(V, 'zel') - soucetV(M, 'zel'), 'zelenina denně', 'zeleniny denně', 'zeleniny denně'],
+      [nejV(V, 'odp') - nejV(M, 'odp'), 'odpočinek za hodinu', 'odpočinku za hodinu', 'odpočinku za hodinu']
+    ];
+  return R.filter(([n]) => n).map(([n, ...t]) => (n > 0 ? '+' : '−') + mn(Math.abs(n), ...t));
+}
+export const jmenoVag = (v: string) => VAG[v]?.cs || v;
+/** Vagony slovy: „Skleník, 2× Nákladní vůz“. */
+export const vypisVag = (V: string[]) =>
+  [...new Set(V)].map(v => (V.filter(x => x === v).length > 1 ? V.filter(x => x === v).length + '× ' : '') + jmenoVag(v)).join(', ');

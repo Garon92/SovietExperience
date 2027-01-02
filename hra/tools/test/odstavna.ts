@@ -1,0 +1,100 @@
+// Vlastní odstavná kolej: odpojený vagon zůstane, kde je, nic nestojí a nic nedává; sestavy přestaví vlak tam i zpátky beze ztráty.
+import { S, mk } from '../../src/core/state';
+import { rng } from '../../src/core/rng';
+import { MAX_VAGONU, VAG, VAGONY } from '../../src/data/vagony';
+import { naterV, sNaterem } from '../../src/data/nater';
+import { kapacita, zabira, type Auto } from '../../src/game/obchod';
+import { bezVagonu, vagTah } from '../../src/game/souprava';
+import * as Q from '../../src/game/odstavna';
+import { kolikParty } from '../../src/game/parta';
+import { nova, over, konec } from './svet';
+
+const { G } = nova('vorkuta', 84);
+const vlak = (vag: string[], up: string[] = [], nak: [string, number][] = []): Auto => {
+  const a = { id: 'v1', t: 'vlak', kde: 'vorkuta', st: 90, up: [...up], nak: nak.map(([i, n]) => mk(i, n)), vag: [...vag] } as unknown as Auto;
+  S.auta = [a] as typeof S.auta;
+  S.odst = undefined;
+  S.sest = undefined;
+  return a;
+};
+const vse = (a: Auto) => [...(a.vag || []), ...Q.odstavene().map(o => o.v)].sort().join();
+const r = rng(7);
+// náhodné odpojování a připojování: nikdy nic nepřibude, neubude a nátěr jde s vagonem
+for (let n = 0; n < 300; n++) {
+  const V = ['sluzba', ...r.shuf(VAGONY.filter(v => v.id !== 'sluzba').map(v => v.id)).slice(0, r.int(1, 7))],
+    a = vlak(V, r.ch(0.5) ? ['n:tajga'] : []),
+    bylo = vse(a);
+  V.forEach((_, i) => r.ch(0.4) && (a.up = sNaterem(a.up, i, r.pick(['rez', 'saze', 'mlha']))));
+  for (let k = 0; k < 6; k++) {
+    const i = r.int(1, a.vag!.length - 1),
+      O = Q.odstavene('vorkuta');
+    if (r.ch(0.6) && a.vag!.length > 1) {
+      const nat = naterV(a.up, i),
+        druh = a.vag![i],
+        zbytek = a.vag!.map((_, j) => naterV(a.up, j)).filter((_, j) => j !== i),
+        kap = kapacita(a);
+      Q.odstav(a, i);
+      const o = Q.odstavene().at(-1)!;
+      over(o.v === druh && (o.n || '') === nat && o.kde === 'vorkuta', 'odstavil se jiný vagon nebo nátěr');
+      over(a.vag!.map((_, j) => naterV(a.up, j)).join() === zbytek.join(), 'zbytek vlaku změnil nátěr');
+      over(Math.abs(kap - kapacita(a) - (VAG[druh].d.bedny || 0) * (kapacita({ ...a, vag: ['nakladni'] }) - kapacita({ ...a, vag: [] })) / (VAG.nakladni?.d.bedny || 1)) < 0.01 || !VAG.nakladni, 'odstavený vagon pořád něco uveze'); // prettier-ignore
+    } else if (O.length) {
+      const o = r.pick(O),
+        j = Q.pripojOdstaveny(a, o);
+      over(a.vag![j] === o.v && (!o.n || naterV(a.up, j) === o.n), `připojil se jiný: ${o.v} ${o.n} → ${a.vag![j]} ${naterV(a.up, j)}`);
+      over(!Q.odstavene().includes(o), 'připojený vagon stojí dál na koleji');
+    }
+    over(vse(a) === bylo, 'vagon se ztratil nebo přibyl');
+  }
+}
+// sestavy: z každé do každé a zpátky
+for (let n = 0; n < 200; n++) {
+  const V = ['sluzba', ...r.shuf(VAGONY.filter(v => v.id !== 'sluzba').map(v => v.id)).slice(0, 7)],
+    a = vlak(V, [], [['uhli', 20]]),
+    bylo = vse(a),
+    rub = S.rub;
+  over(Q.ulozSestavu(a) && !Q.ulozSestavu(a) && Q.jeSestava(a) === 0, 'sestava se neuložila právě jednou');
+  const druha = ['sluzba', ...r.shuf(V.slice(1)).slice(0, r.int(1, 6))];
+  Q.sestavy().push(druha);
+  for (const C of [druha, V, druha, V]) {
+    const p = Q.planSestavy(a, C),
+      jde = !p.chybi.length && !p.vyloz && !p.tezka;
+    over(Q.postavSestavu(a, C) === jde, 'plán a přestavba se rozcházejí');
+    if (jde) over(a.vag!.join() === C.join(), `souprava ${a.vag} místo ${C}`);
+    over(vse(a) === bylo && S.rub === rub, 'přestavba něco stála nebo ztratila');
+  }
+}
+// co vlak neutáhne, co chybí a co se nevejde
+{
+  const nakl = VAGONY.find(v => v.d.bedny && v.d.bedny > 30)!.id,
+    a = vlak(['sluzba', nakl, nakl]);
+  const plno = Math.floor(kapacita(a) * 15) - 15;
+  a.nak = [mk('uhli', plno)];
+  over(zabira(a) <= kapacita(a) && zabira(a) > kapacita({ ...a, vag: ['sluzba', nakl] }), 'zkouška nákladu nesedí');
+  const n = Q.vylozPred(a, 2);
+  over(n > 0 && n === Math.ceil(zabira(bezVagonu(a, 2)) - kapacita(bezVagonu(a, 2)) - 0.01), 'kolik vyložit ' + n);
+  over(!Q.postavSestavu(a, ['sluzba', nakl]) && a.vag!.length === 3, 'plný vlak se přestavěl');
+  a.nak = [mk('uhli', plno - n * 15)];
+  over(!Q.vylozPred(a, 2), 'po vyložení řečeného počtu to pořád nejde');
+  over(Q.planSestavy(a, ['sluzba', 'sklenik']).chybi.join() === 'sklenik', 'chybějící vagon se nepozná');
+  over(Q.planSestavy(a, Array(MAX_VAGONU + 1).fill('sluzba')).tezka && vagTah(a) <= MAX_VAGONU, 'těžká sestava projde');
+  // vagon v jiném městě se tu připojit nedá
+  S.odst = [{ v: 'sklenik', kde: 'inta' }];
+  over(!Q.odstavene('vorkuta').length && Q.planSestavy(a, ['sluzba', 'sklenik']).chybi.length === 1, 'bere se vagon z jiného města');
+}
+// rozdíl říká pravdu a odstavený spací vůz už místa nedává
+{
+  const sp = VAGONY.find(v => v.d.parta)!.id,
+    a = vlak(['sluzba', sp]),
+    s = kolikParty(),
+    R = Q.rozdil(a, ['sluzba']);
+  over(
+    R.some(q => q.startsWith('−') && q.includes('v partě')),
+    'rozdíl neříká, že ubude míst: ' + R
+  );
+  Q.odstav(a, 1);
+  over(kolikParty() === s - VAG[sp].d.parta!, `místa v partě ${s} → ${kolikParty()}`);
+  over(!Q.rozdil(a, ['sluzba']).length, 'stejná souprava má rozdíl');
+}
+void G;
+konec();

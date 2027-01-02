@@ -8,7 +8,7 @@ import { AUTA3D, DEF_AUTA } from './auta3d';
 import { makeActor } from '../render/actors';
 import { vTrati } from './trat-mesta';
 import { poKoleji } from '../data/auta';
-import { PLOSINA, ROZTEC } from './vagony3d';
+import { PLOSINA, ROZTEC, vuzZvenku } from './vagony3d';
 import { kusyModelu, telaModelu, telaNaMiste, type Telo } from './teleso';
 import { delkaNavic, strojeVpredu, zadStroje, zaStrojem } from './vlak-celek';
 export interface Vuz {
@@ -41,8 +41,19 @@ export interface Stani extends Vuz {
   /** loď stojí ve vodě: až odpluje, zůstane po ní zase voda */ vod?: Set<number>;
   k: string;
 }
+/** Odpojené vagony na konci odstavné koleje. */
+export interface Odstavene {
+  x: number;
+  z: number;
+  cs: number[];
+  telo: Stani['telo'];
+  /** kolik se jich sem vešlo, ostatní stojí za městem */ videt: number;
+  mesh: THREE.Mesh;
+  k: string;
+}
 export class Vozy {
   root = new THREE.Group();
+  odst: Odstavene | null = null;
   L = new Map<string, Stani>();
   /** Políčka, která patří dvoru (stroje, pásy i mezera, kam pás teprve přijde): tam se neparkuje. */
   dvur: (x: number, z: number) => boolean = () => false;
@@ -120,7 +131,7 @@ export class Vozy {
     return Math.floor((mista - PLOSINA) / ROZTEC) < vag ? 'stroj' : 'kolej';
   }
   /** Srovná ulici se skutečností: co odjelo, zmizí, co přijelo, zaparkuje. Vrátí true, když se něco změnilo. */
-  srovnej(V: Vuz[], me: P2): boolean {
+  srovnej(V: Vuz[], me: P2, O: { v: string; n?: string }[] = []): boolean {
     let zmena = false;
     const lvl = this.E.lvl,
       pryc = (s: Stani) => {
@@ -265,8 +276,62 @@ export class Vozy {
       this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, pl, telo, lo, mesh: m, k, zad, videt: za.length, csv: vagC, vod, sob });
       zmena = true;
     }
+    if (this.odstav(O)) zmena = true;
     if (zmena) this.lana();
     return zmena;
+  }
+  /** Odpojené vagony stojí na téže koleji až za vlaky. Přijel-li vlak, posunou se dál, a co se nevejde, stojí za městem. */
+  private odstav(O: { v: string; n?: string }[]): boolean {
+    const T = this.E.trat,
+      L = this.E.lvl,
+      kk = T?.vyj || 1;
+    let od = T ? (kk > 0 ? T.ao[1] - 2 : T.ao[0] + 2) : 0;
+    for (const s of this.L.values())
+      if (T && poKoleji(s.t)) od = Math[kk > 0 ? 'min' : 'max'](od, (T.svisle ? s.z : s.x) - kk * (DEF_AUTA[s.t].w / 2 + 1.5 + (s.zad || 0)));
+    const konec = T ? (kk > 0 ? T.ao[0] : T.ao[1]) : 0,
+      n = T ? Math.max(0, Math.min(O.length, Math.floor(((od - konec) * kk) / ROZTEC))) : 0,
+      k = n ? od + '|' + O.slice(0, n).map(o => o.v + ':' + (o.n || '')).join() : ''; // prettier-ignore
+    if ((this.odst?.k || '') === k && !this.odst?.cs.some(i => this.zabral(i))) return false;
+    if (this.odst) {
+      const drzi = new Set([...this.L.values()].flatMap(s => s.cs));
+      for (const i of this.odst.cs) {
+        if (drzi.has(i)) continue;
+        if (!this.zabral(i)) L.solid[i] = L.low[i] = 0;
+        L.vozy?.delete(i);
+      }
+      this.odst.mesh.removeFromParent();
+      this.odst.mesh.geometry.dispose();
+      this.odst = null;
+    }
+    if (!n || !T) return true;
+    const g = new GB(hash('odst' + k)),
+      delka = n * ROZTEC,
+      stred = od - (kk * delka) / 2,
+      cs: number[] = [];
+    O.slice(0, n).forEach((o, i) => vuzZvenku(g, o.v, delka / 2 - (i + 0.5) * ROZTEC, { up: o.n ? ['n:' + o.n] : [], i: 40 + i }));
+    // mezi vagony se dá prolézt stejně jako mezi těmi ve vlaku
+    for (let a = 0; a < delka - 0.6; a++) {
+      if (a % ROZTEC >= ROZTEC - 1) continue;
+      const m = Math.floor(od - kk * (a + 0.5));
+      for (let b = -1; b <= 1; b++) {
+        const i = T.svisle ? L.i(Math.floor(T.od) + b, m) : L.i(m, Math.floor(T.od) + b);
+        if (cs.includes(i) || L.solid[i]) continue;
+        cs.push(i);
+        L.solid[i] = 1;
+        L.low[i] = 0;
+        (L.vozy ||= new Map()).set(i, []);
+      }
+    }
+    const m = new THREE.Mesh(g.build(), this.mat),
+      [x, z] = T.svisle ? [T.od, stred] : [stred, T.od];
+    m.position.set(x, 0, z);
+    m.rotation.y = T.svisle ? (-kk * Math.PI) / 2 : kk > 0 ? 0 : Math.PI;
+    m.castShadow = m.receiveShadow = true;
+    this.root.add(m);
+    const w = L.w,
+      telo = cs.map(i => [i % w, Math.floor(i / w), (i % w) + 1, Math.floor(i / w) + 1, 0, 3.2] as Stani['telo'][0]);
+    this.odst = { x, z, cs, telo, videt: n, mesh: m, k };
+    return true;
   }
   /**
    * Parkuje na celém obdélníku, ale překáží jen to, co z něj stojí na zemi: pod křídlem letadla i podél korby se projde.
@@ -307,7 +372,7 @@ export class Vozy {
     ).map((q, i) => [...q, K[i][4], K[i][5]]);
   }
   /** Bod vozidla, který je danému místu nejblíž. */
-  kraj(s: Stani, x: number, z: number): P2 {
+  kraj(s: { x: number; z: number; telo: Stani['telo'] }, x: number, z: number): P2 {
     let min = Infinity,
       o: P2 = [s.x, s.z];
     for (const q of s.telo) {
@@ -384,11 +449,12 @@ export class Vozy {
         if (this.zabral(i)) vadi = true;
         else if (s.pl.includes(i)) ((solid[i] = 1), (low[i] = s.lo));
       }
+    for (const i of this.odst?.cs || []) this.zabral(i) ? (vadi = true) : (solid[i] = 1);
     return vadi;
   }
   /** Dlaždice pod všemi auty a vraky. */
   pod(): number[] {
-    return [...this.L.values()].flatMap(s => s.cs);
+    return [...this.L.values()].flatMap(s => s.cs).concat(this.odst?.cs || []);
   }
   /** Vozidlo pod dlaždicí. */
   na(x: number, z: number): Stani | null {
@@ -397,6 +463,7 @@ export class Vozy {
     return null;
   }
   dispose() {
+    this.odst?.mesh.geometry.dispose();
     for (const s of this.L.values()) s.mesh.geometry.dispose();
     this.L.clear();
     this.root.removeFromParent();

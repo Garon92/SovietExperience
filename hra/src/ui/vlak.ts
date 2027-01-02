@@ -34,6 +34,22 @@ import {
   volnoVag,
   nejdeProdat
 } from '../game/souprava';
+import {
+  jeSestava,
+  jmenoVag,
+  MAX_SESTAV,
+  nejdeUlozit,
+  odstav,
+  odstavene,
+  planSestavy,
+  postavSestavu,
+  pripojOdstaveny,
+  rozdil,
+  sestavy,
+  ulozSestavu,
+  vylozPred,
+  type Odst
+} from '../game/odstavna';
 import { nastup } from '../game/jizda-vlaku';
 import { jeZast } from '../game/zastavky';
 import { casPrace, ic, klavPole, poKliku } from './kit';
@@ -69,12 +85,13 @@ export const VLAKCSS = `${PASCSS}${TUNCSS}${POSCSS}
 .vgn .nb1 .obz{grid-column:1/3;height:84px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:6px}.vgn .nb1 .obz img{max-width:100%;max-height:84px;display:block}.vgn .nb1 b{font:400 15.5px/1.1 'Russo One'}.vgn .nb1 i{font:15px 'PT Mono';font-style:normal;color:var(--zar);white-space:nowrap}.vgn .nb1 i.z{color:var(--zle)}.vgn .nb1 i.s{font:15px 'PT Sans Narrow';color:var(--t3)}.vgn .nb1>u{position:absolute;right:8px;top:7px;text-decoration:none;font:400 13px 'Russo One';background:var(--p3);color:var(--t1);border-radius:3px;padding:2px 7px}
 .vgn .nb1 em{grid-column:1/3;display:flex;align-items:center;gap:7px;font:15.5px/1.25 'PT Sans Narrow';color:var(--t2);white-space:nowrap;overflow:hidden;padding-top:3px}.vgn .nb1 em .i{color:var(--zar);font-size:16px;flex:none;opacity:.85}.vgn .nb1 em b{font:14.5px 'PT Mono';letter-spacing:-.4px;color:var(--t0)}.vgn .nab h4{grid-column:1/-1;margin:9px 0 0;font:400 15px 'Russo One';color:var(--zar2)}.vgn .nab h4:first-child{margin-top:0}.vcs{display:grid;margin:2px 0 4px}.vcs div{display:flex;align-items:center;gap:9px;padding:5px 0;border-bottom:1px solid #7a653644;font:17px 'PT Sans Narrow';color:var(--t2);cursor:help}.vcs .i{color:var(--zar);font-size:20px;flex:none}.vcs b{font:400 17px 'PT Mono';letter-spacing:-.4px;color:var(--t0);white-space:nowrap}.vcs b:empty{display:none}
 .vgn .nb1.zd{box-shadow:inset 0 0 0 1px var(--dobre)}.vgn .nb1.zd.on{box-shadow:inset 0 0 0 2px var(--dobre)}.vgn .nb1.zd i{color:var(--dobre)}
-@media(max-width:940px),(max-height:560px){.vgn{height:auto;max-height:calc(var(--vh)*94);overflow:auto;grid-template-rows:none}.vgn .dsp{grid-template-columns:1fr}.vgn .nab{max-height:46vh}.vgn .rdzl{flex-wrap:wrap}.vgn .jmv input{width:170px;font-size:18px}}@media(max-width:560px){.vgn .plate>b.az{display:none}.vgn .rdzl .tb{padding:5px 10px;font-size:13.5px}.vkf{grid-template-columns:1fr}}
+.vgn .ses{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:8px}.se1{display:flex;gap:4px;border-radius:4px;background:#0b0b0866;box-shadow:inset 0 0 0 1px var(--l2)}.se1.on{box-shadow:inset 0 0 0 2px var(--dobre)}.se1 .sep{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 12px;text-align:left;color:var(--t1);background:none;border:0;cursor:pointer}.se1 .sep:disabled{cursor:default}.se1 .sep:not(:disabled):hover{background:#ffffff0a}.se1 b{font:400 15px 'Russo One'}.se1 small{grid-column:1/3;font:15.5px/1.3 'PT Sans Narrow';color:var(--t2)}.se1 small.z{color:var(--zle)}.se1.on small{color:var(--dobre)}.vzi{display:flex;flex-wrap:wrap;gap:4px 9px}.vzi i{display:inline-flex;align-items:center;gap:3px;font-style:normal;color:var(--za)}.vzi i svg{width:20px;height:20px}.vzi u{text-decoration:none;font:14px 'PT Mono';color:var(--t1)}.vgn .se1 .uz{flex:0 0 42px;min-width:0;padding:0;background:none;box-shadow:none}.vgn .ses .ulo{min-height:64px}
+@media(max-width:940px),(max-height:560px){.vgn{height:auto;max-height:calc(var(--vh)*94);overflow:hidden auto;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}.vgn .spr,.vgn .dsp{grid-template-columns:minmax(0,1fr)}.vgn .obhl{flex-wrap:wrap}.vgn .nab{max-height:46vh}.vgn .rdzl{flex-wrap:wrap}.vgn .jmv input{width:170px;font-size:18px}}@media(max-width:560px){.vgn .plate>b.az{display:none}.vgn .rdzl .tb{padding:5px 10px;font-size:13.5px}.vgn .rdzl>i{flex:1 0 100%;height:0}.vgn .rdzl>.bt{flex:1}.vkf{grid-template-columns:1fr}}
 `;
 type Zal = 'vagony' | 'naklad' | 'posadka' | 'vybava' | 'nater';
 const ZAL = ['vagony', 'naklad', 'posadka', 'vybava', 'nater'];
-/** Co se zkouší připojit: vagon nebo lokomotiva z depa, nebo vlastní stroj, který tu stojí. */
-type Zk = { d: 'vag'; id: string } | { d: 'lok'; t: string } | { d: 'moje'; id: string } | null;
+/** Co se zkouší připojit: vagon nebo lokomotiva z depa, nebo vlastní stroj či odstavený vagon, který tu stojí. */
+type Zk = { d: 'vag'; id: string } | { d: 'odst'; id: string } | { d: 'lok'; t: string } | { d: 'moje'; id: string } | null;
 type Fakt = [ikona: string, co: string, kolik: string, tip: string, zle?: boolean];
 /** Údaje o stroji nebo vagonu, dva sloupce. */
 export const fakta = (F: Fakt[]) =>
@@ -137,13 +154,14 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   let ptam = '',
     vyb: Kus = 'hlavni',
     zk: Zk = lokZ ? { d: 'lok', t: lokZ } : null,
-    /** co se nabízí k připojení */ nab: 'vag' | 'lok' = lokZ ? 'lok' : 'vag',
+    /** co se nabízí k připojení */ nab: 'vag' | 'lok' | 'ses' = lokZ ? 'lok' : 'vag',
     /** právě připojený vagon přijede */ novy = -1,
     /** který vagon se zrovna táhne */ tahnu = -1;
   /** vagon, který hráč zachránil na trati a čeká jen na připojení */
   const zTrati = (id: string) => !!S.vagNaz?.includes(id),
     /** kde se dá připojit: v depu, nebo přímo na trati */ kdePr = (id: string) =>
       zTrati(id) && jeZast(odVlaku(S.city)) && a.kde === odVlaku(S.city) && !S.vlak?.j ? '' : nejdeTu(a),
+    /** odstavený vagon podle pořadí v seznamu */ odst = (i: string): Odst | undefined => odstavene()[+i],
     /** služební vůz drží celou soupravu: poslední se odpojí až nakonec */ drzi = (i: number) =>
       (a.vag || []).length > 1 && a.vag![i] === 'sluzba' && a.vag!.filter(x => x === 'sluzba').length === 1,
     vedle = () => (naVlaku() ? '' : nejdeNastoupit(a) || (jeTu(a) ? '' : 'Vlak stojí jinde'));
@@ -209,6 +227,17 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
             : B('data-pripoj', 'vlak', zd ? 'Připojit' : `Připojit za ${castka(v.cena)}`, zd ? 'Je tvůj, stačí ho zapřáhnout.' : 'Připojí se hned na konec vlaku.', ne || (zd || pl.jde ? '' : pl.t || O.maloPenez()), 'g cel')
         }${nic}</div></div>`; // prettier-ignore
       }
+      if (zk.d === 'odst') {
+        const o = odst(zk.id),
+          v = VAG[o?.v || ''];
+        if (!o || !v) return '';
+        const tady = o.kde === a.kde,
+          ne = !tady ? `Stojí v místě ${misto(o.kde)?.cs || '?'}. Připojit půjde jen tam.` : nejdeTu(a) || proc(v.id)?.[1] || '';
+        return `<div class="vkd zkus"><h3>${v.cs}<small>${tady ? 'tvůj, stojí na odstavné koleji' : 'tvůj, stojí jinde'}</small></h3><p>${v.t}</p>${cisla(v.id)}${ne ? `<p class="z">${ne.replace(/\.?$/, '.')}</p>` : ''}
+        <div class="vkb">${tady ? B('data-pripoj', 'vlak', 'Připojit', 'Je tvůj, stačí ho zapřáhnout.', ne, 'g cel') : B(`data-mapa="${o.kde}"`, 'map', 'Ukázat na mapě', 'Kde stojí.', '', 'cel')}${
+          tady ? B('data-odprodej', 'coin', ptam === 'o' ? opravdu() : `Prodat za ${castka(vykupVagonu(v.id)).replace(/\s/g, '\u00a0')}`, `Depo ho vykoupí. ${vyplatou()}`, nejdeTu(a)) : ''
+        }${nic}</div></div>`; // prettier-ignore
+      }
       const x = zk.d === 'moje' ? volneLok(a).find(q => q.id === (zk as { id: string }).id) : null,
         t = zk.d === 'lok' ? zk.t : x?.t || '',
         c = zk.d === 'lok' ? cenaLok(t) : 0,
@@ -230,12 +259,19 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         vykup = vykupVagonu(v.id);
       return `<div class="vkd"><h3>${v.cs}<small>${i + 1}. vagon</small></h3><p>${v.t}</p>${cisla(v.id, i)}
       <div class="vkb">${B('data-po="1"', '◀', '', 'O jedno dozadu', S.vlak?.j ? 'Vlak jede' : i === V.length - 1 ? 'Je poslední' : '', 'uz')}${B('data-po="-1"', '▶', '', 'O jedno dopředu', S.vlak?.j ? 'Vlak jede' : i ? '' : 'Je první', 'uz')}${B('data-barva', 'barva', 'Barva', 'Natřít jen tenhle vagon.')}${B(
+        'data-odstav',
+        'kolej',
+        'Odpojit',
+        'Zůstane stát tady na nádraží a je pořád tvůj. Dokud ho nepřipojíš, nic nedává.',
+        drzi(i) ? 'Služební vůz drží celou soupravu, odpojí se až poslední' : tu,
+        'pul'
+      )}${B(
         'data-ven',
         'coin',
-        ptam === 'v' + i ? opravdu() : `Prodat za ${castka(vykup)}`,
+        ptam === 'v' + i ? opravdu() : `Prodat za ${castka(vykup).replace(/\s/g, '\u00a0')}`,
         `Depo ho vykoupí, co je uvnitř navíc, zmizí s ním. ${vyplatou()}`,
         drzi(i) ? 'Služební vůz drží celou soupravu, prodá se až poslední' : tu,
-        'cel'
+        'pul'
       )}</div></div>`; // prettier-ignore
     }
     if (jeL(vyb) && a.lok?.[vyb.l]) {
@@ -281,6 +317,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     `<button class="nb1 ${je ? 'on' : ''} ${cls}" ${d} ${T(cs, tip)}><span class="obz"><img src="${obr}" alt="" style="aspect-ratio:${pomer}"></span><b>${cs}</b><i class="${zle ? 'z' : slovo ? 's' : ''}">${cena}</i>${co.map(p => `<em>${ic(p[0])}<b>${p[1]}</b>${p[2]}</em>`).join('')}${roh ? `<u>${roh}</u>` : ''}</button>`; // prettier-ignore
   /** Vagony po skupinách: nejdřív to, v čem se žije, pak co pracuje a co brání. Co hráč zachránil na trati, je úplně nahoře. */
   const nabidkaVag = () =>
+    nabidkaOdst() +
     (
       [
         ['Našel jsi na trati', VAGONY.filter(v => zTrati(v.id))],
@@ -291,6 +328,66 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     )
       .map(([cs, L]) => (L.length ? `<h4>${cs}</h4>` + dlazdiceVag([...L]) : ''))
       .join('');
+  /** Vlastní vagony, které zrovna nejsou ve vlaku: napřed ty, co stojí tady, pak ty v jiných městech. */
+  const nabidkaOdst = () => {
+    const L = odstavene().map((o, i) => ({ o, i })),
+      dl = ({ o, i }: { o: Odst; i: number }) => {
+        const v = VAG[o.v],
+          tady = o.kde === a.kde,
+          ne = tady ? proc(v.id) : null;
+        return dlazdice(
+          `data-zk="odst:${i}"`,
+          zk?.d === 'odst' && zk.id === String(i),
+          `zd ${ne || !tady ? 'ne' : ''}`,
+          fotoVagonu(v.id, mat, o.n ? ['n:' + o.n] : []),
+          ROZTEC / VYSKA,
+          kratce(v.cs),
+          tady ? (ne ? ne[0] : 'tvůj') : misto(o.kde)?.cs || '?',
+          false,
+          !!ne || !tady,
+          '',
+          tady ? 'Stojí na odstavné koleji, stačí ho připojit.' : 'Připojit půjde jen tam, kde stojí.',
+          hlavni(v.id, a.vag, D.samVlak())
+        );
+      },
+      sk = (cs: string, tady: boolean) => {
+        const Q = L.filter(q => (q.o.kde === a.kde) === tady);
+        return Q.length ? `<h4>${cs}</h4>` + Q.map(dl).join('') : '';
+      };
+    return sk('Tvoje, stojí tady', true) + sk('Tvoje, stojí jinde', false);
+  };
+  /** Uložená složení vlaku: jedno kliknutí celý vlak přestaví z toho, co tu hráč má. */
+  const nabidkaSes = () => {
+    const ted = jeSestava(a),
+      nu = nejdeUlozit(a),
+      tu = nejdeTu(a),
+      vozy = (V: string[]) =>
+        `<span class="vzi">${[...new Set(V)].map(v => `<i>${ic(VAG[v].ic)}${V.filter(x => x === v).length > 1 ? `<u>${V.filter(x => x === v).length}</u>` : ''}</i>`).join('')}</span>`;
+    return `<div class="ses">${sestavy()
+      .map((V, i) => {
+        const p = planSestavy(a, V),
+          R = rozdil(a, V),
+          ch = p.chybi[0],
+          jinde = ch && odstavene().find(o => o.v === ch && o.kde !== a.kde),
+          ne =
+            i === ted
+              ? ''
+              : tu ||
+                (ch
+                  ? `${jmenoVag(ch)} ${jinde ? `stojí v místě ${misto(jinde.kde)?.cs || '?'}` : 'ti chybí'}`
+                  : p.tezka
+                    ? `Chce utáhnout ${mn(V.length, 'vagon', 'vagony', 'vagonů')}, teď utáhneš ${vagTah(a)}`
+                    : p.vyloz
+                      ? `Napřed vylož ${mn(p.vyloz, 'bednu', 'bedny', 'beden')}`
+                      : '');
+        return `<div class="se1 ${i === ted ? 'on' : ''}"><button class="sep" data-ses="${i}" ${ne || i === ted ? 'disabled' : ''} ${T(V.map(jmenoVag).join(', '), i === ted ? 'Takhle vlak zrovna jede.' : ne || 'Přestaví vlak. Co v sestavě není, zůstane stát tady.')}>${vozy(V)}<b>${mn(V.length, 'vagon', 'vagony', 'vagonů')}</b><small class="${ne ? 'z' : ''}">${i === ted ? 'zapřažená' : ne || R.join(' · ') || 'jen jiné pořadí'}</small></button><button class="bt uz" data-sesx="${i}" ${T('Smazat sestavu', 'Vagony zůstanou, kde jsou. Zapomene se jen složení.')}>${ic('x')}</button></div>`;
+      })
+      .join('')}${
+      sestavy().length < MAX_SESTAV || nu
+        ? `<button class="bt ulo" data-sesu ${nu ? 'disabled' : ''} ${T('Uložit sestavu', nu || 'Zapamatuje si, které vagony teď vlak má a v jakém pořadí.')}>${ic('plus')}Uložit, jak jede teď</button>`
+        : ''
+    }</div>`;
+  };
   const dlazdiceVag = (L: VagonD[]) =>
     L.map(v => {
       const zd = zTrati(v.id),
@@ -397,14 +494,16 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         tahat: !S.vlak?.j,
         novy,
         sirka,
-        zkus: !zk ? null : zk.d === 'vag' ? { vag: zk.id } : zk.d === 'lok' ? { lok: zk.t } : { lok: volneLok(a).find(x => x.id === (zk as { id: string }).id)?.t || 'parni' }
-      })}<div class="dsp">${karta()}<div class="obch"><div class="obhl"><button class="tb ${nab === 'vag' ? 'on' : ''}" data-nab="vag">${ic('vlak')}Vagony</button><button class="tb ${nab === 'lok' ? 'on' : ''}" data-nab="lok">${ic('train')}Lokomotivy</button><span>${
+        zkus: !zk ? null : zk.d === 'vag' ? { vag: zk.id } : zk.d === 'odst' ? (odst(zk.id) ? { vag: odst(zk.id)!.v } : null) : zk.d === 'lok' ? { lok: zk.t } : { lok: volneLok(a).find(x => x.id === (zk as { id: string }).id)?.t || 'parni' }
+      })}<div class="dsp">${karta()}<div class="obch"><div class="obhl"><button class="tb ${nab === 'vag' ? 'on' : ''}" data-nab="vag">${ic('vlak')}Vagony</button><button class="tb ${nab === 'lok' ? 'on' : ''}" data-nab="lok">${ic('train')}Lokomotivy</button><button class="tb ${nab === 'ses' ? 'on' : ''}" data-nab="ses" ${T('Sestavy', 'Uložená složení vlaku. Jedním kliknutím ho přestavíš z vagonů, které tu máš.')}>${ic('matr')}Sestavy</button><span>${
         nab === 'vag'
           ? volnoVag(a)
             ? `utáhne ještě <b>${volnoVag(a)}</b>`
             : 'víc vagonů neutáhne'
-          : `strojů <b>${(a.lok?.length || 0) + 1}/${MAX_LOK}</b>`
-      }</span></div><div class="nab">${nab === 'vag' ? nabidkaVag() : nabidkaLok()}</div></div></div></div>`; // prettier-ignore
+          : nab === 'ses'
+            ? `uložených <b>${sestavy().length}/${MAX_SESTAV}</b>`
+            : `strojů <b>${(a.lok?.length || 0) + 1}/${MAX_LOK}</b>`
+      }</span></div><div class="nab">${nab === 'vag' ? nabidkaVag() : nab === 'ses' ? nabidkaSes() : nabidkaLok()}</div></div></div></div>`; // prettier-ignore
     e.innerHTML = hlava() + telo;
     Q.nove = false;
     const uz: Record<string, number> = {};
@@ -500,6 +599,13 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     } else return false;
     return true;
   };
+  /** Co hráč nechal ve vagonu, který z vlaku mizí, se přeloží do nákladu. Ať ví, kde to je. */
+  const vKusech = (f: () => void) => {
+    const kusu = () => a.nak.reduce((n, s) => n + s.n, 0),
+      vezl = kusu();
+    f();
+    if (kusu() > vezl) ui.toast('Tvoje věci z vagonu jsou v nákladu', 'crate', 1);
+  };
   /** Zaplatí a připojí to, co je zrovna jen na zkoušku. */
   const pripojZk = () => {
     if (!zk) return;
@@ -517,6 +623,13 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       audio.sfx('clank');
       if (!zd) audio.sfx('trade');
       ui.toast(v.cs + ' je připojený', 'train', 1);
+    } else if (zk.d === 'odst') {
+      const o = odst(zk.id);
+      if (!o || o.kde !== a.kde || nejdeTu(a) || proc(o.v)) return;
+      novy = pripojOdstaveny(a, o);
+      vyb = { v: novy };
+      audio.sfx('clank');
+      ui.toast(VAG[o.v].cs + ' je připojený', 'train', 1);
     } else {
       if (nejdeLok(a) || nejdeTu(a)) return;
       if (zk.d === 'lok') {
@@ -619,6 +732,56 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       audio.sfx('steam', { vol: 0.5 });
       pas.naCelo();
       zmena(true);
+    } else if (q.odstav !== undefined && jeV(vyb)) {
+      const i = vyb.v;
+      if (drzi(i) || nejdeTu(a)) return true;
+      const n = vylozPred(a, i);
+      if (n) return (ui.toast(`Napřed vylož ${mn(n, 'bednu', 'bedny', 'beden')}`, 'crate', -1), true);
+      if (naVlaku() && a.vag!.length === 1) return (ui.toast('Napřed vystup', 'train', -1), true);
+      const cs = VAG[a.vag![i]].cs;
+      vKusech(() => posunNavrh(Q, odstav(a, i)));
+      ptam = '';
+      vyb = 'hlavni';
+      audio.sfx('clank');
+      ui.toast(cs + ' stojí na nádraží', 'kolej', 1);
+      zmena(true);
+    } else if (q.odprodej !== undefined && zk?.d === 'odst') {
+      const o = odst(zk.id);
+      if (!o || o.kde !== a.kde || nejdeTu(a)) return true;
+      if (ptam !== 'o') {
+        ptam = 'o';
+        klik();
+        kresli();
+        return true;
+      }
+      S.odst = S.odst!.filter(x => x !== o);
+      O.vyplat(vykupVagonu(o.v));
+      zk = null;
+      ptam = '';
+      audio.sfx('trade');
+      zmena();
+    } else if (q.sesu !== undefined) {
+      if (!ulozSestavu(a)) return true;
+      audio.sfx('clank', { vol: 0.5 });
+      G.save();
+      kresli();
+    } else if (q.sesx !== undefined) {
+      sestavy().splice(+q.sesx, 1);
+      klik();
+      G.save();
+      kresli();
+    } else if (q.ses !== undefined) {
+      if (nejdeTu(a)) return true;
+      let ok = false;
+      vKusech(() => (ok = postavSestavu(a, sestavy()[+q.ses!] || [])));
+      if (!ok) return true;
+      Q.nat = {};
+      vyb = 'hlavni';
+      ptam = '';
+      audio.sfx('clank');
+      audio.sfx('steam', { vol: 0.5 });
+      ui.toast('Souprava je přestavěná', 'train', 1);
+      zmena(true);
     } else if (q.ven !== undefined && jeV(vyb)) {
       const i = vyb.v,
         V = a.vag || [];
@@ -633,10 +796,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       if (O.prelozeno(bezVagonu(a, i))) return (ui.toast('Náklad by se do zbytku nevešel', 'crate', -1), true);
       if (naVlaku() && V.length === 1) return (ui.toast('Napřed vystup', 'train', -1), true);
       O.vyplat(vykupVagonu(V[i]));
-      const kusu = () => a.nak.reduce((n, s) => n + s.n, 0),
-        vezl = kusu();
-      posunNavrh(Q, odpoj(a, i));
-      if (kusu() > vezl) ui.toast('Tvoje věci z vagonu jsou v nákladu', 'crate', 1);
+      vKusech(() => posunNavrh(Q, odpoj(a, i)));
       ptam = '';
       vyb = 'hlavni';
       audio.sfx('trade');

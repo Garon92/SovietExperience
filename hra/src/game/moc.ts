@@ -327,8 +327,9 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   G.xp(120 + m.pop * 60);
   povest('m:' + obecM(id), 15);
   povest('k:' + m.kraj, 5);
-  frakce(G, 'verici', 4);
-  frakce(G, 'koop', 4);
+  // světlo nikomu nevadí: komu udělá radost, kvůli tomu se ostatní neurazí
+  frakce(G, 'verici', 4, true);
+  frakce(G, 'koop', 4, true);
   got.push(`+${dan(c)} ₽ denně`, `pověst +15`);
   // kdo rozsvítil, toho si překupník najde sám
   if (!znal && znamPult()) got.push('znáš překupníka');
@@ -794,10 +795,10 @@ export function dokonciOpravu(G: Hra, p: ProbS, ok: boolean): string {
 }
 
 // ——— frakce ———
-/** Přízeň roste, soupeři frakce se to nelíbí. Nový stupeň se ohlásí. */
-export function frakce(G: Hra, f: string, n: number) {
+/** Přízeň roste, soupeři frakce se to nelíbí, leda by šlo o něco, co těší všechny. Nový stupeň se ohlásí. */
+export function frakce(G: Hra, f: string, n: number, vsem = false) {
   if (!FR[f]) return;
-  for (const [k, v] of poFrakci(f, n)) S.pov[k] = v;
+  for (const [k, v] of poFrakci(f, n).slice(0, vsem ? 1 : 2)) S.pov[k] = v;
   kontrolaPrizne(G);
 }
 /** Kolik přízně bude mít frakce a její soupeři potom. */
@@ -1133,6 +1134,21 @@ function dosazitelny(id: string): boolean {
     p = P5[id];
   return ZBYVA[id] ? ZBYVA[id]() >= n : !p.stav || mer(p.mer) < n;
 }
+/** Čeho už hráč dosáhl dřív, než si to naplánoval: plán, který měří stav, by jinak i s darem zmizel z nabídky. */
+export const hotoveDilo = (): string[] =>
+  petiletkaJde()
+    ? PLANY5.filter(p => p.stav && mocS().p5?.id !== p.id && !mocS().dary.includes(p.dar[0]) && mer(p.mer) >= cilPlanu(p.id)).map(p => p.id)
+    : [];
+/** Uzná hotové dílo: dar navždy. Zkušenosti, bod za rychlost a pořadí plánů patří tomu, kdo plánoval. */
+export function uznejDilo(G: Hra, id: string): boolean {
+  if (!hotoveDilo().includes(id)) return false;
+  const P = P5[id];
+  mocS().dary.push(P.dar[0]);
+  zapis('petiletka', `${P.cs}: uznáno i bez plánu. ${P.dar[2]}`);
+  audio.slavnost('petiletka');
+  G.save();
+  return true;
+}
 /** Vzdá plán: háčky zmizí, dar nepřijde. */
 export function vzdejPlan(G: Hra) {
   const m = mocS();
@@ -1308,6 +1324,7 @@ export function ceka(G: Hra): number {
   return (
     zijeProblem().length +
     (petiletkaJde() && !mocS().p5 ? 1 : 0) +
+    hotoveDilo().length +
     FRAKCE.filter(f => !maKlid(f.id) && mocS().zad[f.id] && stavZadosti(f.id).jde).length +
     (jeMale(S.city) ? 0 : +(!sviti() && trafa(S.city).ma > 0 && rozsv(G, S.city).jde))
   );

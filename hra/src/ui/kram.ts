@@ -10,7 +10,7 @@ import { addProp, PROPS, type PropKind } from '../world/props';
 import { GB } from '../render/geo';
 import { fotak } from '../world/yardview';
 import { ITEMS } from '../data/items';
-import { JMENA_K, KAT_K, KRAMY, LIDE_K } from '../data/kram';
+import { JMENA_K, KAT_K, KRAMY, LIDE_K, OBORY } from '../data/kram';
 import * as K from '../game/kram';
 import { DRUHY_V, druhyV, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { filtrHtml } from './vyber';
@@ -212,7 +212,22 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       d = l && KRAMY[l - 1],
       ne = l ? K.neKram(G, l) : '',
       lidi = (S.cities[k.m]?.crew || []).filter(q => !q.vyp);
-    return `<div class="kxk"><section class="pp"><img class="kxo1" src="${foto(ui, k.l, `${k.jm}|${k.b}|${K.regaly(k).join()}`)}" alt="">
+    return `<div class="kxk"><section class="pp"><img class="kxo1" src="${foto(ui, k.l, K.txt(k))}" alt="">
+      <div class="kxj kxob">${[
+        ['', { cs: 'Smíšené zboží', ic: 'crate', t: 'Od všeho něco. Chodí nejvíc lidí a každý chce něco jiného.' }] as const,
+        ...Object.entries(OBORY)
+      ]
+        .map(([id, o]) => {
+          const mimo = id ? k.Z.filter(s => !OBORY[id].kat.includes(it(s).cat)).length : 0;
+          return `<button class="${(k.obor || '') === id ? 'on' : ''}" data-obor="${id}" ${T(
+            o.cs,
+            id
+              ? `${o.t} Kdo shání něco jiného, projde kolem a pověst krámu nezhorší.${mimo ? ` Mimo obor leží na regálech ${mn(mimo, 'věc', 'věci', 'věcí')}: na ty se tu nikdo ptát nebude.` : ''}`
+              : o.t,
+            id ? [['lidí proti smíšenému zboží', Math.round(K.navalOboru(k, OBORY[id]) * 100) + ' %']] : []
+          )}>${ic(o.ic)}</button>`;
+        })
+        .join('')}<b>${K.oborK(k)?.cs || 'Smíšené zboží'}</b></div>
       <div class="kxj">${JMENA_K.map(([j, cs]) => `<button class="${k.jm === j ? 'on' : ''}" data-j="${j}" ${T(cs, '')}>${j}</button>`).join('')}</div>
       <div class="kxj">${BARVY_K.map((b, i) => `<button class="kxba ${k.b === i ? 'on' : ''}" data-b="${i}" style="--p:${b[1]};--n:${b[3]}" ${T(b[0] + ' štít', '')}></button>`).join('')}<span class="gap"></span><button class="bt sm" data-x="presun" ${S.city !== k.m ? 'disabled' : ''} ${T('Přesunout krám', S.city !== k.m ? 'Musíš být tam, kde krám stojí.' : 'Vezmeš ho do ruky a klikneš, kam ho chceš. Zboží v něm zůstane, R ho otočí, Esc ho vrátí.')}>${ic('hand')}Přesunout</button><button class="bt sm" data-x="zav" ${T(k.zav ? 'Otevřít' : 'Zavřít', k.zav ? '' : 'Světla zhasnou a nikdo nepřijde. Zboží zůstane. Když si stoupneš za pult, otevře se jen na tu chvíli.')}>${ic(k.zav ? 'door' : 'zamek')}${k.zav ? 'Otevřít krám' : 'Zavřít krám'}</button></div></section>
       <section class="pp"><h4>${ic('people')}Kdo stojí u pultu<small ${T('Místa u pultu', 'Ve stánku jedno, v krámu dvě, v univermagu tři. Každý další obslouží o pětinu lidí víc.')}>${K.prodavaci(k).length} z ${K.mistUPultu(k)}</small></h4><div class="kxq">${
@@ -242,7 +257,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
           .join('') || '<p class="kxp">Zatím tu s tebou nikdo nežije. U pultu stojí kasička.</p>'
       }</div>${
         d
-          ? `<h4>${ic('hammer')}Zvětšit na ${d.cs.toLowerCase()}</h4><div class="kxv"><img src="${foto(ui, l!, `${l === 3 && k.jm === 'ЗАРЯ' ? 'УНИВЕРМАГ' : k.jm}|${k.b}|${PLNY}`)}" alt=""><div><p>${d.t}</p><p class="kxp">${d.mist} míst na zboží, po ${d.kus} ks · až ${d.lidi} lidí denně</p>${ui.cost(d.cena)}${
+          ? `<h4>${ic('hammer')}Zvětšit na ${d.cs.toLowerCase()}</h4><div class="kxv"><img src="${foto(ui, l!, `${l === 3 && k.jm === 'ЗАРЯ' ? 'УНИВЕРМАГ' : k.jm}|${k.b}|${PLNY}|${k.obor || ''}`)}" alt=""><div><p>${d.t}</p><p class="kxp">${d.mist} míst na zboží, po ${d.kus} ks · až ${d.lidi} lidí denně</p>${ui.cost(d.cena)}${
               d.rub
                 ? `<span class="${S.rub < d.rub ? 'kxne' : ''}" ${T('Rubly', '', [
                     ['stojí', rub(d.rub)],
@@ -365,6 +380,11 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     if ((x = q('[data-j]'))) {
       k.jm = x.dataset.j!;
       audio.sfx('paper', { vol: 0.5 });
+      return draw();
+    }
+    if ((x = q('[data-obor]'))) {
+      K.naObor(G, x.dataset.obor!);
+      audio.sfx('light_on', { vol: 0.5 });
       return draw();
     }
     if ((x = q('[data-b]'))) {

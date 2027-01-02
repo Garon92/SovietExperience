@@ -305,8 +305,8 @@ export const JEVY: Jev[] = [
 /** Další drobnost odjinud: rádio, cesta, mlha. */
 export const pridejJev = (j: Jev) => void (JEVY.some(x => x.id === j.id) || JEVY.push({ ...j, dni: Math.max(12, j.dni) }));
 
-/** Kolik je kolem světla, 0–1: podle toho, jestli svítí město a kolik jich hráč už rozsvítil. */
-export const kolikSvetla = () => (sviti(obecM(S.city)) ? 0.55 : 0) + Math.min(0.4, kdeSviti().length * 0.012);
+/** Kolik je kolem světla, 0–1. Ve tmavém městě žádné: kolik jich svítí jinde, na tom tam nezáleží. */
+export const kolikSvetla = () => (sviti(obecM(S.city)) ? 0.55 + Math.min(0.4, kdeSviti().length * 0.012) : 0);
 let cekat = 90;
 /** Jednou za vteřinu, jen v noci nebo ve tmě. Průměrně jedna za několik minut hraní. */
 export function krokJevu(G: Hra) {

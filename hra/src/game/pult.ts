@@ -1096,7 +1096,7 @@ export const jdeObsluhovat = (): string => {
   if (!k) return 'Nejdřív krám postav';
   if (!k.Z.length) return 'Regály jsou prázdné';
   if (zuri(S.cities[k.m]?.kraj)) return 'Ve vánici nikdo nepřijde';
-  if (hour() < K.OD || hour() >= K.DO) return `Lidé chodí od ${K.OD} do ${K.DO}`;
+  if (!K.prodejni(k)) return `Lidé chodí od ${K.OD} do ${K.DO}`;
   if (storm() > 0.75) return 'V téhle bouři se za pultem nevydrží. Krám prodává dál i bez tebe';
   return '';
 };

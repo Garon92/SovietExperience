@@ -9,7 +9,7 @@ import { bonusT } from '../game/bonusy';
 import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
 import { MESTO } from '../data/cities';
-import { S, St, Crew, hodCs, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
+import { S, St, Crew, hodCs, it, jeZam, kdyby, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
 import { akceDruha, dostrelDruha } from '../game/parta';
 import { akciNaRanu, prebitAp, zasekne } from '../game/vystroj';
 import { POV } from '../data/postava';
@@ -220,6 +220,17 @@ export const zaTah = (s: St, q?: Crew): number => {
     ap -= cena;
   }
   return n;
+};
+/** Karta s akcí navíc: co se změní s těmi zbraněmi, které má hráč u sebe. Kdy se do tahu vejde další rána, a kdy poprvé z obou. */
+export const tahZbrani = (v: number): { t: string; z: string }[] => {
+  const L = [S.eq.zbran, S.eq.zbran2].filter((s): s is St => !!s && !!it(s).dmg);
+  if (!v || !L.length) return [];
+  const R = L.map(s => ({ cs: it(s).cs, a: zaTah(s), b: kdyby('ap', v, () => zaTah(s)) })).filter(q => q.a !== q.b);
+  if (R.length) return [{ t: 'Ran za tah:', z: R.map(q => `${q.cs} ${q.a}\u00a0→\u00a0${q.b}`).join(', ') }];
+  const obe = L.length > 1 ? L.reduce((n, s) => n + akciNaRanu(it(s)), 0) : 0;
+  return obe > maxAp() && obe <= kdyby('ap', v, maxAp)
+    ? [{ t: 'Do jednoho tahu se nově vejde rána z každé zbraně.', z: L.map(s => it(s).cs).join(' + ') }]
+    : [];
 };
 /** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
 export const coUdela = (s: St): [string, string, number][] => {

@@ -51,6 +51,21 @@ export const KAT_K: [string, string, string][] = [
   ['material', 'Materiál', 'gears'],
   ['cennost', 'Cennosti', 'matr']
 ];
+/** Obor krámu: kdo shání něco jiného, projde kolem; kdo hledá právě tohle, přijde i z druhého konce města. */
+export interface Obor {
+  cs: string;
+  ic: string;
+  kat: string[];
+  /** čím je jiný, jednou větou */ t: string;
+}
+export const OBORY: Record<string, Obor> = {
+  leky: { cs: 'Lékárna', ic: 'pills', kat: ['leky'], t: 'Noční okénko: zvoní se i po zavírací době a v noci se neptají na cenu.' },
+  jidlo: { cs: 'Potraviny', ic: 'food', kat: ['jidlo'], t: 'Ráno do deseti stojí před krámem fronta.' },
+  dilna: { cs: 'Železářství', ic: 'wrench', kat: ['nastroj', 'material'], t: 'Řemeslníci berou materiál ve velkém.' },
+  lov: { cs: 'Lovecké potřeby', ic: 'swords', kat: ['zbran', 'naboje'], t: 'Lovci zaplatí víc než jinde.' },
+  odev: { cs: 'Oděvy', ic: 'body', kat: ['odev'], t: 'Když mrzne, chodí dvakrát tolik lidí.' },
+  starina: { cs: 'Starožitnosti', ic: 'matr', kat: ['cennost'], t: 'Sběratelé přijedou i z daleka.' }
+};
 export const KRAMY: {
   cs: string;
   k: string;

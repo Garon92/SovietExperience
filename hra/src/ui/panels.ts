@@ -69,7 +69,8 @@ import { bod, kartaT, pravidloT } from '../game/bonusy';
 import { ATTR, Attr, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
-import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli, trvaR } from './kit';
+import { vlakTady } from '../game/odstavna';
+import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli, tahZbrani, trvaR } from './kit';
 import { coChybi, cizich } from './zdroje';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -751,7 +752,7 @@ export class Panels {
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
                 return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${(p.max || 1) > 1 ? `<i class="kolz">${(S.perks[id] || 0) + 1} z ${p.max}</i>` : ''}<small>${sVybranou(
-                  () => kartaT(p)
+                  () => [...kartaT(p), ...tahZbrani(p.m.ap || 0)]
                 )
                   .map(x => x.t + (x.z ? `<em>${x.z}</em>` : ''))
                   .join('<br>')}</small></button>`;
@@ -794,6 +795,12 @@ export class Panels {
     // starý stroj na kolejích se spravuje na nádraží: tam je vidět i to, za kolik je nový
     if (v?.vrak && poKoleji(v.t)) return nadraziOkno(this as any, false, v.t);
     garaz(this as any, kdo);
+  }
+  /** Odpojené vagony na nádraží: když tu stojí vlak, rovnou jeho souprava, jinak nádraží. */
+  odstavene() {
+    const a = vlakTady();
+    if (a) vagony(this as any, a);
+    else nadraziOkno(this as any);
   }
   /** Náklad vlaku nebo auta: co má jet s ním a co zůstane doma. */
   naklad(kdo: string) {
