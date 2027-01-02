@@ -26,10 +26,17 @@ export function znackySlidy(ui: Ui, D: (x: number, z: number) => number, cely: (
     kon = L.length - 1,
     na = (i: number, y: number): [number, number, number] => [L[i][0] + 0.5, y, L[i][1] + 0.5],
     jdi = (i: number, f: () => void, r?: boolean) => G.act(cely(L[i][0], L[i][1], 1), true, f, r),
-    tady = (): Zn => ({ k: 'slidak', p: na(kon, 1.1), ic: 'search', c: 'p l', l: 'Tady stopy končí', f: r => jdi(kon, () => void dojdi(ui), r) });
+    tady = (): Zn => ({ k: 'slidak', p: na(kon, 1.1), ic: 'search', c: 'p l', l: 'Tady to končí', f: r => jdi(kon, () => void dojdi(ui), r) });
   if (!s.jde) {
     if (D(L[0][0], L[0][1]) < 24)
-      o.push({ k: 'slida', p: na(0, 0.6), ic: 'stopy2', c: 'p l', l: 'Čerstvé stopy', f: r => jdi(0, () => cteni(ui), r) });
+      o.push({
+        k: 'slida',
+        p: na(0, 0.6),
+        ic: 'stopy2',
+        c: 'p l',
+        l: Sl.naSnehu() ? 'Čerstvé stopy' : 'Něco tu leží',
+        f: r => jdi(0, () => cteni(ui), r)
+      });
     // kdo na konec narazil dřív než na stopu, stojí u téhož příběhu
     if (Sl.konecSl()?.k && D(L[kon][0], L[kon][1]) < 7) o.push(tady());
     return o;
@@ -48,10 +55,10 @@ function cteni(ui: Ui) {
     q = Sl.slida();
   if (!s || !q) return;
   G.me.play('search');
-  audio.sfx('step_snow', { vol: 0.5 });
+  audio.sfx(Sl.naSnehu() ? 'step_snow' : 'paper', { vol: 0.5 });
   const e = ui.popAt(
     [s.L[0][0] + 0.5, 1.1, s.L[0][1] + 0.5],
-    `<div class="slk">${obrazek(q.krok)}<p>${text(q.cs)}</p>${q.um && S.a.roz >= 5 ? `<p class="u">${ic('brain')}${text(q.um)}</p>` : ''}<small>${ic('clock')}${Sl.cerstve()}</small><div class="slb"><button class="bt mal" data-ne>Nechat být</button><button class="bt mal g" data-jo>${ic('stopy2')}Jít po nich</button></div></div>`,
+    `<div class="slk">${obrazek(q.krok, Sl.naSnehu() ? undefined : q.drob)}<p>${text(q.cs)}</p>${q.um && S.a.roz >= 5 ? `<p class="u">${ic('brain')}${text(q.um)}</p>` : ''}<small>${ic('clock')}${Sl.cerstve()}</small><div class="slb"><button class="bt mal" data-ne>Nechat být</button><button class="bt mal g" data-jo>${ic('stopy2')}${Sl.naSnehu() ? 'Jít po nich' : 'Jít po stopě'}</button></div></div>`,
     'slida'
   );
   e.querySelector('[data-ne]')!.addEventListener('click', ev => {
@@ -83,7 +90,7 @@ async function seber(ui: Ui) {
   ui.hud();
 }
 async function dojdi(ui: Ui) {
-  if (!(await prace(ui, 900, 'Rozhlížím se', 'step_snow', 5))) return;
+  if (!(await prace(ui, 900, 'Rozhlížím se', Sl.naSnehu() ? 'step_snow' : 'step_floor', 5))) return;
   await Sl.nakonec(ui.G as unknown as Hra);
 }
 export const SLCSS = `

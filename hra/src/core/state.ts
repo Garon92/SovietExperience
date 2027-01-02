@@ -135,6 +135,8 @@ export interface Crew {
   f: boolean;
   mood: number;
   /** věrnost 0–100 */ ver?: number;
+  /** společný krok s hráčem a kdy ho naposled udělali (game/krok.ts) */ krok?: import('../game/krok').Krok;
+  krokD?: number;
   rysy?: string[];
   zn?: string[];
   prani?: string;
@@ -268,6 +270,7 @@ export interface City {
   /** všechny adresy, kde se díky tomu zase bydlí: `dobro` se krátí, tohle ne */ dobB?: string[];
   /** kolik z lidí doma jsou malé děti: bydlí a jedí, ale nepracují a neplatí */ deti?: number;
   /** výjevy v domech, které už hráč viděl (game/vyjevy.ts) */ vyj?: string[];
+  /** který výjev patří na které patro: v jednom městě se žádný neopakuje */ vyv?: Record<string, [patro: string, mistnost: number]>;
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
   danger: number;
@@ -983,6 +986,8 @@ export interface Save {
   /** opravené zastávky na trati a kdy to bylo */ zast?: Record<string, number>;
   /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
+  /** komu hráč pomohl na silnici (game/zachranar.ts) */ zachr?: import('../game/zachranar').Zachraneny[];
+  /** zítřejší noviny (game/vydani.ts) */ vyd?: import('../game/vydani').VydS;
   /** malá místa, odkud už hráčovo letadlo jednou vzlétlo: tam zase sedne */ drahy?: string[];
   /** odpojené vagony, které stojí na nádraží */ odst?: { v: string; kde: string; n?: string }[];
   /** uložená složení vlaku */ sest?: string[][];

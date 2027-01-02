@@ -66,7 +66,7 @@ export function vezmi(id: string) {
 }
 /** Kolik cest smí postava mít a kterou si zrovna může vzít. */
 export const cestSmi = () => (S.lvl >= 20 ? 2 : 1);
-export const cestaJde = (c: Cesta) => !S.cesty.includes(c.id) && S.cesty.length < cestSmi() && Math.max(S.dov[c.d[0]], S.dov[c.d[1]]) >= 50;
+export const cestaJde = (c: Cesta) => !S.cesty.includes(c.id) && S.cesty.length < cestSmi() && c.d.some(d => S.dov[d] >= 50);
 export const cekaCesta = () => CESTY.some(cestaJde);
 /** Kam až jde za úrovně zvednout vlastnost. Kdo má na stropu všechny, toho už nic nedrží. */
 export const stropVl = () => (Object.values(S.a).every(x => x >= STROP_VL) ? Infinity : STROP_VL);

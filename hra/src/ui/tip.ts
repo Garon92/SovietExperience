@@ -14,6 +14,7 @@ import { maRys } from '../game/lide';
 import { KOL_SPI, VODA } from '../data/boj';
 import { uspany } from '../game/umim';
 import { popisUVeci } from '../game/uveci';
+import { vydaniTu } from '../game/vydani';
 import { stavZdravi, lezi, mujClovek, slouziDruhu } from '../game/parta';
 import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
@@ -709,6 +710,8 @@ const znacka: Say = (e, t) => {
       r: uv.min ? [['trvá', uv.min + ' min']] : [],
       d: klik('jít tam a začít')
     };
+  const vyd = k === 'vyd' ? vydaniTu(G as never) : null;
+  if (vyd) return { h: vyd.l, p: vyd.t, d: klik('jít tam a začít') };
   if (k[0] === 'u' && k !== 'up') {
     const u = G.units.find(q => 'u' + q.id === k);
     if (u?.side === 'zly') {

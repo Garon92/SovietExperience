@@ -71,7 +71,7 @@ function zjisti(q: Crew, sila: number, x: string | null = poznej(kdoTo(q), sila)
   return x;
 }
 /** Přidá věrnost a náladu, a řekne kolik. Kdo by za hráče dýchal, tomu se přidává pomaleji, stejně jako ráno. */
-function pridej(q: Crew, v: number, m: number): string[] {
+export function pridej(q: Crew, v: number, m: number): string[] {
   const bylo = q.ver ?? 50;
   q.ver = clamp(bylo + v * (bylo > 80 && v > 0 ? 0.4 : 1), 0, 100);
   q.mood = clamp(q.mood + naladaDolu(m), -3, 3);

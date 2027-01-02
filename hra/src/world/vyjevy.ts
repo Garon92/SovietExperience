@@ -12,6 +12,7 @@ export interface Vyjev {
   /** co tam stojí (zápis z najemnici.ts) */ s: string[];
   /** jediná věta */ t: string;
   /** obvyklé zařízení se už nepřidává */ jen?: boolean;
+  /** objeví se, jen když na něj přijde řada v příběhu (game/vydani.ts) */ zvl?: 1;
   /** o čem věta mluví: bez toho se výjev nekoná; výchozí je první věc ze seznamu */ m?: string[];
 }
 const TRIDY: RT[] = ['trida', 'druzina', 'knihovna', 'hudebna'],
@@ -114,6 +115,13 @@ export const VYJEVY: Vyjev[] = [
     r: ['redakce', 'kancelar', 'ustredna', 'knihovna'],
     s: ['noviny_stoh', 'noviny_stoh', 'noviny_stoh', 'psaci_stroj', 'lampa'],
     t: 'Zítřejší noviny. Datum nesedí o tři roky.'
+  },
+  {
+    i: 'zpravy2',
+    r: ['redakce', 'kancelar', 'ustredna', 'knihovna'],
+    s: ['noviny_stoh', 'noviny_stoh', 'noviny_stoh', 'lampa', 'svicky*'],
+    t: 'Ty samé noviny. Jen na nich něco nesedí s těmi prvními.',
+    zvl: 1
   },
   {
     i: 'vykres',
@@ -231,21 +239,39 @@ export const VYJEVY: Vyjev[] = [
     t: 'Ze stanů se tu šily dětské kabáty.'
   }
 ];
+/** Co o výjevech na patře rozhodlo město (game/vydani.ts). */
+export interface VyjevyMesta {
+  /** tenhle tu hráč už jednou měl, a v které místnosti */ muj?: [string, number];
+  /** tyhle už jsou jinde */ bylo: string[];
+  /** tenhle má přednost */ dej?: string;
+}
 const MA = new Map<string, Vyjev[]>();
 /** Podle čeho se výjev pozná. */
 export const hlavniVec = (v: Vyjev): string[] => v.m || [v.s[0].match(/[a-z_]+/)![0]];
-/** Které výjevy se na patro hodí a do které místnosti, od nejlepšího. Vyberou se z domu, takže se v něm nic neopakuje. */
-export function vyjevyPatra(b: Bld, f: number, rooms: Room[]): { v: Vyjev; room: number }[] {
+/**
+ * Které výjevy se na patro hodí a do které místnosti, od nejlepšího. Vyberou se z domu, takže se v něm nic neopakuje.
+ * `o` říká, co už o tom rozhodlo město: který výjev tu hráč jednou měl, které už má jinde a který má přednost.
+ */
+export function vyjevyPatra(b: Bld, f: number, rooms: Room[], o?: VyjevyMesta): { v: Vyjev; room: number }[] {
   if (f < 0) return [];
   const k = b.seed + '/' + b.id,
-    r = rng(hash(k + '/vyjev/' + f));
-  if (!r.ch(0.7)) return [];
+    r = rng(hash(k + '/vyjev/' + f)),
+    kam = (v: Vyjev) => r.shuf(rooms.filter(q => v.r.includes(q.type) && q.cells.length > 13)).map(q => ({ v, room: q.id })),
+    dej = o?.muj?.[0] || o?.dej,
+    napred = dej ? VYJEVY.filter(v => v.i === dej).flatMap(kam) : [];
+  if (o?.muj) return napred.sort((a, b) => +(b.room === o.muj![1]) - +(a.room === o.muj![1]));
+  if (!r.ch(0.7)) return napred;
   let L = MA.get(k);
   if (!L) {
     if (MA.size > 60) MA.clear();
-    MA.set(k, (L = rng(hash(k + '/výjevy')).shuf(VYJEVY.filter(v => !v.d || v.d.includes(b.kind)))));
+    MA.set(k, (L = rng(hash(k + '/výjevy')).shuf(VYJEVY.filter(v => !v.zvl && (!v.d || v.d.includes(b.kind))))));
   }
   // každé patro má z pořadí vlastní díl: dvě patra tak nikdy nesáhnou po stejném
   const n = Math.max(1, Math.floor(L.length / Math.max(3, b.floors)));
-  return L.slice(f * n, f * n + n).flatMap(v => r.shuf(rooms.filter(q => v.r.includes(q.type) && q.cells.length > 13)).map(q => ({ v, room: q.id })));
+  return [
+    ...napred,
+    ...L.slice(f * n, f * n + n)
+      .filter(v => !o?.bylo.includes(v.i))
+      .flatMap(kam)
+  ];
 }

@@ -7,6 +7,7 @@ import { R } from '../core/rng';
 import { dejUc, zrusUc, ucin } from './ucinky';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
+import { odveze } from './zachranar';
 export interface Porazka {
   id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'dvur' | 'mraz' | 'hlad' | 'rany';
   /** velký nápis a jedna věta */ cs: string;
@@ -54,6 +55,17 @@ function coBylo(G: Hra): Porazka {
     cim = z ? '' : G.cim || (S.warm <= 0 ? 'mraz' : S.food <= 0 || S.water <= 0 || S.nrg <= 0 ? 'hlad' : 'rany');
   stat('porazky');
   zapis('hp', Z('Prohrál', 'Prohrála') + ' jsem' + (z ? ': ' + z.cs : ''));
+  // komu kdysi pomohl ze závěje, ten ho teď naloží: nic mu nechybí a nikomu nic nedluží
+  const zn = G.rd && !F ? null : odveze();
+  if (zn)
+    return {
+      id: cim === 'mraz' || cim === 'hlad' ? cim : 'rany',
+      cs: Z('Probudil', 'Probudila') + ' ses na zadní sedačce',
+      t: `${zn.jm} tě ${zn.f ? 'poznala' : 'poznal'}. Na lístku místo částky stojí: Srovnáno.`,
+      ic: 'truck',
+      L: [['bag', 'Nic ti nechybí']],
+      o: []
+    };
   if (!um('lecHoji') && (z || cim === 'mraz') && !S.tvar.jizva && R.ch(zver ? 0.6 : 0.4)) {
     S.tvar.jizva = 1;
     G.fotoZnovu();

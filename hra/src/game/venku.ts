@@ -55,6 +55,7 @@ import { naUliciBy, vylezyDole } from './podzemi';
 import { JDOU } from '../world/hodiny';
 import { odpracuj } from './prace';
 import { jeVidet, souper, ukaz, vystup } from './odpocinek';
+import { potesil, tanecnik } from './krok';
 import { jeLed } from '../world/props-dvory';
 import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
@@ -1282,6 +1283,15 @@ export const VENKU_D: Record<string, VecV> = {
     ic: 'note',
     t: 'Večer tu svítí žárovky. Hudba stačí v hlavě.',
     dela: 'Raz, dva, tři',
+    // kdo z tvých je poblíž, ten jde tančit s tebou. Poprvé si vymyslíte vlastní krok
+    f: (G: Hra) => {
+      const s = tanecnik(G as any);
+      dejUc('odvaha', 240);
+      if (!s) return { t: 'Na chvíli ti je zase osm', nrg: 3 };
+      const p = potesil(s.q);
+      if (!s.q.krok) setTimeout(() => G.ui.krok(s.q), 700);
+      return { t: `${s.jm} tančí s tebou${p.length ? '. ' + p[0][0].toUpperCase() + p[0].slice(1) : ''}`, nrg: 3 };
+    },
     kdy: () => S.t % 1440 >= 17 * 60 || S.t % 1440 < 2 * 60
   }),
   dalekohled_ul: {
@@ -1524,7 +1534,7 @@ async function pouzijVec(G: Hra, p: Put, d: VecV, o: { neni(): boolean; zapis(t:
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   const vidu = jeVidet(p.k),
     vez = d.leze ? vystup(G, p) : null,
-    vrat = vez ? vez.dolu : ukaz(G, p, p.k === 'stul_pingpong' ? souper(G) : null);
+    vrat = vez ? vez.dolu : ukaz(G, p, p.k === 'stul_pingpong' ? souper(G) : p.k === ('tanecni' as string) ? tanecnik(G) : null);
   if (ZVUKY[p.k]) audio.sfx(...ZVUKY[p.k]);
   const trva = trvaV(d);
   const ok = await G.ui.busy(vidu || vez ? 3400 : Math.min(2200, 500 + trva * 60), d.dela || d.cs);

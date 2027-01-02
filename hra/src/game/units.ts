@@ -121,6 +121,7 @@ export class Unit {
   /** běží domů nebo na hlídku a za dveřmi zmizí */ domu = false;
   /** hlídač přebírá místo po téhle postavě: dokud neodběhne, není ho vidět */ po?: Unit;
   /** zůstal na ulici a hráč je pod zemí nebo ve vlaku: nekreslí se */ skryt = false;
+  /** je za hráčovým dohledem, ale stojí ve světle lampy: je z něj jen černý obrys (game/stiny.ts) */ obrys = false;
   constructor(
     public id: string,
     look: Look,
@@ -206,9 +207,9 @@ export class Unit {
     while (d < -Math.PI) d += 2 * Math.PI;
     this.ry += d * Math.min(1, dt * 11 * vBoji());
     this.place();
-    this.a.root.visible = this.vis && !this.skryt && !this.zatim;
+    this.a.root.visible = (this.vis || this.obrys) && !this.skryt && !this.zatim;
     this.a.pliz = this.pliz;
-    if (this.vis) this.a.update(dt * vBoji());
+    if (this.vis || this.obrys) this.a.update(dt * vBoji());
   }
   play(a: Anim, o?: { speed?: number; once?: () => void }) {
     this.a.play(a, {

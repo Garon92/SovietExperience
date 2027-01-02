@@ -3,6 +3,7 @@
 import { DAL } from './situace-dal';
 import { NA_CESTE, ridi } from './cesta';
 import { Ev, Fx, Vol, ROAD, HOUSE, LIFT, HOME } from './events';
+import { ZACHRANA } from './zachranar';
 import type { City, Crew } from '../core/state';
 export type Kde = 'cesta' | 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur' | 'hlas';
 export interface Kon {
@@ -47,6 +48,8 @@ export interface Sit extends Ev {
   id: string;
   kde: Kde[];
   /** váha */ w?: number;
+  /** váha podle toho, kým hráč je */ vaha?: () => number;
+  /** za kolik dní se smí opakovat, když je to dřív než obvykle */ znova?: () => number;
   kdy?: (k: Kon) => boolean;
   /** kdo v příhodě vystupuje: někdo z party (rys: s jakou povahou), známý, cizí */ kdo?: 'parta' | 'dva' | 'cizi' | 'znamy';
   rys?: string[];
@@ -2799,7 +2802,8 @@ export const SIT: Sit[] = [
   ...NOVE,
   ...JINAK,
   ...NA_CESTE,
-  ...DAL
+  ...DAL,
+  ...ZACHRANA
 ].map(s => {
   const a = SMYSL[s.id],
     b = s.kdy;

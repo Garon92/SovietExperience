@@ -312,11 +312,11 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
       if (kde === 'cesta' && !(s.cim || ['pesky', 'silnice']).includes(k.cim)) continue;
       if (kde === 'ulice' && !sediSem(s)) continue;
       const v = S.vid[s.id];
-      if (v != null && (s.jednou || den - v < cekej)) continue;
+      if (v != null && (s.jednou || den - v < Math.min(cekej, s.znova?.() ?? cekej))) continue;
       if (o.mirne && muzeBoj(s)) continue;
       const kdo = obsad(k, s, kde);
       if (!kdo) continue;
-      let w = (s.w || 1) * (v == null ? 2 : 1) * (s.kraj ? 2.4 : 1) * (s.pro && N.has(s.pro) ? 1.9 : 1) * (s.kdo === 'parta' ? 1.2 : 1);
+      let w = (s.vaha?.() ?? s.w ?? 1) * (v == null ? 2 : 1) * (s.kraj ? 2.4 : 1) * (s.pro && N.has(s.pro) ? 1.9 : 1) * (s.kdo === 'parta' ? 1.2 : 1);
       if (s.nap) w *= s.nap * nap > 0 ? 0.55 : 1.35;
       V.push([s, kdo, w]);
     }
@@ -872,7 +872,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   // za hlasem se chodí daleko: každý musí hráče znatelně posunout, i když už je silný
   if (f.xp) f = { ...f, xp: G.xp(Math.round(k.hlas ? f.xp * (1 + S.lvl * 0.35) : f.xp)) };
   if (f.fce) {
-    const z = f.fce();
+    const z = f.fce(k.c);
     if (z) pozn.push(z);
   }
   if (f.pov) f = { ...f, pov: Object.fromEntries(Object.entries(f.pov).map(([p, n]) => [p, povest(p, n)])) };

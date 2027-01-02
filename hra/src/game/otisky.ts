@@ -1,5 +1,6 @@
 // Jak vypadají stopy různých lidí a zvířat. Stejná funkce je tiskne do sněhu ve městě i do obrázku v okénku.
-import type { Krok } from '../data/slidy';
+import { hash, rng } from '../core/rng';
+import type { Drob, Krok } from '../data/slidy';
 
 export type Otisk = [x: number, z: number, a: number, size: number, wide: number, ty: number];
 type B = [number, number];
@@ -151,7 +152,21 @@ export function otisky(krok: Krok, P: B[], dej: (...o: Otisk) => void) {
   }
 }
 /** Pás sněhu se stopou shora, do okénka. Otisky jsou tytéž, které leží ve městě. */
-export function obrazek(krok: Krok, W = 330, H = 104): string {
+/** Co komu vypadlo, nakreslené na okénku stopy: barva a tvar (k kulička, p pruh, l list). */
+const VYPADLO: Record<Drob, [string, 'k' | 'p' | 'l']> = {
+  krev: ['#7c1713', 'k'],
+  uhli: ['#1b1a1c', 'k'],
+  spacky: ['#e6dec9', 'p'],
+  peri: ['#efeae0', 'l'],
+  papir: ['#e8e0c8', 'l'],
+  nabojnice: ['#c89a45', 'p'],
+  jehlici: ['#33502f', 'p'],
+  srst: ['#5f564b', 'k'],
+  obaly: ['#c43a2e', 'l'],
+  bavlna: ['#f6f2e8', 'k']
+};
+/** Bez sněhu vede stopu to, co na zemi leží, a otisky jsou v prachu sotva znát. */
+export function obrazek(krok: Krok, drob?: Drob, W = 330, H = 104): string {
   const M = 34,
     P: B[] = Array.from({ length: 40 }, (_, i) => [-0.6 + (i / 39) * (W / M + 1.2), H / M / 2 + Math.sin(i * 0.16 + 0.4) * 0.26]),
     o: string[] = [];
@@ -168,5 +183,24 @@ export function obrazek(krok: Krok, W = 330, H = 104): string {
         `<g transform="${t}"><path d="M0 ${-l / 2}c${w * 0.62} 0 ${w * 0.55} ${l * 0.42} ${w * 0.3} ${l * 0.52}c${w * 0.2} ${l * 0.12} ${w * 0.16} ${l * 0.48} ${-w * 0.3} ${l * 0.48}s${-w * 0.5} ${-l * 0.36} ${-w * 0.3} ${-l * 0.48}c${-w * 0.25} ${-l * 0.1} ${-w * 0.32} ${-l * 0.52} ${w * 0.3} ${-l * 0.52}z" fill="#728aa2"/><path d="M${-w * 0.24} ${-l * 0.3}q${w * 0.24} ${-l * 0.16} ${w * 0.48} 0" stroke="#5c748d" stroke-width="1" fill="none"/></g>`
       );
   });
-  return `<svg class="slo" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="slg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe8f0"/><stop offset=".55" stop-color="#b9cbdb"/><stop offset="1" stop-color="#8fa6bb"/></linearGradient><filter id="slf"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.5 -.62"/></filter></defs><rect width="${W}" height="${H}" fill="url(#slg)"/><rect width="${W}" height="${H}" filter="url(#slf)" opacity=".5"/>${o.join('')}</svg>`;
+  const veci: string[] = [];
+  if (drob) {
+    const [b, t] = VYPADLO[drob],
+      r = rng(hash('okenko' + drob));
+    for (let x = 18; x < W - 10; x += r.f(24, 44)) {
+      const y = H / 2 + Math.sin(x * 0.019 + 0.4) * 9 + r.f(-11, 11),
+        a = r.f(0, 360).toFixed(0),
+        q = `transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})" fill="${b}"`;
+      for (let i = t === 'k' ? r.int(1, 3) : 1; i--;)
+        veci.push(
+          t === 'k'
+            ? `<ellipse ${q} cx="${(i * 6).toFixed(1)}" cy="${(i * 3).toFixed(1)}" rx="${r.f(3, 5.5).toFixed(1)}" ry="${r.f(2.4, 4).toFixed(1)}"/>`
+            : t === 'p'
+              ? `<rect ${q} x="-6" y="-1.6" width="12" height="3.2" rx="1"/>`
+              : `<path ${q} d="M-9 0q9 -7 18 0q-9 5 -18 0z"/>`
+        );
+    }
+  }
+  const [b1, b2, b3] = drob ? ['#a58c68', '#8b7351', '#6b573c'] : ['#dfe8f0', '#b9cbdb', '#8fa6bb'];
+  return `<svg class="slo" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="slg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b1}"/><stop offset=".55" stop-color="${b2}"/><stop offset="1" stop-color="${b3}"/></linearGradient><filter id="slf"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.5 -.62"/></filter></defs><rect width="${W}" height="${H}" fill="url(#slg)"/><rect width="${W}" height="${H}" filter="url(#slf)" opacity="${drob ? 0.12 : 0.5}"/><g opacity="${drob ? 0.3 : 1}">${o.join('')}</g>${veci.join('')}</svg>`;
 }

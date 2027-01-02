@@ -30,12 +30,16 @@ SL.lidi = n => {
 };
 /** Leží teď ve městě sníh, do kterého se dá otisknout noha? */
 const snih = () => sezona(cityS()?.kraj || 'stred', obdobi()).snih > 0.3;
+/** Dá se po rozdělané stopě jít i dál? Na sněhu po otiscích, bez něj po tom, co tam leží. */
+const drzi = () => (snih() ? slida()?.sucho !== 'jen' : !!slida()?.sucho);
+/** Vedou stopu otisky ve sněhu, nebo jen věci na zemi? */
+export const naSnehu = snih;
 export const slida = (): Slida | undefined => (S.sl ? SLIDY.find(q => q.id === S.sl!.id) : undefined);
 export const konecSl = (): Konec | undefined => slida()?.kon[S.sl!.kn];
 /** Jak dávno tudy ten člověk šel. */
 export function cerstve(): string {
   const h = (S.t - S.sl!.od) / 60;
-  return h < 1 ? 'Ještě se do nich sype sníh' : h < 4 ? 'Pár hodin staré' : h < 10 ? 'Z dneška' : 'Ze včerejška';
+  return h < 1 ? (snih() ? 'Ještě se do nich sype sníh' : 'Ještě se hýbe prach') : h < 4 ? 'Pár hodin staré' : h < 10 ? 'Z dneška' : 'Ze včerejška';
 }
 /** Zvláštní bod na cestě, kde něco leží. */
 export const cestouI = () => Math.round((S.sl?.L.length || 0) * 0.46);
@@ -51,8 +55,13 @@ export function zaloz(G: Hra, id?: string): boolean {
   const L = G.lvl,
     E = G.city,
     K = kontext(G, 'ulice'),
+    bily = snih(),
     M = SLIDY.filter(
-      q => (id ? q.id === id : S.stats['sl_' + q.id] !== dayN()) && (!q.kraj || q.kraj.includes(G.c.kraj || '')) && (!q.kdy || q.kdy(K))
+      q =>
+        (bily ? q.sucho !== 'jen' : !!q.sucho) &&
+        (id ? q.id === id : S.stats['sl_' + q.id] !== dayN()) &&
+        (!q.kraj || q.kraj.includes(G.c.kraj || '')) &&
+        (!q.kdy || q.kdy(K))
     ),
     videl = (S.vid ||= {}),
     // co hráč ještě neviděl, má přednost
@@ -85,7 +94,7 @@ export function zaloz(G: Hra, id?: string): boolean {
     if (s > sk) ((sk = s), (nej = c));
   }
   if (!nej) return false;
-  const kon = q.kon.map((o, i) => (o.kdy && !o.kdy(K) ? 0 : videl[`sl:${q.id}:${i}`] != null ? 1 : 3)),
+  const kon = q.kon.map((o, i) => ((o.kdy && !o.kdy(K)) || (o.snih && !bily) ? 0 : videl[`sl:${q.id}:${i}`] != null ? 1 : 3)),
     kn = vaha(kon);
   S.sl = { id: q.id, c: S.city, kn, L: nej.map(p => [p[0], p[1]]), i: 0, od: S.t - R.int(10, 700), do: S.t + R.int(9, 15) * 60 };
   S.stats['sl_' + q.id] = dayN();
@@ -94,7 +103,7 @@ export function zaloz(G: Hra, id?: string): boolean {
   const p = E.props[E.props.length - 1];
   if (konecSl()!.k) G.view.rechunk(p);
   otiskni(G);
-  audio.sfx('step_snow', { vol: 0.5 });
+  audio.sfx(bily ? 'step_snow' : 'paper', { vol: bily ? 0.5 : 0.3 });
   return true;
 }
 /** Na konci stopy něco stojí: saně, stan, padák. Při každém postavení města znovu. */
@@ -225,15 +234,16 @@ function otiskni(G: Hra) {
   if (m && m.id === kl && performance.now() - m.t < 200000) return;
   const P = hladce(s.L);
   otisky(q.krok, P, (...o) => T.stamp(...o));
-  if (!m || m.id !== kl) drobnosti(G, q.drob, P);
+  if (!m || m.id !== kl) drobnosti(G, q.drob, P, !snih());
   TISK.set(T, { t: performance.now(), id: kl });
 }
-function drobnosti(G: Hra, d: Drob | undefined, P: P2[]) {
+/** Bez sněhu nevedou otisky, tak toho po cestě leží víc. */
+function drobnosti(G: Hra, d: Drob | undefined, P: P2[], husto = false) {
   if (!d) return;
   const r = rng(hash(S.sl!.id + S.sl!.od)),
     g = new GB(7),
-    po = { krev: 0.85, uhli: 1.7, spacky: 5, peri: 3, papir: 4.5, nabojnice: 2.6, jehlici: 2.2, srst: 3.4, obaly: 5 }[d];
-  kroky(P, po, (x, z, a) => {
+    po = { krev: 0.85, uhli: 1.7, spacky: 5, peri: 3, papir: 4.5, nabojnice: 2.6, jehlici: 2.2, srst: 3.4, obaly: 5, bavlna: 2.4 }[d];
+  kroky(P, husto ? Math.min(po, 1.6) : po, (x, z, a) => {
     const q = r.f(-0.35, 0.35);
     g.at(x + Math.cos(a) * q, 0.03, z - Math.sin(a) * q, g => {
       g.ry(r.f(0, 6.28));
@@ -274,6 +284,14 @@ function drobnosti(G: Hra, d: Drob | undefined, P: P2[]) {
           0,
           g => (g.box(0.4, 0.025, 0.03, '#4a3422'), [-0.1, 0.02, 0.12].forEach(o => g.at(o, 0.01, 0.05, g => g.box(0.05, 0.015, 0.16, '#33502f'))))
         );
+      else if (d === 'bavlna')
+        for (let i = r.int(2, 4); i--;)
+          g.at(
+            r.f(-0.35, 0.35),
+            0.05,
+            r.f(-0.35, 0.35),
+            g => (g.s(1.2, 0.7, 1), g.sph(r.f(0.07, 0.15), r.pick(['#f4f0e6', '#e6e0d2']), { seg: 6, j: 0.25 }))
+          );
       else if (d === 'srst') g.at(0, 0, 0, g => (g.s(1.6, 0.3, 0.8), g.sph(0.09, '#6f675c', { seg: 6, j: 0.2 })));
       else g.at(0, 0, 0, g => g.box(0.2, 0.012, 0.05, '#dcd8cf'));
     });
@@ -294,8 +312,8 @@ export function tikSlidy(G: Hra, dt: number) {
   if (S.slk) naKonci(G);
   const s = S.sl;
   if (s) {
-    if (S.t > s.do || (s.c !== S.city && S.t > s.do - 240) || zuri() || !snih()) {
-      if (s.jde && s.c === S.city) G.ui.toast('Stopy zavál vítr', 'zavej', -1);
+    if (S.t > s.do || (s.c !== S.city && S.t > s.do - 240) || zuri() || !drzi()) {
+      if (s.jde && s.c === S.city) G.ui.toast(slida()?.sucho && !snih() ? 'Stopa se ztratila' : 'Stopy zavál vítr', 'zavej', -1);
       if (s.vi) nechStat(s, konecSl());
       delete S.sl;
       G.ui.hud();
@@ -319,8 +337,9 @@ export function tikSlidy(G: Hra, dt: number) {
     }
     return;
   }
-  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.scena || dayN() < 2 || !snih() || zuri() || storm() > 0.35) return;
-  if (S.t - (S.stats.slidy ?? -9999) < 15 * 60 || G.units.some(u => u.vis && u.foe && u.st !== 'mrtvy')) return;
+  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.scena || dayN() < 2 || zuri() || storm() > 0.35) return;
+  // ve sněhu je vidět každý krok, v prachu jen to, co někomu vypadlo
+  if (S.t - (S.stats.slidy ?? -9999) < (snih() ? 15 : 30) * 60 || G.units.some(u => u.vis && u.foe && u.st !== 'mrtvy')) return;
   if (R.ch(0.028)) zaloz(G);
 }
 /** Dojít na konec: co tam je, to se teprve ukáže. */

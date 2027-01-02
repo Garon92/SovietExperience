@@ -178,7 +178,7 @@ export interface Cesta {
   id: string;
   cs: string;
   ic: string;
-  d: [Dov, Dov];
+  /** stačí jedna z nich na 50 */ d: Dov[];
   t: string;
   jak: string;
   m: Partial<Record<Mod, number>>;
@@ -237,6 +237,15 @@ export const CESTY: Cesta[] = [
     t: 'vedeš ostatní',
     jak: 'V terénu máš o člověka víc, bereš zajatce a posíláš výpravy.',
     m: { veleni: 25, talk: 10 }
+  },
+  {
+    id: 'zachranar',
+    cs: 'Záchranář',
+    ic: 'lano',
+    d: ['riz', 'var', 'lec'],
+    t: 'nikoho nenecháš venku',
+    jak: 'Na silnici potkáš uvízlé a pomůžeš jim. Každý z nich tě po jedné prohře odveze a o nic nepřijdeš.',
+    m: { heal: 25, heat: 4 }
   }
 ];
 

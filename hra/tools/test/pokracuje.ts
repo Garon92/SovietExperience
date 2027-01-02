@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: co hráč v bytě začne, to v tom samém bytě pokračuje; kdo něco umí, ten to v příhodě pozná; každý kraj
 // má u trati svoje a dopis z vlaku má skutečnou adresu.
-import { S, add, dayN, has, mk } from '../../src/core/state';
+import { S, add, dayN, has, kusy, mk } from '../../src/core/state';
 import { SIT, SITM } from '../../src/data/situace';
 import type { Fx, Vol } from '../../src/data/events';
 import { NA_CESTE } from '../../src/data/cesta';
@@ -38,6 +38,8 @@ const UMI = SIT.flatMap(s => (s.o as Vol[]).filter(o => o.umi).map(o => ({ s, o 
       S.cls = cls as any;
       for (const k of Object.keys(S.dov)) (S.dov as any)[k] = 0;
       S.dov[d] = um;
+      // z ničeho neuvaří ani kuchař
+      S.inv = o.jid ? [kusy('chleb', o.jid)] : S.inv;
       const m = smi(o, G, s.kde[0]);
       over(m.vid === vid && m.ok === ok, `${s.id} „${o.cs}“: ${cls}, ${d} ${um}: vidět ${m.vid}, jde ${m.ok}`);
       if (ok) over(!!m.dik, `${s.id}: neřekne, čemu za to vděčíš`);

@@ -24,7 +24,7 @@ import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
 import { bytVeze, doplnVerejnou, kroky, maPodoby, vysilani, zaridBytVeze, zaridVerejnou } from './zarizeni-verejne';
-import { hlavniVec, vyjevyPatra, type Vyjev } from './vyjevy';
+import { hlavniVec, vyjevyPatra, type Vyjev, type VyjevyMesta } from './vyjevy';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, vsem, zaridMisto, zaridPokoj } from './najemnici';
 import { BIDA, DVOJI, LUXUS, stupenB } from '../data/bohatstvi';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBlaha, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
@@ -405,6 +405,8 @@ export class Floor {
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
       /** veřejný dům, který postavili hráčovi lidé: je zařízený a uklizený, nic se v něm nerozpadá a není v něm co hledat */ zije?: boolean;
+      /** co o výjevech na patře rozhodlo město */ vyjevy?: VyjevyMesta;
+      /** svíčka za oknem prázdného bytu: dlaždice, natočení a přesné místo */ svicka?: { p: [number, number, number, number, number]; on: boolean };
       /** maják na střeše věže svítí */ sviti?: boolean;
       /** hráč dal vchodu televizor */ tv?: boolean;
       /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
@@ -688,6 +690,7 @@ export class Floor {
     else {
       const K = o.novy && b.kind === 'drevak' ? this.kamnaDoBytu() : [];
       this.furnish();
+      this.svickaZaOkno();
       for (const q of this.flats) if (q.misto) this.otevriLidem(q);
       // co si k nim přinesli noví lidé, to už by bylo druhé topení vedle prvního
       for (const p of K.length
@@ -1336,6 +1339,8 @@ export class Floor {
     if (p.k === 'kamna' && !moje && this.o.novy && this.b.kind === 'drevak') p.on = this.o.zima !== false && !!this.o.bydli?.(R.flat);
     // staré kamna v dalším bytě zůstanou studená: topí se jen v těch, která si hráč postavil
     else if (moje) p.on = this.bezi(p) && (!OHNE.has(p.k) || this.o.ohenV === undefined || this.o.ohenV === R.flat);
+    // svíčka za oknem prázdného bytu hoří sama (game/vydani.ts)
+    else if (p.k === 'svicka') return;
     else if (p.k === 'kamna') p.on = this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
     else if (this.f < 0 || !this.o.svetlo) return;
     else if (p.k === 'televize') p.on = w === MODRA || (!!p.on && !!this.o.proud);
@@ -1691,6 +1696,13 @@ export class Floor {
     }
     this.r = r0;
   }
+  private svickaZaOkno() {
+    if (!this.o.svicka) return;
+    const { p, on } = this.o.svicka,
+      R = this.room(p[0], p[1]),
+      q = R && this.polozka(R, 'svicka', p[0], p[1], p[2], { on }, true);
+    if (q) ((q.x = p[3]), (q.z = p[4]));
+  }
   private furnish() {
     const r0 = this.r;
     let r = this.r;
@@ -1700,7 +1712,7 @@ export class Floor {
       },
       ruin = this.b.ruin;
     if (this.nova && !jeByty(this.b) && !jeDum(this.b) && this.b.vez == null && this.b.stanic == null)
-      [this.vyjev, ...this.nahradni] = this.o.zije ? [] : vyjevyPatra(this.b, this.f, this.rooms);
+      [this.vyjev, ...this.nahradni] = this.o.zije ? [] : vyjevyPatra(this.b, this.f, this.rooms, this.o.vyjevy);
     for (const R of this.rooms) {
       const fx = this.o.fixed?.[R.flat];
       if (fx) {

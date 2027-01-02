@@ -111,7 +111,8 @@ for (const kind of DRUHY) {
   if (podoby.size < N * cil) chyba(`${kind}: z ${N} budov je jen ${podoby.size} různých`);
 }
 for (const [t, [a, n]] of prazdne) if (n > 3 && a / n > 0.2) chyba(`${t}: prázdná v ${a} případech z ${n}`);
-for (const v of VYJEVY) if (!videt.has(v.i)) chyba(`výjev ${v.i} se nikde neukázal`);
+// zvláštní výjev patří k příběhu a ukáže se jen tam, kam ho příběh dá (test:vydani)
+for (const v of VYJEVY) if (!v.zvl && !videt.has(v.i)) chyba(`výjev ${v.i} se nikde neukázal`);
 // každý krok každé podoby musí být čitelný, i když na něj losování zrovna nepřišlo
 const Z = new Zarizovac({ place: () => null, lvl: { edge: () => 0, in: () => true } } as any, { cells: [] } as any, rng(1), true);
 for (const [t, L] of [...Object.entries(PODOBY_VSE), ...VYJEVY.map(v => [v.i, [v.s]] as [string, string[][]])])

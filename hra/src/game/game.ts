@@ -1,6 +1,7 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
 import { maNosic, Nosic } from '../world/nosic';
 import { uvidelVyjev } from './vyjevy';
+import { drziVyd, svickaVydani, svitiVyd, vyjevyMesta, zapisVyjev } from './vydani';
 import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
@@ -70,6 +71,8 @@ import { vezeCo } from './doprava';
 import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
 import { lampyLinky, naTrase, tikLinka, usadBus } from './linka';
 import { lampyRetezu, tikRetez } from './retez';
+import { kruhy, tikStinu } from './stiny';
+import { tikKroku } from './krok';
 import { Floor, Flat, Put, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
 import { planUlic } from '../world/props-obchod';
 import { prepravka } from './paluba';
@@ -230,6 +233,8 @@ const ZASKOCI = 30;
 const SLUCH = 20;
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
 export interface UI {
+  /** zítřejší noviny (ui/vydani.ts) */ vydani(n: 1 | 2 | 3): void;
+  /** třetí krok společného tance (ui/krok.ts) */ krok(q: Crew): void;
   vyklid(): void;
   /** obraz se stmívá: značky míst nemají svítit do tmy */ tma(on: boolean): void;
   hud(): void;
@@ -1206,7 +1211,7 @@ export class Game {
   occZaklad(b: number, sec: number, f: number, n: number): Occ {
     const c = this.c,
       k = fk(b, sec, f, n);
-    if (c.own.includes(k)) return 'nic';
+    if (c.own.includes(k) || drziVyd(c, k)) return 'nic';
     const P = partaV(c, k);
     if (P) return kolikPadlo(c, P) >= P.n ? 'nic' : 'marod';
     // dlužník a adresát dopisu na hráče čekají doma
@@ -1256,6 +1261,7 @@ export class Game {
     if (bydli(this as any, k)) return svetloOkna(k, c.seed) ?? WARM;
     // v obsazené budově pracují tvoji lidé
     if (c.houses[hk(b, s)]?.mine && f >= 0 && !obytny(this.city.blds[b])) return WARM;
+    if (svitiVyd(c, k)) return WARM;
     if (c.dead[k]) return;
     // kam chodí lidé, tam se topí a svítí, i když je ten, kdo to vede, zrovna venku
     if (mistoV(c, k)) return zamcenoNaNoc(c, k) ? 0x9c4a24 : 0xe08a3c;
@@ -1292,6 +1298,8 @@ export class Game {
       ohenV: this.c.stations.kamna ? stojiV(this.c, 'kamna', b, sec, f) : undefined,
       novy: this.c.pristav?.some(p => p.b === b && obytne(p)) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       zije: !!verejnaStavba(this.c, b),
+      vyjevy: f < 0 ? undefined : vyjevyMesta(this, b, sec, f),
+      svicka: svickaVydani(this.c, b, sec, f),
       tv: this.c.houses[hk(b, sec)]?.tv === f + 1,
       vytah: this.vytahTu(b, sec),
       poVlaku: f === 0 ? poVlaku(this.c, hk(b, sec)) : undefined,
@@ -1685,6 +1693,7 @@ export class Game {
       else if (bydli(this as any, k)) (c.gone ||= {})['byt|' + k] ||= S.t;
     }
     let F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) }));
+    zapisVyjev(c, F);
     this.lvl = F.lvl;
     this.e.scene.add(F.root);
     if ((f < 0 || naVlaku()) && !this.bezVen) this.lideNahore(true);
@@ -2458,10 +2467,13 @@ export class Game {
         }
     } else {
       const c = this.city,
-        W = c.w;
+        W = c.w,
+        svit = kruhy(this);
       this.view.see((x, z) => {
         const i = z * W + x;
         if (V[i]) return 1;
+        const k = svit.get(i);
+        if (k) return k;
         const b = c.lvl.solid[i] ? V[i - 1] || V[i + 1] || V[i - W] || V[i + W] || V[i + W * 3] || V[i + 3] : 0;
         return b ? 0.85 : 0;
       });
@@ -4606,6 +4618,8 @@ export class Game {
     nadrazi(this, dt);
     tikLinka(this, dt);
     tikRetez(this as any, dt);
+    tikStinu(this, dt);
+    tikKroku(this, dt);
     if (this.me) this.vozy?.krok(dt, this.me.x, this.me.z);
     tikObdobi(this, dt);
     tikSlidy(this as any, dt);

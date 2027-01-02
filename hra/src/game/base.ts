@@ -161,6 +161,7 @@ import type { Job, Ukol } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
+import { denVydani } from './vydani';
 import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
@@ -2025,6 +2026,7 @@ export class Hra extends Dvur {
     denVanice(N);
     denVysilani(this, N);
     denVztahu(this);
+    denVydani(this, N);
     N.push(...ohlas(this));
     ranoVeVlaku();
     // co se přes noc změnilo, je ráno z okna vidět

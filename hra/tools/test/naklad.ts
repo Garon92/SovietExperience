@@ -146,6 +146,8 @@ for (const [id, v] of volby) {
     over(!smi(v, G, 'parta').ok, `${id}: jde i bez dovednosti`);
     S.dov[v.dov[0]] = v.dov[1];
   }
+  // a co umí jen někdo, to ten někdo umí
+  if (v.umi) S.dov[v.umi[1]] = v.umi[2];
   over(smi(v, G, 'parta').ok, `${id}: nejde, i když má všechno`);
   zaplat(v, 'parta', G);
   over(!S.inv.length, `${id}: po zaplacení zbylo ${S.inv.map(s => s.i)}`);

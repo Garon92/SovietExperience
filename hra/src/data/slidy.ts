@@ -7,7 +7,7 @@ const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> =
 /** Jak otisky vypadají. */
 export type Krok = 'boty' | 'dva' | 'sane' | 'vlece' | 'kulha' | 'deti' | 'zajic' | 'smecka' | 'los' | 'kolo' | 'hul' | 'bose' | 'lyze' | 'moje';
 /** Co leží cestou v otiscích: drobnosti, podle kterých se dá poznat, kdo šel. */
-export type Drob = 'krev' | 'uhli' | 'spacky' | 'peri' | 'papir' | 'nabojnice' | 'jehlici' | 'srst' | 'obaly';
+export type Drob = 'krev' | 'uhli' | 'spacky' | 'peri' | 'papir' | 'nabojnice' | 'jehlici' | 'srst' | 'obaly' | 'bavlna';
 export interface Konec {
   /** co tam stojí */ k?: string;
   /** kolik dní to tam po hráči zůstane; bez čísla ZBUDE */ dni?: number;
@@ -16,6 +16,7 @@ export interface Konec {
   /** co se řekne tam, kde hráč nebydlí nebo má domov z dohledu */ tj?: string;
   o: Vol[];
   kdy?: (k: Kon) => boolean;
+  /** jen na sněhu */ snih?: 1;
 }
 /** Kolik dní vydrží věc na konci stopy, když příběh neříká nic jiného. A co tam zůstane napořád. */
 export const ZBUDE = 6;
@@ -25,6 +26,7 @@ export interface Slida {
   w: number;
   krok: Krok;
   drob?: Drob;
+  /** jde to i bez sněhu, podle toho, co komu cestou vypadlo; 'jen' = na sněhu ne */ sucho?: 1 | 'jen';
   /** co z otisků hráč vyčte */ cs: string;
   /** co pozná jen ten, kdo umí číst (rozum 5+) */ um?: string;
   /** věc, kterou cestou najde: ikona, popis, co z ní je */ cestou?: [string, string, Fx];
@@ -84,6 +86,7 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'ranen',
+    sucho: 1,
     w: 9,
     krok: 'kulha',
     drob: 'krev',
@@ -115,6 +118,7 @@ export const SLIDY: Slida[] = [
         ]
       },
       {
+        snih: 1,
         ic: 'tlapa',
         t: 'Krev končí v udusaném kruhu. Kolem jsou tlapy. A jeden batoh.',
         o: [
@@ -133,15 +137,17 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'deti',
+    sucho: 1,
     w: 6,
     krok: 'deti',
     drob: 'obaly',
     cs: 'Malé boty, velikost třicet. Běžely.',
     um: 'Běžely za něčím, ne před něčím.',
-    cestou: ['hand', 'Dětská rukavice', { t: 'Na gumičce. Druhá chybí.', nal: 0 }],
+    cestou: ['boot', 'Dětská bota', { t: 'Tkanička je zavázaná. Druhá chybí.', nal: 0 }],
     kon: [
       {
         k: 'snehulak',
+        snih: 1,
         dni: 12,
         ic: 'snow',
         t: 'Tři děti staví sněhuláka. Chybí mu nos, oči i klobouk.',
@@ -360,12 +366,13 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'kolo',
+    sucho: 1,
     w: 6,
     krok: 'kolo',
     drob: 'papir',
-    cs: 'Jízdní kolo ve sněhu. Vedl ho a občas spadl.',
+    cs: 'Jízdní kolo a dopisy. Vedl ho a občas spadl.',
     um: 'Listonoš. Nikdo jiný by na kole nejel.',
-    cestou: ['dopis', 'Dopis', { t: '„Dorazili jsme všichni.“ Adresu smyl sníh.', xp: 6 }],
+    cestou: ['dopis', 'Dopis', { t: '„Dorazili jsme všichni.“ Adresu smyla voda.', xp: 6 }],
     kon: [
       {
         k: 'kolo',
@@ -476,16 +483,17 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'uhli',
+    sucho: 1,
     w: 8,
     krok: 'boty',
     drob: 'uhli',
     cs: 'Děravý pytel. Uhlí se sypalo celou cestu.',
-    cestou: ['uhli', 'Hromádka uhlí', { t: 'Uhlí leží na sněhu jako vrány.', give: 'uhli' }],
+    cestou: ['uhli', 'Hromádka uhlí', { t: 'Uhlí leží na cestě jako vrány.', give: 'uhli' }],
     kon: [
       {
         k: 'hromada_uhli',
         ic: 'uhli',
-        t: 'Celá hora uhlí složená ve sněhu. Zloděj šel zrovna pro další.',
+        t: 'Celá hora uhlí složená stranou. Zloděj šel zrovna pro další.',
         o: [
           V(
             'Nabrat',
@@ -507,10 +515,11 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'hlidka',
+    sucho: 1,
     w: 7,
     krok: 'boty',
     drob: 'spacky',
-    cs: 'Někdo tudy chodí každý den. Stopa je ušlapaná do ledu.',
+    cs: 'Někdo tudy chodí každý den. Vždycky si cestou zakouří.',
     um: 'Vždycky se vrací jinudy. Dává si pozor.',
     kon: [
       {
@@ -535,6 +544,7 @@ export const SLIDY: Slida[] = [
   },
   {
     id: 'padak',
+    sucho: 1,
     w: 5,
     krok: 'vlece',
     drob: 'nabojnice',
@@ -556,6 +566,85 @@ export const SLIDY: Slida[] = [
             { m: 'loot' }
           ),
           V('Uříznout hedvábí', 'latka', 100, { t: 'Pět metrů. Doma z toho budou košile i záclony.', skl: [['latka', 7]], xp: 15 })
+        ]
+      }
+    ]
+  },
+  {
+    id: 'peri',
+    sucho: 1,
+    w: 7,
+    krok: 'boty',
+    drob: 'peri',
+    cs: 'Peří. Někdo nesl slepici pod kabátem.',
+    um: 'Krev tu není. Ještě žije.',
+    kon: [
+      {
+        ic: 'people',
+        t: 'Kluk sedí na schodech a slepici drží za křídla. „Máma stůně.“',
+        o: [
+          V(
+            'Dát mu k ní mouku',
+            'gift',
+            100,
+            { t: 'Zabalil ji do čepice. Slepice se nebránila ani teď.', xp: 30, pov: { m: 7 }, nal: 1 },
+            undefined,
+            { da: [['mouka', 1]] }
+          ),
+          V('Vrátit slepici sousedce', 'hand', 100, { t: 'Přepočítala je. Potom mu jednu přinesla sama.', xp: 20, pov: { m: 5 } }),
+          JIT('Díval se za tebou, dokud jsi [nezašel|nezašla] za roh.')
+        ]
+      },
+      {
+        ic: 'dog',
+        t: 'Pod schody spí liška. Slepice sedí vedle ní a kouká.',
+        o: [
+          V('Nechat je být', 'eye', 100, { t: 'Nikdo ti to neuvěří.', nrg: 12, xp: 15 }),
+          V(
+            'Vzít slepici',
+            'hand',
+            64,
+            { t: 'Liška otevřela jedno oko a zase ho zavřela.', give: 'maso', xp: 15 },
+            { t: 'Utekly obě. Na opačné strany.' },
+            { m: 'quiet' }
+          )
+        ]
+      }
+    ]
+  },
+  {
+    id: 'bavlna',
+    sucho: 'jen',
+    w: 26,
+    krok: 'boty',
+    drob: 'bavlna',
+    cs: 'Bílé chomáčky v prachu. Někdo nesl děravý pytel.',
+    um: 'Vedle jsou drobné skoky. Šli dva, ale ne spolu.',
+    kraj: ['asie'],
+    kon: [
+      {
+        ic: 'water',
+        t: 'Pod sudem na dešťovku stojí smaltovaná miska. Pije z ní zajíc.',
+        o: [
+          V('Dolít misku', 'water', 100, { t: 'Neutekl. Jen chvíli počkal, až odejdeš.', nrg: 14, xp: 30 }),
+          V(
+            'Vystřelit',
+            'gun',
+            78,
+            { t: 'Čistě. Miska se převrhla.', loot: 'zverina', n: 2, xp: 10 },
+            { t: 'Zůstala jen miska. A v ní díra.' },
+            { strel: 1 }
+          ),
+          JIT('Ohlédl[|a] ses. Pil dál.')
+        ]
+      },
+      {
+        ic: 'cup',
+        t: 'Stará skladnice cpe bavlnu do polštáře. „Pro tebe tu mám boty. Od osmdesátého šestého.“',
+        o: [
+          V('Převzít je', 'boot', 100, { t: 'Sedí. Na lístku je tvoje jméno a tvoje číslo.', give: 'bagancata', xp: 25 }),
+          V('Zůstat na čaj', 'cup', 100, { t: 'Vyprávěla o lidech, kteří si pro svoje nepřišli.', water: 25, nrg: 16, h: 1, xp: 30 }),
+          V('Donést jí druhý pytel', 'bag', 100, { t: 'Polštářů už má na celou ulici. Ještě chybí ulice.', nrg: -10, pov: { m: 8 }, xp: 35 })
         ]
       }
     ]

@@ -51,6 +51,9 @@ import { lideKolem, oslov, sluzba } from '../game/provoz';
 import { SLUZBY } from '../data/provoz';
 import { koupel, proudTu } from '../game/paluba';
 import { uVeciTu } from '../game/uveci';
+import { vydaniTu } from '../game/vydani';
+import { vydaniOkno } from './vydani';
+import { krokOkno } from './krok';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
@@ -477,6 +480,14 @@ export class Ui extends Panels implements UI {
   }
   hud() {
     this.dirty = true;
+  }
+  /** Po společném tanci: vymyslet třetí krok. */
+  krok(q: Crew) {
+    krokOkno(this, q);
+  }
+  /** Zítřejší noviny: jeden výtisk, nebo oba vedle sebe. */
+  vydani(n: 1 | 2 | 3) {
+    vydaniOkno(this, n);
   }
   /** Vlastní dětská raketa: pověsit na ni světelný řetěz, nebo do ní vlézt. */
   retez(i: number) {
@@ -1453,6 +1464,16 @@ export class Ui extends Panels implements UI {
             o.push({ k: 'svi', p: P, ic: 'svicka', c: '', l: 'Zapálit', f: () => G.act(dlazdiceVeci(p), true, () => void zapalSvicku(G as any)) });
         }
       }
+      const vyd = vydaniTu(G as any);
+      if (vyd)
+        o.push({
+          k: 'vyd',
+          p: [vyd.p[0], y + 1.4, vyd.p[1]],
+          ic: vyd.ic,
+          c: 'p l',
+          l: vyd.l,
+          f: r => G.act([Math.floor(vyd.p[0]), Math.floor(vyd.p[1])], true, vyd.f, r)
+        });
       for (const q of uVeciTu(G as any))
         o.push({
           k: 'uv' + q.p.k,

@@ -224,8 +224,20 @@ export function ukaz(G: Game, p: Put, s?: ReturnType<typeof souper>): () => void
     me.play('search');
     return () => me.play('idle');
   }
-  // protihráč stojí naproti; kdo přišel z domu, ten po partii zase odejde
+  // protihráč stojí naproti, na parketu tančí naproti; kdo přišel z domu, ten po partii zase odejde
   let druhy: Unit | undefined, pryc: (() => void) | undefined;
+  if (p.k === ('tanecni' as string) && s?.u) {
+    const u = (druhy = s.u),
+      q: P2 = [u.x, u.z],
+      ry = u.ry;
+    u.path = [];
+    pryc = () => {
+      u.cin = undefined;
+      u.at(...q);
+      u.ry = u.tr = ry;
+      u.klidne();
+    };
+  }
   if (p.k === 'stul_pingpong' && s) {
     const str = tam[0] < 0 ? 1 : -1,
       [x, z] = bod(p, str * 1.95, 0),

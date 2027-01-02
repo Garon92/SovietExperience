@@ -13,6 +13,9 @@ export const OKNA = {
   truhla: `(() => { const b = se.G.lvl.boxes.find(b => !se.G.isStore(b)); se.G.c.boxes[b.id] = ${hodne(110)}; se.ui.bag(undefined, { id: b.id, cs: b.cs, zem: false, b }); })()`,
   dilna: 'se.ui.dilna()',
   vybava: `se.ui.dilna('vybava')`,
+  // dva výtisky vedle sebe, na mobilu pod sebou; pod nimi adresa a tlačítko
+  noviny: `(() => { const c = se.G.city, e = c.entries.find(e => c.blds[e.b].floors > 2 && c.blds[e.b].tpl); se.S.vyd = { m: se.G.c.id, a: 'x', r: 3, k: 1, o: e.b + '/' + e.sec + '/1/1', p: [0, 0, 0, 0, 0], dv: 'x' }; se.ui.vydani(2); })()`,
+  novinyjedny: `(() => { const c = se.G.city, e = c.entries.find(e => c.blds[e.b].floors > 2 && c.blds[e.b].tpl); se.S.vyd = { m: se.G.c.id, a: 'x', r: 3, k: 4, o: e.b + '/' + e.sec + '/1/1', p: [0, 0, 0, 0, 0], dv: 'x' }; se.ui.vydani(3); })()`,
   domov: 'se.ui.base()',
   lide: `se.ui.base('lide')`,
   vchody: `se.ui.base('domy')`,
