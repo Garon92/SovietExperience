@@ -41,6 +41,8 @@ import {
   nejdeUlozit,
   odstav,
   nejdeProdatOdst,
+  nejdeVagon,
+  upOdst,
   odstavene,
   planSestavy,
   postavSestavu,
@@ -147,8 +149,9 @@ function nejdeTu(a: Auto): string {
 export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [string, () => void]) {
   const G = ui.G as unknown as Hra,
     e = ui.win('vagony', '<div class="vgn"></div>').firstElementChild as HTMLElement;
-  // „lok:parni“ = rovnou se zkouší připojit další stroj z depa
-  const lokZ = kam.startsWith('lok:') ? kam.slice(4) : '';
+  // „lok:parni“ = rovnou se zkouší připojit další stroj z depa, „odst:2“ = třetí odstavený vagon
+  const lokZ = kam.startsWith('lok:') ? kam.slice(4) : '',
+    odstZ = kam.startsWith('odst:') ? kam.slice(5) : '';
   let zal: Zal = jeSlot(kam) ? 'vybava' : ZAL.includes(kam) ? (kam as Zal) : 'vagony';
   const Q = tunSt(a, jeSlot(kam) ? kam : 'stroj'),
     mat = G.view.pm,
@@ -157,7 +160,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   /** na co se hráč ptá podruhé, než se to stane */
   let ptam = '',
     vyb: Kus = 'hlavni',
-    zk: Zk = lokZ ? { d: 'lok', t: lokZ } : null,
+    zk: Zk = lokZ ? { d: 'lok', t: lokZ } : odstZ ? { d: 'odst', id: odstZ } : null,
     /** co se nabízí k připojení */ nab: 'vag' | 'lok' | 'ses' = lokZ ? 'lok' : 'vag',
     /** právě připojený vagon přijede */ novy = -1,
     /** který vagon se zrovna táhne */ tahnu = -1;
@@ -170,16 +173,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       (a.vag || []).length > 1 && a.vag![i] === 'sluzba' && a.vag!.filter(x => x === 'sluzba').length === 1,
     vedle = () => (naVlaku() ? '' : nejdeNastoupit(a) || (jeTu(a) ? '' : 'Vlak stojí jinde'));
   /** Proč se vagon připojit nedá: krátce na dlaždici a celou větou v kartě. */
-  const proc = (id: string): [string, string] | null => {
-    const V = a.vag || [],
-      v = VAG[id],
-      n = V.filter(x => x === id).length;
-    if (id !== 'sluzba' && !V.includes('sluzba')) return ['až po služebním', 'Napřed služební vůz: bez něj se ve vlaku bydlet nedá.'];
-    if (n >= v.max)
-      return v.max > 1 ? ['víc už ne', `Víc než ${v.max} jich ve vlaku být nemůže.`] : ['už ho máš', 'Jeden stačí, druhý by nic nepřidal.'];
-    if (!volnoVag(a)) return ['neutáhne', 'Víc vagonů neutáhne. Pomůže další lokomotiva, nebo lepší kola a spřáhla ve Výbavě.'];
-    return null;
-  };
+  const proc = (id: string) => nejdeVagon(a, id);
   /** Zachráněný vagon, který se už nehodí: depo ho aspoň vykoupí. */
   const kVykupu = (id: string) => zTrati(id) && !nejdeTu(a) && (a.vag || []).filter(x => x === id).length >= VAG[id].max;
   const B = (d: string, i: string, cs: string, tip: string, ne = '', cls = '') =>
@@ -498,7 +492,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         tahat: !S.vlak?.j,
         novy,
         sirka,
-        zkus: !zk ? null : zk.d === 'vag' ? { vag: zk.id } : zk.d === 'odst' ? (odst(zk.id) ? { vag: odst(zk.id)!.v } : null) : zk.d === 'lok' ? { lok: zk.t } : { lok: volneLok(a).find(x => x.id === (zk as { id: string }).id)?.t || 'parni' }
+        zkus: !zk ? null : zk.d === 'vag' ? { vag: zk.id } : zk.d === 'odst' ? (odst(zk.id) ? { vag: odst(zk.id)!.v, up: upOdst(a.up, a.vag?.length || 0, odst(zk.id)!.n) } : null) : zk.d === 'lok' ? { lok: zk.t } : { lok: volneLok(a).find(x => x.id === (zk as { id: string }).id)?.t || 'parni' }
       })}<div class="dsp">${karta()}<div class="obch"><div class="obhl"><button class="tb ${nab === 'vag' ? 'on' : ''}" data-nab="vag">${ic('vlak')}Vagony</button><button class="tb ${nab === 'lok' ? 'on' : ''}" data-nab="lok">${ic('train')}Lokomotivy</button><button class="tb ${nab === 'ses' ? 'on' : ''}" data-nab="ses" ${T('Sestavy', 'Uložená složení vlaku. Jedním kliknutím ho přestavíš z vagonů, které tu máš.')}>${ic('matr')}Sestavy</button><span>${
         nab === 'vag'
           ? volnoVag(a)

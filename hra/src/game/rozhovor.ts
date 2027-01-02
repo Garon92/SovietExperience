@@ -13,7 +13,7 @@ import type { Hra } from './base';
 import type { Unit } from './units';
 import { ukazCestu } from './podzemi';
 import type { Npc } from './people';
-import { zClovek, znaJmeno } from './people';
+import { novyDen, zClovek, znaJmeno } from './people';
 import {
   S,
   St,
@@ -91,7 +91,7 @@ import { kapsaPryc, smiOkrast, sanceOkrast, ukradl, zKapsy } from './umim';
 import { kamNovy } from './parta';
 import { uvolniMisto, zaKoho } from './druh';
 import { manzel } from './vztahy';
-import { navic as uMista, navstev, vede } from './vzpominky';
+import { navic as uMista, navstev, setkani, vede } from './vzpominky';
 export interface Moz {
   id: string;
   cs: string;
@@ -1274,6 +1274,13 @@ export function tajemstvi(G: Hra, c: Clovek, id: string, o: Komu): Odp {
       return { t: 'Poprvé po roce spím.', rys: 'verny', ok: true };
   }
   return { t: '…' };
+}
+/** Hráč někoho oslovil: buď z toho hned je příhoda, nebo první věta. Co má dnes na jazyku, to řekne rovnou, ne až podruhé. */
+export function osloveni(G: Hra, u: Unit): { ev: Ev | null; line: string } {
+  const n = u.npc!;
+  novyDen(n);
+  const ev = setkani(G, u) || vstup(n);
+  return { ev, line: n.line || '…' };
 }
 /** První chvíle s cizím člověkem: někdy začne on. */
 export function vstup(n: Npc): Ev | null {

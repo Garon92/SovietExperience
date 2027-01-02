@@ -9,6 +9,8 @@ import { denVyprav } from '../../src/game/vyprava';
 import { odolnost, posily, vyjezd, naOkraji } from '../../src/game/tma';
 import { kmCesty } from '../../src/game/doprava';
 import { MESTO } from '../../src/data/cities';
+import { KRAJE_SVAZU } from '../../src/data/kraje';
+import { dozen } from '../../src/game/cestuj';
 
 const DEN = (G: any, N: string[]) => {
   S.t += 1440;
@@ -54,6 +56,59 @@ const DEN = (G: any, N: string[]) => {
   doUceni(r, q, 'opravuje');
   zUceni(r);
   over(r.job === 'hleda' && !r.uci, 'učení jde zrušit');
+}
+// kdo se učí a zrovna stojí u pultu, ten tam zůstane, ať učení zruší hráč, nebo mistr odejde navždy. Od pultu jde k tomu, co umí nejlíp
+for (const { start } of KRAJE_SVAZU)
+  for (const [p, dov] of [
+    ['opravuje', 'mec'],
+    ['hlida', 'str'],
+    ['leci', 'lec'],
+    ['pestuje', 'var']
+  ] as const)
+    for (const jak of ['hráč', 'mistr', 'u práce'] as const) {
+      const { G } = nova(start, 77),
+        c = G.c,
+        m = osoba(G, 1, { job: p, dov: { [dov]: 72 }, ver: 90, rysy: [] }),
+        q = osoba(G, 2, { job: 'hleda', dov: { [dov]: 6, zam: 30, obc: 20 }, ver: 90, rysy: [] }),
+        kdo = `${start}, ${p}, končí ${jak}`;
+      c.crew = [m, q];
+      for (let i = 0; i < 60; i++) S.store.push({ i: 'tusonka', n: 1 } as any);
+      S.kram = { m: S.city, p: [20, 20, 0], l: 1, jm: 'ЗАРЯ', b: 0, Z: [], c: {}, d: {}, t: S.t, pov: 75, D: [], dn: [0, 0, 0, 0], den: dayN(), ch: {}, pr: {}, ob: [], dl: [] } as any; // prettier-ignore
+      doUceni(q, m, p);
+      if (jak !== 'u práce') {
+        kPultu(S.kram!, q);
+        over(q.job === 'prodava' && !!q.uci, `${kdo}: k pultu si nestoupl`);
+      }
+      if (jak === 'mistr') {
+        c.crew = [q];
+        DEN(G, []);
+      } else zUceni(q);
+      over(!q.uci && !q.vyuc, `${kdo}: učí se dál`);
+      if (jak === 'u práce') over(q.job === 'hleda', `${kdo}: místo svého dělá ${q.job}`);
+      else {
+        over(q.job === 'prodava' && prodavaci(S.kram!).includes(q), `${kdo}: krám zůstal bez prodavače, dělá ${q.job}`);
+        kPultu(S.kram!, q);
+        over(q.job === 'hleda' && !q.pred, `${kdo}: od pultu šel dělat ${q.job}`);
+      }
+    }
+// co se stalo lidem, to se hráč dozví i po návratu z cesty, a napřed
+for (const zprav of [0, 1, 2, 3, 5]) {
+  const { G } = nova('vorkuta', 11),
+    c = G.c,
+    N: string[] = [];
+  c.crew = [osoba(G, 1, { job: 'hleda', ver: 90, rysy: [] })];
+  c.bez = {
+    dni: 1,
+    co: {},
+    N: [...Array.from({ length: zprav }, (_, i) => `Domluvili se, že pokoj ${i} vymalují`), 'Boris je vyučený. Ivan už doma být nemusí']
+  } as any;
+  c.left = S.t - 1440;
+  N.push(...dozen(G as any));
+  over(N.filter(x => /vyučený/.test(x)).length === 1, `${zprav} zpráv navíc: o vyučení se po návratu neví: ${N.join(' · ')}`);
+  over(
+    N.filter(x => /Domluvili/.test(x)).length === Math.min(2, zprav),
+    `${zprav} zpráv navíc: ostatních je ${N.filter(x => /Domluvili/.test(x)).length}`
+  );
 }
 {
   const { G } = nova('vorkuta', 11),

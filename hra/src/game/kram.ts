@@ -802,6 +802,8 @@ function odstup(k: Kram, t: number): number {
 export function behKramu(vid?: (n: Navsteva) => void, az = S?.t) {
   const k = S?.kram;
   if (!k || az <= k.t) return;
+  // za pultem stojí hráč: kdo přijde, toho obslouží on, ani o půlnoci za něj nikdo neprodává
+  if (hracUPultu) return void (k.t = az);
   srovnejPult(k);
   const r = nahoda();
   let i = 0;
@@ -825,6 +827,9 @@ export function behKramu(vid?: (n: Navsteva) => void, az = S?.t) {
     k.t += za * r.f(0.5, 1.5);
   }
 }
+let hracUPultu = false;
+/** Hráč si stoupl za pult, nebo od něj odešel. */
+export const obsluhuje = (ano: boolean) => void (hracUPultu = ano);
 function uzaverka(k: Kram, den: number) {
   k.D.push([Math.round(k.dn[0]), k.dn[1], k.dn[2]]);
   if (k.D.length > 14) k.D.shift();

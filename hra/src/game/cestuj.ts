@@ -290,7 +290,10 @@ function doma(G: Hra, dni: number, N: string[]) {
   propustZaj(c, N);
   const V = [...out].sort((a, b) => b[1] * it(b[0]).val - a[1] * it(a[0]).val).slice(0, 4);
   if (V.length) N.push('Doma přibylo: ' + V.map(([i, n]) => `${it(i).cs} ${n}×`).join(', '));
-  for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
+  // napřed to, co se týká lidí: kdo odešel a kdo je vyučený, takže mistr může s hráčem na cestu
+  const Z = [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř|vyučen/.test(x))],
+    lide = (x: string) => /odeš|zmiz|umř|vyučen/.test(x);
+  N.push(...[...Z.filter(lide), ...Z.filter(x => !lide(x))].slice(0, 3));
 }
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
 export const cestuj = (...a: Parameters<typeof cestujPo>): string => naraz(cestujPo(...a));

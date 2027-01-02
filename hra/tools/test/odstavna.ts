@@ -156,5 +156,48 @@ for (const v of VAGONY.filter(v => v.id !== 'sluzba')) {
   }
   S.vagNaz = undefined;
 }
+// nádraží nabídne jen vlak, který ten vagon opravdu vezme, i když silnější stojí vedle a je plný; připojí se přesně tehdy, když to slíbí
+for (const v of VAGONY) {
+  const dalsi = (n: number, krome: string) => ['sluzba', ...VAGONY.filter(x => x.id !== 'sluzba' && x.id !== krome).map(x => x.id)].slice(0, n);
+  for (const [silny, slaby, ceka] of [
+    ['plny', 'volny', 'v2'],
+    ['volny', 'volny', 'v1'],
+    ['plny', 'plny', ''],
+    ['ma', 'volny', v.max > 1 ? 'v1' : 'v2'],
+    ['bezSluzby', 'volny', v.id === 'sluzba' ? 'v1' : 'v2']
+  ]) {
+    const a = vlak([]),
+      b = { ...a, id: 'v2', t: 'parni', up: [], nak: [], vag: [] } as unknown as Auto;
+    S.auta = [b, a] as typeof S.auta;
+    over(vagTah(a) > vagTah(b) && vagTah(b) > 1, `${v.id}: vlaky pro zkoušku nesedí: ${vagTah(a)} a ${vagTah(b)}`);
+    const sloz = (x: Auto, jak: string) =>
+      (x.vag =
+        jak === 'plny' ? dalsi(vagTah(x), v.id) : jak === 'ma' ? ['sluzba', ...(v.id === 'sluzba' ? [] : [v.id])] : jak === 'bezSluzby' ? [] : v.id === 'sluzba' ? [] : ['sluzba']); // prettier-ignore
+    sloz(a, silny);
+    sloz(b, slaby);
+    S.odst = [{ v: v.id, kde: 'vorkuta' }] as any;
+    const kdo = `${v.id}, silný ${silny}, slabý ${slaby}`,
+      c = Q.vlakPro(v.id);
+    over((c?.id || '') === ceka, `${kdo}: nabízí se ${c?.id || 'nic'} místo ${ceka || 'ničeho'}`);
+    over(Q.vlakTady() === a, `${kdo}: nejsilnější tu je ${Q.vlakTady()?.id}`);
+    for (const x of [a, b]) {
+      const ne = Q.nejdeVagon(x, v.id);
+      over(!ne || (ne[0].length < 20 && /\.$/.test(ne[1])), `${kdo}: důvod ${ne}`);
+      over(!!ne || x.vag!.length < vagTah(x), `${kdo}: ${x.id} by táhl víc, než utáhne`);
+    }
+    if (c) over(Q.pripojOdstaveny(c, Q.odstavene()[0]) === c.vag!.length - 1 && !Q.odstavene().length, `${kdo}: nepřipojil se`);
+  }
+}
+// náhled ukáže vagon v jeho vlastní barvě: stejné, jako bude po připojení
+for (const n of ['', 'rez', 'saze'])
+  for (const up of [[], ['n:tajga'], ['n:rez']]) {
+    const a = vlak(['sluzba', 'nakladni'], up),
+      o = { v: 'kuchyn' in VAG ? 'kuchyn' : VAGONY[2].id, kde: 'vorkuta', ...(n ? { n } : {}) },
+      nahled = Q.upOdst(a.up, 2, o.n);
+    S.odst = [o] as any;
+    Q.pripojOdstaveny(a, o);
+    over(nahled.join() === a.up.join(), `nátěr ${n || 'vlaku'} na ${up}: náhled ${nahled}, jede ${a.up}`);
+    over(naterV(nahled, 2) === (n || naterV(up, '')), `nátěr ${n || 'vlaku'} na ${up}: v náhledu je ${naterV(nahled, 2)}`);
+  }
 void G;
 konec();

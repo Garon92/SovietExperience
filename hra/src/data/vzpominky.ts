@@ -129,8 +129,13 @@ export const OCEM: Record<string, { s: string[]; d: string[] }> = {
     d: ['Sekera už nestojí u postele. Stojí u dveří. To je pokrok.']
   },
   oprav: {
-    s: ['{jm} jezdí výtahem nahoru a dolů. Jen tak.', 'Babičku z devátého jsme viděli poprvé po letech. {jm} ji <přivezl|přivezla> dolů.'],
+    s: ['{jm} jezdí výtahem nahoru a dolů. Jen tak.', 'Babičku shora jsme viděli poprvé po letech. {jm} ji <přivezl|přivezla> dolů.'],
     d: ['Slyšíš ho? Jezdí. Zase jsme jeden dům.']
+  },
+  // v opraveném domě už nebyl volný byt: bydlí o pár domů dál
+  oprav2: {
+    s: ['{jm} se chodí vozit výtahem. Do cizího domu, nahoru a dolů.', 'O pár domů dál zase jezdí výtah. {jm} o tom mluví celé dny.'],
+    d: ['O pár domů dál zase jezdí výtah. Chodím se tam vozit. Nesměj se.']
   },
   byt: {
     s: ['{jm} to má pod polštářem. To, co se našlo.', '{jm} to drží v ruce i u jídla. Nikdo se neptá.'],
@@ -172,6 +177,7 @@ export const KAM_ROSTE: Record<string, [DruhMista, DruhMista]> = {
   dopis: ['poslech', 'klub'],
   zabij: ['klub', 'ohrivarna'],
   oprav: ['dilna', 'osetrovna'],
+  oprav2: ['dilna', 'osetrovna'],
   byt: ['skola', 'poslech'],
   parta: ['klub', 'osetrovna']
 };

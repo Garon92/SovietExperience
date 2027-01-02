@@ -629,7 +629,7 @@ export class Hra extends Dvur {
     for (const j of this.c.board || [])
       if (j.on && j.k === 'oprav' && j.key === vchod && !j.h) {
         j.h = 1;
-        this.ui.toast('Výtah jede. Zpět k nástěnce', 'check', 2);
+        this.ui.toast('Výtah je opravený. Zpět k nástěnce', 'check', 2);
       }
   }
   private nasel(j: Job) {

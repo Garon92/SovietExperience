@@ -69,7 +69,7 @@ import { bod, kartaT, pravidloT } from '../game/bonusy';
 import { ATTR, Attr, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
-import { vlakTady } from '../game/odstavna';
+import { odstavene, vlakPro, vlakTady } from '../game/odstavna';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli, tahZbrani, trvaR } from './kit';
 import { coChybi, cizich } from './zdroje';
 import { audio } from '../audio/audio';
@@ -798,7 +798,10 @@ export class Panels {
   }
   /** Odpojené vagony na nádraží: když tu stojí vlak, rovnou jeho souprava, jinak nádraží. */
   odstavene() {
-    const a = vlakTady();
+    const a =
+      odstavene(S.city)
+        .map(o => vlakPro(o.v))
+        .find(Boolean) || vlakTady();
     if (a) vagony(this as any, a);
     else nadraziOkno(this as any, false, 'odst');
   }

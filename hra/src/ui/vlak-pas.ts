@@ -28,7 +28,8 @@ export interface PasO {
   /** co všechno je na vlaku vidět: výbava, nátěr, jméno a další stroje */ up: string[];
   je?: Kus;
   /** kousek volné koleje na konci: ještě něco utáhne */ volno?: boolean;
-  /** co se zkouší připojit, dokud se to nezaplatí */ zkus?: { vag: string } | { lok: string; st?: number } | null;
+  /** co se zkouší připojit, dokud se to nezaplatí */ zkus?:
+    { vag: string; /** výbava s jeho vlastním nátěrem */ up?: string[] } | { lok: string; st?: number } | null;
   /** vagony jdou chytit myší */ tahat?: boolean;
   /** právě připojený vagon přijede */ novy?: number;
   /** jen na koukání: bez klikání a popisků */ hluchy?: boolean;
@@ -92,7 +93,7 @@ export function pasVlaku(e: HTMLElement, a: () => Auto, mat: THREE.Material) {
       // odzadu dopředu: postrky, volná kolej, vagony, přípřež a hlavní stroj
       ...L.filter(x => x.l.zad).reverse().map(stroj), // prettier-ignore
       zk && 'vag' in zk
-        ? zkus(ROZTEC, () => fotoVagonu(zk.vag, mat, o.up, V.length))
+        ? zkus(ROZTEC, () => fotoVagonu(zk.vag, mat, zk.up || o.up, V.length))
         : !zk && o.volno && !o.hluchy
           ? `<button class="vol" data-volno style="width:${w(ROZTEC * 0.7)}" ${T('Volné místo', `Utáhne ještě ${volnoVag(q)}. Vyber dole, co se připojí.`)}>${ic('plus')}</button>`
           : '',

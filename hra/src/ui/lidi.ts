@@ -149,7 +149,7 @@ function uceni(q: Crew): string {
       m ? `Učí se: ${m.name}` : 'Učení stojí',
       m ? 'Pak tu práci zvládne i bez něj a mistr může jít s tebou.'.replace('bez něj', m.f ? 'bez ní' : 'bez něj') : procStoji(q) + '.',
       m ? [['vyučení za', dni(m, q.uci.p), 1]] : [],
-      'Dalším klikem učení skončí.'
+      q.job === 'prodava' ? 'Dalším klikem učení skončí. U pultu zůstane.' : 'Dalším klikem učení skončí.'
     )}>${ic('book')}${m ? `Učí ${q.f ? 'ji' : 'ho'} ${k(m)}` : 'Učení stojí'}</button></span>`;
   const L = mistri(q),
     // vyučený se svého řemesla drží: kdo umí něco líp, toho jde pustit k tomu

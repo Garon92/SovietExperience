@@ -28,6 +28,7 @@ export interface Vysledek {
   rub?: number;
   dostal?: St;
   dal?: St;
+  /** co si vzal navíc k tomu prvnímu */ dal2?: St;
   /** zákazník ještě neodchází a mluví dál */ host?: Host;
 }
 export interface Volba {
@@ -172,7 +173,7 @@ const PRIBEHY: Record<string, Pribeh> = {
         strop = ob * c.p.och;
       if (strop >= cena && R.ch(0.62)) {
         // chce to za tvou cenu; k tomu se dá něco přihodit
-        const dalsi = c.k.Z.filter(q => q !== s && it(q).cat === it(s).cat && K.cenaK(c.k, q) < c.p.pen * 0.8),
+        const dalsi = c.k.Z.filter(q => q !== s && K.katK(c.k.obor, q.i) === K.katK(c.k.obor, s.i) && K.cenaK(c.k, q) < c.p.pen * 0.8),
           q = dalsi.length ? R.pick(dalsi) : null,
           p = K.sanceK(c.k, 0.42);
         return host(
@@ -196,8 +197,8 @@ const PRIBEHY: Record<string, Pribeh> = {
                       const c1 = K.cenaK(c.k, q);
                       if (!R.ch(p)) return prodej(c, s, v.n, cena, 'To už ne. Jen tohle.');
                       const a = prodej(c, s, v.n, cena);
-                      prodej(c, q, 1, c1, '', true);
-                      return { ...a, t: 'No dobře, tak obojí.', rub: cena + c1 };
+                      const b = prodej(c, q, 1, c1, '', true);
+                      return { ...a, t: 'No dobře, tak obojí.', rub: cena + c1, dal2: b.dal };
                     }
                   }
                 ]
@@ -986,6 +987,7 @@ export function stoupniSi(G: Hra): boolean {
   if (!k || G.floor || zaPultem) return false;
   rozpustKram();
   zaPultem = true;
+  K.obsluhuje(true);
   // za zavřeným pultem se neprodává: otevře se, dokud u něj hráč stojí
   if (k.zav) {
     delete k.zav;
@@ -1087,6 +1089,7 @@ export const prvni = (): Unit | undefined => FIG.find(f => f.co === 'fronta')?.u
 export function odejdi(G: Hra) {
   if (!zaPultem) return;
   zaPultem = false;
+  K.obsluhuje(false);
   cil.clear();
   rozpustKram();
   G.scena = null;

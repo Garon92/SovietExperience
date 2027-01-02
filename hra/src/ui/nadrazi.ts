@@ -12,7 +12,7 @@ import { ROZTEC } from '../world/vagony3d';
 import { UZEL } from '../data/vyroba';
 import * as D from '../game/doprava';
 import * as K from '../game/koleje';
-import { nejdeProdatOdst, odstavene, prodejOdstaveny, vlakTady, type Odst } from '../game/odstavna';
+import { nejdeProdatOdst, nejdeVagon, odstavene, prodejOdstaveny, vlakPro, vlakTady, type Odst } from '../game/odstavna';
 import * as O from '../game/obchod';
 import type { Auto } from '../game/obchod';
 import { cenaDepa, cenaLok, kdeMaji, kupLok, maDepo, ST_DEPA, sVozem } from '../game/depo';
@@ -85,7 +85,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const e = ui.win('nadrazi', '<div class="nadr"></div>', {}).firstElementChild as HTMLElement,
     mat = ui.G.view.pm,
     tady = () => moje().filter(jeTu),
-    zpet: [string, () => void] = ['Nádraží', () => nadraziOkno(ui, false, 'a' in vyb ? vyb.a : 'o' in vyb ? 'odst' : vyb.t)];
+    zpet: [string, () => void] = ['Nádraží', () => nadraziOkno(ui, false, 'a' in vyb ? vyb.a : 'o' in vyb ? 'odst:' + vyb.o : vyb.t)];
   audio.scene('map');
   const SM = K.smery(m);
   let vyb: Vyb =
@@ -93,8 +93,8 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         ? { t: co }
         : co && moje().some(a => a.id === co)
           ? { a: co }
-          : co === 'odst' && odstavene(m).length
-            ? { o: 0 }
+          : co?.startsWith('odst') && odstavene(m).length
+            ? { o: odstavene(m)[+co.slice(5)] ? +co.slice(5) : 0 }
             : tady().length
               ? { a: tady().sort((a, b) => (TAH[b.t] || 0) - (TAH[a.t] || 0))[0].id }
               : { t: STROJE.find(t => D.vrakyKoleje(t).some(a => a.kde === S.city) || maDepo(t)) || 'drezina' },
@@ -162,11 +162,13 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const hlVagon = (o: Odst): string =>
     `<div class="hro ovz"><img src="${fotoVagonu(o.v, mat, o.n ? ['n:' + o.n] : [])}" alt="" style="aspect-ratio:${ROZTEC / VYSKA}"><div class="hrt"><h3>${VAG[o.v].cs}<small>tvůj, stojí na odstavné koleji</small></h3><p>${VAG[o.v].t}</p></div></div>`;
   const dilnaVagonu = (o: Odst): string => {
-    const v = vlakTady(),
+    const v = vlakPro(o.v),
+      silny = vlakTady(),
+      plno = silny && !v ? nejdeVagon(silny, o.v) : null,
       ne = nejdeProdatOdst(o),
       B = (d: string, i: string, cs: string, pod: string, tip: string, ne = '', cls = '') =>
         `<button data-${d} class="${cls}" ${ne ? 'disabled' : ''} ${T(cs, ne ? ne + '.' : tip)}>${ic(i)}<b>${cs}</b><small>${pod}</small></button>`;
-    return `<div class="dln">${B('kvlak', 'vlak', 'Připojit', v ? `k vlaku ${O.autoJm(v)}` : 'chce lokomotivu', 'Otevře soupravu vlaku, který tu stojí.', v ? '' : 'Nestojí tu žádný tvůj vlak', v ? 'jeda' : '')}${B(
+    return `<div class="dln">${B('kvlak', 'vlak', 'Připojit', v ? `k vlaku ${O.autoJm(v)}` : plno ? `${O.autoJm(silny!)}: ${plno[0].replace('máš', 'má')}` : 'chce lokomotivu', 'Otevře soupravu vlaku, který tu stojí, a vagon v ní bude vybraný.', v ? '' : plno ? `${O.autoJm(silny!)}: ${plno[1].replace(/\.$/, '')}` : 'Nestojí tu žádný tvůj vlak', v ? 'jeda' : '')}${B(
       'prodat',
       'coin',
       ptam ? opravdu() : 'Prodat',
@@ -405,7 +407,13 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.stroj) return ((vyb = { t: q.stroj }), klik(), kresli());
     if (q.odst) return ((vyb = { o: +q.odst }), klik(), kresli());
     const o = odst();
-    if (o && q.kvlak != null) return void (vlakTady() && vagony(ui, vlakTady()!, 'vagony', zpet));
+    if (o && q.kvlak != null) {
+      const v = vlakPro(o.v);
+      if (!v) return;
+      // zpátky na nádraží: pořád tentýž vagon, a když už je připojený, tak vlak, který ho má
+      const k = () => odstavene(m).indexOf(o);
+      return void vagony(ui, v, 'odst:' + odstavene().indexOf(o), ['Nádraží', () => nadraziOkno(ui, false, k() < 0 ? v.id : 'odst:' + k())]);
+    }
     if (o && q.prodat != null) {
       if (!jiste) return ((ptam = true), klik(), kresli());
       const c = prodejOdstaveny(o);

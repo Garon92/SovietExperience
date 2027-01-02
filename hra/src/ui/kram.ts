@@ -456,7 +456,7 @@ export async function pultOkno(ui: Ui) {
   const w = ui.win('pult', '<div class="kxu"></div>', { x: false, cls: 'kxw' });
   (ui as any).wn.className = 'on kxdole';
   const e = w.querySelector('.kxu') as HTMLElement,
-    zac = { r: S.rub, n: 0 };
+    /** co hráč u pultu vydělal a kolik lidí obsloužil; nájem ani výplata mezitím sem nepatří */ zac = { r: 0, n: 0 };
   let h: P.Host | null = null,
     fronta: P.Host[] = [],
     ceka = false,
@@ -477,13 +477,13 @@ export async function pultOkno(ui: Ui) {
     cancelAnimationFrame(raf);
     P.odejdi(G);
     G.music();
-    const z = Math.round(S.rub - zac.r);
+    const z = Math.round(zac.r);
     if (zac.n) ui.toast(`Směna za pultem: ${mn(zac.n, 'člověk', 'lidé', 'lidí')}, ${z >= 0 ? '+' : '−'}${Math.abs(z)} ₽`, 'coin', 1);
   };
   ui.po = konec;
   const cas = () => `${Math.floor(hour())}:${String(Math.floor((S.t % 60) / 1)).padStart(2, '0')}`,
     pruh = () =>
-      `<div class="kxup"><span>${ic('clock')}${cas()}</span><span ${T('Vyděláno za tuhle směnu', '')}>${ic('coin')}${rub(S.rub - zac.r)}</span><span ${T('Pověst krámu', '')}>${ic('star')}${Math.round(k.pov)}</span><span class="gap"></span><button class="bt sm" data-x="konec" ${T('Odejít od pultu', '', [], 'Esc')}>${ic('exit')}Skončit</button></div>`,
+      `<div class="kxup"><span>${ic('clock')}${cas()}</span><span ${T('Vyděláno za tuhle směnu', '')}>${ic('coin')}${rub(zac.r)}</span><span ${T('Pověst krámu', '')}>${ic('star')}${Math.round(k.pov)}</span><span class="gap"></span><button class="bt sm" data-x="konec" ${T('Odejít od pultu', '', [], 'Esc')}>${ic('exit')}Skončit</button></div>`,
     vec = (s: St | undefined, n = 1, kl = '') =>
       s ? `<div class="kxuv ${kl}">${itm({ ...s, n }, 'u')}<small>${it(s).cs}${n > 1 ? ` ${n}×` : ''}</small></div>` : '';
   const kresli = (vysl?: P.Vysledek) => {
@@ -493,7 +493,7 @@ export async function pultOkno(ui: Ui) {
     e.innerHTML = `${pruh()}<div class="kxud"><div class="kxuo">${por(h.n.por)}<b>${h.n.known ? h.n.name : L.cs[h.n.f ? 1 : 0]}</b></div>
       <div class="kxus"><p class="${vysl ? (vysl.q > 0 ? 'd' : vysl.q < 0 ? 'z' : '') : ''}">${vysl ? vysl.t : h.rec}</p>${
         vysl
-          ? `<div class="kxur">${vysl.dal ? vec(vysl.dal, vysl.dal.n, 'ven') : ''}${vysl.dostal ? vec(vysl.dostal, vysl.dostal.n, 'dom') : ''}${vysl.rub ? `<strong class="${vysl.rub > 0 ? 'd' : 'z'}">${vysl.rub > 0 ? '+' : '−'}${rub(Math.abs(vysl.rub))}</strong>` : ''}</div>`
+          ? `<div class="kxur">${vysl.dal ? vec(vysl.dal, vysl.dal.n, 'ven') : ''}${vysl.dal2 ? vec(vysl.dal2, vysl.dal2.n, 'ven') : ''}${vysl.dostal ? vec(vysl.dostal, vysl.dostal.n, 'dom') : ''}${vysl.rub ? `<strong class="${vysl.rub > 0 ? 'd' : 'z'}">${vysl.rub > 0 ? '+' : '−'}${rub(Math.abs(vysl.rub))}</strong>` : ''}</div>`
           : `<div class="kxur">${vec(h.s, h.ks || h.s?.n || 1)}${h.za ? `${h.s ? ic('swap') : ''}${vec(h.za, h.za.n, 'dom')}` : ''}</div>`
       }</div><div class="kxub">${
         vysl
@@ -545,7 +545,9 @@ export async function pultOkno(ui: Ui) {
     if (!v || ceka) return;
     // od vykreslení se mohlo něco změnit: tlačítka se srovnají se skutečností a nic se nestane
     if (P.neV(k, v)) return kresli();
-    const r = v.f();
+    const mel = S.rub,
+      r = v.f();
+    zac.r += S.rub - mel;
     zac.n++;
     h!.volby = [];
     if (r.q < 0) audio.sfx('miss', { vol: 0.4 });
@@ -612,11 +614,11 @@ export const KRAMCSS = `
 .kxv{display:grid;grid-template-columns:210px 1fr;gap:12px}.kxv img{width:100%;background:radial-gradient(ellipse at 50% 70%,#46402f 0,#1b1a14 72%);border-radius:4px}.kxv p{margin:0 0 5px;color:var(--t1);font:16px 'PT Sans Narrow'}.kxv .bt{margin-top:9px}.kxv .cst{margin:6px 0}.kxv>div>span{display:flex;gap:5px;font:16px 'PT Mono';color:var(--t2)}.kxv .kxne{color:var(--zle)}
 .kx0{grid-row:1/-1;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:10px;text-align:center}.kx0 img{max-width:100%;height:min(300px,40vh);object-fit:contain}.kx0 h2{margin:0;font:400 27px 'Russo One';color:var(--t1)}.kx0 p{margin:0;max-width:520px;color:var(--t2);font:17px/1.35 'PT Sans Narrow'}
 #wn.kxdole{place-items:end center}.w.kxw{padding:10px 12px;max-width:min(1040px,97vw)}
-.kxu{width:min(1000px,calc(100vw - 36px));min-height:196px;display:grid;grid-template-rows:auto 1fr;gap:8px}.kxup{display:flex;gap:18px;align-items:center;font:16px 'PT Mono';color:var(--t2)}.kxup span{display:flex;gap:5px;align-items:center}.kxup .i{font-size:18px;color:var(--zar)}.kxup .gap{flex:1}.kxup .bt .i{color:inherit}
+.kxu{width:min(1000px,calc(100vw - 36px));min-height:196px;display:grid;grid-template-rows:auto 1fr;gap:8px}.kxup{display:flex;gap:18px;align-items:center;font:16px 'PT Mono';color:var(--t2)}.kxup span{display:flex;gap:5px;align-items:center;white-space:nowrap}.kxup .i{font-size:18px;color:var(--zar)}.kxup .gap{flex:1}.kxup .bt .i{color:inherit}
 .kxud{display:grid;grid-template-columns:118px 1fr 312px;gap:16px;align-items:center}.kxuo{text-align:center}.kxuo .por{width:112px;height:136px;margin:auto}.kxuo b{display:block;margin-top:4px;font:400 15px 'Russo One';color:var(--t1)}
-.kxus p{margin:0 0 10px;font:italic 21px/1.25 'PT Serif',serif;color:var(--t1)}.kxus p.d{color:#cfe0a0}.kxus p.z{color:#e39a7c}.kxur{display:flex;gap:12px;align-items:center;min-height:66px}.kxur>.i{font-size:26px;color:var(--t3)}.kxur strong{font:400 27px 'Russo One'}.kxur .d{color:var(--dobre)}.kxur strong.z{color:var(--zle)}
+.kxus p{margin:0 0 10px;font:italic 21px/1.25 'PT Serif',serif;color:var(--t1)}.kxus p.d{color:#cfe0a0}.kxus p.z{color:#e39a7c}.kxur{display:flex;gap:12px;align-items:center;min-height:66px}.kxur>.i{font-size:26px;color:var(--t3)}.kxur strong{font:400 27px 'Russo One';white-space:nowrap}.kxur .d{color:var(--dobre)}.kxur strong.z{color:var(--zle)}
 .kxuv{display:flex;gap:9px;align-items:center;color:var(--t2);font:16px 'PT Sans Narrow'}.kxuv .it{width:58px;height:58px}.kxuv.dom .it{box-shadow:0 0 0 2px var(--dobre)}.kxuv.ven .it{opacity:.75}
 .kxub{display:grid;gap:6px}.kxub .bt{justify-content:flex-start;width:100%;min-height:42px;gap:8px}.kxub .bt b{font-weight:400;flex:1;text-align:left}.kxub .bt span{font:15px 'PT Mono';opacity:.9}.kxub kbd{font:13px 'PT Mono';opacity:.7}.kxuc{display:grid;place-items:center;font:italic 21px 'PT Serif',serif;color:var(--t2)}
 @media(max-width:900px),(max-height:520px){.kxt{grid-template-columns:minmax(0,1fr) 210px}.kxs{grid-template-columns:minmax(0,1fr)}.kxs .vfi{flex-wrap:wrap}.kxr{grid-template-columns:40px 1fr 150px 34px 34px}.kxk{grid-template-columns:1fr 1fr}.kxud{grid-template-columns:76px 1fr 230px;gap:9px}.kxuo .por{width:72px;height:86px}.kxu{min-height:150px}.kxus p{font-size:17px;margin-bottom:5px}.kxub .bt{min-height:34px;padding:2px 8px}.kxub .bt span{font-size:13px}.kxub kbd{display:none}.kxv{grid-template-columns:1fr}.kxh{gap:9px;font-size:14px}.kxs .kxp{display:none}.kxs h4{font-size:14px}.kxf{flex-wrap:nowrap;overflow-x:auto}.kxf button{flex:none;width:32px;height:28px;font-size:16px}.kxi{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}.kxuo b{font-size:12px;overflow:hidden;text-overflow:ellipsis}.kxn{font-size:18px;padding:4px 10px}}
-@media(max-width:620px),(max-height:520px){.kxo{height:auto;max-height:none}.kxt>section,.kxk>section{overflow:visible;align-content:start}.kxt>.kxl{overflow:auto}.kxl,.kxi{max-height:calc(var(--vh)*66)}}@media(max-width:620px){.kxt,.kxk{grid-template-columns:minmax(0,1fr)}.kxg .kxr b{grid-column:2/-1}.kxg .kxr>:first-child{grid-row:1/3}.kxg .kxr .kxc{grid-column:2/4}.kxr{grid-template-columns:40px minmax(0,1fr) 116px 30px 30px;gap:5px}.kxr .it{width:38px;height:38px}.kxr .ib{width:30px;height:30px}.kxc{grid-template-columns:30px 1fr 30px;gap:2px}.kxud{grid-template-columns:70px 1fr}.kxub{grid-column:1/-1}}
+@media(max-width:620px),(max-height:520px){.kxo{height:auto;max-height:none}.kxt>section,.kxk>section{overflow:visible;align-content:start}.kxt>.kxl{overflow:auto}.kxl,.kxi{max-height:calc(var(--vh)*66)}}@media(max-width:620px){.kxt,.kxk{grid-template-columns:minmax(0,1fr)}.kxg .kxr b{grid-column:2/-1}.kxg .kxr>:first-child{grid-row:1/3}.kxg .kxr .kxc{grid-column:2/4}.kxr{grid-template-columns:40px minmax(0,1fr) 116px 30px 30px;gap:5px}.kxr .it{width:38px;height:38px}.kxr .ib{width:30px;height:30px}.kxc{grid-template-columns:30px 1fr 30px;gap:2px}.kxud{grid-template-columns:70px 1fr}.kxub{grid-column:1/-1}.kxur{flex-wrap:wrap;gap:6px 9px}.kxuv{gap:6px}.kxuv .it{width:46px;height:46px}}
 `;

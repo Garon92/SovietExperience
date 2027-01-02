@@ -24,7 +24,7 @@ import { mk, add, dayN } from '../../src/core/state';
 import { jeZena } from '../../src/data/jmena';
 import { nova, osoba, over, konec } from './svet';
 
-const DRUHY = ['dopis', 'zabij', 'oprav', 'byt', 'parta'],
+const DRUHY = ['dopis', 'zabij', 'oprav', 'oprav2', 'byt', 'parta'],
   VSE = Object.keys(MISTA) as DruhMista[];
 // ——— texty: každá věc má svůj osud, věty se vejdou a nezůstane v nich značka ———
 const vzp = (jm: string, i: string): V.Vzp => ({ jm, i, f: 0, t: 1 }),

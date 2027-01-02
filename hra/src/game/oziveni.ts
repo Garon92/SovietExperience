@@ -19,6 +19,7 @@ const NEJVIC = 14,
   CO_RIKAJI: Record<string, string[]> = {
     dopis: ['Ten dopis se tu četl nahlas. Třikrát.', 'Od toho dopisu se v tom okně svítí.', 'Pošta. Že se toho ještě dožijeme.'],
     oprav: ['Slyšíš? Výtah. Jezdíme s ním jen tak.', 'Babička byla poprvé po letech venku. Díky tobě.', 'Že to někdo opraví, tomu tu nevěřil nikdo.'],
+    oprav2: ['O pár domů dál jezdí výtah. Chodíme se tam vozit.', 'Že to někdo opraví, tomu tu nevěřil nikdo.'],
     zabij: ['Děti už zase smějí za roh.', 'V noci je ticho. Konečně to správné.', 'Dneska v noci nikdo nehlídal. Poprvé.'],
     byt: ['Našlo se to. Nikdo tomu nevěřil.', 'Leží to na stole. Jen se na to díváme.', 'Díky. Víc se k tomu říct nedá.'],
     sezen: ['Vystačí to dlouho. Víš to vůbec?', 'Bylo toho přesně tolik, kolik jsme potřebovali.', 'Rozdělili jsme to. I těm, co nechtěli nic.'],
@@ -44,7 +45,8 @@ function kamSeVrati(G: Game, id: string, vchod = ''): string | null {
     r = rng(hash(c.seed + '/dobro/' + id)),
     // nejbližší vchody napřed, ale ne vždycky ten úplně první: ať se světla rozlezou do ulic
     V = G.city.entries
-      .filter(e => obytny(G.city.blds[e.b]) && (!vchod || vchod === e.b + '/' + e.sec) && !c.dobro?.some(q => e2(q[0]) === e.b + '/' + e.sec))
+      // kde už se za hráče svítí, tam se druhé okno nerozsvítí; v domě s opraveným výtahem ale ano, jinde by ho nebylo slyšet
+      .filter(e => obytny(G.city.blds[e.b]) && (vchod ? vchod === e.b + '/' + e.sec : !c.dobro?.some(q => e2(q[0]) === e.b + '/' + e.sec)))
       .map(e => ({ e, d: Math.hypot(e.out[0] - G.me.x, e.out[1] - G.me.z) + r.f(0, 45) }))
       .sort((a, b) => a.d - b.d);
   /** tvůj vlastní volný byt: až když v okolí žádný jiný není */
@@ -76,12 +78,14 @@ export function zapisDobro(H: Hra, j: Job) {
   const druh = j.i === 'dopis' ? 'dopis' : j.k,
     k = (druh === 'dopis' && j.key) || (druh === 'oprav' && j.key && kamSeVrati(G, j.id, j.key)) || kamSeVrati(G, j.id);
   if (!k || svitiZaDobro(c, k) || !G.city.blds[+k.split('/')[0]]) return;
-  (c.dobro ||= []).push([k, druh, dayN()]);
+  // v opraveném domě už nebylo volno: bydlí jinde a výtahem se chodí jen vozit
+  const co = druh === 'oprav' && e2(k) !== j.key ? 'oprav2' : druh;
+  (c.dobro ||= []).push([k, co, dayN()]);
   if (c.dobro.length > NEJVIC) c.dobro.shift();
   if (!c.dobB?.includes(k)) (c.dobB ||= []).push(k);
   // bydlí tam odteď někdo natrvalo, stejně jako adresát dopisu
   (c.adr ||= {})[k] ??= 'adr-' + k;
-  zapamatuj(G, k, j, druh);
+  zapamatuj(G, k, j, co);
   G.lit();
   ohlas(H);
   // poprvé v každém městě se řekne, co se stalo: podruhé už to hráč pozná z ulice

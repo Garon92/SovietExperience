@@ -567,7 +567,9 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       audio.sfx('pojistky');
       cvic('mec', 52, 'vytah');
       G.xp(20);
-      G.ui.toast('Výtah jede', 'up', 2);
+      // bez proudu je jen opravený: proč zatím stojí, to se hráč dozví hned
+      const stoji = (h.tma || 0) > S.t ? 'až nahodíš pojistky' : G.tece(F.b.id, F.sec) ? '' : 'až sem půjde proud';
+      G.ui.toast(stoji ? `Výtah je opravený. Pojede, ${stoji}` : 'Výtah jede', 'up', 2);
       G.opraveno(F.b.id + '/' + F.sec);
     } else {
       audio.sfx('vytah');

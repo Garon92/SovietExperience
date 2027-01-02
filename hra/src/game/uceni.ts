@@ -54,12 +54,13 @@ export function dejPraci(q: Crew, p: string) {
 }
 /** K čemu se člověk vrací, když ho nikdo nedrží jinde: k učení, k vyučenému řemeslu, k tomu, co dělal předtím, a jinak k tomu, co umí nejlíp. Kdo předtím jen seděl, ten dostane práci. */
 export const svojePrace = (q: Crew, krome?: Dov): string => q.uci?.p || q.vyuc || (q.pred !== 'odpociva' && q.pred) || naCo(q.dov, krome);
-/** Nechá učení i naučeného řemesla a vrátí se k tomu, co umí nejlíp. */
+/** Nechá učení i naučeného řemesla a vrátí se k tomu, co umí nejlíp. Kdo mezitím dělá něco jiného, třeba stojí u pultu, ten u toho zůstane. */
 export function zUceni(q: Crew) {
+  const jinde = !!q.uci && q.job !== q.uci.p;
   if (q.uci) delete q.uci;
   else delete q.vyuc;
   delete q.pred;
-  q.job = svojePrace(q);
+  if (!jinde) q.job = svojePrace(q);
 }
 /** Za kolik dní bude hotový, když bude mistr doma. Mistr se při práci lepší taky, a s ním i to, co má učeň dohnat. */
 export function dniUceni(q: Crew, m: Crew, p: string): number {

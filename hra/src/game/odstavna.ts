@@ -7,7 +7,7 @@ import { jeMale, odVlaku } from '../data/mista';
 import { naterV, sNaterem } from '../data/nater';
 import { kapacita, vyplat, zabira, type Auto } from './obchod';
 import { mistVeVlaku } from './parta';
-import { bezVagonu, odpoj, presun, pripoj, vagTah } from './souprava';
+import { bezVagonu, odpoj, presun, pripoj, vagTah, volnoVag } from './souprava';
 
 export interface Odst {
   /** druh vagonu */ v: string;
@@ -17,9 +17,22 @@ export interface Odst {
 /** Kolik sestav se dá mít uložených. */
 export const MAX_SESTAV = 6;
 export const odstavene = (kde?: string): Odst[] => ((S.odst || []) as Odst[]).filter(o => !kde || o.kde === kde);
-/** Vlastní vlak, ke kterému se tu dají vagony připojit: ten nejsilnější. */
-export const vlakTady = (): Auto | undefined =>
-  ((S.auta || []) as Auto[]).filter(a => TAH[a.t] && a.kde === S.city && !a.vrak && !a.trasa).sort((a, b) => TAH[b.t] - TAH[a.t])[0];
+/** Vlastní vlaky, ke kterým se tu dají vagony připojit, od nejsilnějšího. */
+const vlakyTady = (): Auto[] =>
+  ((S.auta || []) as Auto[]).filter(a => TAH[a.t] && a.kde === S.city && !a.vrak && !a.trasa).sort((a, b) => TAH[b.t] - TAH[a.t]);
+export const vlakTady = (): Auto | undefined => vlakyTady()[0];
+/** Proč vlak tenhle vagon nepřipojí: krátce na dlaždici a celou větou v kartě. Prázdné = připojí. */
+export function nejdeVagon(a: Auto, id: string): [string, string] | null {
+  const V = a.vag || [],
+    v = VAG[id];
+  if (id !== 'sluzba' && !V.includes('sluzba')) return ['až po služebním', 'Napřed služební vůz: bez něj se ve vlaku bydlet nedá.'];
+  if (V.filter(x => x === id).length >= v.max)
+    return v.max > 1 ? ['víc už ne', `Víc než ${v.max} jich ve vlaku být nemůže.`] : ['už ho máš', 'Jeden stačí, druhý by nic nepřidal.'];
+  if (!volnoVag(a)) return ['neutáhne', 'Víc vagonů neutáhne. Pomůže další lokomotiva, nebo lepší kola a spřáhla ve Výbavě.'];
+  return null;
+}
+/** Který z vlaků, co tu stojí, tenhle vagon vezme: ten nejsilnější z nich. */
+export const vlakPro = (v: string): Auto | undefined => vlakyTady().find(a => !nejdeVagon(a, v));
 /** Proč odstavený vagon nejde prodat. Lokomotivu k tomu hráč nepotřebuje: depo si ho odtáhne samo. */
 export const nejdeProdatOdst = (o: Odst): string =>
   S.vlak?.j ? 'Vlak jede' : o.kde !== odVlaku(S.city) ? 'Stojí jinde' : jeMale(o.kde) ? 'Depo mají jen ve městech' : '';
@@ -41,12 +54,14 @@ export function odstav(a: Auto, i: number): number[] {
   ((S.odst ||= []) as Odst[]).push({ v: a.vag![i], kde: a.kde, ...(n ? { n } : {}) });
   return odpoj(a, i);
 }
+/** Výbava vlaku, když bude na místě `i` vagon s vlastním nátěrem: stejně v náhledu i po připojení. */
+export const upOdst = (up: string[], i: number, n?: string): string[] => (n && n !== naterV(up, '') ? sNaterem(up, i, n) : up);
 /** Připojí odstavený vagon na konec vlaku, i s nátěrem, který měl. Vrátí jeho místo. */
 export function pripojOdstaveny(a: Auto, o: Odst): number {
   S.odst = (S.odst as Odst[]).filter(x => x !== o);
   pripoj(a, o.v);
   const i = a.vag!.length - 1;
-  if (o.n && o.n !== naterV(a.up, '')) a.up = sNaterem(a.up, i, o.n);
+  a.up = upOdst(a.up, i, o.n);
   return i;
 }
 /** Vezme z `L` jeden kus od každého, co je v `V`; vrátí, co v `L` chybělo. */

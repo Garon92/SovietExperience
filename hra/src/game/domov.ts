@@ -551,7 +551,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>, /** hráč dnes nocuje 
     S.store = venku;
     if (tu) puv ? (tu.sklad = puv) : delete tu.sklad;
   }
-  B.N.push(...N.filter(x => /odeš|odejít|zmiz|domlá|umř/.test(x)));
+  B.N.push(...N.filter(x => /odeš|odejít|zmiz|domlá|umř|vyučen/.test(x)));
 }
 /** Den domova: lidé, kteří tu bydlí. `get` přidá věc do skladu a ohlásí ji; na cestách se jen tiše uloží doma. */
 export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => void) {

@@ -12,8 +12,8 @@ import { sance } from '../core/stesti';
 import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
-import { moznosti, odpovez, vstup, Moz, Odp, Sebrane } from '../game/rozhovor';
-import { setkani, znovu } from '../game/vzpominky';
+import { moznosti, odpovez, osloveni, Moz, Odp, Sebrane } from '../game/rozhovor';
+import { znovu } from '../game/vzpominky';
 import { vetaTrhu } from '../game/vliv';
 import { RYS, PRN } from '../data/lide';
 import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT, nalada, veta } from '../game/lide';
@@ -178,8 +178,8 @@ export function rozhovor(ui: Ui, u: Unit) {
     n.beaten = false;
     n.known = true;
   } else {
-    novyDen(n);
-    const v = setkani(G, u) || vstup(n);
+    const r = osloveni(G, u),
+      v = r.ev;
     if (v) {
       void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u, n } }, 'ulice').then(() => {
         if (n.gone || u.st === 'mrtvy' || G.mode === 'boj' || !G.units.includes(u)) return;
@@ -188,12 +188,14 @@ export function rozhovor(ui: Ui, u: Unit) {
       });
       return;
     }
+    line = r.line;
   }
   if (!(n as any).sebral) {
-    // co si pro tebe schoval, to dá, ještě než se zeptáš
+    // co si pro tebe schoval, to dá, ještě než se zeptáš. Co měl na jazyku, tím nezapadne: řekne to příště
     const d = nesl(n);
     if (d) {
-      line = n.line = d.t;
+      line = d.t;
+      n.line ||= d.t;
       got = [{ ...d.s }];
       audio.sfx('loot');
     }

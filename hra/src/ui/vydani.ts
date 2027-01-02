@@ -18,7 +18,7 @@ export const VYDCSS = `
 .vyl .vok{cursor:pointer;outline:none}.vyl .vok:hover rect.vob,.vyl .vok:focus-visible rect.vob{stroke:#7a1f12;stroke-width:1.1}
 .vyl .vkr{fill:none;stroke:#a32a18;stroke-width:1.5;stroke-linecap:round;stroke-dasharray:90;animation:vkr .7s ease-out both}@keyframes vkr{from{stroke-dashoffset:90}to{stroke-dashoffset:0}}
 .vydp{display:flex;gap:12px;align-items:center;justify-content:center;min-height:44px;margin-top:16px}.vydp p{margin:0;display:flex;align-items:center;gap:8px;font:19px/1.25 'PT Sans Narrow';color:var(--t1)}
-@media(max-width:760px){.vydn{gap:8px;padding:0 5px}.vyl{width:min(calc(var(--vw)*42),calc((var(--vh)*100 - 190px)*.78))}.vydn.jeden .vyl{width:min(calc(var(--vw)*78),calc((var(--vh)*100 - 190px)*.78))}.vydp{flex-wrap:wrap}}
+@media(max-width:760px){.vydn{gap:8px;padding:0 5px;overflow-x:clip}.vyl{width:min(calc(var(--vw)*42),calc((var(--vh)*100 - 190px)*.78))}.vydn.jeden .vyl{width:min(calc(var(--vw)*78),calc((var(--vh)*100 - 190px)*.78))}.vydp{flex-wrap:wrap}}
 `;
 const INK = '#26221b';
 /** Fotka domu v noci, rastrem. `sviti` = okno, které na ní svítí, `kdo` = někdo pod ním stojí. */
