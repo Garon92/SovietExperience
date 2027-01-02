@@ -119,6 +119,9 @@ for (const kde of ['batoh', 'sklad', 'naklad'])
     }
     over(jobu(G) === 2 && !kolik(S.inv) && !kolik(a.nak), popis + `v Intě ${jobu(G)} adres, v batohu ${kolik(S.inv)}, v nákladu ${kolik(a.nak)}`);
     if (jak === 'uvnitr') {
+      // příjezd se dopočítává po kouscích a do té doby se nikam nenastupuje
+      for (let i = 0; i < 500 && (G as any).lock; i++) await new Promise(r => setTimeout(r));
+      over(!(G as any).lock, popis + 'příjezd se nedopočítal');
       over(J.nastup(G, a) && J.vystup(G) && jobu(G) === 2, popis + `po dalším vystoupení ${jobu(G)} adres`);
     }
   }
