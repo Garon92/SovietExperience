@@ -18,10 +18,9 @@ import { cisla, dvoj, prinos, VYZ, zmena } from './vycisli';
 import { MOD, type Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import * as D from '../game/dilna';
-/** Jak dlouho potrvá rozebrat `n` kusů a v kolik bude hotovo: „4 h, do 16:00“. */
-const casRozebrani = (n: number) => {
-  const min = n * D.ROZEBER_MIN,
-    dnu = Math.floor((S.t + min) / 1440) - Math.floor(S.t / 1440);
+/** Jak dlouho práce potrvá a v kolik bude hotovo: „4 h, do 16:00“. */
+const casPrace = (min: number) => {
+  const dnu = Math.floor((S.t + min) / 1440) - Math.floor(S.t / 1440);
   return `${potrva(min)}, do ${hodCs(S.t + min)}${dnu ? (dnu > 1 ? ` za ${dnu} dny` : ' zítra') : ''}`;
 };
 export const DILCSS = `
@@ -154,6 +153,8 @@ export function oknoDilna(
       if (prinesl && !L.includes(prinesl) && D.misto(prinesl)) L.unshift(prinesl);
       return L.filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i]));
     },
+    /** Co spraví hromadná oprava, a v jakém pořadí: napřed co má hráč na sobě, pak batoh a sklad. Kus z auta jen sám za sebe. */
+    hromada = () => vyb().filter(x => x !== prinesl || Object.values(S.eq).includes(x) || S.inv.includes(x) || (G.isHome() && S.store.includes(x))),
     kdeLezi = (x: St) => {
       const [i, t] = D.kdeLezi(x);
       return `<i class="nasv ${i === 'body' ? '' : 'jin'}" aria-label="${t}">${ic(i)}</i>`;
@@ -221,7 +222,7 @@ export function oknoDilna(
       return (
         (zpet.length ? `<div class="du zp">Vrátí se: ${zpet.map(z => `${z.n}× ${it(z).cs.toLowerCase()}`).join(', ')}</div>` : '') +
         (pryc.length ? `<div class="du">Zničí se: ${pryc.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ')}</div>` : '') +
-        `<button class="bt ${jist === 'sundat' ? 'r' : ''}" data-a="sundat">${ic('recycle')}${jist === 'sundat' ? 'Opravdu sundat?' : zpet.length ? 'Sundat' : 'Odstranit bez náhrady'}</button>`
+        `<button class="bt ${jist === 'sundat' ? 'r' : ''}" data-a="sundat" ${T('Sundat', '', [['trvá', casPrace(D.SUNDANI_MIN)]])}>${ic('recycle')}${jist === 'sundat' ? 'Opravdu sundat?' : zpet.length ? 'Sundat' : 'Odstranit bez náhrady'}</button>`
       );
     },
     /** Co stojí oprava a kolik z toho hráč má: vidět je to vždycky, i když to zrovna nejde. */
@@ -367,7 +368,7 @@ export function oknoDilna(
         akce =
           cena(c) +
           (D.dosah(G, s) ? '' : `<div class="du">chybí ${MISTA[D.kdeSe(s)][0].toLowerCase()}</div>`) +
-          `<button class="bt ${ok ? 'g' : ''}" data-a="dil" ${ok ? '' : 'disabled'}>${ic('swap')}Vyměnit ${dil4(P[dil].cs)}</button>`;
+          `<button class="bt ${ok ? 'g' : ''}" data-a="dil" ${ok ? '' : 'disabled'} ${T('Vyměnit díl', '', [['trvá', casPrace(D.VYMENA_MIN)]])}>${ic('swap')}Vyměnit ${dil4(P[dil].cs)}</button>`;
       } else if (rezim === 'uprava' && upr) {
         const je = (s.up || []).includes(upr),
           x = D.braniUprave(G, s, upr);
@@ -375,7 +376,7 @@ export function oknoDilna(
           ? sundatHtml(s, upr)
           : cena(UPR[upr].need) +
             (x && x !== 'chybí suroviny' ? `<div class="du">${x}</div>` : '') +
-            `<button class="bt ${x ? '' : 'g'}" data-a="uprava" ${x ? 'disabled' : ''}>${ic(UPR[upr].ic)}Přidat</button>`;
+            `<button class="bt ${x ? '' : 'g'}" data-a="uprava" ${x ? 'disabled' : ''} ${T('Přidat úpravu', '', [['trvá', casPrace(D.UPRAVA_MIN)]])}>${ic(UPR[upr].ic)}Přidat</button>`;
       } else {
         const z = G.upCost(s),
           q = s.q || 0,
@@ -390,8 +391,10 @@ export function oknoDilna(
             : op === 'líp to neumíš'
               ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
               : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
-          op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]
-        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', [...(zb ? [['potrvá', casRozebrani(1)] as [string, string]] : []), ...(kp ? [['k plánu', `${kp[0]} z ${kp[1]}`] as [string, string]] : [])])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><div class="zdokn ${D2.length ? 'nd' : ''}"><button class="bt" data-a="zdok" ${!uz && D.mamSur(G, z) && (!q || dily) ? '' : 'disabled'} ${T(
+          op === 'jako nová' || op === 'líp to neumíš'
+            ? []
+            : [['trvá', casPrace(D.OPRAVA_MIN)], ['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]
+        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', [...(zb ? [['potrvá', casPrace(D.ROZEBER_MIN)] as [string, string]] : []), ...(kp ? [['k plánu', `${kp[0]} z ${kp[1]}`] as [string, string]] : [])])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><div class="zdokn ${D2.length ? 'nd' : ''}"><button class="bt" data-a="zdok" ${!uz && D.mamSur(G, z) && (!q || dily) ? '' : 'disabled'} ${T(
           'Zdokonalit',
           (q >= 3
             ? q > 3
@@ -407,6 +410,7 @@ export function oknoDilna(
               : ' Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') + '.'),
           q < 3
             ? [
+                ['trvá', casPrace(D.ZDOK_MIN)],
                 ['jakost', QN[q] + ' → ' + QN[q + 1]],
                 ...zlepsi(a, it({ ...s, q: q + 1 })),
                 ...(q
@@ -422,8 +426,9 @@ export function oknoDilna(
             : []
         )}>${ic('star')}Zdokonalit</button>${D2.length ? dilKus(D2) : ''}</div>`;
       }
-      const opr = V.filter(x => !D.braniOprave(G, x)),
-        jdeO = D.keOprave(G, V),
+      const V0 = hromada(),
+        opr = V0.filter(x => !D.braniOprave(G, x)),
+        jdeO = D.keOprave(G, V0),
         zvl = jdeO.length,
         // kolik práce a materiálu na to padne, je vidět dřív, než se klikne
         praceO = trva((zvl * D.OPRAVA_MIN) / 60),
@@ -433,11 +438,11 @@ export function oknoDilna(
         pod = podradne();
       return `<div class="sl1">${
         opr.length
-          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', `Co jde, z věcí na sobě, v batohu i ve skladu.${zvl < opr.length ? ' Na všechno materiál nestačí.' : ''}`, [['čeká', opr.length], ...(zvl < opr.length ? [['materiál stačí na', zvl] as [string, number]] : []), ['práce', praceO], ...cenaO.map(([i, n]) => [ITEMS[i].cs, n] as [string, number])])}>${ic('wrench')}<span>Opravit ${zvl < opr.length ? 'co jde' : 'vše'} <small>${zvl}</small><i>${praceO}</i></span></button>`
+          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', `Co jde, z věcí na sobě, v batohu i ve skladu.${zvl < opr.length ? ' Na všechno materiál nestačí.' : ''}`, [['čeká', opr.length], ...(zvl < opr.length ? [['materiál stačí na', zvl] as [string, number], ...jdeO.slice(0, 4).map(x => ['opraví se', `${it(x).cs.toLowerCase()} (${D.kdeLezi(x)[1]})`] as [string, string])] : []), ['trvá', casPrace(zvl * D.OPRAVA_MIN)], ...cenaO.map(([i, n]) => [ITEMS[i].cs, n] as [string, number])])}>${ic('wrench')}<span>Opravit ${zvl < opr.length ? 'co jde' : 'vše'} <small>${zvl}</small><i>${praceO}</i></span></button>`
           : ''
       }${
         pod.length > 1
-          ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být a od stejně dobrých ti jeden zůstane v záloze.', [['potrvá', casRozebrani(pod.length)], ...soupisKusu(pod)])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length} · ${potrva(pod.length * D.ROZEBER_MIN)}</small></button>`
+          ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být a od stejně dobrých ti jeden zůstane v záloze.', [['potrvá', casPrace(pod.length * D.ROZEBER_MIN)], ...soupisKusu(pod)])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length} · ${potrva(pod.length * D.ROZEBER_MIN)}</small></button>`
           : ''
       }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${kdeLezi(x)}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}${` · ${D.kdeLezi(s)[1]}`}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
         [30, 30, 43, 42],
@@ -573,7 +578,7 @@ export function oknoDilna(
       const k = x.dataset.hrom!;
       if (k === 'oprav') {
         // opraví se přesně to, co hlásilo tlačítko: co mezitím vyjde líp nebo se uvolní, počká na další klik
-        const n = D.keOprave(G, vyb()).filter(q => D.oprav(G, q)).length;
+        const n = D.keOprave(G, hromada()).filter(q => D.oprav(G, q)).length;
         if (n) ui.toast('Opraveno: ' + n, 'wrench', 1);
       } else if (bylo !== k) {
         jist = k;

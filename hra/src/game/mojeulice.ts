@@ -130,6 +130,11 @@ export function svitUlice(G: G, dt: number) {
   if (p.on && !G.floor && Math.hypot(p.x - G.me.px, p.z - G.me.pz) < 22) audio.sfx('light_on', { vol: 0.22 });
 }
 type Q4 = [number, number, number, number];
+/** Celý půdorys věci jako obdélník od–do. */
+const krizem = (p: Prop): Q4 => {
+  const { x, z, w, h } = propBox(p);
+  return [x, z, x + w, z + h];
+};
 /** Proč to sem nejde. `x`, `z` je střed věci. */
 export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): string {
   const E = G.city,
@@ -152,7 +157,7 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
       if (Y?.at.has(klicPole(i, j))) return 'Tady stojí stroj nebo pás';
       if (L.solid[L.i(i, j)] || L.vozy?.has(L.i(i, j))) return 'Tady už něco stojí';
       if ((d.solid || d.kraje) && E.entries.some(q => Math.abs(q.out[0] - i) < 1.5 && Math.abs(q.out[1] - j) < 1.5)) return 'Tudy se chodí domů';
-      if (d.solid && [G.me, ...G.units].some(u => u && u.st !== 'mrtvy' && u.x === i && u.z === j)) return 'Někdo tu stojí';
+      if (stojiV({ k, x, z, ry }, i, j) && [G.me, ...G.units].some(u => u && u.st !== 'mrtvy' && u.x === i && u.z === j)) return 'Někdo tu stojí';
     }
   // hned u zdi: vysoké věci by prorostly okapem a u vlastních dveří stojí dříví, lopata a lucerna
   if (!dl && (d.solid || ULICE[k]?.g === 'zelen')) {
@@ -161,6 +166,8 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
     if (u && u.id === E.entries.find(e => e.out === o)?.b && (u.dir ? Z < o[1] + 5 && Z + h > o[1] - 4 : X < o[0] + 5 && X + w > o[0] - 4))
       return 'Tady u dveří je dříví a nářadí';
   }
+  // pod křídla na sloupu se vejde lavička, strom ani lampa ne
+  if (d.h > 2.4 && E.props.some(p => !p.off && (PROPS[p.k] as PropDef).jadro && kryje([krizem(p)]))) return 'Zavadilo by to o křídla';
   // co leží na zemi, přes sebe nesmí; na dlažbě stát jde
   const lezi = E.props.some(p => {
     if (p.off || !p.ul || PROPS[p.k].solid || (DLAZBY.has(p.k) && !dl)) return false;

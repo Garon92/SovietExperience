@@ -46,7 +46,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       if (t === '*') return '';
       if (t[0] === '=') {
         const M = t.slice(1).split('/'),
-          i = M.find(x => Z.some(z => z.i === x)) || M[0];
+          i = M.find(x => Z.some(z => z.i === x && z.n > 0)) || M[0];
         return `<span class="it s">${im(i)}</span>`;
       }
       const d = t.split('/')[0] as 'maso';
@@ -56,7 +56,9 @@ export function hrnec(ui: Ui, L0: string[] = []) {
   let Z = zasoby(G);
   /** Co z domácích zásob se hodí na tohle místo receptu. */
   const mam = (t: string) =>
-    Z.map(z => z.i).find(i => (t[0] === '=' ? t.slice(1).split('/').includes(i) : t.split('/').includes(ITEMS[i].druh || '')));
+    Z.filter(z => z.n > 0)
+      .map(z => z.i)
+      .find(i => (t[0] === '=' ? t.slice(1).split('/').includes(i) : t.split('/').includes(ITEMS[i].druh || '')));
   /** Kolik toho ještě jde přidat. Sekera stačí jedna, nerozvaří se. */
   const volno = (i: string, n: number) => (i === 'sekera' ? Math.min(1, n) : n) - pocet(i);
   /** Dovednost může během vaření přeskočit přes třicítku a další várka dá víc. */
@@ -93,7 +95,14 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       Z.map(z => {
         const dr = ITEMS[z.i].druh,
           zb = volno(z.i, z.n);
-        return `<button data-i="${z.i}" class="${zb > 0 && L.length < 3 ? '' : 'vy'}">${im(z.i)}<span class="n">${zb}</span><b>${ITEMS[z.i].cs}</b><small>${dr ? DRUHY[dr][0] : z.i === 'voda' ? 'voda' : '?'}</small></button>`;
+        return `<button data-i="${z.i}" class="${zb > 0 && L.length < 3 ? '' : 'vy'}" ${
+          z.c
+            ? T(ITEMS[z.i].cs, 'Náklad svěřený na převoz do hrnce nejde.', [
+                ['tvoje', z.n],
+                ['svěřené', z.c]
+              ])
+            : ''
+        }>${im(z.i)}<span class="n">${zb}</span><b>${ITEMS[z.i].cs}</b><small>${z.c && !z.n ? 'svěřené' : dr ? DRUHY[dr][0] : z.i === 'voda' ? 'voda' : '?'}</small></button>`;
       }).join('') || `<p class="mono" style="grid-column:1/-1;color:var(--t2)">Nic k jídlu.</p>`
     }</div><div class="ko" style="--polevka:${(d && BARVA[d]) || '#2c2016'}"><div class="vs">${
       posl
@@ -148,7 +157,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
             ? 'V hrnci je místo na tři věci. Klikem jednu vyndej'
             : (b as HTMLElement).dataset.i === 'sekera'
               ? 'Jedna sekera stačí'
-              : `${ITEMS[(b as HTMLElement).dataset.i!].cs}: víc nemáš`,
+              : `${ITEMS[(b as HTMLElement).dataset.i!].cs}: ${Z.some(z => z.i === (b as HTMLElement).dataset.i && z.c > 0) ? 'zbytek je svěřený na převoz' : 'víc nemáš'}`,
           'pot'
         );
       }

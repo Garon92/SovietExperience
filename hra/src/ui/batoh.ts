@@ -56,6 +56,7 @@ import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, stitekQ, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
+import { nabitoV } from '../game/kram';
 import { ROZEBER_MIN, jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
@@ -535,6 +536,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     // co má díly, to se opravuje, upravuje i rozebírá v dílně
     if (druhVeci(d)) {
       if ((s.o || 0) > 3) o.push(['opr', 'hammer', 'Opravit']);
+      // co zbylo ve staré zbrani, to hráč musí umět dostat ven i bez prodeje a rozebrání
+      if (nabitoV(s)) o.push(['vyj', 'bag', `Vyjmout ${mn(nabitoV(s), 'náboj', 'náboje', 'nábojů')}`]);
       o.push(['upr', 'gears', 'Upravit']);
     } else if (!n && !jeZam(s) && (kam === 'sklad' || kde !== 'store') && jdeRozebrat(s)) o.push(['roz', 'recycle', 'Rozebrat']);
     return o;
@@ -704,6 +707,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         z = rozeberVic(G, s, chci);
       if (z) ui.toast((z.n < chci ? `Hotovo ${z.n} z ${chci}: ` : '') + z.z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
       doDna();
+    } else if (a === 'vyj') {
+      // náboje jdou k hráči, aby je nová zbraň měla odkud brát; nenabitá zbraň zůstane, kde je
+      const nb = nabitoV(s);
+      if (!nb) return;
+      add(S.inv, { i: it(s).ammo!, n: nb });
+      s.z = 0;
+      ui.toast(`+${nb} ${ITEMS[it(s).ammo!].cs}`, 'bag', 1);
     } else if (a === 'upr' || a === 'opr') return ui.odskoc('Batoh', () => ui.dilna('vybava', s, undefined, undefined, doDna), poDilne);
     if (ui.cur !== 'bag') return;
     if (sel && !jeste(sel)) sel = null;

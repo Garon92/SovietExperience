@@ -32,6 +32,7 @@ import { hori, jeTreba, kdeCs, LAHVI, lihem, NADRZ, paliva, proud, tady, vTomhle
 import { adresa, tipJob, zamceno } from '../game/adresa';
 import type { Job } from '../core/state';
 import { mn } from '../core/rod';
+import { nabitoV } from '../game/kram';
 import type { Hra } from '../game/base';
 import type { Unit } from '../game/units';
 import {
@@ -348,7 +349,12 @@ export class Panels {
     S.eq[q] = from.includes(s) ? x : Object.assign(s, { n: 1 });
     // „Do ruky“ znamená, že se s ní hned bojuje
     if (q === 'zbran' || q === 'zbran2') S.hold = q;
-    if (old) add(S.inv, old);
+    if (old) {
+      add(S.inv, old);
+      // náboje zůstaly ve staré: bez téhle věty by je hráč hledal v batohu
+      const nb = nabitoV(old);
+      if (nb && it(old).ammo === d.ammo) this.toast(`Ve zbrani ${it(old).cs} zůstalo ${mn(nb, 'náboj', 'náboje', 'nábojů')}`, 'gun');
+    }
     this.G.dress();
     this.G.look2();
   }
@@ -706,6 +712,15 @@ export class Panels {
         if (S.pts) this.level();
       };
     let a: Attr | null = null;
+    /** Karty zvyků ukazují čísla i s vlastností, kterou si hráč zrovna vybral: tak to bude, až zvyk vezme. */
+    const sVybranou = <T>(f: () => T): T => {
+      S.a[a!]++;
+      try {
+        return f();
+      } finally {
+        S.a[a!]--;
+      }
+    };
     const draw = () => {
       e.innerHTML =
         `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">${zPasu ? 'BODY Z PASU' : 'ÚROVEŇ ' + Math.max(1, S.lvl - S.pts + 1)}</h2>${
@@ -718,8 +733,8 @@ export class Panels {
           : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${S.pick!.map(
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
-                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${(p.max || 1) > 1 ? `<i class="kolz">${(S.perks[id] || 0) + 1} z ${p.max}</i>` : ''}<small>${kartaT(
-                  p
+                return `<button class="pp q${p.q} pop" style="animation-delay:${i * 0.12}s" data-p="${id}"><i class="num">${i + 1}</i><span style="color:var(--q${p.q});filter:brightness(.75)">${ic(p.ic)}</span>${p.cs}${(p.max || 1) > 1 ? `<i class="kolz">${(S.perks[id] || 0) + 1} z ${p.max}</i>` : ''}<small>${sVybranou(
+                  () => kartaT(p)
                 )
                   .map(x => x.t + (x.z ? `<em>${x.z}</em>` : ''))
                   .join('<br>')}</small></button>`;

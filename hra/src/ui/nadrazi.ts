@@ -271,8 +271,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       z = ex ? z0.slice(3) : z0,
       c = D.planCesty(G, z, ex ? EXPRES() : K.SPOJ()),
       stoji = ex ? (uExpresu()?.kam === smerEx(z) ? uExpresu() : null) : uNastupiste()?.z === z ? uNastupiste()! : null,
-      d = D.dopad(c),
-      ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
+      ne = c.ne || D.nedojede(c);
     const jizda = (c.den * 1440 - (c.ceka || 0)) / 60,
       odjezd = stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : `Odjezd ${kdyS(S.t + (c.ceka || 0))}.`,
       // z expresu se dá vystoupit všude, kde staví

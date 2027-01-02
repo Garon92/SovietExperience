@@ -1535,6 +1535,11 @@ export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; rany:
         : Math.round(clamp(c.auto ? 74 - c.den * 5 + 6 * nejV(c.auto.vag, 'odp') : 62 - c.den * 6, 18, 90))
   };
 }
+/** Proč se na cestu nedá vyjet, i kdyby bylo čím: zranění, hlad nebo mráz by ji nedaly přežít. Prázdné = dojede. Ptá se mapa, jízdenka i dveře vlaku. */
+export function nedojede(c: Cesta): string {
+  const d = dopad(c);
+  return d.hp < S.hp ? '' : `Tohle bys nepřežil${S.zena ? 'a' : ''}${d.rany ? ', nejdřív se ošetři' : ''}`;
+}
 /** O kolik stupňů pěšky zahřeje, co má hráč s sebou na noc. */
 const OHREV = [
   ['spacak', 9],

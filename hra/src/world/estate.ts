@@ -174,11 +174,12 @@ export function zabradli(E: Pick<Estate, 'voda' | 'lvl'>) {
     for (let z = Math.round(m.z0) - 1; z <= Math.round(m.z1); z++)
       for (const x of [Math.round(m.x0), Math.round(m.x1)]) if (L.in(x, z)) L.setEdge(x, z, 'W', E_WIN);
 }
-/** Pod vysokými příčlemi portálu se projde, plné jsou jen nohy. */
+/** Pod vysokými příčlemi portálu i pod křídly na sloupu se projde, plné jsou jen nohy a podstavec. */
 export function podjezdy(E: Pick<Estate, 'props' | 'lvl'>) {
   const L = E.lvl;
   for (const p of E.props) {
-    if (p.off || !(PROPS[p.k] as PropDef).podjezd) continue;
+    const d = PROPS[p.k] as PropDef;
+    if (p.off || (!d.podjezd && !d.jadro)) continue;
     const { x, z, w, h } = propBox(p);
     for (let b = z; b < z + h; b++) for (let a = x; a < x + w; a++) if (L.in(a, b) && !stojiV(p, a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
   }

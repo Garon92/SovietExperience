@@ -272,6 +272,18 @@ st.textContent =
   );
 meritko();
 addEventListener('resize', meritko);
+// Dva prsty na trackpadu by přiblížily celé okno i s lištami. To nejde, a kdo už přiblížený je, může odkudkoliv zpátky,
+// i nad mapou, která si jinak kolečko bere pro sebe
+addEventListener(
+  'wheel',
+  ev => {
+    if (!ev.ctrlKey) return;
+    if ((visualViewport?.scale || 1) > 1.01 && ev.deltaY >= 0) ev.stopImmediatePropagation();
+    else ev.preventDefault();
+  },
+  { capture: true, passive: false }
+);
+addEventListener('gesturestart', ev => (visualViewport?.scale || 1) <= 1.01 && ev.preventDefault(), { passive: false });
 hook.pred = () => {
   G.yard?.naloz();
   if (!title) G.zapisKde();

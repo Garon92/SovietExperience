@@ -152,7 +152,7 @@ import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hoj
 import { cekaUroven, cvic, doplnVolby } from './vyvoj';
 import { behDvora, hlidejNormu } from './norma';
 import { platny } from './domov';
-import { dejUc, rozsvit, ucTik, zrusUc } from './ucinky';
+import { dejUc, rozsvit, ucHp, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
 import { RADY } from '../data/boj';
 import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
@@ -278,6 +278,8 @@ export const uVytahu = (F: Floor): P2 | null => {
   const p = F.puts.find(p => p.k === 'vytah');
   return p ? [Math.floor(p.x), Math.floor(p.z)] : null;
 };
+/** Jídlo, voda a teplo za danou dobu, odpočinek navíc, zdraví a po kolika minutách by došlo (0 = nedojde). */
+export type Odhad = [jidlo: number, voda: number, teplo: number, nrg: number, hp: number, umre: number];
 export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet' | 'sachta' | 'vytah';
 const prijmeni = (jm: string) => jm.split(' ').slice(1).join(' ');
 const WARM = 0xffb35a,
@@ -2573,7 +2575,7 @@ export class Game {
     S.t = konec;
   }
   /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo, a kolik odpočinku mu přidá, co ve vlaku sní. Nic se nespálí ani nesní. */
-  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean; bdi?: boolean }): [number, number, number, number] {
+  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean; bdi?: boolean }): Odhad {
     const t = S.t,
       /** kdo si večer rád přihne a bdí, ten si dá, stejně jako se to pak opravdu stane */ lahve =
         o.bdi && stranka('pije') ? S.inv.filter(vecerni) : [],
@@ -2582,25 +2584,53 @@ export class Game {
       v = [S.food, S.water, S.warm, 0],
       topivo = paliva(),
       uc = S.uc,
+      // i to, že si dnes už přihnul, je jen nanečisto
+      dnesek = S.dnes,
       vezmeSi = palubaOdhad(this as any, topivo);
     let pil = -1,
-      vypito = 0;
+      vypito = 0,
+      hp = S.hp,
+      umre = 0,
+      sil = S.nrg,
+      zar = S.rad,
+      /** jak dlouho už v záření stojí: podle toho dojde filtr v masce */ vZone = 0,
+      /** ikona jednou za den zachrání a ten čas už pak nezabije */ ikona = maJm('placici') && !dnes('placici');
     S.uc = uc.map(u => ({ ...u }));
+    S.dnes = { ...dnesek };
     S.t += min;
     try {
       this.useky(
         min,
         o,
-        (_, ub) => {
+        (d, ub) => {
+          const pred = [v[0], v[1], v[2], sil],
+            zar0 = zar;
           for (let i = 0; i < 3; i++) v[i] = clamp(v[i] - ub[i], 0, 100);
+          sil = clamp(sil - ub[3], 0, 100);
+          S.t -= d / 2;
+          const k = this.rad();
+          S.t += d / 2;
+          if (k) {
+            zar = clamp(zar + this.davka(vZone + d, k) - this.davka(vZone, k), 0, 100);
+            vZone += d;
+            if (zar > 60) dejUc('ozar', 1440);
+          }
+          // rány, nemoci, hlad, mráz i záření berou zdraví stejně, jako to pak udělá skutečný čas
+          const z = this.zdraviKus(d, pred, [v[0], v[1], v[2], sil], ub, !!o.rest, zar0, zar);
+          if (!umre) {
+            hp = Math.min(maxHp(), hp + z.hoji + ucHp(d) - z.bere);
+            if (hp <= 0 && ikona) hp = 1;
+            else if (hp <= 0) ((hp = 0), (umre = Math.max(1, Math.round(S.t - t))));
+          }
+          S.uc = S.uc.filter(u => u.do > S.t);
           vezmeSi(v);
           const l = lahve[0];
           if (!l || hour() < 19 || dnes('pil') || pil === dayN()) return;
           pil = dayN();
           if (++vypito >= l.n) (lahve.shift(), (vypito = 0));
-          const d = it(l);
-          [0, d.water || 0, d.warm || 0].forEach((x, i) => (v[i] = clamp(v[i] + x, 0, 100)));
-          v[3] += d.nrg || 0;
+          const q = it(l);
+          [0, q.water || 0, q.warm || 0].forEach((x, i) => (v[i] = clamp(v[i] + x, 0, 100)));
+          v[3] += q.nrg || 0;
           poSoustu(this as any, l);
         },
         topivo
@@ -2608,10 +2638,29 @@ export class Game {
     } finally {
       S.t = t;
       S.uc = uc;
+      S.dnes = dnesek;
       if (topi === undefined) delete c.topi;
       else c.topi = topi;
     }
-    return v as [number, number, number, number];
+    return [v[0], v[1], v[2], v[3], hp, umre];
+  }
+  /** Co jeden kousek času udělá se zdravím: kolik se zahojí a kolik vezme hlad, žízeň, zima, vyčerpání a záření. Počítá s tím skutečný čas i odhad. */
+  private zdraviKus(d: number, pred: number[], po: number[], ub: number[], rest: boolean, rad: number, radPo: number) {
+    // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
+    const boli = po.map((v, i) => (v > 0 || (i === 3 && rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
+      // a záření teprve od chvíle, kdy ho je v těle moc
+      zar = radPo > 70 ? (rad > 70 ? 1 : clamp((radPo - 70) / (radPo - rad), 0, 1)) : 0,
+      bad = boli.reduce((a, v) => a + v, 0) + zar,
+      klid = 1 - Math.max(zar, ...boli);
+    return {
+      boli,
+      bad,
+      bere: d * 0.11 * bad,
+      hoji:
+        klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35
+          ? d * klid * (rest ? 0.05 : 0.015) * hojeniV() * (1 + tady(this, 'lekar') * 0.8)
+          : 0
+    };
   }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
@@ -2640,18 +2689,11 @@ export class Game {
       S.t += d / 2;
       k = Math.max(k, zar0);
       if (zar0) this.ozareni(d, zar0);
-      // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
-      const po = [S.food, S.water, S.warm, S.nrg],
-        boli = po.map((v, i) => (v > 0 || (i === 3 && o.rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
-        // a záření teprve od chvíle, kdy ho je v těle moc
-        zar = S.rad > 70 ? (rad > 70 ? 1 : clamp((S.rad - 70) / (S.rad - rad), 0, 1)) : 0,
-        bad = boli.reduce((a, v) => a + v, 0) + zar,
-        klid = 1 - Math.max(zar, ...boli),
+      const { boli, bad, bere, hoji } = this.zdraviKus(d, pred, [S.food, S.water, S.warm, S.nrg], ub, !!o.rest, rad, S.rad),
         zbylo = S.hp,
         plakala = vazne();
       // hojí se a krvácí zároveň: o životě nesmí rozhodnout, co z toho hra spočítá dřív
-      if (klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35)
-        S.hp += d * klid * (o.rest ? 0.05 : 0.015) * hojeniV() * (1 + tady(this, 'lekar') * 0.8);
+      S.hp += hoji;
       this.telo(d, posl, zachr);
       if (zachr) S.hp = Math.max(1, Math.min(zbylo, S.hp));
       // koho tělo zradilo, toho už nic neunaví; jen den se dopočítá
@@ -2660,7 +2702,7 @@ export class Game {
       // stejná doba nesmí dorazit toho, koho ikona zachránila před chvílí
       if (bad && !zachr) {
         const zima = boli[2] > 0 && boli[2] >= Math.max(boli[0], boli[1], boli[3]);
-        this.hurt(d * 0.11 * bad, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
+        this.hurt(bere, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
         if (this.poSmrti()) return false;
         if (!plakala && vazne()) zachr = true;
       }

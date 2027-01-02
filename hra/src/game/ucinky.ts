@@ -54,13 +54,12 @@ export function ztrataUc(min: number, samo = 0): number {
   }
   return v;
 }
+/** O kolik se za posledních `min` minut změnilo zdraví jen kvůli krvácení a nemocem; ubylo = záporné. */
+export const ucHp = (min: number): number =>
+  S.uc.reduce((d, u) => d + ((UCINKY[u.id]?.hp || 0) * Math.min(min, Math.max(0, u.do - (S.t - min)))) / 60, 0);
 /** Běh času: krvácení a nemoci berou zdraví, prošlé účinky zmizí a ohlásí se. Vrátí, kolik zdraví ubylo. */
 export function ucTik(min: number, ui: UI): number {
-  let d = 0;
-  for (const u of S.uc) {
-    const h = UCINKY[u.id]?.hp;
-    if (h) d += (h * Math.min(min, Math.max(0, u.do - (S.t - min)))) / 60;
-  }
+  const d = ucHp(min);
   prosle(ui);
   if (d < 0) S.hp = clamp(S.hp + d, 0, maxHp());
   return -d;

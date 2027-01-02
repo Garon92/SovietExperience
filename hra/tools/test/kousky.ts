@@ -299,6 +299,8 @@ const chR = R.ch;
         S: { hp: 80 }
       }
     ],
+    ['krvácí a nevydrží', { uc: [['krvaci', 600]], S: { hp: 20 } }],
+    ['krvácí doufá', { uc: [['krvaci', 60]], S: { hp: 15 } }],
     ['hladový', { S: { food: 6, water: 37 } }],
     ['po jídle', { uc: [['zrno', 60]] }],
     ['po jídle a hladový', { uc: [['zrno', 60]], S: { food: 28 } }]
@@ -315,17 +317,28 @@ const chR = R.ch;
           const A: any = beh([min]);
           for (const L of [[min / 2, min / 2], [min / 3, min / 6, min / 2], Array(Math.round(min / 5)).fill(5)]) {
             const B: any = beh(L);
-            for (const k in A)
+            over(
+              !!A.smrt === !!B.smrt,
+              `${mj}, ${tj}, ${min} min, ${L.length} kusů: naráz ${A.smrt ? 'umřel' : 'přežil'}, po kouskách ${B.smrt ? 'umřel' : 'přežil'}`
+            );
+            // co se s tělem děje po smrti, na tom už nesejde
+            for (const k in A.smrt ? {} : A)
               over(
-                typeof A[k] === 'number' ? Math.abs(A[k] - B[k]) < (k === 'hoří' ? 1 : A.smrt ? 1e9 : 1.2) : A[k] === B[k],
+                typeof A[k] === 'number' ? Math.abs(A[k] - B[k]) < (k === 'hoří' ? 1 : 1.2) : A[k] === B[k],
                 `${mj}, ${tj}, ${min} min ${rest ? 'v klidu' : 'v pohybu'}, ${L.length} kusů: ${k} ${A[k]} × ${B[k]}`
               );
           }
           // odhad říká totéž, co se pak stane, a nic při tom nespálí
           const { G } = telo({ ...m, uc: x.uc, S: { ...m.S, ...x.S } }),
-            pred = text([stav(G), S.t, S.store]),
+            vse = () => text([stav(G), S.t, S.store, S.uc, S.dnes]),
+            pred = vse(),
             o = G.odhad(min, { rest });
-          over(text([stav(G), S.t, S.store]) === pred, `${mj}: odhad něco změnil`);
+          over(vse() === pred, `${mj}: odhad něco změnil`);
+          // a o životě: kdo by se neprobudil, tomu to hra řekne předem
+          over(o[5] > 0 === !!A.smrt, `${mj}, ${tj}, ${min} min ${rest ? 'v klidu' : 'v pohybu'}: odhad smrti ${o[5]}, zdraví doopravdy ${A.zdraví}`);
+          over(!o[5] || o[5] <= min + 1, `${mj}, ${tj}: zdraví dojde až za ${o[5]} z ${min} min`);
+          if (!A.smrt)
+            over(Math.abs(A.zdraví - o[4]) < 0.6, `${mj}, ${tj}, ${min} min ${rest ? 'v klidu' : 'v pohybu'}: zdraví ${o[4]} × ${A.zdraví}`);
           if (!A.smrt)
             [A.jídlo, A.voda, A.teplo].forEach((v, i) => over(Math.abs(v - o[i]) < 0.05, `${mj}, ${tj}, ${min} min: odhad ${o[i]} × ${v}`));
           over(A.zdraví <= maxHp() + 40 && S.hp <= maxHp() + 0.01, 'zdraví přes maximum');

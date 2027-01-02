@@ -23,6 +23,7 @@ import { novych } from '../game/pohlednice';
 import { maDomov, domov } from '../game/svet';
 import { jmeno } from '../game/people';
 import { RT_CS } from '../world/plan';
+import { jmenoMistnosti } from '../game/podzemi';
 import type { UI } from '../game/game';
 import { TAHY } from '../data/najezdy';
 import { drziVse, jmenoPana } from '../game/pani';
@@ -2137,7 +2138,7 @@ export class Ui extends Panels implements UI {
     this.set(
       this.R.mt,
       F
-        ? mistoDole() || ((r && F.jmenoBytu(r.flat)) || (r && r.flat > 0 && RT_CS[r.type]) || jmenoDomu(F.b)) + ' · ' + jmenoPatra(F.f)
+        ? mistoDole() || ((r && F.jmenoBytu(r.flat)) || (r && r.flat > 0 && jmenoMistnosti(r.type)) || jmenoDomu(F.b)) + ' · ' + jmenoPatra(F.f)
         : cityName(G.c.id)
     );
   }

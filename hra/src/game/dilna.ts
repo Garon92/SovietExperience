@@ -411,7 +411,7 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   // z čeho se ten díl nedělá, tím se nevymění
   if (!dilyVeci(ITEMS[s.i])[i]?.na.includes(m)) return false;
   const c = cenaDilu(s, i, m);
-  if (G.poSmrti() || !maHo(s) || !dosah(G, s) || !odpracuj(G, 20, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), c)))) return false;
+  if (G.poSmrti() || !maHo(s) || !dosah(G, s) || !odpracuj(G, VYMENA_MIN, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), c)))) return false;
   const stare = dily(s),
     st = stare[i];
   const zpet = zDilu(s, i);
@@ -526,7 +526,7 @@ export function uprav(G: Hra, s: St, id: string): boolean {
   // baterka, nůž nebo dalekohled jdou na úpravu jako určitý kus, a až se sundá, vrátí se zase ten
   const kus = UPR[id].need.filter(([i]) => ITEMS[i].slot).map(([i]) => nejhorsi(G, i))[0],
     vzor = kus && { ...kus, n: 1 };
-  if (!odpracuj(G, 35, dohromady(stul, stranou(zasobyPrace(G), UPR[id].need)))) return false;
+  if (!odpracuj(G, UPRAVA_MIN, dohromady(stul, stranou(zasobyPrace(G), UPR[id].need)))) return false;
   s.up = [...(s.up || []), id];
   if (vzor) (s.dil ||= {})[id] = vzor;
   prebytek(s);
@@ -553,7 +553,7 @@ export function zbydeZUpravy(s: St, id: string): { zpet: St[]; pryc: [string, nu
   return { zpet, pryc };
 }
 export function sundej(G: Hra, s: St, id: string) {
-  if (G.poSmrti() || !maHo(s) || !s.up?.includes(id) || !odpracuj(G, 10, naStole(misto(s), s))) return;
+  if (G.poSmrti() || !maHo(s) || !s.up?.includes(id) || !odpracuj(G, SUNDANI_MIN, naStole(misto(s), s))) return;
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
@@ -579,6 +579,11 @@ export function braniOprave(G: Hra, s: St): string {
   if (!mamSur(G, cenaOpravy(s))) return 'chybí suroviny';
   return '';
 }
+/** Kolik minut zabere výměna dílu, přidání a sundání úpravy a zdokonalení. */
+export const ZDOK_MIN = 60,
+  VYMENA_MIN = 20,
+  UPRAVA_MIN = 35,
+  SUNDANI_MIN = 10;
 /** Kolik minut zabere oprava jednoho kusu výbavy. */
 export const OPRAVA_MIN = 25;
 export function oprav(G: Hra, s: St): boolean {

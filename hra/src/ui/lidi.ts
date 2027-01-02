@@ -275,7 +275,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     ),
     slot: Slot | '' = '',
     /** ukázat i to, co by se do dvou řad nevešlo */ vsechny = false,
-    /** koho se chystá propustit (i s tím, kdo by odešel s ním): potvrzení platí jen pro něj */ pryc = '';
+    /** koho se chystá propustit (i s tím, kdo by odešel s ním): potvrzení platí jen pro něj */ pryc = '',
+    /** čí karta je zrovna vidět */ vKarte = '';
   /** kdo půjde na výpravu */ const jdou = new Set<string>();
   const usklad = () => nadosah(G as any),
     kam = (q: Crew): St[] => kamVeci(G as any, q),
@@ -320,7 +321,10 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         nejde = procNejde(G as any, q),
         [nal, nic] = naladaCs(q),
         // seznam zůstane tam, kam ho hráč posunul
-        kde = ['.lsx', '.ls'].map(k => host.querySelector(k)).map(x => [x?.scrollTop || 0, x?.scrollLeft || 0]);
+        kde = ['.lsx', '.ls'].map(k => host.querySelector(k)).map(x => [x?.scrollTop || 0, x?.scrollLeft || 0]),
+        // a karta taky, dokud je na ní pořád týž člověk: pod myší se nesmí vyměnit tlačítko
+        karta = vKarte === q.id ? host.querySelector('.dt')?.scrollTop || 0 : 0;
+      vKarte = q.id;
       host.innerHTML = `<div class="ld"><div class="ls"><div class="lsx">${A.map((x, j) => {
         const v = x.ver ?? 50,
           st = [lezi(x) ? 'bandage' : '', v < 20 ? 'exit' : '', x.prani ? 'heart' : ''].filter(Boolean);
@@ -392,6 +396,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
             )}>${ic('exit')}${pryc === klicPryc(q) ? (man ? 'Opravdu oba?' : 'Opravdu?') : 'Poslat pryč'}</button>`
       }</div></div></div>`;
       ['.lsx', '.ls'].forEach((k, j) => Object.assign(host.querySelector(k)!, { scrollTop: kde[j][0], scrollLeft: kde[j][1] }));
+      const dt = host.querySelector('.dt');
+      if (dt && karta) dt.scrollTop = karta;
     },
     /** Kdo je venku a koho poslat dál. */
     vypr = (): string => {

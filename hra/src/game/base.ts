@@ -7,7 +7,7 @@ import { darPodz, podMestem, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zaridDomov, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
-import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi, uroven } from './dilna';
+import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi, uroven, ZDOK_MIN } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
 import { DVUR_DOMA, DVUR_VCHOD, mistoProRypadlo } from './yard';
@@ -1542,7 +1542,7 @@ export class Hra extends Dvur {
     if (!q) dil = undefined;
     if (this.poSmrti() || !maHo(s) || q >= this.stropDilny() || (q > 0 && !(dil && this.kNaDilum(s).includes(dil)))) return false;
     const stul = dil ? dohromady(naStole(kdeLezi(s), s), naStole(kdeLezi(dil), dil)) : naStole(kdeLezi(s), s);
-    if (!odpracuj(this, 60, dohromady(stul, stranou(this.isHome() ? [S.store, S.inv] : [S.inv], this.upCost(s))))) return false;
+    if (!odpracuj(this, ZDOK_MIN, dohromady(stul, stranou(this.isHome() ? [S.store, S.inv] : [S.inv], this.upCost(s))))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
     if (dil) {
@@ -1765,6 +1765,10 @@ export class Hra extends Dvur {
     }
     return [n, ''];
   }
+  /** Kolik zdraví přidá `h` hodin spánku v bezpečí, když doma stojí ošetřovna `lek`. Okno Čas s tím počítá stejně. */
+  zaSpanek(h: number, lek: number) {
+    return Math.min(1, h / 5) * maxHp() * (0.13 + lek * 0.2) * hojeniV() * (darPodz('klaster') ? 1.5 : 1);
+  }
   async sleep(h = 8) {
     if (this.mode !== 'volno' || this.rd) return;
     if (neusnes(this)) return this.ui.toast('Teď se usnout nedá. Venku je moc ticho', 'moon');
@@ -1841,8 +1845,7 @@ export class Hra extends Dvur {
     this.sleeping = this.usnul = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
-    if (safe)
-      S.hp = clamp(S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.13 + lek * 0.2) * hojeniV() * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
+    if (safe) S.hp = clamp(S.hp + this.zaSpanek(naspal + zbyva, lek), 0, maxHp());
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;

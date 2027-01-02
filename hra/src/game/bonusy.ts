@@ -84,7 +84,9 @@ export function potom(m: Mod, v: number): string {
   const u = UCINEK[m],
     a = kolik(m, u.f()),
     b = kolik(m, kdyby(m, v, u.f));
-  return `${u.n} ${a === b ? a : `${a} → ${b}`}${u.j}`;
+  // strop: další bonus už s číslem nehne a karta to přizná
+  const strop = v !== 0 && u.f() === kdyby(m, v, u.f);
+  return `${u.n} ${a === b ? (strop ? 'už ' : '') + a : `${a} → ${b}`}${u.j}`;
 }
 /** Pravidlo vchodu: co s hráčem opravdu udělá, i když už podobných platí víc. */
 export function pravidloT(h: { my?: string }, r: { id: string; m: Partial<Record<Mod, number>> }): string[] {

@@ -14,7 +14,7 @@ import { kolikJe, odlozeno, uNohou, type Odlozeno } from './odlozene';
 import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
-import { druhTady, vylez, vylezyDole } from './podzemi';
+import { druhTady, jmenoMistnosti, vylez, vylezyDole } from './podzemi';
 import { txTrafa } from '../world/pridane';
 import { spech, zautoc } from './plizeni';
 import { KRAJ } from '../data/kraje';
@@ -23,7 +23,6 @@ import { ST5 } from '../data/moc';
 import { MENSI } from '../world/pridane';
 import { propBox, type PropKind } from '../world/props';
 import { mn } from '../core/rod';
-import { RT_CS } from '../world/plan';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
 export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
@@ -184,7 +183,7 @@ const nejbliz = (G: Hra, q: Odlozeno) => [...q.v!.keys()].sort((a, b) => Math.ab
 const veCem = (G: Hra, K: string[]) =>
   K.map(k => {
     const b = G.lvl.boxes.find(b => b.id === k),
-      r = b && RT_CS[G.floor!.rooms[b.room!]?.type];
+      r = b && jmenoMistnosti(G.floor!.rooms[b.room!]?.type);
     return !b || k.startsWith('pytel') ? 'hromádka na zemi' : b.cs.toLowerCase() + (r ? ` (${r.toLowerCase()})` : '');
   }).join(', ');
 /** Ke svým věcem v domě, ve kterém hráč je: po schodech na to patro a rovnou k nim. Kdo už u jedněch stojí, jde k dalším. */

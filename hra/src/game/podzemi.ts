@@ -15,6 +15,7 @@ import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { obytny, hloubka, jeDum, sklepPod, dejSklepy } from '../world/domy';
 import { najdiMisto, pridej, svetlo } from '../world/pridane';
+import { RT_CS, type RT } from '../world/plan';
 import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
 import { jeMale, obecM } from '../data/mista';
 import { maDomov, domov } from './svet';
@@ -190,6 +191,8 @@ interface Dole {
 }
 let D: Dole | null = null;
 export const dole = () => D;
+/** Jak se místnosti říká teď: z které už voda zmizela, ta zatopená není. */
+export const jmenoMistnosti = (t?: RT): string => (!t ? '' : t === ('p_voda' as RT) && D?.pz.vo ? 'Odčerpaná komora' : RT_CS[t] || '');
 const CERPA = 16;
 /** Volné místo u důležité věci v podzemí. Napřed ve stejné místnosti: dlaždice za zdí může být za vodou. */
 export function mistoU(F: Floor, k: string): P2 | null {

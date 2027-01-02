@@ -24,7 +24,7 @@ export const DEF_ULICE = {
   globus_sputnik: { w: 3, d: 3, h: 4.2, solid: true, cs: 'Glóbus s družicemi' },
   brana_dvur: { w: 7, d: 1, h: 4.9, solid: false, kraje: true, cs: 'Brána dvora' },
   mozaika_zast: { w: 5, d: 2, h: 3.1, solid: true, cs: 'Mozaiková zastávka' },
-  letadlo_sloup: { w: 7, d: 7, h: 6.8, solid: true, cs: 'Letadlo na sloupu' },
+  letadlo_sloup: { w: 7, d: 7, h: 6.8, solid: true, jadro: 3, cs: 'Letadlo na sloupu' },
   pergola: { w: 4, d: 2, h: 2.7, solid: true, cs: 'Pergola' },
   dalekohled_ul: { w: 1, d: 1, h: 1.6, solid: true, cs: 'Vyhlídkový dalekohled' },
   dlazba: { w: 1, d: 1, h: 0.03, solid: false, cs: 'Betonová dlažba' },

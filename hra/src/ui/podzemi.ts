@@ -8,7 +8,6 @@ import { domov } from '../game/svet';
 import * as P from '../game/podzemi';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
-import { RT_CS } from '../world/plan';
 import { dlazdiceVeci } from '../world/interior';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
@@ -80,10 +79,10 @@ export function planPodz(ui: Ui): boolean {
   audio.sfx('paper');
   const zname = F.rooms.filter(R => R.seen && !['skala', 'p_zem'].includes(R.type)),
     lampa = '#' + D.lampa.toString(16).padStart(6, '0');
-  let x0 = 99,
-    x1 = 0,
-    z0 = 99,
-    z1 = 0;
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity;
   for (const R of F.rooms)
     if (!['skala', 'p_zem'].includes(R.type))
       for (const [x, z] of R.cells) {
@@ -92,6 +91,9 @@ export function planPodz(ui: Ui): boolean {
         z0 = Math.min(z0, z);
         z1 = Math.max(z1, z + 1);
       }
+  const VODA: string = 'p_voda',
+    /** zaplavená místnost: dokud neběželo čerpadlo, dovnitř se nedá */ voda = (t?: string) => t === VODA && !pz.vo,
+    cekaVoda = () => (pz.sv ? 'Je tam voda. Nejdřív spusť čerpadlo' : 'Je tam voda. Nahoď agregát a spusť čerpadlo');
   const cesta = (c: number[][]) => {
       // řádkové pruhy: místo stovek čtverečků pár obdélníků
       const o: string[] = [],
@@ -159,7 +161,10 @@ export function planPodz(ui: Ui): boolean {
       .map(([k, i, t]) => `<button class="tb ${k ? '' : 'on'}" data-m="${k}">${ic(i)}${t}</button>`)
       .join('')}</div></header>
 <div class="pdm" style="aspect-ratio:${W}/${H};--la:${lampa}"><svg viewBox="${x0 - 2} ${z0 - 2} ${W} ${H}"><g class="ob">${zname.map(R => `<path d="${cesta(R.cells)}"/>`).join('')}</g>${zname
-      .map(R => `<path class="mi" d="${cesta(R.cells)}" fill="${barva(R.type)}" ${T(RT_CS[R.type] || '', '', [], 'Klik: dojdeš tam.')}/>`)
+      .map(
+        R =>
+          `<path class="mi" d="${cesta(R.cells)}" fill="${barva(R.type)}" ${voda(R.type) ? T('Zatopená komora', cekaVoda(), [], c ? 'Klik: ukáže čerpadlo.' : '') : T(P.jmenoMistnosti(R.type), '', [], 'Klik: dojdeš tam.')}/>`
+      )
       .join('')}<polyline class="pdc"/><circle class="cil" r=".62"/></svg>${zn.join('')}</div>
 <footer>${KROKY.map(([k, i, cs]) => `<span class="${pz[k] ? 'h' : ''}">${ic(pz[k] ? 'check' : i)}${cs}</span>`).join('')}<span class="d ${pz.x ? 'h' : ''}" ${darT(D.dar)}>${ic(D.dar.ic)}${D.dar.cs}</span></footer></div>`
   );
@@ -211,10 +216,18 @@ export function planPodz(ui: Ui): boolean {
       ev.stopPropagation();
       const m = kam(ev);
       if (!m) return;
+      // přes vodu se nejde: plán zůstane otevřený a ukáže, co s ní
+      if (voda(F.room(...m.p)?.type)) {
+        audio.sfx('locked', { vol: 0.5 });
+        ui.toast(cekaVoda(), 'water', -1);
+        const z = e.querySelector<HTMLElement>('[data-k="cerp"]');
+        z?.classList.remove('mrk');
+        void z?.offsetWidth;
+        z?.classList.add('mrk');
+        return;
+      }
       audio.sfx('click');
       ui.close();
-      const R = F.room(...m.p);
-      if (R?.type === ('p_voda' as typeof R.type) && !pz.vo) return ui.toast('Je tam voda. Nejdřív čerpadlo', 'water', -1);
       G.act(m.p, false, m.f, beh);
     };
   let byl = '';
@@ -412,7 +425,7 @@ export const PODZCSS = `
 .pdm{position:relative;max-height:62vh;margin:0 auto;border-radius:4px;background:radial-gradient(ellipse at 50% 45%,#1d1a14,#0b0a08 78%);box-shadow:inset 0 0 0 1px #0009,inset 0 0 90px #000c;overflow:hidden}.pdm svg{position:absolute;inset:0;width:100%;height:100%}.pdm .ob path{stroke:var(--la);stroke-width:.55;stroke-linejoin:round;fill:var(--la);opacity:.34}
 .pdm .mi{transition:filter .15s}.pdm.na{cursor:pointer}.pdm.na .mi:hover{filter:brightness(1.32)}.pdm .pdc,.pdm .cil{pointer-events:none;fill:none;stroke:var(--zar2);stroke-width:.34;stroke-linecap:round;stroke-linejoin:round}.pdm .pdc{stroke-dasharray:.02 .92;stroke-width:.4}
 .pdm>span svg{position:static;width:1em;height:1em}.pdm>.skrz{pointer-events:none}.pdm>span[data-k]{cursor:pointer;transition:transform .12s}.pdm>span[data-k]:hover{transform:translate(-50%,-50%) scale(1.18);z-index:3}
-.pdm>span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#14120dee;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #fff2;color:#b8ad90;font-size:16px}.pdm>span.t{background:var(--zar);color:#1a140a}.pdm>span.h{color:var(--dobre)}.pdm>span.ja{background:#e9e2cd;color:#1b1710;box-shadow:0 0 0 3px #e9e2cd44,0 0 18px #e9e2cd66;z-index:2}
+.pdm>span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#14120dee;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #fff2;color:#b8ad90;font-size:16px}.pdm>span.t{background:var(--zar);color:#1a140a}.pdm>span.mrk{z-index:4;animation:pdmrk .45s 4 alternate}@keyframes pdmrk{to{transform:translate(-50%,-50%) scale(1.45);box-shadow:0 0 0 5px #ffb34766,0 0 26px #ffb347}}.pdm>span.h{color:var(--dobre)}.pdm>span.ja{background:#e9e2cd;color:#1b1710;box-shadow:0 0 0 3px #e9e2cd44,0 0 18px #e9e2cd66;z-index:2}
 .pdk footer{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0 0;font:15px 'PT Mono';color:var(--t2)}.pdk footer span{display:flex;gap:7px;align-items:center}.pdk footer .h{color:var(--dobre)}.pdk footer .d{margin-left:auto}
 .pdb{display:grid;gap:7px;padding:4px 12px 12px;min-width:230px}.pdb .bt{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;text-align:left;height:auto;padding:9px 13px}.pdb .bt .i{grid-row:span 2;font-size:20px}.pdb .bt b{font:400 16px 'Russo One'}.pdb .bt small{font:13px 'PT Mono';opacity:.8}.pdb .bt b:last-child{grid-row:span 2}
 .pdn{max-width:320px}.pdn .m{display:flex;gap:10px;margin-top:8px}.pdn .m img,.pdn .m .im{width:44px;height:44px}

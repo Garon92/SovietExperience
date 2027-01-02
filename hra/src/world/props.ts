@@ -40,6 +40,7 @@ export interface PropDef {
   cs: string; /*česky, nejvýš 2 slova*/
   /** projde se pod tím, překáží jen sloupy na obou koncích */ kraje?: boolean;
   /** rozkročený portál: projde se pod ním oběma směry, stojí jen na čtyřech nohách */ podjezd?: boolean;
+  /** stojí jen na podstavci téhle šířky uprostřed, zbytek visí vysoko nad hlavou a projde se pod ním */ jadro?: number;
 }
 /* Druhy skrýší (box): satnik · obyvak · postel · knihy · lednice · kuchyn · koupelna · kufr · krabice · bedna · trezor · lekar · dilna · zbrane · zasoby
    · odpad · auto · autobus · kiosek · garaz · vojsko */
@@ -210,6 +211,11 @@ export const stojiV = (p: { k: PropKind; x: number; z: number; ry: number }, i: 
   if (d.podjezd) {
     const { x, z, w, h } = propBox(p);
     return (i < x + 2 || i >= x + w - 2) && (j < z + 2 || j >= z + h - 2);
+  }
+  if (d.jadro) {
+    const { x, z, w, h } = propBox(p),
+      o = d.jadro / 2;
+    return Math.abs(i + 0.5 - x - w / 2) < o && Math.abs(j + 0.5 - z - h / 2) < o;
   }
   return d.solid || naKraji(p, i, j);
 };

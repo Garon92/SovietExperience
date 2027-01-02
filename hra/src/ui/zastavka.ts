@@ -11,31 +11,49 @@ import { cenaZast, type Zast } from '../data/zastavky';
 import { opraveno, rozpis } from '../game/koleje';
 import * as Z from '../game/zastavky';
 import type { Hra } from '../game/base';
-import { planCesty } from '../game/doprava';
+import { nedojede, planCesty } from '../game/doprava';
+import { prepniZavazadla, zavazadla } from './zavazadla';
 import { SPOJ } from '../game/koleje';
 import { pustExpres, uNastupiste } from '../game/nadrazi';
 import { expresV } from '../game/expres';
 
 /** Kam odsud jedou osobní vlaky: dva směry, první je ten, co zrovna stojí u nástupiště. */
-const smery = (G: Hra, z: Zast): string => {
+export const smery = (G: Hra, z: Zast): string => {
   const st = uNastupiste()?.z,
     ex = expresV(z.id)[0];
   return `<div class="zsj">${[z.a, z.b]
     .sort((a, b) => +(b === st) - +(a === st))
     .map(m => {
       const c = planCesty(G, m, SPOJ()),
-        odj = c.rych.find(q => q[0].startsWith('odjezd'))?.[0].replace('odjezd ', '');
-      return `<button class="bt ${m === st ? 'g' : ''}" data-jet="${m}" ${c.ne ? 'disabled' : ''} ${T('Osobní vlak: ' + misto(m)!.cs, c.ne || '', [['kolik je to', Math.round(c.km) + ' km'], ...(c.jizdne ? [['jízdenka', castka(c.jizdne)] as [string, string]] : [])])}>${ic('train')}<b>${misto(m)!.cs}</b><span>${m === st ? 'stojí tady' : odj ? 'v ' + odj : ''}</span></button>`;
+        odj = c.rych.find(q => q[0].startsWith('odjezd'))?.[0].replace('odjezd ', ''),
+        // stejná otázka jako na mapě, a položí se dřív, než vlak vyjede
+        ne = c.ne || nedojede(c);
+      return `<button class="bt ${m === st ? 'g' : ''}" data-jet="${m}" ${ne ? 'disabled' : ''} ${T('Osobní vlak: ' + misto(m)!.cs, ne || '', [['kolik je to', Math.round(c.km) + ' km'], ...(c.jizdne ? [['jízdenka', castka(c.jizdne)] as [string, string]] : [])])}>${ic('train')}<b>${misto(m)!.cs}</b><span>${m === st ? 'stojí tady' : odj ? 'v ' + odj : ''}</span></button>`;
     })
-    .join('')}${ex ? `<p>Expres ${misto(ex.kam)!.cs}: projede ${kdyBude(ex.za / 1440)}.</p>` : ''}</div>`;
+    .join(
+      ''
+    )}${[...new Set([z.a, z.b].map(m => planCesty(G, m, SPOJ())).map(c => (c.ne ? '' : nedojede(c))))].map(t => (t ? `<p class="zle">${ic('skull')}${t}.</p>` : '')).join('')}${zavazadla()}${ex ? `<p>Expres ${misto(ex.kam)!.cs}: projede ${kdyBude(ex.za / 1440)}.</p>` : ''}</div>`;
 };
-const naSmery = (ui: Ui, e: HTMLElement) =>
+const naSmery = (ui: Ui, e: HTMLElement) => {
+  // co je v zavazadlovém voze, to jde nechat tady i ode dveří, stejně jako na mapě
+  const zav = (b: HTMLElement | null) =>
+    b?.addEventListener('click', ev => {
+      ev.stopPropagation();
+      prepniZavazadla();
+      const n = document.createElement('div');
+      n.innerHTML = zavazadla();
+      const x = n.firstElementChild as HTMLElement;
+      b.replaceWith(x);
+      zav(x);
+    });
+  zav(e.querySelector('[data-zavaz]'));
   e.querySelectorAll<HTMLElement>('[data-jet]').forEach(b =>
     b.addEventListener('click', ev => {
       ev.stopPropagation();
       ui.vyjed(planCesty(ui.G as unknown as Hra, b.dataset.jet!, SPOJ()));
     })
   );
+};
 /** Dveře vlaku na malé stanici: jízdenka oběma směry. */
 export function jizdenkyOkno(ui: Ui) {
   const G = ui.G as unknown as Hra,
@@ -195,6 +213,6 @@ export function znackyZast(ui: Ui, D: (x: number, z: number) => number, cely: (x
   return o;
 }
 export const ZASTCSS = `
-.zsj{display:grid;gap:5px;min-width:280px}.zsj .bt{display:flex;align-items:center;gap:8px}.zsj .bt span{margin-left:auto;opacity:.75}.zsj p{margin:2px 4px;font:16px/1.25 'PT Sans Narrow';color:var(--t2)}
+.zsj{display:grid;gap:5px;min-width:280px}.zsj .bt{display:flex;align-items:center;gap:8px}.zsj .bt span{margin-left:auto;opacity:.75}.zsj p.zle{display:flex;gap:7px;align-items:center;color:var(--zle)}.zsj p{margin:2px 4px;font:16px/1.25 'PT Sans Narrow';color:var(--t2)}
 .zsp{padding:11px 13px;margin-bottom:8px;min-width:280px;max-width:360px}.zsp p{margin:0;font:17px/1.25 'PT Sans Narrow';color:var(--t1)}.zsp p.c{color:var(--zar);margin-top:5px}.zsp .m{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:9px}.zsp .m span{display:flex;align-items:center;gap:6px;font:18px 'Russo One'}.zsp .m .z{color:var(--zle)}.zsp .m .im{width:38px;height:38px;display:block}
 `;

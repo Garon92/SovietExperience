@@ -472,8 +472,10 @@ export function coDoplni(
 ): { L: St[]; dal: number } {
   const D = new Map<string, St>();
   for (const s of [...batoh, ...sklad]) {
-    const k = s.i + '|' + it(s).cs;
-    if (kolik(s) > 0 && !D.has(k)) D.set(k, s);
+    // dva hrnce téhož jídla nemusí zasytit stejně: pak jsou to dvě volby
+    const n = kolik(s),
+      k = s.i + '|' + it(s).cs + '|' + Math.round(n);
+    if (n > 0 && !D.has(k)) D.set(k, s);
   }
   const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || ztrata(a) - ztrata(b) || kolik(b) - kolik(a) || it(a).val - it(b).val);
   return vse || L.length <= vejde ? { L, dal: 0 } : { L: L.slice(0, vejde), dal: L.length - vejde };

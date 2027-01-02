@@ -6,7 +6,29 @@ import { jedlici } from './domov';
 import { naVareni } from './paluba';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
-import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka, mk, cityS, obdobi } from '../core/state';
+import {
+  S,
+  St,
+  it,
+  add,
+  has,
+  kPraci,
+  volne,
+  spend,
+  um,
+  povol,
+  clamp,
+  stat,
+  maJm,
+  mod,
+  dayN,
+  dnes,
+  pouzij,
+  stranka,
+  mk,
+  cityS,
+  obdobi
+} from '../core/state';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
 import { BRECKA, coZToho, doHrnce, JIDLA, Jidlo, receptZ, sedi } from '../data/kuchyne';
@@ -49,12 +71,22 @@ export function rozpustSnih(G: Hra): boolean {
   G.checkGoals();
   return true;
 }
-export const zasoby = (G: Hra): { i: string; n: number }[] => {
-  const M = new Map<string, number>();
-  for (const L of G.isHome() ? [S.inv, S.store] : [S.inv]) for (const s of L) if (doHrnce(s.i) && s.i !== 'esus') M.set(s.i, (M.get(s.i) || 0) + s.n);
+/** Kolik kusů jde do hrnce. Náklad svěřený na převoz se nevaří a sekera se nerozvaří, ta může být jakákoliv. */
+const kVareni = (Q: St[][], i: string) =>
+  Q.reduce((a, L) => a + (i === 'sekera' ? L.reduce((b, s) => b + (s.i === i ? s.n : 0), 0) : kPraci(L, i)), 0);
+/** Z čeho jde uvařit. `c` = tolik kusů tu leží svěřených: vidět jsou, ale do hrnce nejdou. */
+export const zasoby = (G: Hra): { i: string; n: number; c: number }[] => {
+  const Q = G.isHome() ? [S.inv, S.store] : [S.inv],
+    M = new Map<string, [number, number]>();
+  for (const i of new Set(Q.flat().map(s => s.i)))
+    if (doHrnce(i) && i !== 'esus') {
+      const n = kVareni(Q, i),
+        c = i === 'sekera' ? 0 : Q.reduce((a, L) => a + volne(L, i), 0) - n;
+      if (n > 0 || c > 0) M.set(i, [n, c]);
+    }
   const P = ['maso', 'ryba', 'koren', 'zrno', 'tuk', 'koreni', 'sladke', 'alkohol'];
   return [...M]
-    .map(([i, n]) => ({ i, n }))
+    .map(([i, [n, c]]) => ({ i, n, c }))
     .sort((a, b) => P.indexOf(ITEMS[a.i].druh || 'z') - P.indexOf(ITEMS[b.i].druh || 'z') || a.i.localeCompare(b.i));
 };
 /** Z čeho doma jde uvařit právě tohle jídlo. Kaviár je taky ryba, ale s moukou by z něj byly bliny: hledá se, co opravdu vyjde. Na zamčené se sáhne, jen když to celé z ničeho jiného nevyjde. */
@@ -115,7 +147,7 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
     na = ohen(G);
   if (!j || !na) return null;
   const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
-  for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
+  for (const i of new Set(X)) if (kVareni(Q, i) < X.filter(x => x === i).length) return null;
   // přikládá se, až když je co vařit
   if (na === 'kamna' && !zatop(G)) return null;
   // porce se počítají z toho, co je v hrnci teď: než se to uvaří, může se změnit, co je doma

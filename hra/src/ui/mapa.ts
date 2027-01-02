@@ -493,7 +493,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     return {
       ic: ic(male ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map'),
       h: m.cs,
-      s: male ? m.ru : `${VELIKOST[m.pop]} · ${KRAJ[m.kraj]?.cs}`,
+      s: male ? m.ru : [VELIKOST[m.pop], KRAJ[m.kraj]?.cs].filter(t => t && t !== m.cs).join(' · '),
       p:
         (dv ? `<span class="mdv">${ic(dv.ic)}${dv.cs}</span>` : '') +
         (male ? DRUH[(m as Male).typ].t : zn.map(t => `<span class="mtz">${ic(ZNAK[t][0])}${ZNAK[t][1]}</span>`).join('')),
