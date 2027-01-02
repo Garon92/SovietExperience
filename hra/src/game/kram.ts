@@ -117,7 +117,10 @@ export function kramDoma(): number {
     // poslední den před odchodem patří do knihy; co se pak prodalo, je za zavřené dny nula
     const pryc = dayN() - z.den;
     if (pryc > 0) {
+      // zavřený krám na pověsti neztrácí: po návratu je takový, jaký byl
+      const pov = z.pov;
       uzaverka(z, dayN());
+      z.pov = pov;
       for (let i = 1; i < Math.min(15, pryc); i++) z.D.push([0, 0, 0]);
       z.D = z.D.slice(-14);
     }
