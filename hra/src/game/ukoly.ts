@@ -65,6 +65,7 @@ export const BEZ_TERMINU = 'Nespěchá to, a když to nevyjde, nic se nestane.';
 export function slibChce(c: Clovek): string {
   // z vlaku se slibuje městu, u kterého stojí
   const m = S.cities[odVlaku(S.city)] || cityS();
+  if (c.prani === 'domu' && kMestu(S.city) === c.pn) return 'je to tady';
   if (c.prani === 'domu') return `${Math.round(kmCesty(S.city, c.pn!) / 10) * 10} km odsud, pojede s tebou`;
   if (c.prani === 'pomsta') return `vyřídit ${mn(+(c.pn || 2), 'lupiče nebo marodéra', 'lupiče nebo marodéry', 'lupičů nebo marodérů')}`;
   if (c.prani === 'vzkaz') return 'donést ho do bytu tady ve městě';

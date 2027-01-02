@@ -7,18 +7,16 @@ import { Floor } from '../../src/world/interior';
 import { jeByty, jeDum, obytny } from '../../src/world/domy';
 import { fk, hk } from '../../src/game/klice';
 import { uvidelVyjev } from '../../src/game/vyjevy';
+import { maVchod } from '../../src/game/adresa';
 import * as V from '../../src/game/vydani';
 import { strana } from '../../src/ui/vydani';
+import { skorapka } from '../../src/world/domy3d';
 
 const verejne = (G: any) =>
   G.city.blds.filter((b: any) => !obytny(b) && !jeByty(b) && !jeDum(b) && b.vez == null && b.stanic == null && V.S_NOVINAMI.has(b.kind));
 /** Hráč přijde do patra a projde všechny místnosti. */
 const vejdi = (G: any, b: any, s: number, f: number): any => {
-  const F: any = new Floor(b, s, f, G.c.seed, {
-    kraj: G.c.kraj,
-    vyjevy: V.vyjevyMesta(G, b.id, s, f),
-    svicka: V.svickaVydani(G.c, b.id, s, f)
-  } as any);
+  const F: any = new Floor(b, s, f, G.c.seed, { kraj: G.c.kraj, ...G.svetlaPatra(b.id, s, f) } as any);
   V.zapisVyjev(G.c, F);
   G.c.houses[hk(b.id, s)] ||= { klid: 50, rules: [] };
   G.floor = F;
@@ -47,8 +45,19 @@ const sOkny = (G: any) => {
     }))
   };
 };
+// stejná okna jako ve hře: každý dům si je spočítá, až když se na ně někdo zeptá
+const sUlici = (G: any) =>
+  (G.view = {
+    shells: G.city.blds.filter(obytny).map((b: any) => ({
+      b,
+      get wins() {
+        return skorapka(b).wins;
+      }
+    }))
+  });
 let cele = 0,
-  mest = 0;
+  mest = 0,
+  marne = 0;
 const IDS = Object.keys(MESTO).filter((_, i) => i % 23 === 3);
 for (const id of IDS) {
   const { G } = nova(id, 31) as any,
@@ -56,12 +65,13 @@ for (const id of IDS) {
   mest++;
   S.t = 1440 * 6 + 600;
   delete (S as any).vyd;
+  sUlici(G);
   const byly = new Map<string, string>();
-  for (const b of B)
-    for (let f = 0; f < b.floors; f++) {
+  for (const [b, s] of B.flatMap((b: any) => b.tpl.map((_: any, s: number) => [b, s])).filter(([b, s]: any) => maVchod(G, hk(b.id, s))))
+    for (let f = 0; f < (b.top?.[s] ?? b.floors); f++) {
       let F: any;
       try {
-        F = vejdi(G, b, 0, f);
+        F = vejdi(G, b, s, f);
       } catch {
         continue;
       }
@@ -70,7 +80,7 @@ for (const id of IDS) {
         over(!byly.has(i), `${id}: výjev ${i} je ve městě jen jednou`);
         byly.set(i, F.lvl.id);
         // podruhé na témže patře stojí totéž
-        const Z = vejdi(G, b, 0, f);
+        const Z = vejdi(G, b, s, f);
         over(
           Z.vyjev?.v.i === i && Z.vyjev.room === F.vyjev.room,
           `${id}: výjev ${i} na patře zůstal (${Z.vyjev?.v.i} ${F.vyjev.room}>${Z.vyjev?.room})`
@@ -84,8 +94,24 @@ for (const id of IDS) {
     over(S.vyd!.m === id && S.vyd!.a === byly.get('zpravy') && S.vyd!.b === byly.get('zpravy2'), `${id}: příběh ví, kde oba výtisky jsou`);
     over(S.vyd!.a.split('/')[0] !== S.vyd!.b!.split('/')[0], `${id}: výtisky nejsou v jednom domě`);
   }
+  // kde příběh začne, tam se dá dojít až do konce; jinde zůstanou nanejvýš divné noviny a počká na jiné město
+  over(byly.has('zpravy2') === !!S.vyd && (!S.vyd || byly.has('zpravy')), `${id}: první výtisk ${byly.get('zpravy')}, druhý ${byly.get('zpravy2')}`);
+  if (S.vyd) {
+    const o = S.vyd.o!;
+    over(!!o && !!S.vyd.p, `${id}: není kde rozsvítit`);
+    over(G.occ(...(o.split('/').map(Number) as [number, number, number, number])) === 'nic', `${id}: byt s oknem není prázdný`);
+    over(V.oknoVydani(G) === o, `${id}: okno se při čtení změnilo`);
+  } else marne++;
 }
+console.log(`příběh v ${cele} z ${mest} měst, jinde nezačal ${marne}×`);
 over(cele >= mest * 0.5, `druhý výtisk se najde ve většině měst: ${cele} z ${mest}`);
+// příběh, který kdysi začal tam, kde se rozsvítit nedá, se po přečtení pustí a začne jinde
+{
+  const { G } = nova('tula', 31) as any;
+  G.view = { shells: [] };
+  S.vyd = { m: 'tula', a: '1/0/0', r: 0, k: 0 };
+  over(V.oknoVydani(G) === undefined && !S.vyd, 'nedokončitelný příběh drží město dál');
+}
 // celý příběh, v obou pořadích čtení
 for (const poradi of [
   [1, 2],

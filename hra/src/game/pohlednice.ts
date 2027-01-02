@@ -10,7 +10,7 @@ import { KRAJ } from '../data/kraje';
 import { jeMale, kMestu } from '../data/mista';
 import { zaber, type Zaber } from '../world/pohmista';
 import { fotoTehdy, fotoTed, fotoZnovu } from '../world/pohlednice';
-import { domov, postav, zaMlada } from './svet';
+import { domov, postav, zaMlada, zatemneno } from './svet';
 import { odhalMesto } from './pravidla';
 import { MESTO } from '../data/cities';
 import { domuLide } from './obyvatele';
@@ -153,9 +153,11 @@ export function odhal(id: string): string {
 }
 /** Jak blízko se musí dojít, aby to sedělo. */
 export const dosahPoh = (Z: Zaber) => clamp(Z.w * 0.33, 8, 15);
+/** Svítí teď to město? Za zatemnění je venku tma jako dřív: fotka rozsvíceného města se dá vzít, až se odvolá. */
+const svitiTed = (m: string) => sviti(m) && !zatemneno(m);
 /** Pohlednice odtud, ke kterým chybí jeho fotka. Potmě vyfocené jde vzít znovu, když už se tu svítí. */
 export const zdejsi = (m = S.city): Pohled[] =>
-  POHLEDY.filter(p => p.m === m && maPoh(p.id) && (zaznam(p.id)!.t == null || (sviti(p.m) && !zaznam(p.id)!.s)));
+  POHLEDY.filter(p => p.m === m && maPoh(p.id) && (zaznam(p.id)!.t == null || (svitiTed(p.m) && !zaznam(p.id)!.s)));
 export interface UPohledu {
   p: Pohled;
   Z: Zaber;
@@ -183,7 +185,7 @@ export const mestaPoh = (): { m: string; znovu: boolean }[] => {
   for (const p of nalezene()) {
     const q = zaznam(p.id)!,
       m = kMestu(p.m);
-    if (!pohMesto(p) || (q.t != null && (q.s || !sviti(p.m)))) continue;
+    if (!pohMesto(p) || (q.t != null && (q.s || !svitiTed(p.m)))) continue;
     o.set(m, (o.get(m) ?? true) && q.t != null);
   }
   return [...o].map(([m, znovu]) => ({ m, znovu }));
@@ -313,7 +315,7 @@ export function zapisFotku(G: Hra, id: string, u: string): string {
   } else zapisNovy();
   PAM.set(kl + 'n' + id, u);
   q.t = dayN();
-  if (sviti(p.m)) q.s = 1;
+  if (svitiTed(p.m)) q.s = 1;
   vyfoceno(id);
   stat('fotky');
   if (!znovu) {

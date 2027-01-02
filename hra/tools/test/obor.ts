@@ -6,6 +6,8 @@ import { LIDE_K, OBORY } from '../../src/data/kram';
 import { addProp } from '../../src/world/props';
 import { GB } from '../../src/render/geo';
 import * as K from '../../src/game/kram';
+import * as P from '../../src/game/pult';
+import { novyClovek } from '../../src/game/lide';
 import { nova, over, konec } from './svet';
 
 const { G } = nova('vorkuta', 84);
@@ -110,6 +112,92 @@ K.naObor(G, 'leky');
 over(!k.obor, 'druhý klik nevrátil smíšené zboží');
 K.naObor(G, 'neco');
 over(!k.obor, 'neznámý obor');
+// kdo přijde k pultu s nabídkou, ten chce jen to, co se tu podle cedule vede. Smíšené zboží bere všechno
+{
+  const MIMO = Object.values(OBORY).flatMap(o => o.kat),
+    CHCE = ['velke', 'bohac', 'vymena', 'dite'];
+  let chteli = 0;
+  for (const id of [undefined, ...Object.keys(OBORY)])
+    for (const l of [1, 2, 3] as const) {
+      const kat = id ? OBORY[id].kat : MIMO,
+        svoje = zbozi(kat).slice(0, 2),
+        cizi = [...new Set([...zbozi(MIMO.filter(x => !kat.includes(x))).slice(0, 12), 'chleb', 'cokolada', 'obvaz', 'usanka'])],
+        k = kram(l, id, [...svoje, ...cizi]);
+      for (const s of k.Z) s.n = 12;
+      k.pov = 80;
+      for (let i = 0; i < 40; i++)
+        for (const t of CHCE) {
+          const c: any = { G, k, p: { d: 'babka', i: 'chleb' }, n: novyClovek('vorkuta/o' + i, rng(i + 1), 'sever'), id: 'o' + i },
+            Q = P.PRIBEHY[t],
+            h = Q.kdy!(c) ? Q.f(c) : null;
+          for (const [s] of h?.volby.flatMap(v => v.da || []) || []) {
+            chteli++;
+            over(K.doOboru(k, s.i), `${id} ${l}: ${t} chce ${s.i}`);
+          }
+        }
+      // kde by chtěl jen zboží mimo obor, tam vůbec nepřijde
+      if (id) {
+        k.Z = k.Z.filter(s => !K.doOboru(k, s.i));
+        const c: any = { G, k, p: { d: 'babka', i: 'chleb' }, n: novyClovek('vorkuta/o', rng(1), 'sever'), id: 'o' };
+        for (const t of CHCE) over(!P.PRIBEHY[t].kdy!(c) || !P.PRIBEHY[t].f(c), `${id} ${l}: ${t} přijde, i když tu nic z oboru není`);
+      }
+    }
+  over(chteli > 500, `k pultu přišlo jen ${chteli} nabídek`);
+}
+// kontrola si odnese kus, ne náboje z něj
+for (const i of Object.keys(ITEMS).filter(i => ITEMS[i].slot && ITEMS[i].mag && ITEMS[i].ammo && K.jdeProdat(mk(i, 1)))) {
+  const k = kram(2, 'lov', ['chleb', 'obvaz']);
+  for (const s of k.Z) s.n = 1;
+  const s = mk(i, 1);
+  s.z = ITEMS[i].mag;
+  k.Z.push(s);
+  S.store = [];
+  const c: any = { G, k, p: { d: 'babka', i: 'chleb' }, n: novyClovek('vorkuta/v', rng(2), 'sever'), id: 'v' },
+    v = P.PRIBEHY.kontrola.f(c)!.volby.find(v => v.cs === 'Dát vzorek')!;
+  if (v.da![0][0].i !== i) continue;
+  over(v.t!.includes('Náboje'), `${i}: nepíše, že náboje zůstanou`);
+  const pred = [k.dn[0], k.dn[1], S.rub].join();
+  v.f();
+  over(S.store.find(q => q.i === ITEMS[i].ammo)?.n === ITEMS[i].mag, `${i}: kontrola odnesla i náboje`);
+  over(!k.Z.includes(s) && [k.dn[0], k.dn[1], S.rub].join() === pred, `${i}: vzorek se počítá jako prodej`);
+}
+// kdo v noci pověsí lékárnu, tomu se první zákazník ozve ještě tu noc; přepínáním sem a tam se zákazníci nevyrobí
+{
+  let doRana = 0,
+    vse = 0;
+  for (const h of [20.5, 22, 23.9, 0.5, 2, 4])
+    for (let n = 0; n < 12; n++) {
+      S.t = 20 * 1440 + 19 * 60;
+      S.warm = 90;
+      const k = kram(2, undefined, zbozi(OBORY.leky.kat).slice(0, 8));
+      S.seed = 500 + n;
+      const kdy = 20 * 1440 + (h < 12 ? 24 + h : h) * 60,
+        videl: number[] = [];
+      while (S.t < kdy) ((S.t += 10), K.behKramu());
+      const ceka = k.t;
+      over(ceka > S.t, `${h}: zavřený krám nemá na co čekat`);
+      K.naObor(G, 'leky');
+      const prvni = k.t;
+      over(prvni > S.t && prvni <= ceka, `${h}: po přepnutí čeká do ${((prvni / 60) % 24).toFixed(1)}`);
+      for (let i = 0; i < 9; i++) K.naObor(G, 'leky');
+      over(k.t > S.t, `${h}: přepínáním přišel zákazník hned`);
+      K.behKramu(() => videl.push(S.t));
+      over(!videl.length, `${h}: zákazník ve chvíli přepnutí`);
+      if (k.obor !== 'leky') K.naObor(G, 'leky');
+      const rano = 21 * 1440 + 8 * 60;
+      while (S.t < rano) ((S.t += 2), K.behKramu(() => videl.push(S.t)));
+      vse++;
+      if (videl.length) doRana++;
+    }
+  over(doRana > vse * 0.7, `do rána přišel někdo jen v ${doRana} z ${vse} nocí`);
+  // smíšené zboží pověšené v noci místo lékárny čeká zase na ráno
+  S.t = 22 * 1440 + 30;
+  const k = kram(2, 'leky', zbozi(OBORY.leky.kat).slice(0, 8));
+  K.naObor(G, 'leky');
+  let n = 0;
+  while (S.t < 22 * 1440 + 479) ((S.t += 2), K.behKramu(() => n++));
+  over(!k.obor && !n, `v zavřeném krámě nakupovalo ${n} lidí`);
+}
 // každá vývěska je vidět a smíšené zboží žádnou nemá
 for (const l of [1, 2, 3]) {
   const tri = (obor: string) => {

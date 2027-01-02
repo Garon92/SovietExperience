@@ -100,9 +100,9 @@ export function vydaniOkno(ui: Ui, n: 1 | 2 | 3) {
     V = S.vyd;
   if (!V) return;
   const prvni = n === 3 && V.k === 3;
-  if (n !== 3) cetl(n);
   const o = oknoVydani(G as never);
   if (!o) return void ui.toast('Písmo se rozmazalo. Přečíst se nedá nic', 'note', -1);
+  if (n !== 3) cetl(n);
   audio.sfx('paper');
   const oba = n !== 3 && V.r === 3,
     // kde to je, ukáže plán jen ve městě, kde ten dům stojí

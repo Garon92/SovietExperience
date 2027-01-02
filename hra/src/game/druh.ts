@@ -22,7 +22,7 @@ import { obdarovan } from './moc';
 import { kamDomu, nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajD, tajnaCesta, tajRec, veta, vylec } from './lide';
 import { naDvaTip, neumiJidla, naucJidlo, procNeCaj, procNeNaDva, rukopis, sednoutKJidlu } from './hrnec';
 import { dojdiK } from './misto';
-import { ukazCestu } from './podzemi';
+import { druhyPoklop, ukazCestu } from './podzemi';
 import { zapis } from './denik';
 import { PROVEDE } from '../data/vzpominky';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
@@ -528,14 +528,19 @@ function sverene(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
     });
   return L;
 }
-/** Parťák jde napřed k poklopu, který zná, povolí ho a řekne, odkud ho zná. */
+/** Parťák jde napřed k poklopu, který zná, povolí ho a řekne, odkud ho zná. Dokud tam spolu nedojdou, nic se nestalo a nabídne to znovu. */
 export function vedeKudy(G: Hra, q: Crew) {
   const k = kdoTo(q),
-    kudy = ukazCestu(G);
-  if (!kudy) return;
-  k.taj = k.tajz = k.tajm = undefined;
+    cil = druhyPoklop(),
+    mesto = S.city;
+  if (!cil) return;
   const telo = () => G.units.find(u => u.npc?.c?.id === q.id || u.id === q.id);
-  dojdiK(G, kudy[2], () => {
+  dojdiK(G, cil.p, () => {
+    // cestou se mohlo stát cokoliv: platí, jen když jsou tu pořád oba a poklop ještě drží
+    const ted = druhyPoklop();
+    if (S.city !== mesto || k.taj !== 'pruchod' || !S.parta.includes(q) || ted?.i !== cil.i) return;
+    const kudy = ukazCestu(G, ted)!;
+    k.taj = k.tajz = k.tajm = undefined;
     const u = telo(),
       t = veta(PROVEDE[hash(q.id) % PROVEDE.length], q.f);
     if (u) G.ui.float(u.head, t, '#ffe2b0', true);

@@ -115,15 +115,15 @@ const bydliTu = () => !S || !cityS() || cityS().base.b >= 0;
 /** Přání, na která jsou potřeba byty nebo hráčův domov. V osadě o třech chalupách by nešla splnit. */
 export const nesplnitelne = (id?: string) =>
   (!mestoMa.byty && ['vzkaz', 'najit', 'svetlo', 'klid'].includes(id || '')) || (id === 'svetlo' && !bydliTu());
-/** Města kraje kromě toho, kde hráč zrovna je. Moskva je v kraji sama: odtud se chce kamkoliv. */
-const jinam = (kraj: string) => {
-  const tu = S?.city?.split(/[~#]/)[0],
+/** Města kraje kromě toho, kde hráč zrovna je (nebo kromě `krome`). Moskva je v kraji sama: odtud se chce kamkoliv. */
+const jinam = (kraj: string, krome = S?.city) => {
+  const tu = krome?.split(/[~#]/)[0],
     L = CITIES.filter(m => m.kraj === kraj && m.id !== tu);
   return L.length ? L : CITIES.filter(m => m.id !== tu);
 };
-/** Kam by člověk chtěl domů. Pokaždé stejně: hráč to musí vědět dřív, než to slíbí. */
+/** Kam by člověk chtěl domů. Pokaždé stejně: hráč to musí vědět dřív, než to slíbí. Kdo jede s ním, tomu rodina cestou neodejde jinam. */
 export const kamDomu = (c: Clovek) => {
-  const L = jinam(c.kraj);
+  const L = jinam(c.kraj, c.tajm);
   return L[hash(c.id + 'domu') % L.length].id;
 };
 export function dejPrani(c: Clovek, r: Rng) {

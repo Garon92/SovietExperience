@@ -155,6 +155,7 @@ import { odpracuj, stranou } from './prace';
 import { sklon, volby } from '../core/volby';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
+import { uhnout } from './uhnout';
 import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi, ulehl } from './parta';
 import { cekaUroven, cvic, doplnVolby } from './vyvoj';
@@ -664,21 +665,24 @@ export class Game {
       this.vozy.lide = () => this.street.filter(u => u.st !== 'mrtvy');
       this.view.root.add(this.vozy.root);
     }
-    const L = ((S.auta || []) as any[]).filter(a => a.kde === c.id && !a.trasa);
-    this.vozy.srovnej(
-      L.map(a => ({
-        id: a.id,
-        t: a.t,
-        st: a.st,
-        up: upV(a),
-        vrak: a.vrak,
-        nak: Math.min(1, vezeCo(a) / (AUT[a.t].bedny || 1)),
-        vag: a.vag,
-        za: a.vrak && L.some(q => !q.vrak && q.id === a.vlek) ? a.vlek : undefined
-      })),
-      this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9],
-      odstavene(c.id)
-    );
+    const L = ((S.auta || []) as any[]).filter(a => a.kde === c.id && !a.trasa),
+      uhnuli = uhnout(this, () =>
+        this.vozy!.srovnej(
+          L.map(a => ({
+            id: a.id,
+            t: a.t,
+            st: a.st,
+            up: upV(a),
+            vrak: a.vrak,
+            nak: Math.min(1, vezeCo(a) / (AUT[a.t].bedny || 1)),
+            vag: a.vag,
+            za: a.vrak && L.some(q => !q.vrak && q.id === a.vlek) ? a.vlek : undefined
+          })),
+          this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9],
+          odstavene(c.id)
+        )
+      );
+    if (uhnuli.includes(this.me)) this.look2();
   }
   /** Přišlo jiné roční období: město se postaví znovu, hráč zůstane, kde je. */
   prekresli() {

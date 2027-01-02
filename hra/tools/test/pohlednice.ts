@@ -7,7 +7,7 @@ import { casti, jeMale, misto } from '../../src/data/mista';
 import { POHLED, POHLEDY, pohMesto } from '../../src/data/pohlednice';
 import { PROPS } from '../../src/world/props';
 import { rozmer, zaber } from '../../src/world/pohmista';
-import { postav, seminko, zaMlada } from '../../src/game/svet';
+import { postav, seminko, zaMlada, zatemneno } from '../../src/game/svet';
 import { silaM } from '../../src/game/sila';
 import { velikost } from '../../src/game/mesto';
 import { kmM } from '../../src/game/doprava';
@@ -237,6 +237,7 @@ for (const k of KRAJE.filter(k => k.id !== 'moskva')) {
   (MESTO as any).moskva = m;
 }
 // ——— první večer se druhou fotkou nepřepíše ———
+let tma = 0;
 for (const p of POHLEDY) {
   svet('tula', 21);
   S.city = p.m;
@@ -252,6 +253,22 @@ for (const p of POHLEDY) {
   xp = 0;
   T(p.id + ' po první fotce visí pohlednice a ona', P.vlevo(p.id) === 't' && q.p == null && x1 > 0 && P.hned(p.id, 'n') === 'tma-' + p.id);
   S.svit = { [p.m.split('#')[0]]: 1 } as any;
+  // za zatemnění je venku tma: mapa ani plán druhou fotku nenabízí a kdo přesto cvakne, o ni nepřijde
+  {
+    const m = p.m.split('#')[0],
+      c = ((S.cities as any)[m] ||= { id: m, houses: {}, own: [] });
+    c.vyhl = 'tma';
+    if (zatemneno(m)) {
+      tma++;
+      T(p.id + ' za zatemnění se znovu nefotí', !P.zdejsi(p.m).some(x => x.id === p.id) && !P.mestaPoh().some(x => x.znovu));
+      P.zapisFotku(Gf, p.id, 'tma-' + p.id);
+      c.vyhl = undefined;
+      T(p.id + ' po odvolání jde vyfotit za světla', !q.s && P.zdejsi(p.m).some(x => x.id === p.id));
+      q.t = 18;
+      q.p = undefined;
+      q.m = undefined;
+    }
+  }
   den(32);
   P.zapisFotku(Gf, p.id, 'svetlo-' + p.id);
   T(
@@ -273,6 +290,7 @@ for (const p of POHLEDY) {
   P.zapisFotku({ pass() {}, save() {}, xp() {} } as any, 'ural1', 'x');
   T('fotka až za světla nic neschovává', S.poh!.ural1.p == null && P.vlevo('ural1') === 't' && !P.zdejsi('perm').length);
 }
+T('za zatemnění se zkoušelo dost pohlednic', tma > 30, tma);
 T('věci zůstaly', Object.keys(POHLED).length === 49 && !!has);
 if (bad) {
   console.error(`pohlednice: ${bad} chyb, ${ok} v pořádku`);

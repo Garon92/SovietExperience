@@ -729,7 +729,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     zneb: [string, string][] = [],
     K = [krajM(od), krajM(kam)],
     o = obdobi(),
-    vlek = naLane(auto, od),
+    vlek = vlekZ(auto, od),
     lidi = 1 + S.parta.length;
   let km = kmM(od, kam),
     ne: string | undefined,
@@ -1133,10 +1133,16 @@ export function pocastiNe(a: Auto, od: string, kam: string): string {
 /** Vrak, který v tomhle městě visí na laně za autem. */
 export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
   auto ? ((S.auta || []) as Auto[]).find(a => a.vrak && a.vlek === auto.id && a.kde === kde) : undefined;
+/**
+ * Vrak, který za autem vyjede z místa `od`. Když auto teprve cestou na to místo dorazí, přitáhne ho s sebou:
+ * plán druhého úseku s ním musí počítat, i když vrak zatím stojí tady. Odpojí se jen tam, kde hráč bydlí.
+ */
+export const vlekZ = (auto: Auto | null, od: string): Auto | undefined =>
+  naLane(auto, od) || (auto && auto.kde !== od && auto.kde === S.city && !auto.trasa && !bydlim(od) ? naLane(auto, auto.kde) : undefined);
 /** Co stojí vrak na laně: kolikrát víc paliva a jaký díl rychlosti zbude. */
 export const VLEK = { pal: 1.3, v: 0.75 };
 /** Kolikrát víc auto spálí, když táhne vrak. */
-export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? VLEK.pal : 1);
+export const zaVlek = (a: Auto, kde = a.kde): number => (vlekZ(a, kde) ? VLEK.pal : 1);
 const d1 = (x: number) => Math.round(x * 10) / 10;
 /** Kolik kusů téhle věci se bez dovolení nespálí: patří zákazníkovi. */
 const cizi = (i: string) => (S.topSv ? 0 : tuSverene(i));

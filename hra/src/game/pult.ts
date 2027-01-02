@@ -121,6 +121,13 @@ const cizi = (od: number, dop: number, cat?: string, cena: (i: string) => number
   return v ? mk(v[0], 1, 20) : null;
 };
 const sance = (p: number) => Math.round(p * 100) + ' %';
+const nabojeZpet = (c: Ctx, nab: number) => nab && c.G.ui.toast(`Náboje ze zásobníku máš ve skladu: ${nab}×`, 'ammo', 1);
+/** Co se tu podle cedule vede. Zboží mimo obor na regálu stát může, ale zákazník kvůli němu do krámu nepřijde. */
+const vedeme = (c: Ctx, smi: (s: St) => boolean) => c.k.Z.filter(s => K.doOboru(c.k, s.i) && smi(s));
+const poTuctech = (c: Ctx) => vedeme(c, s => s.n > 5),
+  // pro boháče a na výměnu: jen to, co za řeč stojí
+  drahe = (c: Ctx, od: number) => vedeme(c, s => K.obvykla(c.k, s) > od),
+  sladkosti = (c: Ctx) => vedeme(c, s => it(s).cat === 'jidlo' && K.proDite(s));
 /** Prodá věc z regálu za danou cenu. */
 const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n), kTomu = false): Vysledek => {
   const nab = K.nabitoV(s);
@@ -128,7 +135,7 @@ const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n),
   cvic('obc', 24 + Math.min(40, cena / 6), 'pult' + (c.k.dn[1] % 9));
   c.G.xp(2 + Math.min(30, Math.round(cena / 14)));
   audio.sfx('trade');
-  if (nab) c.G.ui.toast(`Náboje ze zásobníku máš ve skladu: ${nab}×`, 'ammo', 1);
+  nabojeZpet(c, nab);
   return { t, q: 1, rub: cena, dal: { ...s, n: ks } };
 };
 const odejde = (c: Ctx, p = -0.4, t = konec('odesel', c.n)): Vysledek => {
@@ -275,10 +282,10 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   dite: {
     v: 7,
-    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo' && K.proDite(s)),
+    kdy: c => sladkosti(c).length > 0,
     f: c => {
       c.n = clovek((c.p.d = 'dite'));
-      const L = c.k.Z.filter(s => it(s).cat === 'jidlo' && K.proDite(s)),
+      const L = sladkosti(c),
         s = L.find(s => s.i === 'cokolada') || R.pick(L),
         cena = K.cenaK(c.k, s),
         da = naCenu(Math.max(0.3, cena * R.f(0.1, 0.35))),
@@ -380,7 +387,7 @@ const PRIBEHY: Record<string, Pribeh> = {
     v: 7,
     kdy: c => naRegalu(c).length > 1,
     f: c => {
-      const L = c.k.Z.filter(s => K.obvykla(c.k, s) > 5);
+      const L = drahe(c, 5);
       if (!L.length) return null;
       const s = R.pick(L),
         o = K.obvykla(c.k, s),
@@ -415,10 +422,10 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   bohac: {
     v: 4,
-    kdy: c => c.k.pov > 45 && c.k.Z.some(s => K.obvykla(c.k, s) > 24),
+    kdy: c => c.k.pov > 45 && drahe(c, 24).length > 0,
     f: c => {
       c.n = clovek((c.p.d = R.ch(0.5) ? 'sberatel' : 'cestovatel'));
-      const s = c.k.Z.reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
+      const s = drahe(c, 24).reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
         da = naCenu(Math.max(K.cenaK(c.k, s) * R.f(1, 1.25), K.obvykla(c.k, s) * R.f(1.35, 1.9))),
         vic = naCenu(da * 1.3),
         p = K.sanceK(c.k, 0.38);
@@ -444,9 +451,9 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   velke: {
     v: 4,
-    kdy: c => c.k.Z.some(s => s.n > 5),
+    kdy: c => poTuctech(c).length > 0,
     f: c => {
-      const s = R.pick(c.k.Z.filter(s => s.n > 5)),
+      const s = R.pick(poTuctech(c)),
         n = Math.min(s.n, 40),
         da = naCenu(K.cenaK(c.k, s) * n * R.f(0.74, 0.88)),
         cela = naCenu(K.cenaK(c.k, s) * n),
@@ -546,9 +553,13 @@ const PRIBEHY: Record<string, Pribeh> = {
             cs: 'Dát vzorek',
             ic: 'gift',
             v: '1× ' + jm(s),
-            t: s.n > 1 ? `Na regálu jich zbude ${s.n - 1}.` : 'Byl na regálu poslední.',
+            t: (s.n > 1 ? `Na regálu jich zbude ${s.n - 1}.` : 'Byl na regálu poslední.') + (K.nabitoV(s) ? ' Náboje ze zásobníku ti zůstanou.' : ''),
             da: [[s, 1]],
-            f: () => (K.uber(c.k, s, 1), klid(c.k, 10), { t: 'Zboží je v naprostém pořádku. Deset dní máš klid.', q: 0, dal: { ...s, n: 1 } })
+            f: () => (
+              nabojeZpet(c, K.nabitoV(s) * +K.vydej(c.k, s, 1)),
+              klid(c.k, 10),
+              { t: 'Zboží je v naprostém pořádku. Deset dní máš klid.', q: 0, dal: { ...s, n: 1 } }
+            )
           },
           {
             cs: 'Zaplatit',

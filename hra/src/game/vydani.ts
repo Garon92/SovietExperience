@@ -38,6 +38,48 @@ const hodiSe = (G: Game, krom: number) =>
   !S.prolog &&
   G.city.blds.some(b => b.id !== krom && verejny(b) && S_NOVINAMI.has(b.kind) && !byl(G.c, b) && maVchod(G, hk(b.id, 0))) &&
   G.city.blds.some(b => obytny(b) && b.floors > 2);
+const pater = (b: Bld, s: number) => b.top?.[s] ?? b.floors;
+/** Co se o městě už zjistilo: na kterém patře by druhý výtisk opravdu ležel a jestli je kde rozsvítit. Patra se kvůli tomu nestaví dvakrát. */
+const ZKUS = new WeakMap<City, { p: Map<string, boolean>; okno?: boolean }>();
+const zkus = (c: City) => ZKUS.get(c) || (ZKUS.set(c, { p: new Map() }), ZKUS.get(c)!);
+/** Leží druhý výtisk v jiném domě, kam hráč ještě nepřišel? Patro se na zkoušku postaví: místnost může být malá nebo plná. */
+function jeDruhy(G: Game, krom: number): boolean {
+  const c = G.c,
+    Z = zkus(c).p;
+  for (const b of G.city.blds)
+    if (b.id !== krom && verejny(b) && S_NOVINAMI.has(b.kind) && !byl(c, b))
+      for (let s = 0; s < b.tpl.length; s++) {
+        if (!maVchod(G, hk(b.id, s))) continue;
+        for (let f = 0; f < pater(b, s); f++) {
+          const id = [b.id, s, f].join('/');
+          if (!Z.has(id)) {
+            const F = new Floor(b, s, f, c.seed, {
+              gone: c.gone,
+              kraj: c.kraj,
+              ...(G as any).svetlaPatra(b.id, s, f),
+              vyjevy: { bylo: Object.keys(c.vyv || {}), dej: 'zpravy2' }
+            });
+            Z.set(id, F.vyjev?.v.i === 'zpravy2');
+            F.dispose();
+          }
+          if (Z.get(id)) return true;
+        }
+      }
+  return false;
+}
+/** Patra postavená jen na zkoušku se na příběh už neptají. */
+let zkousi = false;
+/** Dá se ten příběh v tomhle městě dojít do konce? Kde ne, tam se první výtisk vůbec nenajde a počká na jiné město. */
+function dojdeSe(G: Game, krom: number): boolean {
+  // ulice se může teprve stavět: bez ní se okno vybrat nedá a nic se z toho neusoudí
+  if (zkousi || !G.view?.shells?.some(s => s.b === G.city.blds[s.b.id])) return false;
+  zkousi = true;
+  try {
+    return (zkus(G.c).okno ??= !!vyberOkno(G)) && jeDruhy(G, krom);
+  } finally {
+    zkousi = false;
+  }
+}
 /** Od kterého dne se na první výtisk dá narazit. */
 const OD_DNE = 4;
 /** Co o výjevech na tomhle patře rozhodlo město: který tu už jednou byl, které patří jinam a který má přednost. */
@@ -54,7 +96,7 @@ export function vyjevyMesta(G: Game, b: number, sec: number, f: number): VyjevyM
     dej: muj
       ? undefined
       : !V
-        ? dayN() >= OD_DNE && !c.vyv?.zpravy && hodiSe(G, b)
+        ? dayN() >= OD_DNE && !c.vyv?.zpravy && hodiSe(G, b) && dojdeSe(G, b)
           ? 'zpravy'
           : undefined
         : V.m === c.id && !V.k && !c.vyv?.zpravy2 && +V.a.split('/')[0] !== b
@@ -66,10 +108,15 @@ export function vyjevyMesta(G: Game, b: number, sec: number, f: number): VyjevyM
 export function zapisVyjev(c: City, F: Floor) {
   if (F.vyjev) (c.vyv ||= {})[F.vyjev.v.i] ??= [F.lvl.id, F.vyjev.room];
 }
-/** Hráč výjev poprvé uviděl. */
+/** Hráč výjev poprvé uviděl. Okno, kterým se výtisky liší, se vybere hned: od téhle chvíle je ten byt držený a příběh má konec. */
 export function videlNoviny(G: Game, i: string, id: string) {
-  const V = S.vyd;
-  if (i === 'zpravy' && !V && hodiSe(G, +id.split('/')[0])) S.vyd = { m: G.c.id, a: id, r: 0, k: 0 };
+  const V = S.vyd,
+    b = +id.split('/')[0];
+  if (i === 'zpravy' && !V && hodiSe(G, b) && dojdeSe(G, b)) {
+    const o = vyberOkno(G);
+    // bez okna zůstanou jen divné noviny a příběh začne jinde
+    if (o) S.vyd = { m: G.c.id, a: id, r: 0, k: 0, ...o };
+  }
   if (i === 'zpravy2' && V) V.b = id;
 }
 const okna = (G: Game, b: number) => G.view.shells.find(s => s.b.id === b)?.wins || [];
@@ -83,13 +130,13 @@ function vyberOkno(G: Game): Pick<VydS, 'o' | 'p' | 'dv'> | null {
     if (obytny(b))
       b.tpl.forEach((_, s) => {
         if (c.houses[hk(b.id, s)]?.mine || !maVchod(G, hk(b.id, s))) return;
-        for (let f = 1; f < (b.top?.[s] ?? b.floors) - 1; f++)
+        for (let f = 1; f < pater(b, s) - 1; f++)
           for (const n of bytyPatra(b, s, f)) {
             const k = fk(b.id, s, f, n);
             if (G.occ(b.id, s, f, n) === 'nic' && !c.own.includes(k) && !ma.has(k) && !c.adr?.[k] && !c.gone?.['byt|' + k]) L.push([k, b, s, f, n]);
           }
       });
-  for (const [o, b, s, f, n] of r.shuf(L).slice(0, 14)) {
+  for (const [o, b, s, f, n] of r.shuf(L).slice(0, 30)) {
     const W = okna(G, b.id).filter(w => w.sec === s && w.floor === f && w.flat === n);
     if (!W.length) continue;
     const F = new Floor(b, s, f, c.seed, { gone: c.gone, kraj: c.kraj, ...(G as any).svetlaPatra(b.id, s, f) }),
@@ -112,12 +159,16 @@ function vyberOkno(G: Game): Pick<VydS, 'o' | 'p' | 'dv'> | null {
   }
   return null;
 }
-/** Hráč drží oba výtisky: teď se rozhodne, kterým oknem se liší. Když ve městě žádné není, zůstanou to jen divné noviny. */
+/** Kterým oknem se výtisky liší. Když ve městě žádné není, příběh ho pustí a může začít jinde. */
 export function oknoVydani(G: Game): string | undefined {
   const V = S.vyd!;
   if (!V.o) Object.assign(V, vyberOkno(G) || {});
+  if (!V.o) {
+    delete S.vyd;
+    return;
+  }
   const b = V.o && !V.v && V.m === G.c.id ? G.city?.blds[+V.o.split('/')[0]] : undefined;
-  if (b?.tpl) V.v = b.tpl.map((_, s) => b.top?.[s] ?? b.floors);
+  if (b?.tpl) V.v = b.tpl.map((_, s) => pater(b, s));
   return V.o;
 }
 /** Kolik pater má který vchod domu na fotce. */

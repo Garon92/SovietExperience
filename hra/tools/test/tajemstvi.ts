@@ -8,7 +8,7 @@ import { JIDLA } from '../../src/data/kuchyne';
 import { moznosti, odpovez } from '../../src/game/rozhovor';
 import { moznostiDruh, odpovezDruh, vedeKudy } from '../../src/game/druh';
 import { novyClovek, tajD, tajnaCesta, veta } from '../../src/game/lide';
-import { naDva, naucJidlo, odKohoCs, porceZ } from '../../src/game/hrnec';
+import { naDva, naucJidlo, odKohoCs, porceZ, sednoutKJidlu } from '../../src/game/hrnec';
 import { ukazCestu } from '../../src/game/podzemi';
 import { rng } from '../../src/core/rng';
 import { nova, over, konec } from './svet';
@@ -206,6 +206,26 @@ for (const druh of [false, true]) {
   over(c.tajz === 1 && !d.tajz, 'u vlastního jídla se nesvěřil');
   over(odKohoCs(j.id).includes(veta(RUKOPIS[S.odKoho![j.id].v][1], c.f)), 'do sešitu se nedopsal konec');
   over(!!jeji.znovu, 'dvakrát za den');
+  // dvě porce stačí, ať leží kdekoliv: v jednom kastrolu, ve dvou, v batohu a ve skladu
+  for (const kde of ['batoh', 'sklad', 'batoh + sklad', 'sklad + batoh', 'dva kastroly', 'jen jedna', 'dvě různé']) {
+    const A = { ...porceZ(j), n: 1 },
+      B = kde === 'dvě různé' ? { ...porceZ(JIDLA.find(q => q.id !== j.id)!), n: 1 } : { ...porceZ(j), n: 1 },
+      bag: any[] = [],
+      sklad: any[] = [];
+    if (kde === 'batoh') bag.push({ ...A, n: 2 });
+    else if (kde === 'sklad') sklad.push({ ...A, n: 2 });
+    else if (kde === 'dva kastroly') bag.push(A, B);
+    else if (kde === 'jen jedna') sklad.push(A);
+    else (kde === 'sklad + batoh' ? [sklad, bag] : [bag, sklad]).forEach((L, i) => L.push(i ? B : A));
+    const jde = !['jen jedna', 'dvě různé'].includes(kde),
+      M = naDva([bag, sklad], c.id),
+      kusu = () => [...bag, ...sklad].reduce((a, s) => a + s.n, 0),
+      n0 = kusu();
+    over(!!M === jde, `${kde}: k jídlu si ${jde ? 'nesednou' : 'sednou'}`);
+    const r = sednoutKJidlu(G, [bag, sklad], c);
+    over(!!r === jde && n0 - kusu() === (jde ? 2 : 0), `${kde}: ubylo ${n0 - kusu()} porcí`);
+    over(!M || M.jeho, `${kde}: nepozná svoje jídlo`);
+  }
   // svěřené porce si nikdo nesní
   S.inv = S.inv.filter(s => s.i !== 'esus');
   add(S.inv, { ...porceZ(j), n: 2 });

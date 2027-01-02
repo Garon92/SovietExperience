@@ -25,7 +25,8 @@ import { clovekTady } from './people';
 import { castice } from './zivot';
 import { dejUc, rozsvit, zrusUc } from './ucinky';
 import { POLEDNE, slunce, tma } from './nebe';
-import { SPD } from './units';
+import { SPD, type Unit } from './units';
+import { uspany } from './umim';
 
 export interface Pz {
   /** dům a vchod, ze kterého sklepa se tam sejde */ b: number;
@@ -150,8 +151,8 @@ export function postavPodzemi(c: City, E: Estate) {
     pridej(E, 'p_poklop', m[0], m[1], 0, { on: pz.o.includes(i) });
   }
 }
-/** Kdo zná cestu pod městem, prozradí, jak povolit i druhý poklop. Vybere ten, který je od známého vchodu nejdál, a vrátí, odkud kam se tudy projde. */
-export function ukazCestu(G: Hra): [string, string, P2] | null {
+/** Druhý poklop, o kterém ví, kdo zná cestu pod městem: ten, který je od známého vchodu nejdál. Zatím se jen najde, neotevře. */
+export function druhyPoklop(): { od: number; i: number; p: P2 } | null {
   const pz = pzTady();
   if (!pz) return null;
   const od = pz.o.find(i => pz.p[i]),
@@ -159,8 +160,13 @@ export function ukazCestu(G: Hra): [string, string, P2] | null {
     dal = (i: number) => (od === undefined ? 0 : Math.hypot(pz.p[i][0] - pz.p[od][0], pz.p[i][1] - pz.p[od][1]));
   if (!L.length || od === undefined) return null;
   const i = L.sort((a, b) => dal(b) - dal(a))[0];
-  otevriPoklop(G, i);
-  return [kamPoklop(G, od), kamPoklop(G, i), pz.p[i]];
+  return { od, i, p: pz.p[i] };
+}
+/** Prozradí, jak ten druhý poklop povolit, a vrátí, odkud kam se tudy projde. */
+export function ukazCestu(G: Hra, k = druhyPoklop()): [string, string, P2] | null {
+  if (!k) return null;
+  otevriPoklop(G, k.i);
+  return [kamPoklop(G, k.od), kamPoklop(G, k.i), k.p];
 }
 /** Přepne poklop na ulici, když ho hráč otevřel zespoda nebo když mu někdo ukázal, jak povolí. */
 function otevriPoklop(G: Hra, i: number) {
@@ -452,15 +458,46 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
   }
 }
 const slepi = (G: Hra) => G.units.filter(u => u.foe?.slepy && u.st !== 'mrtvy' && u.side === 'zly');
-/** Hluk, který se rozlehne po celém podzemí: kdo slyší, jde za ním. */
+/** Jak daleko od zdroje hluku se ještě dá hledat místo, kam jít: komora plná vody je velká a stojí se až na jejím kraji. */
+const U_HLUKU = [2, 4, 7, 11];
+/** Kam se za hlukem dojde: volné místo co nejblíž zdroje, pokaždé jiné. Voda, zavřené dveře ani ten, kdo stojí v cestě, se nepřejdou. */
+function zaHlukem(G: Hra, u: Unit, x: number, z: number): P2[] | null {
+  const L = G.lvl,
+    X = Math.floor(x),
+    Z = Math.floor(z);
+  let bylo = -1;
+  for (const d of U_HLUKU) {
+    const M: P2[] = [];
+    for (let a = -d; a <= d; a++)
+      for (let b = -d; b <= d; b++)
+        if (Math.max(Math.abs(a), Math.abs(b)) > bylo && L.free(X + a, Z + b) && !G.occu(X + a, Z + b)) M.push([X + a, Z + b]);
+    bylo = d;
+    if (!M.length) continue;
+    // ve stejné místnosti, ne za zdí. Napřed na náhodné místo, ať se u zdroje nesejdou v řadě, a když tam cesta není, kamkoliv poblíž
+    const tu = M.filter(p => G.floor?.room(...p) === G.floor?.room(X, Z));
+    for (const C of [tu.length ? [R.pick(tu)] : [], tu, M]) {
+      if (!C.length) continue;
+      const p = L.path([u.x, u.z], C, { shut: true, busy: G.occu });
+      if (p) return p;
+    }
+  }
+  return null;
+}
+/** Hluk, který se rozlehne po celém podzemí: kdo slyší, jde za ním. Souřadnice můžou být i uprostřed stroje. */
 export function hluk(G: Hra, x: number, z: number, r = 60) {
   for (const u of slepi(G)) {
-    if ((u.honi || 0) > 0 || Math.hypot(u.x - x, u.z - z) > r) continue;
-    if (!u.lure || Math.hypot(u.lure[0] - x, u.lure[1] - z) > 5) G.ui.float(u.head, '?', '#ffd86a', true);
+    if ((u.honi || 0) > 0 || Math.hypot(u.x - x, u.z - z) > r || uspany(u)) continue;
+    const cil = u.path.at(-1) || ([u.x, u.z] as P2),
+      uz = u.slys > 0 && Math.hypot(cil[0] - x, cil[1] - z) < 5;
     u.st = 'bloudi';
-    u.lure = [x + R.int(-2, 2), z + R.int(-2, 2)];
-    u.t = 0;
     u.slys = 4;
+    // kdo už tam míří nebo u toho stojí, ten nemění směr při každém bouchnutí
+    if (uz) continue;
+    G.ui.float(u.head, '?', '#ffd86a', true);
+    const p = zaHlukem(G, u, x, z);
+    u.lure = undefined;
+    u.t = p?.length ? 14 : R.f(2, 4);
+    if (p?.length) u.goto(p);
   }
 }
 

@@ -261,11 +261,24 @@ export const rukopis = (): string => {
 };
 // ——— u jednoho stolu ———
 const jeho = (s: St, kdo: string) => S.odKoho?.[s.u?.[0] || '']?.id === kdo;
-/** Dvě porce jednoho jídla, ke kterým si jde sednout ve dvou. Nejdřív to, co toho člověka hráč naučil vařit on sám. */
-export function naDva(Z: St[][], kdo: string): { s: St; L: St[]; jeho: boolean } | null {
-  const M = Z.flatMap(L =>
-    kPraci(L, 'esus') < 2 ? [] : L.filter(s => s.i === 'esus' && s.n >= 2 && !radsiNe(s) && !svoje(s)).map(s => ({ s, L, jeho: jeho(s, kdo) }))
-  );
+type Porce = { s: St; L: St[] };
+/**
+ * Dvě porce jednoho jídla, ke kterým si jde sednout ve dvou: obě v jednom kastrolu, nebo každá jinde, třeba jedna v batohu a druhá ve skladu.
+ * Nejdřív to, co toho člověka hráč naučil vařit on sám.
+ */
+export function naDva(Z: St[][], kdo: string): (Porce & { druha: Porce; jeho: boolean }) | null {
+  const J = new Map<string, Porce[]>();
+  for (const L of Z) {
+    // co je svěřené, to se nejí: z každého místa jen tolik, kolik je tam opravdu hráčovo
+    let muze = kPraci(L, 'esus');
+    for (const s of L)
+      if (s.i === 'esus' && !radsiNe(s) && !svoje(s))
+        for (let i = 0; i < Math.min(s.n, 2) && muze > 0; i++, muze--) {
+          const id = jidloZ(s).id;
+          J.set(id, [...(J.get(id) || []), { s, L }]);
+        }
+  }
+  const M = [...J.values()].filter(P => P.length > 1).map(([a, b]) => ({ ...a, druha: b, jeho: jeho(a.s, kdo) }));
   return M.sort((a, b) => +b.jeho - +a.jeho)[0] || null;
 }
 /** Hráč si sedne s druhým k jídlu: jedna porce je jeho i s účinky, druhá toho druhého. Vrátí, co u toho zaznělo. */
@@ -276,7 +289,7 @@ export function sednoutKJidlu(G: Hra, Z: St[][], c: Clovek): { t: string; cs: st
     o = M.jeho ? S.odKoho![j.id] : undefined,
     poprve = !!o && !o.s;
   ucinkyEsusu(M.s, M.L);
-  take(M.L, M.s, 1);
+  take(M.druha.L, M.druha.s, 1);
   audio.sfx('eat');
   if (o) o.s = 1;
   if (poprve) zapis('pot', `${c.name}: u jednoho stolu, ${j.cs.toLowerCase()}`);

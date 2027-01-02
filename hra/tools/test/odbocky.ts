@@ -11,7 +11,7 @@ import { ZAJIZDKA, jdeOdbocit, nabidniOdb, naDalsi, odbocka, pakKam, zastavCesto
 import { kmM } from '../../src/game/vzdalenosti';
 import { SPOJ } from '../../src/game/koleje';
 
-import { auto, konec, nova, over } from './svet';
+import { auto, konec, nova, over, umi } from './svet';
 
 const OD = ['vorkuta', 'jakutsk', 'tula', 'kyjev', 'samarkand', 'irkutsk', 'saratov', 'tbilisi'].filter(id => misto(id)),
   zasob = () => {
@@ -235,6 +235,56 @@ over(zastavek > 20, `zkoušených zastávek jen ${zastavek}`);
     }
   }
   over(R > 40, `porovnáno jen ${R} cest`);
+}
+// vrak na laně jede dál i ze zastávky: karta s ním počítá na obou úsecích a na cestu, na kterou by palivo nestačilo, nepustí
+{
+  let tahl = 0,
+    nestaci = 0;
+  for (const [n, od] of OD.entries())
+    for (const t of ['ziguli', 'zil'])
+      for (const m of CITIES.filter(c => c.id !== od && kmM(od, c.id) < 560)
+        .sort((a, b) => kmM(od, a.id) - kmM(od, b.id))
+        .slice(0, 9)) {
+        const { G } = nova(od, 120 + n),
+          A = auto(t as any, 'v', od) as any,
+          W = auto('ziguli', 'w', od, { vrak: 1, st: 10 }) as any,
+          kdo = `${od} → ${m.id} (${t})`;
+        S.inv = [];
+        S.auta = [A, W];
+        S.store = [mk('kanystr', 30), mk('ropa', 240), mk('tusonka', 30)];
+        S.food = S.water = S.warm = S.nrg = S.hp = 100;
+        umi('rizVlek');
+        W.vlek = A.id;
+        const c = D.planCesty(G, m.id, A),
+          o = !c.ne && odbocka(G, c);
+        if (!o) continue;
+        tahl++;
+        over(!!o.tam.vlek && !!o.dal.vlek, `${kdo}: na druhém úseku vrak zmizel`);
+        // palivo, které karta ukázala, je přesně to, co ta cesta opravdu vezme
+        const ukazal = o.cela.pal![1],
+          kolik = Math.ceil(ukazal - 1e-6),
+          palivo = c.pal![0];
+        const jen = (x: number) => (S.store = [mk(palivo, x), mk('tusonka', 30)]);
+        if (kolik > Math.ceil(c.pal![1] - 1e-6)) {
+          jen(kolik - 1);
+          const c0 = D.planCesty(G, m.id, A),
+            o0 = !c0.ne && odbocka(G, c0);
+          if (o0) {
+            nestaci++;
+            over(!!naDalsi(o0).ne, `${kdo}: s ${kolik - 1} z ${ukazal} ${palivo} ho odbočit nechá`);
+          }
+        }
+        jen(kolik);
+        const c1 = D.planCesty(G, m.id, A),
+          o1 = odbocka(G, c1)!;
+        if (naDalsi(o1).ne) continue;
+        over(zastavCestou(o1) === '', `${kdo}: nejde zastavit`);
+        over(cestuj(G, D.planCesty(G, o1.id, A)) === 'ok', `${kdo}: nevyjede`);
+        over(S.city === o1.id && W.kde === o1.id, `${kdo}: vrak zůstal v ${W.kde}`);
+        const c2 = D.planCesty(G, m.id, A);
+        over(!!c2.vlek && !c2.ne && c2.pal![2] >= c2.pal![1], `${kdo}: ze zastávky s vrakem nedojede (${c2.ne || c2.pal})`);
+      }
+  over(tahl > 15 && nestaci > 2, `s vrakem zkoušeno jen ${tahl}×, málo paliva ${nestaci}×`);
 }
 // do malého místa, po kolejích, po vodě ani cizím vlakem se neodbočuje
 {

@@ -163,9 +163,12 @@ const CHVILE: Record<string, (k: Kram, t: number) => number> = {
 export function naObor(G: Hra, id?: string) {
   const k = S.kram;
   if (!k) return;
+  const spalo = !prodejni(k);
   if (id && OBORY[id] && k.obor !== id) k.obor = id;
   else delete k.obor;
   k.ch = {};
+  // zavřený krám čekal na ráno; kdo teď otevřel okénko na noc, u toho se první zákazník ozve jako uprostřed každé jiné noci
+  if (spalo && prodejni(k) && k.t > S.t) k.t = Math.min(k.t, S.t + odstup(k, S.t) * nahoda().f(0.2, 1));
   prekresliKram(G);
 }
 export const otevreno = (k: Kram) => !k.zav && prodejni(k) && !(S.van && S.cities[k.m]?.kraj === S.van.kr && S.t > S.van.od && S.t < S.van.do);
@@ -671,17 +674,21 @@ export function nabijZ(s: St, Ls: St[][]): number {
   if (n > 0 && spend(Ls, it(s).ammo!, n, undefined, L => vlastni(L, it(s).ammo!))) s.z = (s.z || 0) + n;
   return Math.max(0, n);
 }
-/** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. `k tomu` = druhá věc pro stejného zákazníka. Co na regálu není, to se neprodá. */
-export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
-  const x = c / Math.max(0.1, obvykla(k, s) * n),
-    nab = nabitoV(s);
+/** Věc odejde z regálu s hráčovým vědomím. Náboje ze zásobníku nikdo nezaplatil: vrátí se do skladu, jako na trhu i u objednávky. */
+export function vydej(k: Kram, s: St, n: number): boolean {
+  const nab = nabitoV(s);
   if (!uber(k, s, n)) return false;
-  // náboje ze zásobníku nikdo nezaplatil: vrátí se do skladu, jako na trhu i u objednávky
   if (nab) {
     const c = S.cities[k.m];
     add(!c || k.m === S.city ? S.store : (c.sklad ||= []), { i: it(s).ammo!, n: nab });
     s.z = 0;
   }
+  return true;
+}
+/** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. `k tomu` = druhá věc pro stejného zákazníka. Co na regálu není, to se neprodá. */
+export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
+  const x = c / Math.max(0.1, obvykla(k, s) * n);
+  if (!vydej(k, s, n)) return false;
   if (!kTomu) k.dn[1]++;
   zapisProdej(k, s.i, n, c);
   povest(k, clamp((1.22 - x) * 1.1, -0.5, 0.6));
@@ -777,6 +784,11 @@ const nahoda = (): Rng => {
   if (!RK || RK.s !== S) RK = { s: S, r: rng(hash('kram' + S.seed + Math.floor(S.t))) };
   return RK.r;
 };
+/** Kolik minut je v tu chvíli průměrně mezi dvěma zákazníky. */
+function odstup(k: Kram, t: number): number {
+  const c = S.cities[k.m];
+  return ((DO - OD) * 60) / Math.max(0.5, navstevnost(k, t).n * ((c ? stormV(c, t) : 0) > 0.45 ? 0.5 : 1));
+}
 /** Dožene, co se od posledně u krámu událo. `vid` dostane každého, kdo přišel, když je hráč poblíž. */
 export function behKramu(vid?: (n: Navsteva) => void) {
   const k = S?.kram;
@@ -796,14 +808,12 @@ export function behKramu(vid?: (n: Navsteva) => void) {
       k.t = (Math.floor(k.t / 1440) + 1) * 1440 + 1;
       continue;
     }
-    const c = S.cities[k.m],
-      zavreno = procNikdo(k, k.t),
-      n = Math.max(0.5, navstevnost(k, k.t).n * ((c ? stormV(c, k.t) : 0) > 0.45 ? 0.5 : 1));
-    if (!zavreno) {
+    const za = odstup(k, k.t);
+    if (!procNikdo(k, k.t)) {
       const v = navsteva(k, r);
       if (S.t - k.t < 12) vid?.(v);
     }
-    k.t += (((DO - OD) * 60) / n) * r.f(0.5, 1.5);
+    k.t += za * r.f(0.5, 1.5);
   }
 }
 function uzaverka(k: Kram, den: number) {

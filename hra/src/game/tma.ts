@@ -18,6 +18,7 @@ import { roste } from './parta';
 import { kolikMuze } from './obyvatele';
 import { silaM } from './sila';
 import { panSkoncil } from './pani';
+import { slibena } from './vyprava';
 import { opraveno, poKolejich, useky } from './koleje';
 import { povest } from './rezie';
 import { zapis } from './denik';
@@ -197,23 +198,25 @@ export function svetloSeZmenilo() {
 // ——— co s tím hráč může udělat ———
 const drziDo = (m: string) => S.tma?.st[m] || 0;
 export const drzi = (m: string, doN: number) => void (T().st[m] = Math.max(drziDo(m), doN));
-/** Kdo z domova může vyrazit držet světlo: dva nejlepší hlídači, kteří to do té noci stihnou. */
+/** Kdo z domova může vyrazit držet světlo: dva nejlepší hlídači, kteří to do té noci stihnou. Kdo čeká na slíbený odvoz, zůstane. */
 export function vyjezd(m: string, n: number): Crew[] {
   const d = S.cities[domov()],
     L = d
       ? hlidkuji(d)
-          .filter(q => !q.uci)
+          .filter(q => !q.uci && !slibena(q.id))
           .sort((a, b) => platny(b) - platny(a))
       : [];
   return L.length >= 2 && kmDomu(m) <= 350 + 700 * doTmy(n) ? L.slice(0, 2) : [];
 }
 /** Za kolik dní jsou z hlídky zpátky. */
 const navratHlidky = (m: string, n: number) => doTmy(n) + 1 + Math.round(kmDomu(m) / 700);
-function vyrazHlidku(L: Crew[], m: string, n: number) {
+function vyrazHlidku(G: Hra, L: Crew[], m: string, n: number) {
   const z = dayN() + navratHlidky(m, n);
   for (const q of L) ((q.vyp = 'hlidka'), (q.vypDo = [z, m]));
   drzi(m, n + 2);
   (T().vy ||= {})[m] = 1;
+  // odešli: na dvoře ani doma už nestojí
+  G.oblecParty?.();
 }
 /** Ráno: kdo se vrací z cizího vypínače, je zase doma. */
 export function denHlidek(G: Hra, N: string[]) {
@@ -247,6 +250,7 @@ export function posily(G: Hra): Vol[] {
   const m = h.m,
     tam = obecM(S.city) === m,
     moji = vyjezd(m, h.n),
+    jdou = moji.map(q => q.name.split(' ')[0]).join(' a '),
     kdyZa = (d: number) => `za ${mn(d, 'den', 'dny', 'dní')}`,
     /** tuhle noc už je o město postaráno, nebo lampy jen cukají: hlídka by nic nezlepšila */ jiste = S.dif === 0 || drziDo(m) >= h.n,
     /** víc lamp už se nevejde: další zásilka jen podrží, co svítí */ plno = (T().la[m] || 0) >= LAMP;
@@ -289,11 +293,8 @@ export function posily(G: Hra): Vol[] {
                   ic: 'people',
                   p: 100,
                   vp: `zpátky ${kdyZa(navratHlidky(m, h.n))}`,
-                  co: 'doma chybí, místní hlídka se to naučí napořád',
-                  ok: {
-                    t: `${moji.map(q => q.name.split(' ')[0]).join(' a ')} berou baterky. Místní se od nich učí.`,
-                    fce: () => vyrazHlidku(vyjezd(m, h.n), m, h.n)
-                  }
+                  co: `jdou ${jdou}, místní hlídka se to naučí napořád`,
+                  ok: { t: `${jdou} berou baterky. Místní se od nich učí.`, fce: () => vyrazHlidku(G, vyjezd(m, h.n), m, h.n) }
                 }
               ]
             : [])
