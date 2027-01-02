@@ -17,6 +17,8 @@ import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import { jmenoDomu } from '../world/domy';
 import { odpracuj, stranou } from './prace';
+import { jeZastavka, mrizka, trasaU } from '../world/linka';
+import { zmenaZastavek } from './linka';
 type G = Hra;
 /** Jedna postavená věc: druh, střed, natočení, semínko podoby, jestli patřila městu, a číslo, které jí zůstane, i když se přestěhuje. */
 export type VecU = [k: string, x: number, z: number, ry: number, seed: number, mest?: 0 | 1, id?: number];
@@ -372,6 +374,7 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number, min = 
   }
   G.view.rechunk(p!);
   G.outLamps();
+  if (jeZastavka(p!)) zmenaZastavek(G, v.odkud, { x, z });
   if (v.novy) stat('ulice');
   return true;
 }
@@ -382,6 +385,7 @@ export function vratU(G: G, v: VRuceU) {
   if (o.mesto) {
     if (G.c.vruceU) o.mesto();
     delete G.c.vruceU;
+    if (jeZastavka(v)) zmenaZastavek(G);
   } else {
     polozU(G, { ...v, novy: false }, o.x, o.z, o.ry);
     // co si místo našlo samo, najde si ho samo i příště: zvednout a vrátit není totéž co přestěhovat
@@ -431,7 +435,39 @@ export function rozeberU(G: G, v: VRuceU): [string, number][] {
   pamatujVybrane(G.c, v.k, v.id ? G.c.venku?.['u:' + v.id] : v.vybrana);
   if (v.id && G.c.venku) delete G.c.venku['u:' + v.id];
   for (const [i, n] of L) add(S.store, mk(i, n));
+  if (jeZastavka(v)) zmenaZastavek(G);
   return L;
+}
+const SVETOVE = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+/** Vlastní zastávka stojí zády k silnici: kterým směrem ji natočit, aby se k ní autobus dostal. Nic = nepomůže to, nebo zvednout nejde. */
+export function kSilnici(G: G, p: Prop): number | undefined {
+  const o = dvereU(G.c, G.city);
+  if (!jdeZvednout(p) || !o || Math.hypot(p.x - o[0], p.z - o[1]) > DOSAH) return undefined;
+  const M = mrizka(G.city),
+    L = G.city.lvl,
+    stoji = (ry: number) => propBox({ ...p, ry }),
+    S0 = stoji(p.ry),
+    // napřed jen čelem vzad: půdorys zůstane, kde je
+    R = SVETOVE.map(r => [r, Math.cos(r - p.ry)] as const)
+      .filter(q => q[1] < 0.9)
+      .sort((a, b) => a[1] - b[1]);
+  return R.find(([ry]) => {
+    const q = stoji(ry);
+    for (let z = q.z; z < q.z + q.h; z++)
+      for (let x = q.x; x < q.x + q.w; x++)
+        if (!(x >= S0.x && x < S0.x + S0.w && z >= S0.z && z < S0.z + S0.h) && (!L.in(x, z) || L.solid[L.i(x, z)])) return false;
+    return !!trasaU(G.city, { x: p.x, z: p.z, ry }, M);
+  })?.[0];
+}
+/** Otočí zastávku na místě k silnici. Vrátí, kde v seznamu věcí teď je, nebo −1, když to nejde. */
+export function otocKSilnici(G: G, p: Prop): number {
+  const ry = kSilnici(G, p),
+    v = ry === undefined ? null : zvedniU(G, p);
+  if (!v) return -1;
+  const { x, z } = p;
+  if (smiU(G, v.k, x, z, ry!)) return (vratU(G, v), -1);
+  polozU(G, v, x, z, ry!);
+  return G.city.props.findIndex(q => jeZastavka(q) && Math.hypot(q.x - x, q.z - z) < 0.1);
 }
 /** Přibyl ulici stupeň? Řekne to jednou. */
 export function novyStupenU(G: G): number {

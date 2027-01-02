@@ -11,6 +11,7 @@ import type { Prop } from '../world/estate';
 import { rozpis } from '../game/koleje';
 import { jeZastavka, predZast, trasaU } from '../world/linka';
 import * as L from '../game/linka';
+import { kSilnici, otocKSilnici } from '../game/mojeulice';
 import { LAKA_LINKA } from '../data/ulice';
 import { prace } from './zastavka';
 
@@ -68,7 +69,19 @@ export function linkaOkno(ui: Ui, i: number) {
   const c = G.c,
     kde: [number, number, number] = [p.x, 3, p.z],
     tu = L.staviTu(c, p),
-    R = trasaU(G.city, p);
+    R = trasaU(G.city, p),
+    /** stojí zády k silnici: stačí ji otočit, stavět novou netřeba */ zady = R ? undefined : kSilnici(G, p),
+    OTOC = `<button class="bt g" data-oto ${T('Otočit zastávku', 'Zůstane na místě, jen otevřenou stranou k silnici. Nic to nestojí.')}>${ic('tocit')}Otočit k silnici</button>`,
+    otoc = (e: HTMLElement) =>
+      e.querySelector('[data-oto]')?.addEventListener('click', ev => {
+        ev.stopPropagation();
+        ui.close();
+        const n = otocKSilnici(G, p);
+        if (n < 0) return ui.toast('Tady se otočit nedá', 'bus', -1);
+        audio.sfx('build', { vol: 0.6 });
+        G.save();
+        linkaOkno(ui, n);
+      });
   if (c.linka) {
     const ne = L.procNejede(G as unknown as Game),
       e = ui.popAt(
@@ -76,11 +89,14 @@ export function linkaOkno(ui: Ui, i: number) {
         `<h3>${ic('bus')}Linka 13</h3><div class="pp zsp"><p>${ne || `Jezdí v šest ráno a v šest večer. Řídí ${c.linka.jm}.`}</p>${tu ? '' : `<p class="c">Staví u jiné zastávky.</p>`}</div>${
           tu
             ? ''
-            : `<button class="bt" ${R && !R.pr.length ? '' : 'disabled'} ${T('Stavět tady', !R ? 'K téhle zastávce se autobus nedostane.' : R.pr.length ? `V cestě stojí: ${L.vCeste(G.city, R)}.` : 'Linka bude od teď stavět u téhle zastávky.')}>Ať staví tady</button>`
+            : zady !== undefined
+              ? OTOC
+              : `<button class="bt" ${R && !R.pr.length ? '' : 'disabled'} ${T('Stavět tady', !R ? 'K téhle zastávce se autobus nedostane.' : R.pr.length ? `V cestě stojí: ${L.vCeste(G.city, R)}.` : 'Linka bude od teď stavět u téhle zastávky.')}>Ať staví tady</button>`
         }`,
         'linka'
       );
-    e.querySelector('button.bt')?.addEventListener('click', ev => {
+    otoc(e);
+    e.querySelector('button.bt:not([data-oto])')?.addEventListener('click', ev => {
       ev.stopPropagation();
       if ((ev.currentTarget as HTMLButtonElement).disabled) return;
       ui.close();
@@ -97,7 +113,9 @@ export function linkaOkno(ui: Ui, i: number) {
       kde,
       `<h3>${ic('bus')}Obnovit linku 13</h3><div class="pp zsp">${
         !R
-          ? '<p>K téhle zastávce se autobus nedostane. Zkus jinou, nebo postav novou u silnice, která vede z města.</p>'
+          ? zady !== undefined
+            ? '<p>Stojí zády k silnici. Autobus by ji minul.</p>'
+            : '<p>K téhle zastávce se autobus nedostane. Zkus jinou, nebo postav novou u silnice, která vede z města.</p>'
           : `<div class="m">${rozpis(L.cenaLinky(G.city))
               .map(
                 ([q, n, ma]) =>
@@ -114,7 +132,7 @@ export function linkaOkno(ui: Ui, i: number) {
               ['potřeba', L.LIDI_LINKY],
               ['bydlí tu', lidi]
             ])}>${ic('people')}${lidi}/${L.LIDI_LINKY}</span></div><p>Bude jezdit v šest ráno a v šest večer. Sousedů i zákazníků bude přibývat o ${Math.round(LAKA_LINKA * 100)} % rychleji.</p>`
-      }</div>${
+      }</div>${zady !== undefined ? OTOC : ''}${
         R?.pr.length
           ? `<button class="bt ${U!.ne ? '' : 'g'}" data-u ${U!.ne ? 'disabled' : ''} ${T(
               'Uvolnit silnici',
@@ -129,6 +147,7 @@ export function linkaOkno(ui: Ui, i: number) {
       }`,
       'linka'
     );
+  otoc(e);
   e.querySelector('[data-u]')?.addEventListener('click', ev => {
     ev.stopPropagation();
     if ((ev.currentTarget as HTMLButtonElement).disabled) return;

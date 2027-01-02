@@ -197,8 +197,9 @@ export const kdeCeka = (v: Vez): string => (v.jede || vParte(v.id) ? tady() : kM
  * (jinde), pro toho se musí zajet. Pěšky jde každý, osobním vlakem taky.
  */
 export function svezou(kam: string, auto: Auto | null, od = tady()): { jede: string[]; ceka: string[]; jinde: string[] } {
-  // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště
-  const V = (S.vezu || []).filter(v => (v.jede || v.kam === kMestu(kam)) && [undefined, 'cesta'].includes(uHrace(v.id)?.vyp)),
+  // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště. Kdo má cíl až za zastávkou, nastupuje už teď
+  const K = [kam, S.pak?.z === kam ? S.pak.kam : ''].filter(Boolean).map(kMestu),
+    V = (S.vezu || []).filter(v => (v.jede || K.includes(v.kam)) && [undefined, 'cesta'].includes(uHrace(v.id)?.vyp)),
     slib = (v: Vez) => (v.jede ? -1 : (L().find(u => u.k === 'domu' && u.kdo === v.id)?.od ?? 0)),
     P = V.filter(v => vParte(v.id)),
     C = V.filter(v => !vParte(v.id)).sort((a, b) => slib(a) - slib(b)),
@@ -252,7 +253,9 @@ const splnen = (G: Hra, u: Ukol) => {
 /** Koho hráč dovezl domů, ten tam od té chvíle bydlí a potkává se tam. Kdo žije s hráčem, ten u něj má postel dál. */
 function dojel(id: string, m: string) {
   const c = S.lide[id];
-  if (!c || c.mrtvy || uHrace(id)) return;
+  if (!c || c.mrtvy) return;
+  c.puv = m;
+  if (uHrace(id)) return;
   c.mesto = m;
   pamatuj(c, 'odvez');
 }

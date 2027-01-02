@@ -18,7 +18,7 @@ import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './so
 import { stanice, tikObraz, vlakVen } from './vlak-obraz';
 import { tikPasazeri } from './spolucestujici';
 import { zapisTok, zapisZasilky } from './dvory';
-import { prisla, vezmiPostu } from './posta';
+import { postaNaCestu, prisla } from './posta';
 import { druzinaSem } from './parta';
 import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
@@ -192,7 +192,7 @@ export function rozjed(G: Hra, c: Cesta): string {
   const mat = U.length ? { co: zaplatUseky(U), ocel: bezSverenych('ocel') } : undefined,
     vz = c.pal ? spalPalivo(c.pal[0], c.pal[1], a) : undefined;
   // pošta a svěřený náklad: co má jet, jede, a co zůstalo ve skladu, to se hlídá tam
-  vezmiPostu(c.kam);
+  postaNaCestu(c.kam);
   zapisZasilky();
   // hlasy města zůstanou za vlakem
   if (!S.vlak!.km) odjelH();

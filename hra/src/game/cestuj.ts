@@ -10,7 +10,7 @@ import type { Hra } from './base';
 import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic, kapsa } from '../core/state';
 import { R } from '../core/rng';
 import { CITIES, dLon } from '../data/cities';
-import { prisla, vezmiPostu } from './posta';
+import { postaNaCestu, prisla } from './posta';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
 import {
@@ -142,7 +142,7 @@ export function prestup(
   zapisTok(G);
   // i kolik proudu odtud může do města: nesmí záležet na tom, kdy se hráč naposled díval do přehledu
   zmer(G);
-  if (!potichu) vezmiPostu(id);
+  if (!potichu) postaNaCestu(id);
   zapisZasilky();
   c.left = od;
   c.sklad = S.store;

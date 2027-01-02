@@ -44,7 +44,8 @@ export function znackySlidy(ui: Ui, D: (x: number, z: number) => number, cely: (
   const ci = Sl.cestouI();
   if (q.cestou && !s.vz && s.i >= ci - 9 && D(L[ci][0], L[ci][1]) < 20)
     o.push({ k: 'slidav', p: na(ci, 0.7), ic: q.cestou[0], c: 'e', l: q.cestou[1], f: r => jdi(ci, () => void seber(ui), r) });
-  if (s.i >= kon) o.push(tady());
+  // kdo si cestou udělal okruh, tomu chybí kus stopy, ale u věci na jejím konci stojí doopravdy
+  if (s.i >= kon || (Sl.konecSl()?.k && D(L[kon][0], L[kon][1]) < 7)) o.push(tady());
   else o.push({ k: 'slida', p: na(s.i, 0.6), ic: 'stopy2', c: 'p l', l: 'Po stopách', f: r => jdi(s.i, () => {}, r) });
   return o;
 }

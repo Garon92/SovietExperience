@@ -37,6 +37,8 @@ interface Jizda {
 interface Linka {
   E: Estate;
   T: Trasa | null;
+  /** zastávky se změnily, když byl vůz zrovna na cestě: tahle trasa platí od příští jízdy */ dal?: Trasa | null;
+  /** v cestě něco stojí a náhradní trasa se už hledala */ hledal?: 1;
   s: Autobus | null;
   st: 'nic' | 'jede' | 'stoji' | 'odjizdi';
   stal: number;
@@ -87,13 +89,37 @@ function zastavkaL(c: City, E: Estate): Prop | undefined {
 }
 /** Staví linka u téhle zastávky? Když k té vybrané cesta zarostla, staví jinde, a platí to, kde opravdu staví. */
 export const staviTu = (c: City, p: { x: number; z: number }): boolean => {
-  const z = c.linka && (N?.T && N.E.props.includes(p as Prop) ? N.T.z : c.linka.z);
+  const T = N && N.E.props.includes(p as Prop) ? pristi(N) : null,
+    z = c.linka && (T ? T.z : c.linka.z);
   return !!z && Math.hypot(p.x - z[0], p.z - z[1]) < 0.6;
 };
+/** Kudy pojede příště: o tom mluví zastávky i navigace, i když vůz zrovna dojíždí po staré trase. */
+const pristi = (n: Linka) => (n.dal !== undefined ? n.dal : n.T);
+/** Zastávka se přestěhovala, otočila, přibyla nebo zmizela: příští autobus i všechny ukazatele se řídí tím, co stojí teď. Jízda navíc z toho není. */
+export function zmenaZastavek(G: { c: City; city: Estate; solids?(): void }, odkud?: { x: number; z: number }, kam?: { x: number; z: number }) {
+  const l = G.c.linka;
+  if (!l) return;
+  if (odkud && kam && Math.hypot(odkud.x - l.z[0], odkud.z - l.z[1]) < 0.6) l.z = [kam.x, kam.z];
+  if (N?.E !== G.city) return;
+  prepocti(G as never, N);
+}
+function prepocti(G: Hra, n: Linka) {
+  const T = trasaL(G.c, G.city);
+  if (n.st !== 'nic') return void (n.dal = T);
+  n.T = T;
+  delete n.dal;
+  delete n.hledal;
+  (G as unknown as Partial<Game>).solids?.();
+}
 function trasaL(c: City, E: Estate): Trasa | null {
   if (!c.linka) return null;
-  const p = zastavkaL(c, E);
-  return (p && trasaU(E, p)) || trasaMesta(E, c.linka.z);
+  const p = zastavkaL(c, E),
+    // autobus, který zrovna stojí u zastávky, sám sobě nepřekáží
+    D = N?.E === E ? N.dl : [];
+  for (const i of D) E.lvl.solid[i] = 0;
+  const T = (p && trasaU(E, p)) || trasaMesta(E, c.linka.z);
+  for (const i of D) E.lvl.solid[i] = 1;
+  return T;
 }
 /** Co v cestě leží a hráč to musí odklidit, lidsky: „2 vraky a kontejner“. */
 export function vCeste(E: Estate, T: Trasa): string {
@@ -115,18 +141,22 @@ function policka(T: Trasa, E: Estate): Set<number> {
   }
   return o;
 }
+/** Stojí zastávka trasy pořád na svém místě, stejně natočená? */
+const stojiZ = ({ T, E }: Linka) =>
+  !!T && E.props.some(p => jeZastavka(p) && Math.hypot(p.x - T.z[0], p.z - T.z[1]) < 0.1 && Math.cos(p.ry - T.z[2]) > 0.9);
 /** Je celá trasa volná? */
 const volna = (n: Linka) => !!n.T && ![...policka(n.T, n.E)].some(i => n.E.lvl.solid[i] && !n.E.lvl.vozy?.has(i) && !n.dl.includes(i));
 /** Proč dnes nejede; prázdné = jede. */
 export function procNejede(G: Game): string {
   if (!N || N.E !== G.city || !G.c.linka) return '';
-  return volna(N) || trasaL(G.c, G.city) ? '' : 'Nejede: v cestě mu něco stojí. Uvolni silnici u zastávky';
+  const T = volna(N) ? N.T : trasaL(G.c, G.city);
+  return T && !T.pr.length ? '' : 'Nejede: v cestě mu něco stojí. Uvolni silnici u zastávky';
 }
 /** Jezdí tu autobus? Kdo na něj čeká do šesti, ten se dočká. */
 export const jezdiTu = (G: Game) => !!G.c.linka && N?.E === G.city && !procNejede(G);
 /** Kde linka opravdu staví. */
 export const kdeStavi = (G: { c: City; city: Estate }): P2 | null => {
-  const T = G.c.linka ? (N?.E === G.city ? N.T : trasaL(G.c, G.city)) : null;
+  const T = G.c.linka ? (N?.E === G.city ? pristi(N) : trasaL(G.c, G.city)) : null;
   return T && [T.z[0], T.z[1]];
 };
 
@@ -606,6 +636,11 @@ export function tikLinka(G: Game, dt: number) {
   if ((tT -= dt) > 0) return;
   tT = 0.6;
   odesli(G, n);
+  // co se změnilo, dokud byl vůz na cestě nebo bez vědomí linky: zastávka zmizela, nebo do silnice někdo něco postavil
+  if (n.dal !== undefined || (!n.hledal && !(stojiZ(n) && volna(n)))) {
+    prepocti(G as never, n);
+    if (!volna(n)) n.hledal = 1;
+  } else if (n.hledal && volna(n)) delete n.hledal;
   // kdo se nedočkal, jde domů
   if (n.jelo === sesta() && odSeste() > PO)
     for (const q of n.lide)

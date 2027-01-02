@@ -51,10 +51,10 @@ export function mluvKasym(G: Hra, u: Unit): boolean {
     setTimeout(() => u.st !== 'mrtvy' && u.play('idle'), 1800);
     if (K.caj === dayN()) return G.ui.float(u.head, RECI[dayN() % RECI.length], '#f4ead0', false);
     K.caj = dayN();
-    S.food = clamp(S.food + 14, 0, 100);
-    S.water = clamp(S.water + 20, 0, 100);
-    S.warm = clamp(S.warm + 30, 0, 100);
-    G.pass(20);
+    S.food = clamp(S.food + CAJ.food, 0, 100);
+    S.water = clamp(S.water + CAJ.water, 0, 100);
+    S.warm = clamp(S.warm + CAJ.warm, 0, 100);
+    G.pass(CAJ.min);
     G.ui.float(u.head, K.k ? RECI[dayN() % RECI.length] : 'Shora ještě nikdo nic neřekl. Pij.', '#f4ead0', false);
     G.ui.toast('Miska horkého čaje', 'cup', 1);
     G.ui.hud();
@@ -62,6 +62,8 @@ export function mluvKasym(G: Hra, u: Unit): boolean {
   });
   return true;
 }
+/** Miska čaje: jednou za den, ať už se u ní mluví o čemkoliv. */
+const CAJ = { food: 14, water: 20, warm: 30, min: 20 };
 function setkani(G: Hra) {
   const K = S.kasym!;
   G.spust(
@@ -89,7 +91,22 @@ function setkani(G: Hra) {
               po: () => G.ui.snimek('prvni')
             }
           },
-          { cs: 'Zatím jen čaj', ic: 'cup', p: 100, ok: { t: 'Dolévá, sotva upiješ.', food: 14, warm: 30 } }
+          // snímek počká, ale miska je jedna za den jako každá jiná
+          K.caj === dayN()
+            ? { cs: 'Ještě chvíli mlčet', ic: 'cup', p: 100, ok: { t: 'Miska je prázdná. Nikam nespěchá.' } }
+            : {
+                cs: 'Zatím jen čaj',
+                ic: 'cup',
+                p: 100,
+                ok: {
+                  t: 'Dolévá, sotva upiješ.',
+                  food: CAJ.food,
+                  water: CAJ.water,
+                  warm: CAJ.warm,
+                  h: CAJ.min / 60,
+                  fce: () => void (K.caj = dayN())
+                }
+              }
         ]
       },
       k: {}

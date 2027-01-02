@@ -2184,6 +2184,7 @@ export class Hra extends Dvur {
     uloz(k);
     // co ví o tomhle městě, to platí tady, ať s hráčem odjede kamkoliv
     if (k.taj) k.tajm ||= S.city;
+    k.puv ||= obecM(k.mesto || S.city);
     k.mesto = '';
     const q = zKoho(k);
     // kdo hledal práci, ten ji právě dostal: je to splněná prosba jako každá jiná

@@ -1706,7 +1706,8 @@ export class Ui extends Panels implements UI {
             return L;
           })
         );
-      if (S.sl)
+      // i dojitá stopa po sobě něco nechala: kdo k tomu přijde, dozví se, co s tím je
+      if (S.sl || S.slz?.length)
         o.push(
           ...znackySlidy(this, D, (x, z, r) => {
             const L: P2[] = [];

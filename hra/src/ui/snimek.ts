@@ -9,12 +9,14 @@ import { misto } from '../data/mista';
 import { project } from '../map/worldmap';
 import { svitiTed } from '../game/snimek';
 import { audio } from '../audio/audio';
+import { domov } from '../game/svet';
+import { bunky } from './bunky';
 import { ic } from './kit';
 import { T } from './rozhovor';
 
 export const SNIMEKCSS = `
 .snk{display:grid;justify-items:center;gap:14px}.snk .snp{position:relative;width:min(980px,calc(var(--vw)*90),calc((var(--vh)*100 - 190px)*1.42));padding:14px 14px 0;background:#e9e2cf;box-shadow:0 14px 40px #000c,0 1px 0 #fff8 inset;border-radius:2px;transform:rotate(-.6deg)}
-.snk .sno{position:relative;aspect-ratio:3/2;overflow:hidden;background:#05070c}.snk canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.snk .sno>i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%}.snk .sno>i:hover{box-shadow:0 0 0 1.5px #ffe2a8}
+.snk .sno{position:relative;aspect-ratio:3/2;overflow:hidden;background:#05070c}.snk canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.snk .sno>i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;pointer-events:none}.snk .sno b{position:absolute;pointer-events:auto}.snk .sno>i:hover{box-shadow:0 0 0 1.5px #ffe2a8}
 .snk .snt{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;color:#3a3a44;font:italic 22px/1.2 'Bradley Hand','Segoe Print','Ink Free',cursive}.snk .snt small{font:13px 'PT Mono';color:#7d7563;font-style:normal}
 .snk .snb{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:44px;align-items:center}.snk .snb button{white-space:nowrap}
 @media(max-width:760px){.snk .snt{font-size:16px;min-height:40px}.snk .snp{padding:8px 8px 0}.snk .snt small{display:none}}
@@ -161,11 +163,25 @@ function stopa(): string {
     return `<span style="position:absolute;left:50%;top:6px;font-size:30px;color:#c9a13b;filter:drop-shadow(0 3px 3px #000a)">${ic('star')}</span>`;
   return '<span style="position:absolute;right:9%;bottom:12%;width:15%;aspect-ratio:1;border-radius:50%;border:5px solid #a9762a55;box-shadow:inset 0 0 0 2px #a9762a22"></span>';
 }
+/** Štítek světla platí jen tam, kde mu žádné jiné není blíž: ve shluku se pod myší i prstem ozve to, na které se míří. */
+function rozdel(o: HTMLElement) {
+  const I = [...o.querySelectorAll<HTMLElement>('i>b')],
+    R = matchMedia('(pointer:coarse)').matches ? 22 : 14,
+    B = bunky(
+      I.map(({ parentElement: p }) => [(parseFloat(p!.style.left) / 100) * o.clientWidth, (parseFloat(p!.style.top) / 100) * o.clientHeight]),
+      R
+    );
+  I.forEach((e, i) => {
+    e.style.inset = 11 - R + 'px';
+    e.style.clipPath = `polygon(${B[i].map(([x, y]) => `${(x + R).toFixed(1)}px ${(y + R).toFixed(1)}px`).join(',')})`;
+  });
+}
 export function snimekOkno(ui: Ui, kdy: 'prvni' | 'dnes' = 'dnes') {
   const N = S.sni;
   if (!N) return;
   const ted = svitiTed(),
-    zmena = ted.length !== N.sv.length || ted.some(id => !N.sv.includes(id));
+    dnesDoma = domov(),
+    zmena = ted.length !== N.sv.length || ted.some(id => !N.sv.includes(id)) || dnesDoma !== N.dom;
   let co = zmena ? kdy : 'prvni';
   audio.sfx('paper', { vol: 0.6 });
   const e = ui.win('snimek', '<div class="snk"></div>', { cls: 'pvw' }),
@@ -176,7 +192,7 @@ export function snimekOkno(ui: Ui, kdy: 'prvni' | 'dnes' = 'dnes') {
         .filter(id => MESTO[id])
         .map(id => {
           const [x, y] = naP(id);
-          return `<i style="left:${x * 100}%;top:${y * 100}%" ${T(MESTO[id].cs, id === N.dom ? 'Domov.' : 'Svítí.')}></i>`;
+          return `<i style="left:${x * 100}%;top:${y * 100}%"><b ${T(MESTO[id].cs, id === (co === 'prvni' ? N.dom : dnesDoma) ? 'Domov.' : 'Svítí.')}></b></i>`;
         })
         .join('')}${co === 'prvni' ? stopa() : ''}</div><div class="snt"><span>${co === 'prvni' ? `Den ${N.d}` : `Den ${dayN()}`} · ${
         sv.length ? `svítí ${mn(sv.length, 'město', 'města', 'měst')}` : 'samá tma'
@@ -186,7 +202,10 @@ export function snimekOkno(ui: Ui, kdy: 'prvni' | 'dnes' = 'dnes') {
           : ''
       }${ceka ? `<button class="bt" data-kas ${T('Starý Kasym', 'Přál si, aby mu shora někdo řekl, jestli ještě někde svítí.')}>${ic('map')}Ukázat ho Kasymovi</button>` : ''}</div>`;
       nakresli(e.querySelector('canvas')!, sv);
-    };
+      vel.disconnect();
+      vel.observe(e.querySelector('.sno')!);
+    },
+    vel = new ResizeObserver(([q]) => rozdel(q.target as HTMLElement));
   kresli();
   e.addEventListener('click', ev => {
     const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-k],[data-kas]');

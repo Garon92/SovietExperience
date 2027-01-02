@@ -2,7 +2,7 @@
 import { S, dayN, sviti, type Clovek } from '../core/state';
 import { hash } from '../core/rng';
 import { CITIES } from '../data/cities';
-import { misto } from '../data/mista';
+import { obecM } from '../data/mista';
 import { domov } from './svet';
 import { zapis } from './denik';
 
@@ -20,10 +20,12 @@ export function vyfotZvrchu(): boolean {
   zapis('foto', `První snímek z družice. Svítí ${S.sni.sv.length} z ${CITIES.length} měst`);
   return true;
 }
+/** Které město je jeho: kam ho má hráč dovézt domů, jinak odkud ho zná. Kdo s hráčem žije, na to svoje nezapomněl. */
+export const rodne = (k: Clovek): string => obecM(S.vezu?.find(v => v.id === k.id)?.kam || (k.prani === 'domu' && k.pn) || k.puv || k.mesto);
 /** Jak je na tom na snímku jeho město: svítí, je tam tma, nebo se na fotku nevešlo (vesnice, čtvrť). */
-export const mestoNaSnimku = (k: Pick<Clovek, 'mesto'>): 'sviti' | 'tma' | '' => {
-  const m = misto(k.mesto);
-  return !m || !CITIES.some(c => c.id === k.mesto) ? '' : sviti(k.mesto) ? 'sviti' : 'tma';
+export const mestoNaSnimku = (k: Clovek): 'sviti' | 'tma' | '' => {
+  const m = rodne(k);
+  return !CITIES.some(c => c.id === m) ? '' : sviti(m) ? 'sviti' : 'tma';
 };
 /** Má smysl mu snímek ukázat? Komu na něm chybělo jeho město, ten ho chce vidět znovu, až se rozsvítí. */
 export const ukazat = (k: Clovek): boolean => !!S.sni && (!k.sni || (k.sni === 1 && mestoNaSnimku(k) === 'sviti'));

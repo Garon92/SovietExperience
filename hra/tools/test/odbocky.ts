@@ -10,8 +10,10 @@ import * as D from '../../src/game/doprava';
 import { ZAJIZDKA, jdeOdbocit, nabidniOdb, naDalsi, odbocka, pakKam, zastavCestou } from '../../src/game/odbocky';
 import { kmM } from '../../src/game/vzdalenosti';
 import { SPOJ } from '../../src/game/koleje';
+import { postaDo } from '../../src/game/posta';
+import { slibeni, svezou } from '../../src/game/ukoly';
 
-import { auto, konec, nova, over, umi } from './svet';
+import { auto, konec, nova, osoba, over, umi } from './svet';
 
 const OD = ['vorkuta', 'jakutsk', 'tula', 'kyjev', 'samarkand', 'irkutsk', 'saratov', 'tbilisi'].filter(id => misto(id)),
   zasob = () => {
@@ -90,6 +92,67 @@ for (const [n, od] of OD.entries()) {
 }
 over(odb > cest * 0.3 && odb < cest, `odbočku má ${odb} z ${cest} cest`);
 over(zastavek > 20, `zkoušených zastávek jen ${zastavek}`);
+// kdo má cíl až za zastávkou, nastupuje doma: slíbený člověk i dopis dojedou stejně, ať se cestou zastaví, nebo ne
+{
+  let jizd = 0;
+  for (const [n, od] of OD.entries())
+    for (const m of CITIES.filter(c => c.id !== od && kmM(od, c.id) < 800)
+      .sort((a, b) => kmM(od, a.id) - kmM(od, b.id))
+      .slice(0, 14)) {
+      const jed = (stavit: boolean) => {
+        const { G } = nova(od, 40 + n);
+        zasob();
+        S.auta = [auto('uaz', 'v', od)];
+        const c = D.planCesty(G, m.id, vuz()),
+          o = !c.ne && !(c.pal && c.pal[2] < c.pal[1]) && c.jidlo <= c.mam && D.dopad(c).hp < S.hp ? odbocka(G, c) : null;
+        if (!o || naDalsi(o).ne) return null;
+        // jeden jede až do cíle, druhý jen k zastávce, třetí úplně jinam a ten zůstane
+        const lide = [m.id, o.id, 'petropavlovsk'].map((kam, i) => {
+          const q = osoba(G, 60 + i, {});
+          S.lide[q.id] ||= { ...q, mesto: od, pam: [], rysy: [], zn: [] } as any;
+          S.lide[q.id].mesto = od;
+          (S.vezu ||= []).push({ id: q.id, kam: kMestu(kam), kde: od } as any);
+          (S.ukoly ||= []).push({ id: 'u' + i, k: 'domu', kdo: q.id, mesto: kMestu(kam), n: 1, h: 0, cs: 'x', ic: 'home', od: i } as any);
+          return q.id;
+        });
+        S.store.push({ i: 'dopis', n: 2, u: [m.id] } as any);
+        const karta = svezou(m.id, vuz()).jede;
+        if (stavit) {
+          over(zastavCestou(o) === '', `${o.id}: zastávka nejde`);
+          const s = slibeni(o.id, vuz(), od);
+          cestuj(G, D.planCesty(G, o.id, vuz()));
+          if (S.city !== o.id) return null;
+          vuz().st = 90;
+          // místo pod stejným městem je pro pasažéra už doma
+          over(
+            s >= 1 && (S.vezu!.some(v => v.id === lide[0] && v.jede) || S.ukoly!.some(u => u.kdo === lide[0] && u.hot)),
+            `${od} → ${m.id} přes ${o.id}: pasažér zůstal doma`
+          );
+          over(postaDo(m.id) === 2, `${od} → ${m.id} přes ${o.id}: u zastávky má hráč ${postaDo(m.id)} dopisů ze 2`);
+        }
+        const c2 = D.planCesty(G, m.id, vuz());
+        if (c2.ne) return null;
+        cestuj(G, c2);
+        return S.city !== m.id
+          ? null
+          : {
+              o: o.id,
+              karta: karta.includes(lide[0]),
+              hot: !!S.ukoly!.find(u => u.kdo === lide[0])?.hot,
+              doma: (S.cities[od].sklad || []).some((s: any) => s.i === 'dopis'),
+              ceka: S.vezu!.some(v => v.id === lide[2] && !v.jede)
+            };
+      };
+      const A = jed(false),
+        B = A && jed(true);
+      if (!A || !B) continue;
+      jizd++;
+      over(A.karta && A.hot && !A.doma, `${od} → ${m.id} rovnou: ${JSON.stringify(A)}`);
+      over(JSON.stringify(A) === JSON.stringify(B), `${od} → ${m.id}: rovnou ${JSON.stringify(A)}, se zastávkou ${JSON.stringify(B)}`);
+      over(B.ceka, `${od} → ${m.id}: svezl se i ten, kdo jede jinam`);
+    }
+  over(jizd > 15, `srovnaných jízd jen ${jizd}`);
+}
 // kdo projede, tomu místo zůstane na mapě, a podruhé se na té cestě nic nenabízí
 {
   const { G } = nova('tula', 3);

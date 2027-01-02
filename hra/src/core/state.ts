@@ -86,6 +86,7 @@ export interface Clovek {
   vz: number;
   fr?: string;
   mesto: string;
+  /** odkud je: kdo žije s hráčem, ten v `mesto` nic nemá, ale na svoje město nezapomněl */ puv?: string;
   kde?: string;
   rod?: string[];
   lvl: number;

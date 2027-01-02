@@ -69,6 +69,11 @@ export function vezmiPostu(id: string) {
         if (x) add(S.inv, x);
       }
 }
+/** Vyjíždí se: s hráčem jede pošta pro cíl, a když se cestou jen zastaví, tak i pro město, kam má namířeno dál. */
+export function postaNaCestu(kam: string) {
+  vezmiPostu(kam);
+  if (S.pak?.z === kam) vezmiPostu(S.pak.kam);
+}
 /** Po příjezdu: z dopisů, které sem patří, jsou adresy na mapě. Vrátí zprávu. */
 export function prisla(G: Hra): string {
   let n = 0;

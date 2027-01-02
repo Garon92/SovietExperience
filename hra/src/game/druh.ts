@@ -8,7 +8,7 @@ import { audio } from '../audio/audio';
 import { CO_POMUZE, DALSI, DAREK, JAK_JE, NAZOR, POSEZENI, type JakMu } from '../data/druh';
 import { MESTO } from '../data/cities';
 import { misto, odVlaku } from '../data/mista';
-import { mestoNaSnimku, slovoKeSnimku, ukazat } from './snimek';
+import { mestoNaSnimku, rodne, slovoKeSnimku, ukazat } from './snimek';
 import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
 import { PRN } from '../data/lide';
@@ -739,7 +739,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   if (id === 'snimek') {
     if (!S.lide[q.id] || !ukazat(k)) return { t: rec(DALSI.vic) };
     const jak = mestoNaSnimku(k),
-      m = misto(k.mesto)?.cs || '';
+      m = misto(rodne(k))?.cs || '';
     k.sni = jak === 'tma' ? 1 : 2;
     return { t: veta(slovoKeSnimku(q.id, jak, m), q.f), pozn: pridej(q, jak === 'sviti' ? 8 : 3, jak === 'tma' ? -0.1 : 0.6), ok: jak !== 'tma' };
   }
