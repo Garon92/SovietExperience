@@ -85,6 +85,35 @@ try {
   await klik('#wn [data-jdi="spat"]');
   over((await p.eval('window.spalo')) === 1, 'zdravý usne jedním klikem');
 
+  // ——— čekání se zářením v těle: taky zabíjí, i když nic nebolí; řekne se to předem, nabídne lék a ptá se dvakrát ———
+  await J(
+    `se.ui.close(); const S = se.S; S.t = 1440 * 3 + 12 * 60; S.inv = [se.T.kusy('jod', 1)]; S.store = []; S.uc = []; S.hp = 15; S.rad = 80; S.food = S.water = S.warm = 90; S.nrg = 60; window.cekalo = 0; window.pockej0 ||= se.G.pockej; se.G.pockej = h => (window.cekalo++, [h, '']); return 1;`
+  );
+  await casOkno();
+  await p.wait(200);
+  over(/Záření v těle: .*nepřežiješ/.test(await text('#wn .casd')), 'řekne, že se zářením nepřežije: ' + (await text('#wn .casd p')));
+  over(await J(`return document.querySelector('#wn [data-jdi="cekat"]').classList.contains('r');`), 'Počkat je červené');
+  over(/Ošetřit/.test(await text('#wn [data-jdi="lek"]')), 'nabídne jód');
+  await foto('cekani-zareni');
+  await klik('#wn [data-jdi="cekat"]');
+  over((await p.eval('window.cekalo')) === 0 && (await cur()) === 'rest', 'první klik nezačne čekat');
+  over(/Opravdu/.test(await text('#wn [data-jdi="cekat"]')), 'ptá se, jestli opravdu čekat');
+  await klik('#wn [data-jdi="lek"]');
+  over(await p.eval('se.S.rad <= 70'), 'jód záření srazil');
+  over(!/nepřežiješ/.test(await text('#wn .casd')), 'po jódu už nehrozí: ' + (await text('#wn .casd p')));
+  // žízeň čekání zastaví dřív, než rána stihne zabít: nehrozí nic a okno řekne, kdy to skončí
+  await J(`se.ui.close(); const S = se.S; S.rad = 0; S.hp = 12; S.water = 15; S.uc = [{ id: 'krvaci', do: S.t + 9e5 }]; S.inv = []; return 1;`);
+  await casOkno();
+  await p.wait(200);
+  over(!(await J(`return document.querySelector('#wn [data-jdi="cekat"]').classList.contains('r');`)), 'krátké čekání do žízně není červené');
+  await foto('cekani-zizen');
+  await J(`se.ui.close(); const S = se.S; S.uc = []; S.hp = 80; return 1;`);
+  await casOkno();
+  await p.wait(200);
+  over(/Čekat vydržíš .*žízeň/.test(await text('#wn .casd p')), 'řekne, že čekání skončí žízní: ' + (await text('#wn .casd p')));
+  await foto('cekani-konec');
+  await J(`se.ui.close(); se.G.pockej = window.pockej0; se.S.water = 90; return 1;`);
+
   // ——— večerní láhev: kolikrát se okno otevře, na tom nezáleží ———
   await J(
     `se.ui.close(); const S = se.S; S.str = [...S.str, 'pije']; S.t = 1440 * 4 + 18 * 60 + 30; S.dnes = {}; S.uc = []; S.hp = 80; S.inv = [se.T.kusy('vodka', 2)]; return 1;`
@@ -111,6 +140,15 @@ try {
     'náboje jsou v batohu a zbraň je prázdná'
   );
   over(!(await kde('#wn [data-x="vyj"]')), 'z prázdné už není co vyjmout');
+  // a zase zpátky: nabít jde i mimo boj
+  over(/Nabít 7 nábojů/.test(await text('#wn [data-x="nab"]')), 'batoh nabídne nabít: ' + (await text('#wn .ac')));
+  await foto('nabit');
+  await klik('#wn [data-x="nab"]');
+  over(
+    await J(`const S = se.S, d = se.T.ITEMS[window.zb]; return !S.inv.some(s => s.i === d.ammo) && S.inv.find(s => s.i === d.id).z === 7;`),
+    'náboje jsou zase ve zbrani'
+  );
+  over(!(await kde('#wn [data-x="nab"]')), 'bez nábojů v batohu už není čím nabít');
 
   // ——— hromadná oprava a časy v dílně ———
   await J(

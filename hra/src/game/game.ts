@@ -282,7 +282,16 @@ export const uVytahu = (F: Floor): P2 | null => {
 /** Jídlo, voda a teplo za danou dobu, odpočinek navíc, zdraví a po kolika minutách by došlo (0 = nedojde). */
 /** Jak čas běží: odpočívá se, svítí oheň, plyne sám od sebe, spí se ve spacáku. */
 export type CasO = { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean };
-export type Odhad = [jidlo: number, voda: number, teplo: number, nrg: number, hp: number, umre: number];
+export type Odhad = [
+  jidlo: number,
+  voda: number,
+  teplo: number,
+  nrg: number,
+  hp: number,
+  umre: number,
+  /** za kolik minut čekání samo skončí, −1 = nic ho nezastaví */ stuj: number,
+  proc: string
+];
 export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet' | 'sachta' | 'vytah';
 const prijmeni = (jm: string) => jm.split(' ').slice(1).join(' ');
 const WARM = 0xffb35a,
@@ -2579,6 +2588,15 @@ export class Game {
     } while (S.t < konec);
     S.t = konec;
   }
+  /** Proč už se nedá jen čekat; '' = ještě to jde. */
+  chybiMi([jidlo, voda, teplo]: number[]): string {
+    return voda < 14 ? 'máš žízeň' : jidlo < 14 ? 'máš hlad' : teplo < 14 ? 'je ti zima' : '';
+  }
+  /** Kolik minut se dá čekat vkuse, než něco začne docházet. Nejvýš hodina. */
+  krokCekani(mam: number[]): number {
+    const u = this.tok({ rest: true });
+    return Math.min(60, ...mam.slice(0, 3).map((x, i) => (u[i] > 0 ? Math.max(0, x > 14 ? x - 13.9 : x) / u[i] : 60)));
+  }
   /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo, a kolik odpočinku mu přidá, co ve vlaku sní. Nic se nespálí ani nesní. */
   odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean; bdi?: boolean }): Odhad {
     const t = S.t,
@@ -2599,7 +2617,14 @@ export class Game {
       sil = S.nrg,
       zar = S.rad,
       /** jak dlouho už v záření stojí: podle toho dojde filtr v masce */ vZone = 0,
-      /** ikona jednou za den zachrání a ten čas už pak nezabije */ ikona = maJm('placici') && !dnes('placici');
+      /** ikona jednou za den zachrání a ten čas už pak nezabije */ ikona = maJm('placici') && !dnes('placici'),
+      /** kdy a proč čekání samo skončí */ stuj = -1,
+      proc = '';
+    // kdo se dá do čekání už žíznivý, hladový nebo promrzlý, vydrží nejdéle hodinu: stejně to dělá pockej()
+    const hned = o.bdi ? this.chybiMi(v) : '',
+      krok = hned ? this.krokCekani(v) : 0,
+      prvni = hned ? Math.max(1, Math.floor(krok)) : 0;
+    if (hned && krok < 0.5) ((stuj = 0), (proc = hned));
     S.uc = uc.map(u => ({ ...u }));
     S.dnes = { ...dnesek };
     S.t += min;
@@ -2629,6 +2654,14 @@ export class Game {
           }
           S.uc = S.uc.filter(u => u.do > S.t);
           vezmeSi(v);
+          if (o.bdi && stuj < 0 && S.t - t >= prvni && (proc = this.chybiMi(v))) {
+            const kdy = Math.min(
+              ...[0, 1, 2].map(i =>
+                v[i] < 14 ? (pred[i] > 14 ? S.t - t - d + Math.floor((d * (pred[i] - 13.9)) / Math.max(1e-6, pred[i] - v[i])) : prvni) : 1e9
+              )
+            );
+            stuj = Math.round(clamp(kdy, Math.max(prvni, 1), S.t - t));
+          }
           const l = lahve[0];
           if (!l || hour() < 19 || dnes('pil') || pil === dayN()) return;
           pil = dayN();
@@ -2647,7 +2680,7 @@ export class Game {
       if (topi === undefined) delete c.topi;
       else c.topi = topi;
     }
-    return [v[0], v[1], v[2], v[3], hp, umre];
+    return [v[0], v[1], v[2], v[3], hp, umre, stuj, stuj < 0 ? '' : proc];
   }
   /** Co jeden kousek času udělá se zdravím: kolik se zahojí a kolik vezme hlad, žízeň, zima, vyčerpání a záření. Počítá s tím skutečný čas i odhad. */
   private zdraviKus(d: number, pred: number[], po: number[], ub: number[], rest: boolean, rad: number, radPo: number) {

@@ -56,7 +56,7 @@ import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, stitekQ, U, imK, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
-import { nabitoV } from '../game/kram';
+import { kNabiti, nabijZ, nabitoV } from '../game/kram';
 import { ROZEBER_MIN, jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
@@ -538,6 +538,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     else delete S.eq[k];
     return r;
   };
+  /** Odkud se dá nabít: z batohu, a kdo je doma, i ze skladu. */
+  const odkudNabit = () => (home ? [S.inv, S.store] : [S.inv]);
   const co = (s: St): [string, string, string][] => {
     if (daleko(kde)) return [];
     const d = it(s),
@@ -553,6 +555,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if (druhVeci(d)) {
       if ((s.o || 0) > 3) o.push(['opr', 'hammer', 'Opravit']);
       // co zbylo ve staré zbrani, to hráč musí umět dostat ven i bez prodeje a rozebrání
+      if (kNabiti(s, odkudNabit())) o.push(['nab', 'naboj', `Nabít ${mn(kNabiti(s, odkudNabit()), 'náboj', 'náboje', 'nábojů')}`]);
       if (nabitoV(s)) o.push(['vyj', 'bag', `Vyjmout ${mn(nabitoV(s), 'náboj', 'náboje', 'nábojů')}`]);
       o.push(['upr', 'gears', 'Upravit']);
     } else if (!n && !jeZam(s) && (kam === 'sklad' || kde !== 'store') && jdeRozebrat(s)) o.push(['roz', 'recycle', 'Rozebrat']);
@@ -723,6 +726,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         z = rozeberVic(G, s, chci);
       if (z) ui.toast((z.n < chci ? `Hotovo ${z.n} z ${chci}: ` : '') + z.z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
       doDna();
+    } else if (a === 'nab') {
+      const nb = nabijZ(s, odkudNabit());
+      if (!nb) return;
+      audio.sfx('reload');
+      ui.toast(`Nabito ${s.z} z ${it(s).mag}`, 'naboj', 1);
     } else if (a === 'vyj') {
       // náboje jdou k hráči, aby je nová zbraň měla odkud brát; nenabitá zbraň zůstane, kde je
       const nb = nabitoV(s);

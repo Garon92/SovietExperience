@@ -12,6 +12,7 @@ import type { Game } from './game';
 import { HROMADKA } from './odlozene';
 import { kdeSidli } from './obsazeni';
 import { blato } from './pravidla';
+import { spech } from './plizeni';
 type Kde = [number, number, number, number];
 /** Co stín najde, když má celý vchod prohledaný. */
 export const SCHOVKA = 'Schovka ve zdi';
@@ -93,7 +94,7 @@ export function chuzeMin(G: Game, k: string): number {
 let cestyK = new Map<string, { L: Pole[] | null; t: number; /** pole, pro které platí `m` */ p: string; m: number | null }>(),
   cestyM: unknown = null,
   cestyT = 0;
-/** Za kolik minut se tam doběhne skutečnou cestou; null = cesta tam nevede. */
+/** Za kolik minut se tam dojde skutečnou cestou, kdyby se na ni teď kliklo: kdo se plíží, plíží se dál. null = cesta tam nevede. */
 export function minutKam(G: Game, kam: Pole | Pole[]): number | null {
   const ted = performance.now(),
     { x, z } = G.me;
@@ -103,7 +104,8 @@ export function minutKam(G: Game, kam: Pole | Pole[]): number | null {
     cil = jde[jde.length - 1];
   if (cil && ((Array.isArray(kam[0]) ? kam : [kam]) as Pole[]).some(q => cil[0] === q[0] && cil[1] === q[1])) return minutChuze(G, jde, G.me.run);
   const k = kam.join(),
-    p = x + ',' + z;
+    beh = spech(G),
+    p = x + ',' + z + beh;
   let c = cestyK.get(k);
   // dokud hráč stojí na místě, není co přepočítávat
   if (c?.p === p && ted - c.t < 2000) return c.m;
@@ -111,9 +113,9 @@ export function minutKam(G: Game, kam: Pole | Pole[]): number | null {
   if (!c || (i < 0 && ted - cestyT > 400)) {
     const L = trasa(G, [x, z], kam);
     cestyT = ted;
-    c = { L: L && [[x, z], ...L], t: ted, p, m: L && minutChuze(G, L, true) };
+    c = { L: L && [[x, z], ...L], t: ted, p, m: L && minutChuze(G, L, beh) };
     cestyK.set(k, c);
-  } else if (i >= 0) Object.assign(c, { t: ted, p, m: minutChuze(G, c.L!.slice(i + 1), true) });
+  } else if (i >= 0) Object.assign(c, { t: ted, p, m: minutChuze(G, c.L!.slice(i + 1), beh) });
   return c.m;
 }
 /** Jméno, které už na dopise do tohohle bytu stojí. */

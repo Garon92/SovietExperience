@@ -727,6 +727,8 @@ export const mrazPal = (a: Auto, ...mesta: string[]): number =>
     : 1;
 /** Kolik paliva spálí na kilometr odtud, kde stojí: i s vrakem na laně a s mrazem. Stejně to počítá náklad, plán cesty i to, co zbude v cíli. */
 export const naKm = (a: Auto, od = a.kde, kam = od): number => spalNaKm(a) * zaVlek(a, od) * mrazPal(a, od, kam);
+/** Kolik kilometrů z cesty zbude hráči, který má Severku. */
+export const severkou = (km: number) => (maJm('sever') ? Math.round(km * 0.75) : km);
 /** Kolik kilometrů ujede za den odtud, kde stojí, když ho nic zvláštního nezdrží. */
 export const kmZaDen = (a: Auto) => AUT[a.t].km * (naSkluz(a.t) && stavCest(a.kde, a.kde) === 'led' ? 1.3 : 1) * cestaV();
 /** Kolik paliva spálí na cestě po `L`, na jednotku přesně, a jakou její část krmí opravené vodárny. */
@@ -865,7 +867,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
       // bažiny zamrzají jen v zimě
       if (K.some(k => k.id === 'zsibir') && o !== 0 && !um('rizTeren')) v *= krat(S.rod === 'zsibir' ? 0.8 : 0.42, 'bažiny');
       if (auto!.st < 40) v *= krat(0.8, 'sotva jede');
-      if (vlek) v *= krat(0.75, 'vrak na laně');
+      if (vlek) v *= krat(VLEK.v, 'vrak na laně');
     }
     const r = (KRJ[K[0].id][1] + KRJ[K[1].id][1]) / 2;
     v *= krat(r, 'kraj');
@@ -956,7 +958,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   if (cestaV() !== 1) v *= krat(cestaV(), 'pětiletka');
   // Severka je v hráčově batohu: řidič jede bez ní
   if (!bezTebe && maJm('sever')) {
-    km = Math.round(km * 0.75);
+    km = severkou(km);
     rych.push(['Severka', '−25 % km']);
   }
   if (d && !bezTebe && !jeSpoj(auto) && mistV(auto) < lidi) ne ||= `Místo je pro ${mistV(auto)}, je vás ${lidi}`;
@@ -1191,8 +1193,10 @@ export function pocastiNe(a: Auto, od: string, kam: string): string {
 /** Vrak, který v tomhle městě visí na laně za autem. */
 export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
   auto ? ((S.auta || []) as Auto[]).find(a => a.vrak && a.vlek === auto.id && a.kde === kde) : undefined;
+/** Co stojí vrak na laně: kolikrát víc paliva a jaký díl rychlosti zbude. */
+export const VLEK = { pal: 1.3, v: 0.75 };
 /** Kolikrát víc auto spálí, když táhne vrak. */
-export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? 1.3 : 1);
+export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? VLEK.pal : 1);
 const d1 = (x: number) => Math.round(x * 10) / 10;
 /** Kolik kusů téhle věci se bez dovolení nespálí: patří zákazníkovi. */
 const cizi = (i: string) => (S.topSv ? 0 : tuSverene(i));
@@ -1438,10 +1442,10 @@ export const zeZasoby = (c: Cesta, L?: [string, number][]): [string, number][] =
 /** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
 export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV() * naftaV() * usporaU(a.up) * palivoVl(a);
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */
-export const spotreba = (t: string, up: string[] = [], vag: string[] = []): [string, string, string, string] => {
+export const spotreba = (t: string, up: string[] = [], vag: string[] = [], krat = 1): [string, string, string, string] => {
   const p = AUT[t].pali;
   if (!p) return ['fuel', 'palivo', 'žádné', t === 'sobi' ? 'Sobi si potravu vyhrabou pod sněhem.' : 'Šlapeš, jak ti síly stačí.'];
-  const n = spalNaKm({ t, up, vag } as unknown as Auto) * 100;
+  const n = spalNaKm({ t, up, vag } as unknown as Auto) * 100 * krat;
   return p[0] === 'kanystr'
     ? // dolů: kdo si vezme tolik kanystrů, kolik mu z toho vyjde, ten opravdu dojede
       ['fuel', 'na kanystr', Math.floor(100 / n) + ' km', 'Jezdí na benzín. Co nedohoří, zůstane v nádrži.']

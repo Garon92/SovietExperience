@@ -2,7 +2,6 @@
 import type { Ui } from './ui';
 import { S, clamp, has, hodCs, it, jeZam, maxHp, prizen, stranka, temp } from '../core/state';
 import { UCINKY } from '../data/ucinky';
-import { ztrataUc } from '../game/ucinky';
 import { domuPak } from '../game/misto';
 import { hori, jeTreba, kusStanice, paliva, tady } from '../game/stanice';
 import { kPosteli } from '../game/luzka';
@@ -15,6 +14,11 @@ import { T } from './rozhovor';
 import { OBDOBI, dayN, obdobi } from '../core/state';
 import { TYDEN, coDoba, denObdobi, doRoku, rok, svetloDne, zaDni } from '../game/rok';
 import { hodiny } from '../game/nebe';
+/** Kolik zdraví za hodinu bere záření v těle, když ho je moc (viz zdraviKus). */
+const ZARENI_H = 0.11 * 60,
+  ZARENI_CS = 'Záření v těle',
+  velke = (ne: boolean, t: string) => (ne ? t : t[0].toUpperCase() + t.slice(1)),
+  POTOM: Record<string, string> = { 'máš žízeň': 'přijde žízeň', 'máš hlad': 'přijde hlad', 'je ti zima': 'přijde zima' };
 /** „2 h 30 min“ */
 export const trva = (h: number) => {
   const m = Math.round(h * 60);
@@ -103,10 +107,20 @@ export function casOkno(ui: Ui) {
   const w = ui.win('rest', `<div class="cas"></div>`),
     e = w.querySelector('.cas') as HTMLElement;
   /** Jak na tom hráč bude: jídlo, voda, teplo a odpočinek po čekání nebo po spánku. */
-  const odhad = (spat: boolean) => G.odhad(h * 60, { rest: true, fire: spat && safe && !doma, pytel: spat && pytel, bdi: !spat });
+  const odhad = (spat: boolean, H = h) => {
+    const k = spat + '/' + H;
+    return (pamet[k] ||= G.odhad(H * 60, { rest: true, fire: spat && safe && !doma, pytel: spat && pytel, bdi: !spat }));
+  };
+  /** tatáž doba se při jednom překreslení počítá jen jednou */ let pamet: Record<string, ReturnType<typeof G.odhad>> = {};
+  /** Jak dlouho se dá opravdu čekat: co dojde dřív, to čekání ukončí. */
+  const cekej = (): { H: number; proc: string } => {
+    const o = odhad(false);
+    return o[6] >= 0 && o[6] < h * 60 - 1 ? { H: o[6] / 60, proc: o[7] } : { H: h, proc: '' };
+  };
   const potom = (spat: boolean) => {
-    const [j, v, t, nrg] = odhad(spat);
-    return [j, v, t, S.nrg + nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)].map(v =>
+    const H = spat ? h : cekej().H,
+      [j, v, t, nrg] = H > 0 ? odhad(spat, H) : [S.food, S.water, S.warm, 0];
+    return [j, v, t, S.nrg + nrg + H * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)].map(v =>
       clamp(v, 0, 100)
     );
   };
@@ -126,6 +140,7 @@ export function casOkno(ui: Ui) {
     return a / 12;
   };
   const cisla = () => {
+    pamet = {};
     const a = potom(false),
       b = potom(true),
       R: [string, string, number][] = [
@@ -164,13 +179,22 @@ export function casOkno(ui: Ui) {
     }).join('');
   };
   /** na tuhle volbu už hra upozornila, že ji hráč nepřežije: další klik platí */ let jist = '';
-  /** Za kolik minut by při tom došlo zdraví; 0 = nedojde. Čekání na hlad, žízeň a zimu skončí samo, na ránu ne. */
-  const umre = (spat: boolean) => (spat || ztrataUc(h * 60) > 0 ? odhad(spat)[5] : 0);
+  /** Za kolik minut by při tom došlo zdraví; 0 = nedojde. Čekání na hlad, žízeň a zimu skončí samo, rána ani záření ho nezastaví. */
+  const umre = (spat: boolean) => {
+    const H = spat ? h : cekej().H;
+    return H > 0 ? odhad(spat, H)[5] : 0;
+  };
   /** Co bere nejvíc zdraví a čím z toho, co je po ruce, se to zažene. */
   const rana = () => {
     const u = S.uc.filter(u => (UCINKY[u.id]?.hp || 0) < 0).sort((a, b) => UCINKY[a.id].hp! - UCINKY[b.id].hp!)[0],
-      U = u && UCINKY[u.id];
-    return U && { cs: U.cs, lek: [...S.inv, ...(doma ? S.store : [])].find(s => U.lek?.includes(s.i) && !jeZam(s)) };
+      U = u && UCINKY[u.id],
+      vse = [...S.inv, ...(doma ? S.store : [])].filter(s => !jeZam(s));
+    // záření nad sedmdesát ubírá zdraví samo, i bez nemoci: víc než otrava, míň než krvácení
+    if (S.rad > 70 && (!U || U.hp! > -ZARENI_H)) {
+      const L = vse.filter(s => (it(s).rad || 0) < 0).sort((a, b) => it(a).rad! - it(b).rad!);
+      return { cs: ZARENI_CS, lek: L[0] };
+    }
+    return U && { cs: U.cs, lek: vse.find(s => U.lek?.includes(s.i)) };
   };
   /** Tlačítka a věta pod nimi: s delším spánkem se může změnit, co hráče čeká. */
   const dole = () => {
@@ -178,9 +202,11 @@ export function casOkno(ui: Ui) {
       smrtC = dang ? 0 : umre(false),
       smrtS = dang ? 0 : umre(true),
       z = rana(),
+      stuj = cekej(),
       // kdo se v bezpečí probudí, tomu spánek zdraví i přidá
       zbude = (spat: boolean) => {
-        const o = odhad(spat);
+        const H = spat ? h : cekej().H,
+          o = H > 0 ? odhad(spat, H) : [0, 0, 0, 0, S.hp, 0];
         return o[5] ? 0 : Math.min(maxHp(), o[4] + (spat && safe ? G.zaSpanek(h, doma ? tady(G, 'lekar') : 0) : 0));
       },
       radky = (spat: boolean) =>
@@ -191,10 +217,12 @@ export function casOkno(ui: Ui) {
       dang
         ? kdoTu + 'Teď nejde čekat ani spát.'
         : smrtS || smrtC
-          ? `${z ? z.cs + ': tohle' : 'Tohle'} nepřežiješ. Zdraví dojde za ${trva((smrtS || smrtC) / 60)}.`
-          : 'Spánek: ' + kde
+          ? `${z ? z.cs + ': ' : ''}${velke(!!z, smrtS && smrtC ? 'tohle' : smrtS ? 'spánek' : 'čekání')} nepřežiješ. Zdraví dojde za ${trva((smrtS || smrtC) / 60)}.`
+          : 'Spánek: ' +
+            kde +
+            (stuj.proc ? `. Čekat vydržíš ${stuj.H * 60 < 1 ? 'jen chvíli' : trva(stuj.H)}, pak ${POTOM[stuj.proc] || stuj.proc}` : '')
     }</p>
-    ${z?.lek && !dang ? `<button class="bt mal g" data-jdi="lek" ${T('Ošetřit', `${z.cs} přestane hned.`)}>${ic('bandage')}Ošetřit: ${it(z.lek).cs.toLowerCase()}</button>` : ''}
+    ${z?.lek && !dang ? `<button class="bt mal g" data-jdi="lek" ${T('Ošetřit', (it(z.lek).rad || 0) < 0 && z.cs === ZARENI_CS ? 'Záření v těle klesne.' : `${z.cs} přestane hned.`)}>${ic('bandage')}Ošetřit: ${it(z.lek).cs.toLowerCase()}</button>` : ''}
     ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${jak < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', maPostel() ? 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.' : 'Dojdeš domů a pak si vybereš, jak dlouho. Postel tam ještě nemáš.')}>${ic('home')}Spát doma</button>` : ''}
     ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T(kusStanice(G, 'kamna') ? 'Ohřát se u kamen' : 'Ohřát se u radiátoru', !ohen ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${ohen && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u ${kusStanice(G, 'kamna') ? 'kamen' : 'radiátoru'}, 20 min</button>` : ''}`;
   };

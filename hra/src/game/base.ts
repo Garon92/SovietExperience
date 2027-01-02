@@ -1760,14 +1760,13 @@ export class Hra extends Dvur {
   private *pockejPo(h: number, lehne: boolean, pass = (m: number, o: CasO): Kousky => this.passPo(m, o)): Kousky<[number, string]> {
     /** kdo si lehne, odpočine si jako ve vlastní posteli */
     const spi = lehne && this.isHome() && !neusnes(this);
-    const chybi = () => (S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '');
+    const chybi = () => this.chybiMi([S.food, S.water, S.warm]);
     let n = 0;
     while (n < h - 0.01) {
       // vlak už je na místě a brzdí: dokud nezastaví, čekat nejde
       if (jedeVlak() && S.t >= vzbudit(this)) return [n, 'vlak brzdí'];
       // skončí se ve chvíli, kdy něco začne docházet, ne až s koncem hodiny. Kdo se dal do čekání už žíznivý, vydrží nejdéle do nuly
-      const [j, v, z] = this.tok({ rest: true }),
-        dojde = Math.min(...[[S.food, j], [S.water, v], [S.warm, z]].map(([x, u]) => (u > 0 ? Math.max(0, x > 14 ? x - 13.9 : x) / u : 60))); // prettier-ignore
+      const dojde = this.krokCekani([S.food, S.water, S.warm]);
       if (dojde < 0.5 && chybi()) return [n, chybi()];
       // čeká se přesně do chvíle, kdy venku ztichne, ne až o hodinu déle
       const at = vzbudit(this),

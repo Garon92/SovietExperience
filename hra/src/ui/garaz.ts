@@ -54,6 +54,11 @@ const MOJE: Record<string, string> = {
   an2: 'MOJE LETADLO'
 };
 type Co = { d: 'moje' | 'vrak'; a: O.Auto } | { d: 'prodej'; n: D.NabA } | { d: 'stavba'; s: Dilo } | { d: 'postav'; t: string };
+/** Co stojí vrak na laně, řečeno dřív, než ho hráč přiváže. */
+const VLEKEM: [string, string, number][] = [
+  ['palivo', `+${Math.round((D.VLEK.pal - 1) * 100)} %`, -1],
+  ['rychlost', `−${Math.round((1 - D.VLEK.v) * 100)} %`, -1]
+];
 export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hráč do okna vrací */ znovu?: string) {
   const G = ui.G,
     w = ui.win('gar', '<div class="gar"></div>', {}),
@@ -78,9 +83,10 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
   };
   // vlastní auto i s tím, co má za sebou zapřažené
   const uveze = (t: string, up: string[], id: string) => O.kapacita({ ...S.auta?.find(a => a.id === id && a.t === t), t, up } as any),
-    kmDen = (t: string, up: string[]) => Math.round(AUT[t].km * rychlU(up)),
+    /** `id` = vlastní auto: s vrakem na laně je pomalejší, v seznamu i na kartě */
+    kmDen = (t: string, up: string[], id = '') => Math.round(AUT[t].km * rychlU(up) * (D.naLane({ id } as O.Auto, S.city) ? D.VLEK.v : 1)),
     rada = (t: string, up: string[], st: number, id: string) =>
-      `<div class="rd"><span>${ic('crate')}${O.beden(uveze(t, up, id))}</span><span>${ic('map')}${kmDen(t, up)} km</span><span>${ic('wrench')}${Math.round(st)} %</span></div>`;
+      `<div class="rd"><span>${ic('crate')}${O.beden(uveze(t, up, id))}</span><span>${ic('map')}${kmDen(t, up, id)} km</span><span>${ic('wrench')}${Math.round(st)} %</span></div>`;
   const karta = (id: string, t: string, st: number, up: string[], vrak: boolean, cena: string, m = false, jm = AUT[t].cs, obr = autoIm(t, vrak)) =>
     `<button class="akr ${vyb === id ? 'on' : ''}" data-id="${id}"><div class="aft">${obr}</div>${cena ? `<span class="ce ${m ? 'm' : ''}">${cena}</span>` : ''}<b>${jm}</b>${rada(t, up, st, id)}<i class="sv" style="width:${clamp(st, 2, 100)}%;background:${st > 60 ? '#7f9a34' : st > 30 ? '#c69a34' : '#b8442c'}"></i></button>`;
   /** Co se opravou změní: o kolik dřív se s ním dojede tam, kam má hráč zrovna namířeno. */
@@ -128,7 +134,8 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
     st: number,
     up: string[],
     extra: [string, string, string, string, string?][] = [],
-    /** co by na autě bylo navíc */ nove?: string[]
+    /** co by na autě bylo navíc */ nove?: string[],
+    /** vrak, který to auto zrovna táhne */ vlek?: O.Auto
   ) => {
     const A = AUT[t],
       cisla = (up: string[]): [string, string, string, string, string?][] => [
@@ -141,14 +148,14 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
         [
           'map',
           'za den',
-          kmDen(t, up) + ' km',
+          kmDen(t, up, vlek?.vlek) + ' km',
           A.kudy === 'voda'
             ? 'Sníh ani bahno ji nezdrží. V zimě ale může zamrznout přístav, mapa to u cíle řekne.'
             : A.kudy === 'vzduch'
               ? 'Vzduchem, sníh ani bahno nevadí.'
               : snehem(t, up) + ' rychlosti.' + (um('rizSnih') && A.kudy === 'silnice' ? ' Sníh ani bahno ti nevadí.' : '')
         ],
-        D.spotreba(t, up),
+        D.spotreba(t, up, [], vlek ? D.VLEK.pal : 1),
         ['cold', 'teplo', `+${A.teplo + teploU(up)}°`, 'O kolik stupňů míň mrzneš na cestě.'],
         ['people', 'míst', String(A.mist), 'Kolik lidí se vejde, i s tebou.'],
         [
@@ -230,7 +237,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
                 : muze[0]
                   ? `Pojede za autem ${O.autoJm(muze[0])}, až odjedeš. Ve městě, kde bydlíš, ho spravíš za míň dílů.${misto1 ? ` Odváže se kvůli tomu ${O.autoJm(misto1)}, zůstane stát tady.` : ''}`
                   : 'Vrak odtáhneš do jiného města.',
-              [],
+              tahne || !muze[0] ? [] : VLEKEM,
               tahne
                 ? undefined
                 : !um('rizVlek')
@@ -241,7 +248,8 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
             )}>${ic('rope')}${tahne ? 'Odvázat' : 'Na lano'}</button>`
       }</div>`;
     }
-    const lze = D.cenaOprav(a),
+    const vlek = D.naLane(a, a.kde),
+      lze = D.cenaOprav(a),
       n = lze || D.cenaOpravy(a),
       m = O.poRuce('soucastky'),
       vse = D.vylVse(a),
@@ -276,9 +284,20 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
                 string
               ]
             ]
+          : []),
+        ...(vlek
+          ? [
+              [
+                'rope',
+                'na laně',
+                O.autoJm(vlek),
+                'S vrakem na laně spálí o 30 % víc a jede o čtvrtinu pomaleji. Odvážeš ho, když si ten vrak tady vybereš.'
+              ] as [string, string, string, string]
+            ]
           : [])
       ],
-      nove
+      nove,
+      vlek
     )}
     <div class="slt">${sl.join('')}</div>${
       a.nak.length

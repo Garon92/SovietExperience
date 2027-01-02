@@ -383,7 +383,7 @@ export function oknoDilna(
           ok = D.mamSur(G, c) && D.dosah(G, s);
         akce =
           cena(c) +
-          (D.dosah(G, s) ? '' : `<div class="du">chybí ${MISTA[D.kdeSe(s)][0].toLowerCase()}</div>`) +
+          (D.dosah(G, s) ? '' : `<div class="du">${D.naCem(s)}</div>`) +
           `<button class="bt ${ok ? 'g' : ''}" data-a="dil" ${ok ? '' : 'disabled'} ${T('Vyměnit díl', '', [['trvá', casPrace(D.VYMENA_MIN)]])}>${ic('swap')}Vyměnit ${dil4(P[dil].cs)}</button>`;
       } else if (rezim === 'uprava' && upr) {
         const je = (s.up || []).includes(upr),
@@ -391,7 +391,7 @@ export function oknoDilna(
         akce = je
           ? sundatHtml(s, upr)
           : cena(UPR[upr].need) +
-            (x && x !== 'chybí suroviny' ? `<div class="du">${x}</div>` : '') +
+            (x && x !== 'chybí suroviny' ? `<div class="du">${x === D.NENI_KDE ? D.naCem(s) : x}</div>` : '') +
             `<button class="bt ${x ? '' : 'g'}" data-a="uprava" ${x ? 'disabled' : ''} ${T('Přidat úpravu', '', [['trvá', casPrace(D.UPRAVA_MIN)]])}>${ic(UPR[upr].ic)}Přidat</button>`;
       } else {
         const z = G.upCost(s),
@@ -406,7 +406,9 @@ export function oknoDilna(
             ? 'Není co opravovat, věc je jako nová.'
             : op === 'líp to neumíš'
               ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
-              : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
+              : op === D.NENI_KDE
+                ? D.naCem(s)
+                : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
           op === 'jako nová' || op === 'líp to neumíš'
             ? []
             : [['trvá', casPrace(D.OPRAVA_MIN)], ['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]

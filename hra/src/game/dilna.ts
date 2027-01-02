@@ -49,7 +49,7 @@ let naDalku: string | null = null;
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
-  if (naDalku) return S.cities[naDalku]?.stations[st] || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
+  if (naDalku) return Math.max(um('mecDilna') || (st === 'ponk' && has(S.inv, 'naradi')) ? 1 : 0, S.cities[naDalku]?.stations[st] || 0);
   const l = tady(G, st);
   if (um('mecDilna')) return Math.max(1, l, G.c.stations[st] || 0);
   return l || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
@@ -417,8 +417,11 @@ export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
 export function cenaDilu(s: St, i: number, m: string): [string, number][] {
   return [[m, dilyVeci(ITEMS[s.i])[i].n]];
 }
+/** Krátce do seznamu; čím se to dá spravit, říká naCem. */ export const NENI_KDE = 'není na čem';
 /** Ponk, nebo šicí stroj u látek. */
 export const kdeSe = (s: St): Misto => (['odev', 'zada'].includes(druhVeci(ITEMS[s.i]) || '') ? 'sici' : 'ponk');
+/** Co k té práci pomůže, když není po ruce nic: každá z těch věcí stačí sama. */
+export const naCem = (s: St): string => `Pomůže ${kdeSe(s) === 'sici' ? 'šicí stroj, ponk' : 'ponk'} nebo kufřík nářadí.`;
 export const dosah = (G: Hra, s: St): boolean => uroven(G, kdeSe(s)) > 0 || uroven(G, 'ponk') > 0;
 /** Jaký kus to bude po výměně dílu: i s tím, že nový díl věc omladí. Líp než opravou to nepůjde. */
 export function poVymene(G: Hra, s: St, i: number, m: string): St {
@@ -523,7 +526,7 @@ export function braniUprave(G: Hra, s: St, id: string): string {
   if (u.plan && !S.plany.includes('up:' + id)) return 'chybí plán';
   if (s.jm && nicNeprida(s, id)) return 'téhle nic nepřidá';
   if (u.dov && S.dov[u.dov[0]] < u.dov[1]) return `${DOVCS[u.dov[0]].toLowerCase()} ${u.dov[1]}`;
-  if (!dosah(G, s)) return 'chybí ponk';
+  if (!dosah(G, s)) return NENI_KDE;
   if (!mamSur(G, u.need)) return 'chybí suroviny';
   return '';
 }
@@ -595,7 +598,7 @@ export const cenaOpravy = (s: St): [string, number][] =>
   opravaZa(ITEMS[s.i], s.mt, s.o || 0, (um('mecLevne') || ponkVsude() ? 0.5 : 1) / (1 + mod('oprava') / 100));
 export function braniOprave(G: Hra, s: St): string {
   if ((s.o || 0) <= dnoOpravy(G) + 1) return (s.o || 0) < 2 ? 'jako nová' : 'líp to neumíš';
-  if (!dosah(G, s) && !ponkVsude()) return 'chybí ponk';
+  if (!dosah(G, s) && !ponkVsude()) return NENI_KDE;
   if (!mamSur(G, cenaOpravy(s))) return 'chybí suroviny';
   return '';
 }

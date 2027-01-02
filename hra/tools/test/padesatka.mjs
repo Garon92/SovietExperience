@@ -98,6 +98,19 @@ if (ma('cesta')) {
       if (process.env.VSE) console.log('  ', JSON.stringify({ ...je, trvalo, pul }));
     }
   }
+  // kdo se přikrčí, tomu šipka hned řekne, jak dlouho to potrvá plížením, a po narovnání zase běh
+  {
+    const r = await cti(
+      p,
+      `(() => { G.naUlici([70, 30], 0); const L = G.city.lvl.path([G.me.x, G.me.z], dom, { near: false }), ven = { stoj: se.T.minutKam(G, dom) };
+        G.plizi = true; ven.pliz = se.T.minutKam(G, dom); ven.slib = se.T.minutChuze(G, L); G.plizi = false; ven.zpet = se.T.minutKam(G, dom); return ven; })()`
+    );
+    over(
+      r.pliz > r.stoj * 1.4 && Math.abs(r.pliz - r.slib) < 0.6,
+      `šipka při plížení říká ${r.pliz.toFixed(1)}, cesta ${r.slib.toFixed(1)}, během ${r.stoj.toFixed(1)}`
+    );
+    over(Math.abs(r.zpet - r.stoj) < 0.05, `po narovnání ${r.zpet.toFixed(1)} místo ${r.stoj.toFixed(1)}`);
+  }
   // šipka nesmí brzdit: cesta se hledá jen občas a jedno hledání se vejde do snímku
   const jedna = await p.eval(
     `(() => { G.naUlici([40, 8], 0); const t = performance.now(); for (let i = 0; i < 20; i++) G.city.lvl.mine(() => G.city.lvl.path([G.me.x, G.me.z], dom, { near: false })); return (performance.now() - t) / 20; })()`

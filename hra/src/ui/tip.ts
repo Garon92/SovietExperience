@@ -378,7 +378,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       doma = has(S.store, d.ammo),
       cizi = !!e.closest('.trd');
     r.push(['střílí', ITEMS[d.ammo].cs.toLowerCase()]);
-    if (d.mag && !cizi) r.push(['nabito', `${s.z || 0} z ${d.mag}`]);
+    if (d.mag && !cizi) r.push(['nabito', s.z == null ? (u ? 'nabije se, než začneš střílet' : 'ne') : `${s.z} z ${d.mag}`]);
     r.push(['u sebe máš', u, u || s.z ? 0 : -1]);
     if (doma) r.push(['ve skladu', doma]);
   }

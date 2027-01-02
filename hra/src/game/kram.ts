@@ -8,6 +8,7 @@ import {
   add,
   clamp,
   dayN,
+  has,
   ktereKusy,
   hour,
   it,
@@ -552,6 +553,26 @@ export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas'
 }
 /** Kolik nábojů je v zásobníku vystavené zbraně. Zákazník je neplatí, a tak si je nechá hráč. */
 export const nabitoV = (s: St) => (it(s).slot && it(s).ammo && s.z! > 0 ? s.z! : 0);
+/** Kolik vlastních nábojů se teď vejde do zásobníku z toho, co je po ruce. Svěřené se samy nenabijí. */
+export const kNabiti = (s: St, Ls: St[][]): number => {
+  const d = it(s);
+  return d.slot && d.mag && d.ammo
+    ? Math.max(
+        0,
+        Math.min(
+          d.mag - (s.z || 0),
+          Ls.reduce((n, L) => n + vlastni(L, d.ammo!), 0)
+        )
+      )
+    : 0;
+};
+const vlastni = (L: St[], i: string) => Math.max(0, has(L, i) - drzi(L, i));
+/** Nabije zbraň mimo boj a vrátí, kolik nábojů do ní šlo. */
+export function nabijZ(s: St, Ls: St[][]): number {
+  const n = kNabiti(s, Ls);
+  if (n > 0 && spend(Ls, it(s).ammo!, n, undefined, L => vlastni(L, it(s).ammo!))) s.z = (s.z || 0) + n;
+  return Math.max(0, n);
+}
 /** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. `k tomu` = druhá věc pro stejného zákazníka. Co na regálu není, to se neprodá. */
 export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
   const x = c / Math.max(0.1, obvykla(k, s) * n),

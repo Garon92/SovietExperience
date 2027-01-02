@@ -266,6 +266,8 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   /** Konečná expresu, který jede ve směru, kde ta stanice leží. */
   const smerEx = (z: string) => expresV(m).find(x => x.kam === z || vystupy(m, x.kam).some(v => v.z === z))?.kam || z,
     /** Je tohle řádek, ke kterému patří rozkliknutá jízdenka? */ naRadku = (z: string) => !!jizd?.startsWith('ex:') && smerEx(jizd.slice(3)) === z;
+  /** Kolik stojí expres tam, stejně jako na jízdence: Severka zkrátí i cestu, za kterou se platí. */
+  const cenaEx = (km: number) => K.jizdne(D.severkou(km), true);
   const jizdenka = (z0: string): string => {
     const ex = z0.startsWith('ex:'),
       z = ex ? z0.slice(3) : z0,
@@ -278,7 +280,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       V = ex ? vystupy(m, smerEx(z)) : [];
     return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${odjezd} Tam budeš ${kdyS(S.t + c.den * 1440)}, pojedeš ${jizda < 48 ? trva(jizda) : dni(Math.round(jizda / 24))}.</span>${
       V.length > 1
-        ? `<div class="vyst"><i>Kde vystoupíš?</i>${V.map(v => `<button class="${v.z === z ? 'on' : ''}" data-vyst="ex:${v.z}"><b>${misto(v.z)!.cs}</b><span>${kdyS(S.t + v.bude)}</span><em>${K.jizdne(v.km, true) ? castka(K.jizdne(v.km, true)) : ''}</em></button>`).join('')}</div>`
+        ? `<div class="vyst"><i>Kde vystoupíš?</i>${V.map(v => `<button class="${v.z === z ? 'on' : ''}" data-vyst="ex:${v.z}"><b>${misto(v.z)!.cs}</b><span>${kdyS(S.t + v.bude)}</span><em>${cenaEx(v.km) ? castka(cenaEx(v.km)) : ''}</em></button>`).join('')}</div>`
         : ''
     }<span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z0}" ${ne ? 'disabled' : ''}>${ic('train')}${ex ? 'Jet expresem' : 'Jet osobním vlakem'}</button></div>`; // prettier-ignore
   };

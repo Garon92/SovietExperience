@@ -7,7 +7,7 @@ import { KRAJOVA } from '../data/krajove';
 import { doDni } from '../core/rod';
 import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
-import { S, St, it, cityS, dayN, kg, maxKg, mk, val, um, clamp, take, jeZam, svoje, nosit, vahaKs } from '../core/state';
+import { S, St, type City, it, cityS, dayN, kg, maxKg, mk, val, um, clamp, take, jeZam, svoje, nosit, vahaKs } from '../core/state';
 import { drz } from './drz';
 import { mn } from '../core/rod';
 import { ic, im, itm, zamek, el, dni } from './kit';
@@ -17,7 +17,7 @@ import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { AUT } from '../data/auta';
 import * as O from '../game/obchod';
-import { domov } from '../game/svet';
+import { domov, maDomov } from '../game/svet';
 import * as J from '../game/jentady';
 import { ZBOZI, ZB, objem } from '../data/zbozi';
 import { T } from './rozhovor';
@@ -62,16 +62,20 @@ export const RADKY = ZBOZI.flatMap(z =>
   z.id === 'ropa' ? [z, { ...z, i: 'kanystr', cs: 'Benzín', ks: 3, kde: 'kde je nafta, tam se stáčí' }] : [z]
 );
 export type TrhTab = 'zbozi' | 'vykup' | 'zakazky' | 'pujcky' | 'pult' | 'regal';
+/** Kam se na trhu kupuje, dokud hráč neřekne jinak. */
+export const vychoziKam = (c: City): O.Kam => {
+  const K = O.kamy();
+  if (maDomov(c) || Object.keys(c.stations).length) for (const k of ['mesto', 'sklad']) if (K.includes(k)) return k;
+  return O.autaTu().sort((a, b) => O.kapacita(b) - O.kapacita(a))[0]?.id || 'batoh';
+};
 export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   if (trhZavren()) return ui.toast('Zákaz vycházení. Trh otevře ráno', 'locked', -1);
   const G = ui.G,
     w = ui.win('trh', '<div class="trh"></div>', {}),
     e = w.querySelector('.trh') as HTMLElement;
   let tab: TrhTab = tab0,
-    // nejdřív největší auto, pak domácí sklad, pak batoh
-    kam: O.Kam =
-      O.autaTu().sort((a, b) => O.kapacita(b) - O.kapacita(a))[0]?.id ||
-      (S.city === G.c.id && Object.keys(cityS().stations).length ? 'sklad' : 'batoh'),
+    // kde má hráč sklad, tam se kupuje do skladu, i když na nádraží stojí vlak; jinde do největšího auta, a teprve pak do batohu
+    kam: O.Kam = vychoziKam(G.c),
     // 0 = kus, 1 = bedna, 2 = deset beden, 3 = co se vejde; kdo nemá auto ani na jednu bednu, začíná po kuse
     krok = O.autaTu().length || O.naUctu() >= 150 ? 1 : 0;
   audio.scene('trade');
