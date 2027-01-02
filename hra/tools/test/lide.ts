@@ -230,7 +230,7 @@ for (const dif of [0, 1, 2]) {
   if (domovMesto() !== a.id) zle('z osady nevede cesta domů, ale k nejbližšímu bytu');
   staneSeDomovem(b);
   if (!jeDomov(b) || !jeOsada(a) || osady().includes(b.id) || !osady().includes(a.id)) zle('po přestěhování neplatí, že je domov jen jeden');
-  if (b.crew.length !== 1 || a.crew.length) zle('lidé se jménem se nepřestěhovali s hráčem');
+  if (b.crew.length || a.crew.length !== 1) zle('kdo se jménem zůstal doma, má tam zůstat i po změně domova');
   if (a.lidi !== 9) zle('lidé, kteří žili ve starém domově, se ztratili');
   if (Object.values(S.cities).filter(c => jeDomov(c)).length !== 1) zle('domovů je víc než jeden');
   staneSeDomovem(a);

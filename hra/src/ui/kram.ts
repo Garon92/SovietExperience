@@ -62,6 +62,9 @@ export function kramOkno(ui: Ui, t0?: Tab) {
   const G = G0(ui);
   if (t0) tab = t0;
   filtr = '';
+  /** Pořadí věcí k vystavení, jak je hráč viděl poprvé, a pro který filtr platí. */
+  let rada: St[] = [],
+    radaF: string | null = null;
   const w = ui.win('kram', '<div class="kxo"></div>'),
     e = w.querySelector('.kxo') as HTMLElement;
   /** Odkud se bere a kam se vrací zboží. */
@@ -142,6 +145,13 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         .join('');
     const L = zdroje().flatMap(([Z, kde]) => Z.filter(s => K.jdeProdat(s)).map(s => ({ s, kde }))),
       V = L.filter(q => jeDruh(q.s.i, filtr)).sort((a, b) => poradiD(a.s.i) - poradiD(b.s.i) || it(b.s).val - it(a.s).val);
+    // co hráč vystavil, po tom zůstane prázdné místo: jinak by pod myš vklouzla jiná věc a další klik by vystavil ji
+    if (radaF !== filtr) ((rada = []), (radaF = filtr));
+    for (const { s } of V) {
+      if (rada.includes(s)) continue;
+      const d = rada.findIndex(x => x.i === s.i && !V.some(q => q.s === x));
+      d < 0 ? rada.push(s) : (rada[d] = s);
+    }
     return `<div class="kxt"><section class="pp kxl">${cast + vyprodane(k) || prazdno('crate', 'Regály jsou prázdné', 'Vpravo klikni na to, co chceš prodávat.')}</section>
       <section class="pp kxs"><h4>${ic('chest')}Vystavit na regál<span class="kxm" ${T('Volná místa', 'Každý druh zboží zabere jedno.', [['na jeden druh', KRAMY[k.l - 1].kus + ' ks']])}>${k.Z.length}/${K.DK(k).mist}</span></h4>
       ${filtrHtml(
@@ -149,7 +159,22 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         filtr,
         'data-f="'
       )}
-      <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vystaviSe(k, q.kde === 'sklad' ? S.store : S.inv, q.s) > 0 ? '' : 'no', doma() ? `<span class="kde">${ic(q.kde === 'sklad' ? 'sklad' : 'bag')}</span>` : '')).join('') || `<p>${L.length ? 'V téhle skupině už nic není.' : doma() ? 'Ve skladu ani v batohu není nic na prodej.' : 'V batohu není nic na prodej.'}</p>`}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
+      <div class="kxi">${
+        (V.length ? rada : [])
+          .map(x => {
+            const q = V.find(q => q.s === x);
+            return q
+              ? itm(
+                  q.s,
+                  (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s),
+                  K.vystaviSe(k, q.kde === 'sklad' ? S.store : S.inv, q.s) > 0 ? '' : 'no',
+                  doma() ? `<span class="kde">${ic(q.kde === 'sklad' ? 'sklad' : 'bag')}</span>` : ''
+                )
+              : `<div class="it pra">${im(x.i)}</div>`;
+          })
+          .join('') ||
+        `<p>${L.length ? 'V téhle skupině už nic není.' : doma() ? 'Ve skladu ani v batohu není nic na prodej.' : 'V batohu není nic na prodej.'}</p>`
+      }</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
   };
 
   // ——— kniha ———
@@ -288,6 +313,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     if (!k) return;
     if ((x = q('[data-t]'))) {
       tab = x.dataset.t as Tab;
+      radaF = null;
       audio.sfx('paper', { vol: 0.4 });
       return draw();
     }

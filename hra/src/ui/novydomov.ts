@@ -107,7 +107,14 @@ export function novyDomovOkno(ui: Ui, kam = S.city, /** byt, ve kterém hráč s
           (!p.beden && !p.vozy.some(q => q.beden) ? '<p>Máš jen batoh. Začátek bude těžký.</p>' : '')
         : '<p>S tím, co si přivezeš. Naložíš vlak nebo auto, vezmeš partu a na místě se rozhodneš.</p>'
     }</div><div class="dk"><h4>Zůstane: ${stary}</h4>${
-      (z.kdo.length ? radek('people', 'Parta doma', jmena(z.kdo), T('Parta doma', 'Až tam přijedeš, můžeš si pro ně dojít.')) : '') +
+      (z.kdo.length
+        ? radek(
+            'people',
+            'Parta doma',
+            jmena(z.kdo),
+            T('Parta doma', 'Místo ti neberou, tady si přibereš nové lidi. Až tam přijedeš, můžeš si pro ně dojít.')
+          )
+        : '') +
       (z.lidi ? radek('home', 'Obyvatelé', String(z.lidi)) : '') +
       (z.stroju
         ? radek(

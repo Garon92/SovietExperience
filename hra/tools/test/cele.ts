@@ -1,7 +1,7 @@
 // Věc je jen jedna a cesta celá: přendávání nic nezdvojí ani neztratí, rozjetá cesta se po načtení dojede se vším, co se na ní stalo,
 // krám nesahá na zamčené ani odložené, trať leží i pod závějí a člověk stárne od svého prvního dne.
 import { over, konec, nova, nacti, osoba, druhe, bez, auto, boj, presun } from './svet';
-import { S, add, take, kusy, mk, dayN, maxAp, zamkni, it, mistoZbrani, type St } from '../../src/core/state';
+import { S, add, has, take, kusy, mk, dayN, maxAp, zamkni, it, mistoZbrani, type St } from '../../src/core/state';
 import { ITEMS } from '../../src/data/items';
 import { AUT } from '../../src/data/auta';
 import { bezNul, srovnej, vyloz } from '../../src/game/veci';
@@ -364,16 +364,20 @@ for (let lidi = 0; lidi < 5; lidi++)
         const ob = K.predejObj(G, o);
         over(ob === smi >= 15 && kolik(S.store) >= Math.min(doma, necham), `${t}: objednávka ${ob}, doma zbylo ${kolik(S.store)}`);
       }
-  // krám, za kterým se domov odstěhoval, čeká; ve svém městě prodává
+  // krám zůstává u svého domova: když je domov jinde, má zavřeno a zboží leží ve skladu; doma prodává
   for (const pryc of [0, 1]) {
     const { k } = stanek();
     k.Z.push(kusy('chleb', 24), kusy('caj', 24), kusy('vodka', 24));
     druhe('inta');
-    if (pryc) S.dom = 'inta';
+    if (pryc) {
+      S.dom = 'inta';
+      K.kramDoma();
+    }
     S.t += 1440 * 4;
     const r = S.rub;
     K.behKramu();
-    over(pryc ? S.rub === r && k.t === S.t : S.rub > r, `krám ${pryc ? 'po odstěhování' : 'doma'}: tržba ${S.rub - r}`);
+    over(pryc ? S.rub === r : S.rub > r, `krám ${pryc ? 'po odstěhování' : 'doma'}: tržba ${S.rub - r}`);
+    if (pryc) over(!S.kram && S.kramy?.vorkuta === k && !k.Z.length && has(S.store, 'chleb') >= 24, 'krám po odstěhování: zboží není ve skladu');
   }
   // co o slevě stojí na tlačítku, to se s pověstí stane; součet tržeb nezávisí na tom, po kolika kusech se prodávalo
   for (const pov of [5, 46, 80, 95, 100])

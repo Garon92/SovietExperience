@@ -76,8 +76,8 @@ const dum = (b: number, s: number) => b + '/' + s;
 export const opraveny = (h?: House) => !!(h?.el && h.top);
 /** Kdo má jméno: parta, která jde s hráčem, a pár lidí doma, ze kterých si vybírá. */
 export const kolikJmen = () => kolikParty() + 3;
-/** Kolik lidí se jménem by se ještě vešlo. */
-export const volnoJmen = () => Math.max(0, kolikJmen() - S.parta.length - Object.values(S.cities).reduce((a, c) => a + c.crew.length, 0));
+/** Kolik lidí se jménem by se ještě vešlo. Kdo zůstal ve starém domově, o toho se stará správce: místo v novém nebere. */
+export const volnoJmen = () => Math.max(0, kolikJmen() - S.parta.length - (S.cities[domov()]?.crew.length || 0));
 /** Kolik lidí tu žije i s partou. Hráč se nepočítá. */
 export const zije = (c: City) => (c.lidi || 0) + c.crew.length + (c.id === domov() ? S.parta.length : 0);
 /** Kolik bytů ve vchodě jde obydlet: pod halou, bez hráčova bytu a bez cizích. */

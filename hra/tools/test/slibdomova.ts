@@ -14,7 +14,9 @@ import { bytV, daSeBydlet, novyByt, okoloDomu, prijelo, procSem, sem, tadyNe, za
 import { noveMisto } from '../../src/game/osady';
 import { domov, jeDomov, jeOsada, maDomov } from '../../src/game/svet';
 import { dozen } from '../../src/game/cestuj';
-import { vem } from '../../src/game/parta';
+import { kamNovy, kolikParty, vem } from '../../src/game/parta';
+import { kolikJmen, volnoJmen } from '../../src/game/obyvatele';
+import { zaKoho } from '../../src/game/druh';
 import { jeMale, okoli } from '../../src/data/mista';
 import { CITIES } from '../../src/data/cities';
 import { bytyPatra, jeDum, obytny } from '../../src/world/domy';
@@ -313,6 +315,29 @@ for (const [kam, seed, prazdno] of [
   );
   over(S.parta.length === 1 && S.parta[0] === c && !n.crew.length, `${kam}: s hráčem je ${S.parta.length}, v novém domově ${n.crew.length}`);
   over(!zacniTady(G), `${kam}: dvakrát totéž`);
+  // kdo zůstal ve starém domově, nebere místo v partě: v novém se dá přibrat plná parta, a ani tady ne přes strop
+  {
+    const umi = S.umi;
+    S.umi = [...umi, 'velDruhy', 'velCeta'] as any;
+    const bylo = S.parta.slice(),
+      crew = stary.crew.slice();
+    while (stary.crew.length < kolikJmen()) stary.crew.push(osoba(G, 400 + stary.crew.length));
+    over(volnoJmen() === kolikJmen() - 1, `${kam}: po změně domova je volno ${volnoJmen()} z ${kolikJmen() - 1}`);
+    over(!zaKoho().some(z => z.jak === 'pryc'), `${kam}: kvůli novému člověku by někdo odešel nadobro`);
+    for (let i = 1; S.parta.length < kolikParty(); i++) {
+      over(kamNovy() === 'parta', `${kam}: ${i + 1}. člověk nemůže jít s hráčem (${kamNovy() || 'nikam'})`);
+      S.parta.push(osoba(G, 500 + i));
+    }
+    for (let i = 0; i < 20 && kamNovy() === 'doma'; i++) n.crew.push(osoba(G, 600 + i));
+    over(
+      S.parta.length + n.crew.length === kolikJmen() && !kamNovy(),
+      `${kam}: v novém domově je ${S.parta.length + n.crew.length} lidí se jménem, strop ${kolikJmen()}`
+    );
+    S.parta = bylo;
+    stary.crew = crew;
+    n.crew = [];
+    S.umi = umi;
+  }
   // za měsíc tam pořád jsou, nikdo neodešel hlady a jde si pro ně dojít
   n.sklad = S.store;
   n.left = S.t;
