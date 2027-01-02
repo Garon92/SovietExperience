@@ -7,7 +7,7 @@ import { zOci } from '../world/oci';
 import { potme } from '../world/jeviste';
 import type { P2 } from '../world/level';
 import { SPD } from './units';
-import { prestehuj, StehPlan, Vylozeno } from './stehovani';
+import { prestehuj, StehPlan, tadyNe, Vylozeno, zacniTady } from './stehovani';
 import { dorazil, nocNaCeste } from './cestuj';
 import { priStehovani } from './domov';
 import { prisli, vyklid, vystupTady } from './nadrazi';
@@ -15,7 +15,7 @@ import { mn } from '../core/rod';
 import { odkudVlak, poKolejich } from './koleje';
 import { nasedli } from './ukoly';
 import { stehujKram } from './kram';
-import { domov } from './svet';
+import { domov, maDomov } from './svet';
 import { AUT } from '../data/auta';
 import { kapacita } from './obchod';
 
@@ -76,6 +76,25 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
     G.c.news = Z;
     G.ui.news(Z, misto(S.city)!.cs);
   }
+  return true;
+}
+/** Domov je hned tady a nic se nevozí. Když tu hráč ještě nemá zabydlený byt, zabydlí napřed ten, ve kterém stojí. */
+export async function bydletTady(G: Hra, byt?: number): Promise<boolean> {
+  if (G.lock) return false;
+  G.ui.close();
+  if (G.mode !== 'volno') return false;
+  if (byt != null && !maDomov(G.c) && !(await G.settle(byt))) return false;
+  if (!zacniTady(G)) return (G.ui.toast(tadyNe(G) || 'Teď to nejde', 'home', -1), false);
+  G.prekresli();
+  // krám jde s hráčem: postaví se tu prázdný
+  stehujKram(G);
+  audio.sfx('light_on');
+  G.lit();
+  G.ui.banner('Nový domov', misto(S.city)!.cs);
+  G.ui.hud();
+  G.music();
+  G.checkGoals();
+  G.save();
   return true;
 }
 /** Dny na cestě se odžijí a hra se uloží; od téhle chvíle je domov jinde. */

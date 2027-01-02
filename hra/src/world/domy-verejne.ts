@@ -13319,7 +13319,7 @@ KDO.benzinka = (d, S) => {
     const x = cx + s * STOJANY.x;
     kr(x - 1.15, 0, x + 1.15, 0.18, zp - 0.45, zp + 0.25, '#a8a498');
     stojan(x - 0.55, zp - 0.1, barvy[s > 0 ? 0 : 1], S.li, on);
-    r.ch(0.85) && stojan(x + 0.55, zp - 0.1, barvy[2], S.li, on && r.ch(0.7));
+    r.ch(0.85) && stojan(x + 0.55, zp - 0.1, barvy[2], S.li, r.ch(0.7) && on);
   }
   // vysoký poutač na viditelném rohu
   const nap = b.name ?? 'АЗС',

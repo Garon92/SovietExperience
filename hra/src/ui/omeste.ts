@@ -49,7 +49,7 @@ export function fakta(id: string): Fakt[] {
       k: 0,
       tip: [
         'Kolik lidí tu žilo',
-        'Velké město má víc domů, místa na dvoře a větší obchody. V malém je klid a jedno řemeslo umí líp než kdekoliv jinde.',
+        'Velké město má víc domů a větší obchody. V malém je klid a jedno řemeslo umí líp než kdekoliv jinde.',
         [['domů', m.n]]
       ]
     });

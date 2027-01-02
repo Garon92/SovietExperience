@@ -187,8 +187,9 @@ for (const r of RECEPTY.filter(r => D.NA_OHNI.has(r.id)))
       S.pinM = 'vorkuta';
       const { C, ne } = D.stavHledaneho(G, r),
         tady = D.jdeHned(G, r);
-      over(!C.length, `${r.id}: chybí ${JSON.stringify(C)}`);
-      if (!tady) over(jde ? ne === 'vyrobíš to doma' : ne === 'není čím topit', `${r.id}, žár ${topi}, uhlí ${uhli}+${batoh}, sud venku ${ohenVenku}: „${ne}“`);
+      // k vychladlým kamnům bez topiva chybí dřevo, stejně jako chybí mouka: shání se a svítí v kořisti
+      if (!tady) over(jde ? !C.length : C.length === 1 && C[0][0] === 'drevo' && C[0][1] > 0, `${r.id}: chybí ${JSON.stringify(C)}`);
+      if (!tady) over(ne === (jde ? 'vyrobíš to doma' : ''), `${r.id}, žár ${topi}, uhlí ${uhli}+${batoh}, sud venku ${ohenVenku}: „${ne}“`);
     }
 
 // ——— 4. vykládka udělá, co předem ukáže ———

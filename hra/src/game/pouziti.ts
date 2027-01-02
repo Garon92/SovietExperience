@@ -46,6 +46,7 @@ import { DOVN, DOV } from '../data/postava';
 import { audio } from '../audio/audio';
 import { chranen, dejUc, zrusUc, vylec, ucin } from './ucinky';
 import { cvic, uc } from './vyvoj';
+import { vlastnich } from './dvory';
 import { jedlici } from './domov';
 import { podNohama } from './zivot';
 import { prehravac } from './radio';
@@ -459,7 +460,7 @@ export function hroziZle(G: Hra, s: St): number {
 }
 /**
  * Co nabídnout, když hráč klikne na hlad nebo žízeň: každý druh jednou, ať dvojí chleba nevytlačí jablka.
- * Napřed to, po čem nic nehrozí a co nepřebije dobré jídlo předtím, a z batohu dřív než ze skladu. `dal` = kolik druhů se do prvního pohledu nevešlo.
+ * Napřed vlastní, po čem nic nehrozí a co nepřebije dobré jídlo předtím, a z batohu dřív než ze skladu. Svěřené až nakonec. `dal` = kolik druhů se do prvního pohledu nevešlo.
  */
 export function coDoplni(
   batoh: St[],
@@ -470,14 +471,20 @@ export function coDoplni(
   vejde = 8,
   ztrata: (s: St) => number = () => 0
 ): { L: St[]; dal: number } {
-  const D = new Map<string, St>();
-  for (const s of [...batoh, ...sklad]) {
+  const D = new Map<string, St>(),
+    // vlastní kus odkudkoli má přednost před nákladem, který někdo čeká
+    jeMoje = [batoh, sklad].map(vlastnich),
+    cizi = (s: St) => (batoh.includes(s) ? jeMoje[0](s) : jeMoje[1](s)) < 1 && !(s.n < 1),
+    vse0 = [...batoh, ...sklad];
+  for (const s of [...vse0.filter(s => !cizi(s)), ...vse0.filter(cizi)]) {
     // dva hrnce téhož jídla nemusí zasytit stejně: pak jsou to dvě volby
     const n = kolik(s),
       k = s.i + '|' + it(s).cs + '|' + Math.round(n);
     if (n > 0 && !D.has(k)) D.set(k, s);
   }
-  const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || ztrata(a) - ztrata(b) || kolik(b) - kolik(a) || it(a).val - it(b).val);
+  const L = [...D.values()].sort(
+    (a, b) => +cizi(a) - +cizi(b) || zle(a) - zle(b) || ztrata(a) - ztrata(b) || kolik(b) - kolik(a) || it(a).val - it(b).val
+  );
   return vse || L.length <= vejde ? { L, dal: 0 } : { L: L.slice(0, vejde), dal: L.length - vejde };
 }
 /** Vzal by si to ve vlaku k jídlu sám od sebe? Nic, kvůli čemu by se muselo topit cizím nákladem, nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
@@ -643,10 +650,22 @@ export const pomuze = (s: St) => {
 export const spravi = (s: St): string[] => (s.jm && s.i !== 'esus' ? [] : S.uc.filter(u => u.do > S.t && lecitelne(s, u.id)).map(u => u.id));
 /** Bez čeho se dá ještě chvíli být: rána z boje má přednost. */
 const LEHKE = ['nachlaz', 'kocovina', 'abstak'];
+/** Kam až může zdraví vystoupat, když tahle věc spraví, co umí: nemoc strop drží dole a zmizí dřív, než se doplňuje. */
+export function stropPo(s: St): number {
+  const P = spravi(s);
+  if (!P.length) return maxHp();
+  const uc = S.uc;
+  try {
+    S.uc = uc.filter(u => !P.includes(u.id));
+    return maxHp();
+  } finally {
+    S.uc = uc;
+  }
+}
 /** Jak moc teď pomůže na zdraví: napřed vážná zranění, pak kolik životů opravdu přidá. Co je zrovna k ničemu, zůstane na konci. */
 export function pomocZdravi(G: Hra, s: St): number {
   const h = kolikDa(G, s, 'hp'),
-    v = spravi(s).reduce((a, u) => a + (LEHKE.includes(u) ? 25 : 1000), 0) + (h > 0 ? Math.min(h, Math.max(0, maxHp() - S.hp)) : 0);
+    v = spravi(s).reduce((a, u) => a + (LEHKE.includes(u) ? 25 : 1000), 0) + (h > 0 ? Math.min(h, Math.max(0, stropPo(s) - S.hp)) : 0);
   // co hráče zbaví aspoň záření nebo únavy, to je před tím, co by teď nepomohlo vůbec
   return v || (h > 0 ? (pomuze(s) ? 0.1 : 0.01) : 0);
 }

@@ -2,8 +2,22 @@
 const LISTY = ['#vjz', '#mdl', '#podp', '#vanp', '#mul', '#dum'],
   MEZERA = 6;
 type Kus = { l: number; r: number; t: number; b: number };
-/** Volá se po překreslení. Lišta, která by něco zakryla, sjede pod to. */
-export function srovnejNahore(root: HTMLElement) {
+let dalsi = 0,
+  ceka = false;
+/**
+ * Volá se každý obrázek, `zmena` = lišta se překreslila. Když se překresluje pořád (za jízdy, na dvoře), stačí měřit párkrát za vteřinu:
+ * každé měření nutí prohlížeč znovu poskládat celou stránku.
+ */
+export function hlidejNahore(root: HTMLElement, zmena: boolean) {
+  if (zmena) ceka = true;
+  const t = performance.now();
+  if (!ceka || t < dalsi) return;
+  ceka = false;
+  dalsi = t + 200;
+  srovnejNahore(root);
+}
+/** Lišta, která by něco zakryla, sjede pod to. */
+function srovnejNahore(root: HTMLElement) {
   const L: Kus[] = [];
   const uc = root.querySelector('#uc')?.getBoundingClientRect();
   if (uc?.height) L.push({ l: uc.left, r: uc.right, t: uc.top, b: uc.bottom });

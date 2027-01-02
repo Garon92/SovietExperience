@@ -1,6 +1,7 @@
 // Dvůr: volné stavění a výroba. Čistá logika bez grafiky, aby šla zkoušet i mimo prohlížeč.
 // Pravidla jsou čtyři: stroj bere z pásu, který do něj VEDE; dává na pás, který od něj ZAČÍNÁ; stroje, které se dotýkají, si věci podají samy;
 // potrubí spojí všechno, čeho se dotkne.
+import { dodelej, naraz, type Kousky } from '../core/pokouskach';
 import { rukyHal } from './obyvatele';
 import { drzi, svych } from './dvory';
 import { halaV, cenaStroje } from './vliv';
@@ -772,6 +773,7 @@ export class Yard {
     return pryc(this.ja()) ? 'Zavřeš se mezi stroji' : '';
   }
   put(k: StrojKind, x: number, z: number, r = 0, o: Partial<Mach> = {}): Mach {
+    dodelej();
     for (const [a, b] of this.cells({ k, x, z, r })) {
       this.take(a, b);
       this.trubkaPryc(a, b);
@@ -854,6 +856,7 @@ export class Yard {
   /** Rozebere, co na dlaždici stojí, a vrátí materiál. */
   /** tise = mřížka se přepočítá až potom, když se bere celý dvůr najednou */
   take(x: number, z: number, tise = false): { k: string; back: [string, number][] } | null {
+    dodelej();
     const k = key(x, z),
       o = this.at.get(k);
     if (!o) return null;
@@ -2115,7 +2118,8 @@ export class Yard {
       r.pd += dt;
       if (dela) r.pj += dt;
       if (r.pd >= 0.5 || HNED.has(r.st)) {
-        this.prumer(m, r, dela, r.pd, r.pj);
+        // zkušební běh na kopii nikdo nevidí, klidný stav k ukázání nepotřebuje
+        if (!this.oko) this.prumer(m, r, dela, r.pd, r.pj);
         r.pd = r.pj = 0;
       }
       if (jede && this.def(m.k).kour) d += this.dym(m);
@@ -3078,11 +3082,16 @@ export class Yard {
   }
   /** Delší skok: spánek, cesta, zavřená hra. */
   run(sec: number, speed = 1) {
-    let n = Math.min(sec, 900);
+    naraz(this.runPo(sec, speed));
+  }
+  *runPo(sec: number, speed = 1): Kousky {
+    let n = Math.min(sec, 900),
+      i = 0;
     while (n > 0) {
       const d = Math.min(0.2, n);
       this.step(d, speed);
       n -= d;
+      if (++i % 4 === 0) yield;
     }
   }
   /** Dílna na dvoře hned od začátku: rozbité rypadlo, přetržený pás a sklad u domu. Ukáže víc než návod. */

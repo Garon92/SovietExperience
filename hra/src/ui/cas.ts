@@ -261,10 +261,12 @@ export function casOkno(ui: Ui) {
       return void (p ? G.act(dlazdiceVeci(p), true, () => void G.warmUp()) : G.warmUp());
     }
     if (x.dataset.jdi === 'spat') return void G.sleep(h);
-    const [n, proc] = G.pockej(h);
-    // prohra má vlastní okno
-    if (G.poSmrti()) return;
-    G.look2();
-    ui.toast(proc ? `Po ${trva(Math.max(1 / 60, n))} konec: ${proc}` : trva(h) + ' pryč', 'clock', proc ? -1 : 0);
+    const cekal = h;
+    void G.pockejKlidne(h).then(([n, proc]) => {
+      // prohra má vlastní okno
+      if (G.poSmrti()) return;
+      G.look2();
+      ui.toast(proc ? `Po ${trva(Math.max(1 / 60, n))} konec: ${proc}` : trva(cekal) + ' pryč', 'clock', proc ? -1 : 0);
+    });
   });
 }

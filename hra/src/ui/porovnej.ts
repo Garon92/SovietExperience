@@ -1,5 +1,7 @@
 // Který kus je lepší: jedno pravidlo pro batoh, výkup, partu i dílnu. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
-import { S, it, St, Crew, horko, maSvetlo, temp, pancirKusu, jeZam } from '../core/state';
+import { S, it, St, Crew, brzda, horko, kg, maSvetlo, maxKg, temp, pancirKusu, jeZam } from '../core/state';
+import { rodem } from '../data/postava';
+import { DOJEM, dojem } from '../game/dojem';
 import { MOD, Mod } from '../data/rules';
 import { niciSe } from '../data/dilna';
 import { hodnota } from '../game/bonusy';
@@ -147,8 +149,48 @@ export const prebije = (s: St, od: St) => !vynika(od, s) && vynika(s, od, true);
 /** Vyměnit bez rozmýšlení: nový je lepší a o nic se nepřijde. V horku nic hřejivějšího. */
 export const jasneLepsi = (novy: St, ma: St | undefined) => !ma || (prebije(novy, ma) && score(novy) > score(ma));
 const hreje = (s: St) => (it(s).heat || 0) * 0.6 - (it(s).chlad || 0) * 1.2;
-/** Co si z těch kusů obléct: na každé místo nejlepší z těch, u kterých není co řešit. Zbraně si hráč vybírá sám. Na pořadí kusů nezáleží. */
-export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
+/** Jak by na tom hráč byl po převléknutí celé sady: co nese, co unese, o kolik ho to zpomalí a jak na něj budou lidé koukat. */
+export function poPrevleceni(V: St[], stare: St[] = S.inv): { kg: number; max: number; brzda: number; dojem: number } {
+  const { eq, inv } = S,
+    nove = { ...eq },
+    batoh = inv.filter(s => s.n > 1 || !V.includes(s)).map(s => (V.includes(s) ? { ...s, n: s.n - 1 } : s));
+  for (const s of V) {
+    const m = it(s).slot!,
+      ma = nove[m];
+    if (ma && stare === inv) batoh.push(ma);
+    nove[m] = s.n > 1 ? { ...s, n: 1 } : s;
+  }
+  try {
+    S.eq = nove;
+    S.inv = batoh;
+    return { kg: kg(), max: maxKg(), brzda: brzda(), dojem: dojem().n };
+  } finally {
+    S.eq = eq;
+    S.inv = inv;
+  }
+}
+/** Zpomalilo by převléknutí hráče víc než teď, nebo by v něm hůř vypadal? */
+export function pohorsi(V: St[], stare: St[] = S.inv): boolean {
+  const a = poPrevleceni([], stare),
+    b = poPrevleceni(V, stare);
+  return Math.max(0, b.kg - b.max) > Math.max(0, a.kg - a.max) + 0.05 || b.dojem < a.dojem;
+}
+/** Totéž slovy: co by převléknutí stálo. Prázdné = nic. */
+export function cenaPrevleku(V: St[], stare: St[] = S.inv): string {
+  const a = poPrevleceni([], stare),
+    b = poPrevleceni(V, stare);
+  return [
+    b.brzda > a.brzda ? `rychlost −${b.brzda} %` : Math.max(0, b.kg - b.max) > Math.max(0, a.kg - a.max) + 0.05 ? 'na tvoji nosnost moc těžké' : '',
+    b.dojem < a.dojem ? `dojem ${rodem(DOJEM[b.dojem][0], S.zena).toLowerCase()}` : ''
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+/**
+ * Co si z těch kusů obléct: na každé místo nejlepší z těch, u kterých není co řešit. Zbraně si hráč vybírá sám. Na pořadí kusů nezáleží.
+ * `vadi` řekne, jestli by celá sada hráče něco stála: pak se vybere jen to, co nestojí nic, třeba lehčí vesta místo těžké.
+ */
+export function coObleci(eq: Partial<Record<string, St>>, L: St[], vadi?: (V: St[]) => boolean): St[] {
   const o = new Map<string, St>(),
     // ve vedru se samo neobleče nic, z čeho by víc ubývala voda: to si hráč vybere ručně
     strop = Math.max(0, horko(eq)),
@@ -162,7 +204,27 @@ export function coObleci(eq: Partial<Record<string, St>>, L: St[]): St[] {
     if (s.i === 'petrolejka' && !((S.lamp ?? 0) > 0) && maSvetlo()) continue;
     if (m && m !== 'zbran' && jasneLepsi(s, eq[m]) && (!p || score(s) > score(p)) && snese(m, s)) o.set(m, s);
   }
-  return [...o.values()];
+  if (!vadi || !o.size || !vadi([...o.values()])) return [...o.values()];
+  const K = L.filter(s => {
+      const m = it(s).slot;
+      return m && m !== 'zbran' && jasneLepsi(s, eq[m]) && !(s.i === 'petrolejka' && !((S.lamp ?? 0) > 0) && maSvetlo());
+    })
+      // napřed batoh, ať je kam nakládat, a z každého druhu to nejlepší
+      .sort((a, b) => +(it(b).slot === 'zada') - +(it(a).slot === 'zada') || score(b) - score(a)),
+    V = new Map<string, St>();
+  for (let dal = true; dal;) {
+    dal = false;
+    for (const s of K) {
+      const m = it(s).slot!,
+        p = V.get(m);
+      if (p && score(p) >= score(s)) continue;
+      const Z = new Map(V).set(m, s);
+      if (horko({ ...eq, ...Object.fromEntries(Z) }) > strop + 1e-9 || vadi([...Z.values()])) continue;
+      V.set(m, s);
+      dal = true;
+    }
+  }
+  return [...V.values()];
 }
 /** Zastoupí `x` kus `s` úplně ve všem? Zachovalejší kus téhož druhu sešlejší nezastoupí, i když teď ještě umí totéž. */
 const zastoupi = (x: St, s: St, dalsi = false) =>

@@ -40,12 +40,12 @@ export function noveMisto(c: City) {
   staneSeOsadou(c);
   if (nova) stat('osad');
 }
-/** Místo přebírá správce. Lidé, kteří tu žijí, zůstávají; parta a lidé se jménem jdou s hráčem. */
-export function staneSeOsadou(c: City) {
+/** Místo přebírá správce. Lidé, kteří tu žijí, zůstávají; parta a lidé se jménem jdou s hráčem, leda by tu zůstali všichni. */
+export function staneSeOsadou(c: City, vsichni = false) {
   S.moc.osady[c.id] ||= { den: dayN(), kdo: spravce(c.id) };
   c.zle = undefined;
   const d = S.cities[domov()];
-  if (d && d !== c && c.crew.length) {
+  if (!vsichni && d && d !== c && c.crew.length) {
     d.crew.push(...c.crew);
     c.crew = [];
   }
@@ -66,13 +66,13 @@ function ozij(c: City) {
     c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
   }
 }
-/** Z osady je domov: tady se teď žije, sem se vozí dárky a sem chodí lidé. */
-export function staneSeDomovem(c: City) {
+/** Z osady je domov: tady se teď žije, sem se vozí dárky a sem chodí lidé. `vsichni` = ve starém domově zůstane každý, kdo tam je. */
+export function staneSeDomovem(c: City, vsichni = false) {
   const byl = S.cities[domov()];
   S.dom = c.id;
   delete S.moc.osady[c.id];
   c.lidi ||= 0;
-  if (byl && byl !== c) staneSeOsadou(byl);
+  if (byl && byl !== c) staneSeOsadou(byl, vsichni);
 }
 // ——— malá místa ———
 /** Budovy se správcem, bez kterých z místa osada nebude a které hráč ještě nemá. */

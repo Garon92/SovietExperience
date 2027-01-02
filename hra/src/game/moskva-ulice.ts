@@ -15,7 +15,7 @@ import { wmat } from '../render/materials';
 import { addProp } from '../world/props';
 import { vezVe } from '../world/moskva';
 import { lampaVeze, oknaVeze, svetloVeze, VEZ_L, VEZ_D } from '../world/moskva-vez';
-import { kuzelMajaku, zareTex } from '../world/moskva-vyhled';
+import { kuzelMajaku, skloMajaku, zareTex } from '../world/moskva-vyhled';
 import { CTVRTI_M, PANI, VETY } from '../data/moskva';
 import { bylM, cM, dnesM, drziM, kolikMaj, majM, mos, nauc, omdli, proberSe, oknoM, padlM, stalo, uzDnes, viM, zlobiSe } from './moskva';
 import { Castice, kolo, Prapor, pruhSvetla } from './moskva-fx';
@@ -904,7 +904,9 @@ function rozsvicena(u: Ul) {
   const k = kuzelMajaku(120, svetloVeze(c), 0.5);
   k.position.copy(z.position);
   u.kuzely.push(k);
-  u.g.add(z, k);
+  const sk = skloMajaku(c, svetloVeze(c));
+  sk.position.copy(z.position);
+  u.g.add(z, k, sk);
 }
 /** Lidé pána na náměstí: přátelé zdraví, uražení čekají. */
 function lidePana(u: Ul) {

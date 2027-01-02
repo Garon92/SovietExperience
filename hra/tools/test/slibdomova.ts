@@ -1,0 +1,318 @@
+// Co hráč vidí, než se rozhodne, to i dostane: srovnání dvorů před stěhováním, byt, který si vybral,
+// „Obléct lepší“ bez zpomalení a horšího dojmu, rychlé jídlo napřed z vlastního a léky, které přidají, co slibují.
+import { konec, nova, osoba, over } from './svet';
+import { S, add, brzda, has, kg, kusy, maxHp, maxKg, mk, type St } from '../../src/core/state';
+import { rng } from '../../src/core/rng';
+import { ITEMS } from '../../src/data/items';
+import { UCINKY } from '../../src/data/ucinky';
+import { Yard } from '../../src/game/yard';
+import { postav } from '../../src/game/svet';
+import { nove } from '../../src/game/cestuj';
+import { dojem } from '../../src/game/dojem';
+import { coDoplni, kolikDa, pomocZdravi, pouzijVec, spravi, stropPo } from '../../src/game/pouziti';
+import { bytV, daSeBydlet, kamJde, novyByt, okoloDomu, planSteh, prestehuj, procSem, tadyNe, zacniTady, zustane } from '../../src/game/stehovani';
+import { noveMisto } from '../../src/game/osady';
+import { domov, jeDomov, jeOsada, maDomov } from '../../src/game/svet';
+import { dozen } from '../../src/game/cestuj';
+import { vem } from '../../src/game/parta';
+import { jeMale, okoli } from '../../src/data/mista';
+import { CITIES } from '../../src/data/cities';
+import { bytyPatra, jeDum, obytny } from '../../src/world/domy';
+import { cenaPrevleku, coObleci, poPrevleceni, pohorsi } from '../../src/ui/porovnej';
+
+/** Města jako ve hře: domovské je to první, ostatní se staví jako každá jiná. */
+const svet = (start: string, seed: number) => {
+  const { G } = nova(start, seed) as any;
+  G.load = () => {
+    G.c = S.cities[S.city];
+    G.city = postav(G.c);
+    G.yard = new Yard(G.c, G.city);
+  };
+  return G;
+};
+const klic = (b: any) => [b.b, b.sec, b.floor, b.flat].join('/');
+
+// ——— 1. stěhování: byt i dvůr jsou přesně ty, které okno ukázalo, a nic se tím nezmění ———
+{
+  let jelo = 0,
+    lisi = 0;
+  for (const [start, seed, kam] of [
+    ['vorkuta', 4242, 'murmansk'],
+    ['vorkuta', 4242, 'inta'],
+    ['saratov', 123457, 'kazan'],
+    ['saratov', 99, 'perm'],
+    ['vorkuta', 171995, 'pecora']
+  ] as const) {
+    const G = svet(start, seed);
+    S.cities[kam] ||= nove(kam);
+    if (!daSeBydlet(kam)) continue;
+    S.store = [mk('kanystr', 90), mk('uhli', 900), mk('ocel', 10)];
+    const P = planSteh(G, kam),
+      byt = novyByt(G, P)!;
+    if (P.ne || !byt) continue;
+    const pred = JSON.stringify([S.store, S.cities[kam].yard, S.cities[kam].houses, S.cities[kam].ulicky, G.c.ulicky, G.c.yard]),
+      doma = okoloDomu(G, start, G.c.base),
+      tam = okoloDomu(G, kam, byt);
+    over(
+      JSON.stringify([S.store, S.cities[kam].yard, S.cities[kam].houses, S.cities[kam].ulicky, G.c.ulicky, G.c.yard]) === pred,
+      `${kam}: srovnání změnilo svět`
+    );
+    over(doma.pole > 300 && tam.pole > 300 && doma.domu > 0 && tam.domu > 0, `${kam}: ${JSON.stringify([doma, tam])}`);
+    if (doma.pole !== tam.pole) lisi++;
+    over(!!prestehuj(G, P), `${kam}: nejelo se`);
+    over(S.dom === kam && klic(S.cities[kam].base) === klic(byt), `${kam}: slíbený byt ${klic(byt)}, dostal ${klic(S.cities[kam].base)}`);
+    jelo++;
+    // dvůr po příjezdu: tatáž kontrola, kterou se pak staví
+    const c = S.cities[kam],
+      E = G.city,
+      Y = new Yard({ ...c, yard: { m: [], b: [], n: 1, wave: 0, made: {} } } as any, E);
+    let plocha = 0,
+      holo = 0;
+    for (let z = 1; z < E.h - 1; z++)
+      for (let x = 1; x < E.w - 1; x++) {
+        if (Y.inZone(x, z)) plocha++;
+        if (!Y.why('pas', x, z)) holo++;
+      }
+    over(tam.pole <= plocha && tam.pole >= holo, `${kam}: slíbeno ${tam.pole} polí, bez úklidu ${holo}, celkem ${plocha}`);
+    const po = okoloDomu(G, kam, c.base);
+    over(po.pole === tam.pole && po.domu === tam.domu, `${kam}: předtím ${JSON.stringify(tam)}, po příjezdu ${JSON.stringify(po)}`);
+  }
+  over(jelo >= 3 && lisi >= 3, `stěhovalo se ${jelo}×, dvůr se lišil ${lisi}×`);
+}
+
+// ——— 2. byt, ve kterém hráč stojí a který si vybral, je opravdu ten nový ———
+{
+  let jiny = 0;
+  for (const seed of [4242, 99, 7]) {
+    const G = svet('vorkuta', seed);
+    S.cities.inta ||= nove('inta');
+    S.store = [mk('kanystr', 90), mk('uhli', 900)];
+    const sam = novyByt(G, planSteh(G, 'inta'))!,
+      muj = bytV(G, 'inta')!;
+    if (!sam || !muj) continue;
+    if (klic(sam) !== klic(muj)) jiny++;
+    const P = planSteh(G, 'inta', { byt: muj });
+    if (P.ne) continue;
+    over(klic(novyByt(G, P)) === klic(muj), `${seed}: vybraný byt se v plánu neukázal`);
+    over(!!prestehuj(G, P) && klic(S.cities.inta.base) === klic(muj), `${seed}: vybraný byt ${klic(muj)}, bydlí v ${klic(S.cities.inta.base)}`);
+  }
+  over(jiny > 0, 'vybraný byt byl pokaždé týž, který by vybrala hra');
+}
+
+// ——— 3. kam se dá stěhovat, tam je plán, a karta neslibuje dvůr, který nezměřila ———
+{
+  const { G } = nova('vorkuta', 4242) as any;
+  for (const m of okoli('vorkuta').slice(0, 24)) S.cities[m.id] ||= nove(m.id);
+  const L = kamJde();
+  over(L.length > 3, `míst k bydlení je jen ${L.length}`);
+  for (const id of L) {
+    over(!/dvůr/.test(procSem(id)) || procSem(id) === 'rychlejší dvůr', `${id}: karta slibuje „${procSem(id)}“`);
+    over(!!planSteh(G, id).K.length, `${id}: bez plánu`);
+  }
+}
+
+// ——— 3b. ve městě se bydlet dá vždycky: hra to předpokládá a kvůli nabídce ho nestaví ———
+{
+  nova('vorkuta', 4242);
+  const M = CITIES.filter(m => !jeMale(m.id));
+  for (let i = 3; i < M.length; i += 9) {
+    const c = ((S.cities[M[i].id] as any) = nove(M[i].id)),
+      E = postav(c);
+    over(
+      E.entries.some(e => E.blds[e.b] && (obytny(E.blds[e.b]) || jeDum(E.blds[e.b])) && bytyPatra(E.blds[e.b], e.sec, 0).length),
+      `${M[i].id}: nedá se tu bydlet`
+    );
+  }
+}
+
+// ——— 4. „Obléct lepší“: nikdy pomaleji a nikdy v horším dojmu; co stojí víc, má u sebe napsanou cenu ———
+{
+  nova('vorkuta', 4242);
+  const r = rng(77),
+    VYB = Object.values(ITEMS).filter(d => d.slot && d.slot !== 'zbran'),
+    jeden = (): St => {
+      const d = VYB[Math.floor(r() * VYB.length)];
+      return { i: d.id, n: 1, q: Math.floor(r() * 4), m: [], o: r() < 0.4 ? Math.floor(r() * 90) : 0 } as any;
+    };
+  let zmen = 0,
+    drahych = 0;
+  for (let k = 0; k < 900; k++) {
+    S.eq = {};
+    for (let i = 0; i < 4; i++) {
+      const s = jeden();
+      S.eq[ITEMS[s.i].slot!] = s;
+    }
+    S.inv = [jeden(), jeden()];
+    // kolem hranice toho, co unese: tam se rozhoduje, jestli ho kus zpomalí
+    const zbyva = maxKg() - kg() + (r() - 0.6) * 12;
+    if (zbyva > 0) S.inv.push({ ...kusy('srot', 1), n: Math.max(1, Math.round(zbyva / ITEMS.srot.kg)) } as St);
+    S.store = [jeden(), jeden(), jeden()];
+    const doma = k % 2 === 0,
+      stare = doma ? S.store : S.inv,
+      Ls = doma ? [...S.inv, ...S.store] : S.inv,
+      a = { prebyva: Math.max(0, kg() - maxKg()), dojem: dojem().n, brzda: brzda() },
+      volne = coObleci(S.eq, Ls),
+      V = coObleci(S.eq, Ls, L => pohorsi(L, stare)),
+      slib = poPrevleceni(V, stare);
+    if (volne.length && pohorsi(volne, stare)) {
+      drahych++;
+      over(cenaPrevleku(volne, stare) !== '', 'sada něco stojí, a popisek nic neříká');
+    } else over(V.length === volne.length, 'sada nic nestojí, a přesto se ořízla');
+    // opravdu se převlékne stejně jako v okně
+    for (const s of V) {
+      const z = S.inv.includes(s) ? S.inv : S.store,
+        m = ITEMS[s.i].slot!,
+        ma = S.eq[m];
+      z.splice(z.indexOf(s), 1);
+      S.eq[m] = s;
+      if (ma) add(stare, ma);
+    }
+    if (V.length) zmen++;
+    over(
+      Math.max(0, kg() - maxKg()) <= a.prebyva + 0.06,
+      `převlečení přitížilo: ${kg().toFixed(1)} z ${maxKg()}, předtím přes ${a.prebyva.toFixed(1)}`
+    );
+    over(dojem().n >= a.dojem && brzda() <= a.brzda, `dojem ${a.dojem} → ${dojem().n}, brzda ${a.brzda} → ${brzda()}`);
+    over(
+      Math.abs(slib.kg - kg()) < 0.01 && slib.max === maxKg() && slib.dojem === dojem().n,
+      `slíbeno ${JSON.stringify(slib)}, je ${kg()} / ${maxKg()} / ${dojem().n}`
+    );
+  }
+  over(zmen > 200 && drahych > 60, `převlečeno ${zmen}×, drahých sad ${drahych}`);
+}
+
+// ——— 5. rychlé jídlo a léky: vlastní kus odkudkoliv dřív než zásilka ———
+for (const [i, k] of [
+  ['ryba', 'food'],
+  ['lekarnicka', 'hp'],
+  ['chleb', 'food']
+] as const)
+  for (const kde of ['batoh', 'sklad', 'nikde']) {
+    const { G } = nova('vorkuta', 4242) as any;
+    S.zak = [{ id: 'a', typ: 'odvoz', i, n: 5, z: 'vorkuta', kam: 'inta', cena: 90, pok: 90, do: 99, den: 1, kdo: 'Z', u: [['batoh', 5]] }] as any;
+    S.hp = 40;
+    S.food = S.water = 30;
+    S.inv = [kusy(i, kde === 'batoh' ? 6 : 5)];
+    S.store = kde === 'sklad' ? [kusy(i, 1)] : [];
+    const kolik = (s: St) => (k === 'hp' ? pomocZdravi(G, s) : kolikDa(G, s, k)),
+      { L } = coDoplni(S.inv, S.store, kolik, () => 0),
+      s = L.find(q => q.i === i)!;
+    over(!!s, `${i} ${kde}: v nabídce není`);
+    over(kde !== 'sklad' || S.store.includes(s), `${i}: vlastní ve skladu, a nabízí se zásilka`);
+    G.zle = () => 0;
+    if (kde !== 'nikde' && s) {
+      pouzijVec(G, s);
+      over(has(S.inv, i) === 5, `${i} ${kde}: ze zásilky zbylo ${has(S.inv, i)} z 5`);
+    }
+  }
+
+// ——— 6. lék přidá, co je na něm napsané, i když napřed spraví nemoc, která zdraví držela dole ———
+{
+  let srovnano = 0;
+  for (const u of Object.keys(UCINKY).filter(u => (UCINKY[u].m?.hp || 0) < 0 && UCINKY[u].lek?.length))
+    for (const i of UCINKY[u].lek!.filter(i => ITEMS[i]))
+      for (const chybi of [0, 1, 5, 12, 24, 40]) {
+        const { G } = nova('vorkuta', 4242) as any;
+        S.uc = [{ id: u, do: S.t + 5000, n: 1 }] as any;
+        S.hp = maxHp() - chybi;
+        S.inv = [kusy(i, 1)];
+        const s = S.inv[0],
+          pred = S.hp,
+          slib = Math.round(Math.min(kolikDa(G, s, 'hp'), stropPo(s) - S.hp));
+        over(spravi(s).includes(u), `${i} nespraví ${u}`);
+        over(S.uc.length === 1, 'náhled vyléčil nemoc');
+        pouzijVec(G, s);
+        if (!(ITEMS[i].hp! > 0)) continue;
+        srovnano++;
+        over(Math.abs(Math.round(S.hp - pred) - slib) <= 1, `${i} na ${u}, chybí ${chybi}: slíbeno +${slib}, přibylo ${(S.hp - pred).toFixed(1)}`);
+      }
+  over(srovnano >= 6, `porovnáno léků ${srovnano}`);
+}
+
+// ——— 7. „Bydlet tady“: domov je hned tam, kde hráč stojí, nic se nepoveze a nikomu se nic nestane ———
+for (const [kam, seed, prazdno] of [
+  ['moskva', 4242, false],
+  ['inta', 99, true]
+] as const) {
+  const G = svet('vorkuta', seed),
+    lide = [1, 2, 3].map(i => osoba(G, i, { mood: 60 }));
+  const stary = S.cities.vorkuta;
+  delete S.uvod;
+  S.cities[kam] ||= nove(kam);
+  const [a, b, c] = lide as any[];
+  S.parta = [c];
+  stary.crew = prazdno ? [] : [a, b];
+  stary.lidi = prazdno ? 0 : 23;
+  S.store = [mk('ocel', 40), mk('uhli', 7)];
+  over(tadyNe(G) !== '', 'doma se nabízí bydlet doma');
+  // odjede se a v cíli ještě nic není: napřed se musí zabydlet byt
+  stary.sklad = S.store;
+  stary.left = S.t;
+  S.city = kam;
+  S.store = [];
+  G.load();
+  over(/byt/.test(tadyNe(G)) && !zacniTady(G), `${kam}: domov bez bytu (${tadyNe(G)})`);
+  const n = S.cities[kam],
+    byt = bytV(G, kam)!;
+  n.base = byt;
+  n.own.push(klic(byt));
+  noveMisto(n);
+  over(jeOsada(n) && !jeDomov(n) && domov() === 'vorkuta', `${kam}: po zabydlení to není osada`);
+  // palivo doma není a nemusí tam být ani nikdo, kdo by naložil
+  over(!!planSteh(G, kam).ne, `${kam}: stěhování by šlo, tohle nic nezkouší`);
+  over(tadyNe(G) === '', `${kam}: nejde bydlet: ${tadyNe(G)}`);
+  const z = zustane(),
+    pred = JSON.stringify([stary.sklad, stary.yard, stary.puts, stary.stations, stary.lidi, stary.crew.map(q => q.id)]),
+    t = S.t;
+  over(z.lidi === stary.lidi && z.kdo.length === stary.crew.length, `${kam}: co zůstane ${JSON.stringify(z)}`);
+  S.kram = {
+    m: 'vorkuta',
+    p: [1, 1, 0],
+    l: 1,
+    jm: 'K',
+    b: 0,
+    Z: [mk('chleb', 9)],
+    c: {},
+    d: {},
+    t: S.t,
+    pov: 0,
+    D: [],
+    dn: [0, 0, 0, 0],
+    den: 1,
+    ch: {},
+    pr: {},
+    ob: [],
+    dl: []
+  } as any;
+  over(zacniTady(G), `${kam}: nepovedlo se`);
+  over(S.t === t, `${kam}: uběhlo ${S.t - t} minut`);
+  over(domov() === kam && jeDomov(n) && !S.moc.osady[kam], `${kam}: domov je ${domov()}`);
+  over(jeOsada(stary) && !!S.moc.osady.vorkuta?.kdo, `${kam}: ze starého domova není osada se správcem`);
+  over(has(stary.sklad!, 'chleb') === 9 && !S.kram!.Z.length, `${kam}: zboží z krámu zmizelo, nebo se svezlo`);
+  const ch = stary.sklad!.findIndex(s => s.i === 'chleb');
+  stary.sklad!.splice(ch, 1);
+  over(
+    JSON.stringify([stary.sklad, stary.yard, stary.puts, stary.stations, stary.lidi, stary.crew.map(q => q.id)]) === pred,
+    `${kam}: starý domov se změnil`
+  );
+  over(S.parta.length === 1 && S.parta[0] === c && !n.crew.length, `${kam}: s hráčem je ${S.parta.length}, v novém domově ${n.crew.length}`);
+  over(!zacniTady(G), `${kam}: dvakrát totéž`);
+  // za měsíc tam pořád jsou, nikdo neodešel hlady a jde si pro ně dojít
+  n.sklad = S.store;
+  n.left = S.t;
+  S.t += 30 * 1440;
+  S.city = 'vorkuta';
+  S.store = stary.sklad!;
+  G.load();
+  dozen(G);
+  over(stary.crew.length === z.kdo.length, `${kam}: ze starého domova ubylo lidí: ${stary.crew.length} z ${z.kdo.length}`);
+  for (const q of stary.crew) over(q.mood > 20 && !((q.zran || 0) > S.t), `${q.name}: nálada ${q.mood}`);
+  if (stary.crew[0]) {
+    const q = stary.crew[0];
+    S.parta = [];
+    over(vem(q) && S.parta.includes(q) && !stary.crew.includes(q), `${q.name}: nejde vzít s sebou`);
+  }
+  // a zpátky to jde stejně
+  over(maDomov(stary) && zacniTady(G) && domov() === 'vorkuta' && jeOsada(n), `${kam}: zpátky to nejde (${tadyNe(G)})`);
+}
+konec();

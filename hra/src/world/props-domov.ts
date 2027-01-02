@@ -9,16 +9,18 @@ const TAU = PI * 2,
   KOV = '#6d7470',
   DR = '#7f6343';
 /** Plamen svíčky: kapka, která svítí sama. */
-const plamen = (g: GB, x: number, y: number, z: number) => {
+/** První svíčka: poloměr, výška, talířek a plamen v metrech. V bytě i při pohledu z očí je to jedna a tatáž. */
+export const SVICKA = { r: 0.0225, h: 0.155, talir: 0.082, plamen: 0.1 };
+const plamen = (g: GB, x: number, y: number, z: number, k0 = 1) => {
   const [k, e] = zar('#ffc061', 2, 0.5);
   g.push().t(x, y, z);
   rot(
     g,
     [
-      [0.003, -0.045],
-      [0.018, -0.012],
-      [0.012, 0.03],
-      [0, 0.075]
+      [0.003 * k0, -0.045 * k0],
+      [0.018 * k0, -0.012 * k0],
+      [0.012 * k0, 0.03 * k0],
+      [0, 0.075 * k0]
     ],
     k,
     { seg: 7, e, j: 0 }
@@ -85,7 +87,7 @@ export const SVETLA_DOMOV: Partial<Record<K, Svetlo>> & { mapa_svaz: Svetlo } = 
 const PRADLO = ['#c9c3b2', '#b7c3c9', '#a8564a', '#6d86a0', '#d6cfae', '#7f9468', '#c49a52', '#8d6f8e', '#d9d4c8'];
 export const DOMOVNI: Record<K, Kresli> = {
   // Okno do ulice v rozříznuté přední zdi: podezdívka, parapet, spodek rámu a na něm první svíčka. Míry i rozložení jsou stejné
-  // jako při pohledu z očí (pohled-ven.ts), sklo je na hraně dlaždice; svíčka je větší, aby byla shora vidět.
+  // jako při pohledu z očí (pohled-ven.ts), sklo je na hraně dlaždice, a stejně velká je i svíčka: SVICKA platí pro oba.
   svicka(g, r, o) {
     const s = r.f(0, 40),
       BILA = '#a9a291',
@@ -107,29 +109,30 @@ export const DOMOVNI: Record<K, Kresli> = {
     rot(
       g,
       [
-        [0.06, V + 0.004],
-        [0.098, V + 0.022],
-        [0.092, V + 0.024],
-        [0.056, V + 0.011],
-        [0, V + 0.011]
+        [0.05, V + 0.004],
+        [SVICKA.talir, V + 0.019],
+        [SVICKA.talir - 0.006, V + 0.02],
+        [0.046, V + 0.009],
+        [0, V + 0.009]
       ],
       '#b9b6a8',
       { seg: 14, j: 0 }
     );
-    valec(g, [0, V + 0.008, 0], [0, V + 0.19, 0], 0.03, '#d9cba6', 10);
+    const { r: SR, h: SH } = SVICKA;
+    valec(g, [0, V + 0.008, 0], [0, V + SH, 0], SR, '#d9cba6', 10);
     for (let i = 0; i < 5; i++)
       valec(
         g,
-        [Math.cos(i * 1.3) * 0.03, V + 0.09 - nz(i, s) * 0.06, Math.sin(i * 1.3) * 0.03],
-        [Math.cos(i * 1.3) * 0.028, V + 0.186, Math.sin(i * 1.3) * 0.028],
-        0.008,
+        [Math.cos(i * 1.3) * SR, V + SH * 0.48 - nz(i, s) * 0.05, Math.sin(i * 1.3) * SR],
+        [Math.cos(i * 1.3) * SR * 0.93, V + SH * 0.98, Math.sin(i * 1.3) * SR * 0.93],
+        SR * 0.26,
         '#dfd2ae',
         5
       );
-    valec(g, [0, V + 0.19, 0], [0.002, V + 0.215, 0], 0.004, '#1c1512', 4);
-    if (o.on) plamen(g, 0.002, V + 0.252, 0);
+    valec(g, [0, V + SH, 0], [0.002, V + SH + 0.02, 0], 0.003, '#1c1512', 4);
+    if (o.on) plamen(g, 0.002, V + SH + 0.05, 0, SVICKA.plamen / 0.12);
     g.pop();
-    kv(g, SX + 0.2, V, SZ + 0.02, 0.09, 0.024, 0.06, '#8a5a34', { ry: 0.5, b: 0.004, top: '#b8482f' });
+    kv(g, SX + 0.2, V, SZ + 0.02, 0.07, 0.019, 0.047, '#8a5a34', { ry: 0.5, b: 0.004, top: '#b8482f' });
     valec(g, [-0.5, V, -0.17], [-0.5, V + 0.1, -0.17], 0.044, '#5b7f88', 10);
     pipe(
       g,

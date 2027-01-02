@@ -19,6 +19,7 @@ import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
 import { autoIm, dni, el, ic, im, por } from './kit';
 import { mojeIm } from './vagon3d';
+import { nadMapou } from './nadmapou';
 import { T } from './rozhovor';
 import { vozit } from './odjinud';
 
@@ -115,8 +116,6 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       if (vyb !== undefined && L.includes(vyb) && !V.includes(vyb)) V[n - 1] = vyb;
       return V.map(kresli).join('') + `<button data-vic="${co}" ${T('Ukázat všechno')}>další ${L.length - n}</button>`;
     },
-    zpet0 = ui.zpet,
-    klav0 = ui.klav,
     /** co z vlastního dvora má smysl vozit: leží toho tam dost, nebo to tam přibývá */
     moje = (m: string) => {
       const L = skladV(m) || [],
@@ -128,11 +127,6 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
         .sort((p, q) => (t[q] || 0) * it(q).val - (t[p] || 0) * it(p).val || has(L, q) - has(L, p));
     },
     w = el('<div class="w pl tro"></div>'),
-    zavri = () => {
-      ui.zpet = zpet0;
-      ui.klav = klav0;
-      w.remove();
-    },
     // jeden odhad projede dva týdny nanečisto: co se už spočítalo, nepočítá se znovu
     pamet = new Map<string, TR.Odhad[]>(),
     odhady = (q: O.Auto): TR.Odhad[] => {
@@ -313,12 +307,10 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
     straz = straz < 0 ? -1 : clamp(straz, 0, L.length - 1);
   };
   kresli();
-  host.append(w);
-  ui.zpet = () => (audio.sfx('close', { vol: 0.5 }), zavri(), true);
-  ui.klav = () => false;
-  w.addEventListener('pointerdown', ev => ev.stopPropagation());
+  // co si hráč nastavil, to mu klik vedle nezahodí
+  let nastaveno = false;
+  const zavri = nadMapou(ui, host, w, hotovo, () => !nastaveno);
   w.addEventListener('click', ev => {
-    ev.stopPropagation();
     const b = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     const d = b.dataset;
@@ -332,10 +324,10 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       else audio.sfx(AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
       ui.toast(`${misto(x)!.cs} – ${misto(y)!.cs}: trasa jede`, 'karavana', 1);
       G.save();
-      zavri();
-      return hotovo();
+      return zavri();
     }
     audio.sfx('click', { vol: 0.5 });
+    nastaveno = true;
     if (d.vic) cele.add(d.vic);
     if (d.voz) a = vozy.find(q => q.id === d.voz) || a;
     if (d.tam !== undefined) tam = d.tam;

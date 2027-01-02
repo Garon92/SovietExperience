@@ -50,10 +50,10 @@ export function zaridVestibul({ F, R, r }: Zar, on: boolean) {
     [5, 6]
   ])
     F.keep.add(L.i(x0 + x, z0 + z));
-  for (const x of [1, 3, 7, 9]) dej(R, 'turniket', x, 4, 0, { on, broken: !on && r.ch(0.3) });
+  for (const x of [1, 3, 7, 9]) dej(R, 'turniket', x, 4, 0, { on, broken: r.ch(0.3) && !on });
   dej(R, 'pokladna', 0, 5, H, { on, broken: false });
   dej(E, 'telefon_boudy', 0, 0, H, { on });
-  dej(E, 'automat_voda', 0, 2, H, { on, broken: !on && r.ch(0.4) });
+  dej(E, 'automat_voda', 0, 2, H, { on, broken: r.ch(0.4) && !on });
   dej(E, 'lavicka_metro', 9, 1, -H);
   dej(R, 'kufry', 7, 7, 0);
   dej(E, 'bedna', 9, 0, 0);

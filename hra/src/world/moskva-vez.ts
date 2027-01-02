@@ -40,14 +40,58 @@ const ochoz = (g: GB, R: number, c: string, kov: string) => {
     const a = (i / 12) * PI * 2;
     g.at(Math.cos(a) * (R + 0.25), 0.5, Math.sin(a) * (R + 0.25), g => g.box(0.12, 1.1, 0.12, kov, { j: 0.02 }));
   }
-  g.at(0, 1.55, 0, g => g.cyl(R + 0.36, R + 0.36, 0.1, kov, { seg: 12 }));
+  // madlo zábradlí: prstenec, zblízka je skrz něj vidět na ochoz
+  g.at(0, 1.55, 0, g =>
+    g.lathe(
+      [
+        [R + 0.16, 0],
+        [R + 0.36, 0],
+        [R + 0.36, 0.1],
+        [R + 0.16, 0.1],
+        [R + 0.16, 0]
+      ],
+      kov,
+      { seg: 12 },
+      false
+    )
+  );
 };
-/** Velké sklo majáku; svítí až s rozsvícenou čtvrtí, to dokreslí vyhlídka a obraz ulice. */
-const lampa = (g: GB, R: number, kov: string) => {
-  g.cyl(R, R, 2.6, '#26323a', { seg: 12, e: -0.9, j: 0.12 });
+/** Velké sklo majáku: prstence čočky, mřížka a stříška. */
+const lampa = (g: GB, R: number, kov: string, on = false) => {
+  const sklo = on ? '#ffdf9a' : '#26323a',
+    cocka = on ? '#fff0c4' : '#4d6670';
+  g.cyl(R, R, 2.6, sklo, { seg: 12, e: on ? 1.5 : -0.9, j: on ? 0 : 0.12 });
+  for (let i = 0; i < 7; i++)
+    g.at(0, 0.24 + i * 0.31, 0, g => g.cyl(R + 0.01, R + 0.05, 0.2, cocka, { seg: 12, e: on ? 1.9 : -0.6, j: on ? 0 : 0.1 }));
+  for (let i = 0; i < 6; i++)
+    g.at(Math.cos((i / 6) * PI * 2) * (R + 0.05), 0, Math.sin((i / 6) * PI * 2) * (R + 0.05), g => g.cyl(0.05, 0.05, 2.7, kov, { seg: 5 }));
   for (const y of [0, 1.3, 2.6]) g.at(0, y, 0, g => g.cyl(R + 0.08, R + 0.08, 0.14, kov, { seg: 12 }));
   g.at(0, 2.74, 0, g => g.cyl(0.25, R + 0.3, 1.5, kov, { seg: 12 }));
 };
+/** Lucerna na vršku věže: [ochoz, sklo, kámen, kov, výška špice, šířka špice u paty, co je na špici]. */
+const LUCERNY: [number, number, string, string, number, number, ((g: GB, kov: string) => void)?][] = [
+  [2.4, 1.7, '#b9a689', '#a98a4c', 9.6, 0.3],
+  [2.1, 1.55, '#c6c7c0', '#8d979e', 11.5, 0.22],
+  [3.3, 2.3, '#7f9c8c', '#3d5f54', 5, 0.4],
+  [2.4, 1.8, '#9aa0a2', '#5a6268', 9, 0.2, (g, kov) => [2.5, 4.4, 6.2].forEach(h => g.at(0, h, 0, g => g.box(2.6 - h * 0.28, 0.08, 0.08, kov)))],
+  [2.3, 1.7, '#d2b98c', '#c49a45', 7, 0.25, (g, kov) => g.at(0, 2, 0, g => g.sph(0.62, kov, { seg: 8 }))],
+  [2, 1.6, '#c2bba0', '#7a9a6a', 8, 0.25],
+  [2, 1.5, '#9a93a4', '#b9975a', 11.5, 0.24]
+];
+/** Jedna a tatáž lucerna stojí na věži při pohledu z města i na střeše, kde u ní hráč stojí. */
+export const lucerna = (g: GB, c: number, on = false) => {
+  const [R, l, kamen, kov, h, w, navic] = LUCERNY[c];
+  ochoz(g, R, kamen, kov);
+  g.at(0, 0.5, 0, g => lampa(g, l, kov, on));
+  g.at(0, 4.7, 0, g => {
+    g.cyl(0.04, w, h, kov, { seg: 6 });
+    navic?.(g, kov);
+  });
+};
+/** Sklo lucerny: poloměr a výška. Svítí jím stejně velký válec, ať hráč kouká z ulice, nebo stojí vedle. */
+export const skloLucerny = (c: number): [number, number] => [LUCERNY[c][1] + 0.1, 2.6];
+/** Jak daleko od osy sahá ochoz lucerny. */
+export const lucernaR = (c: number) => LUCERNY[c][0] + 0.5;
 const TVARY: Tvar[] = [
   {
     // Tři nádraží: cihla, hodiny na čtyři strany a jehlan
@@ -100,9 +144,7 @@ const TVARY: Tvar[] = [
         g.at(0, 10.4, 0, g => {
           g.cyl(2.5, 6.4, 6.6, '#5a4a40', { seg: 4 });
           g.at(0, 6.6, 0, g => {
-            ochoz(g, 2.4, '#b9a689', '#a98a4c');
-            g.at(0, 0.5, 0, g => lampa(g, 1.7, '#a98a4c'));
-            g.at(0, 4.7, 0, g => g.cyl(0.04, 0.3, 9.6, '#a98a4c', { seg: 6 }));
+            lucerna(g, 0);
           });
         });
       });
@@ -133,9 +175,7 @@ const TVARY: Tvar[] = [
         g.at(0, 7.4, 0, g => g.cyl(5.6, 5.4, 1.1, '#c6c7c0', { seg: 16 }));
         g.at(0, 8.5, 0, g => g.cyl(2.6, 5, 3, '#5f666c', { seg: 16 }));
         g.at(0, 11.5, 0, g => {
-          ochoz(g, 2.1, '#c6c7c0', '#8d979e');
-          g.at(0, 0.5, 0, g => lampa(g, 1.55, '#8d979e'));
-          g.at(0, 4.7, 0, g => g.cyl(0.03, 0.22, 11.5, '#8d979e', { seg: 6 }));
+          lucerna(g, 1);
         });
       });
     }
@@ -159,9 +199,7 @@ const TVARY: Tvar[] = [
         for (let i = 0; i < 6; i++)
           g.at(0, i * 2.4, 0, g => g.cyl(4.1 - i * 0.24, 4.34 - i * 0.24, 2.4, i % 2 ? '#c9c4b2' : '#4f7a6a', { seg: 14, j: 0.06 }));
         g.at(0, 14.4, 0, g => {
-          ochoz(g, 3.3, '#7f9c8c', '#3d5f54');
-          g.at(0, 0.5, 0, g => lampa(g, 2.3, '#3d5f54'));
-          g.at(0, 4.7, 0, g => g.cyl(0.05, 0.4, 5, '#3d5f54', { seg: 6 }));
+          lucerna(g, 2);
         });
       });
     },
@@ -221,12 +259,7 @@ const TVARY: Tvar[] = [
               '#5a6268'
             );
           g.at(0, 7, 0, g => {
-            ochoz(g, 2.4, '#9aa0a2', '#5a6268');
-            g.at(0, 0.5, 0, g => lampa(g, 1.8, '#5a6268'));
-            g.at(0, 4.7, 0, g => {
-              g.cyl(0.05, 0.2, 9, '#5a6268', { seg: 5 });
-              for (const h of [2.5, 4.4, 6.2]) g.at(0, h, 0, g => g.box(2.6 - h * 0.28, 0.08, 0.08, '#5a6268'));
-            });
+            lucerna(g, 3);
           });
         });
       });
@@ -265,12 +298,7 @@ const TVARY: Tvar[] = [
             { seg: 14, j: 0.07 }
           );
           g.at(0, 5.3, 0, g => {
-            ochoz(g, 2.3, '#d2b98c', '#c49a45');
-            g.at(0, 0.5, 0, g => lampa(g, 1.7, '#c49a45'));
-            g.at(0, 4.7, 0, g => {
-              g.cyl(0.05, 0.25, 7, '#c49a45', { seg: 6 });
-              g.at(0, 2, 0, g => g.sph(0.62, '#c49a45', { seg: 8 }));
-            });
+            lucerna(g, 4);
           });
         });
       });
@@ -310,9 +338,7 @@ const TVARY: Tvar[] = [
             g.tube([q(5.25, 0), q(5.05, 2.4), q(4.15, 4.6), q(2.45, 6.4)], 0.09, '#d8dccb', { seg: 4 });
           }
           g.at(0, 6.4, 0, g => {
-            ochoz(g, 2, '#c2bba0', '#7a9a6a');
-            g.at(0, 0.5, 0, g => lampa(g, 1.6, '#7a9a6a'));
-            g.at(0, 4.7, 0, g => g.cyl(0.04, 0.25, 8, '#7a9a6a', { seg: 6 }));
+            lucerna(g, 5);
           });
         });
       });
@@ -366,9 +392,7 @@ const TVARY: Tvar[] = [
         g.box(9, 4, 7.6, '#9a93a4', { j: 0.05 });
         for (let i = 0; i < 4; i++) g.at(0, 4 + i * 1.5, 0, g => g.box(8.6 - i * 1.7, 1.5, 7 - i * 1.4, i % 2 ? '#2f2a48' : '#3d3760', { j: 0.05 }));
         g.at(0, 10, 0, g => {
-          ochoz(g, 2, '#9a93a4', '#b9975a');
-          g.at(0, 0.5, 0, g => lampa(g, 1.5, '#b9975a'));
-          g.at(0, 4.7, 0, g => g.cyl(0.03, 0.24, 11.5, '#b9975a', { seg: 6 }));
+          lucerna(g, 6);
         });
       });
     },
@@ -1002,7 +1026,7 @@ export function zaridVez(z: Zar) {
       zdobi(2);
       break;
     case 'majak':
-      da('majak_lampa', 11, 5, 0, { jm: 'majak' });
+      da(c ? 'majak_lampa' + c : 'majak_lampa', 10, 4, 0, { jm: 'majak', on: F.o.sviti });
       da('zabradli', 5, 15, 0);
       da('zabradli', 18, 15, 0);
       da('lavicka', 21, 12, -PI / 2);

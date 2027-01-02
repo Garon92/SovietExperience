@@ -115,7 +115,7 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
       m(0.5, () => P('kober_zem', { mid: true }));
     }
     P('truhla_malovana', { walls: 'NW' });
-    m(0.4, () => P('televize', { walls: 'NW', on: sv && r.ch(0.4) }));
+    m(0.4, () => P('televize', { walls: 'NW', on: r.ch(0.4) && sv }));
     m(0.35, () => P('siciak'));
     m(0.25, () => P('tkalcovsky_stav', { walls: 'NW' }));
     m(0.5, () => P('kvetina'));
@@ -277,7 +277,7 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     m(0.4, () => P('postel'));
     P('skrin', { walls: 'NW' });
     m(0.6, () => P('umyvadlo', { walls: 'NW' }));
-    m(0.5, () => P('lampa', { on: sv && r.ch(0.5) }));
+    m(0.5, () => P('lampa', { on: r.ch(0.5) && sv }));
     m(0.45, () => P('kufry'));
     m(0.4, () => P('televize', { walls: 'NW' }));
     m(0.5, () => P('kober_zem', { mid: true }));

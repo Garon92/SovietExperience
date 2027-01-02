@@ -1,4 +1,6 @@
 // Dvůr ve hře: opravy, kopání, úklid a noční nájezdy. Když u nájezdu jsi, běží živě; když ne, dopočítá se podle obrany.
+import type { CasO } from './game';
+import type { Kousky } from '../core/pokouskach';
 import { darPodz } from './podzemi';
 import { naHlidce, hlidaci, lakadlo, bydli } from './obyvatele';
 import { zuri } from './vanice';
@@ -360,10 +362,10 @@ export class Dvur extends Game {
   venku(min: number): void {
     void min;
   }
-  pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
+  *passPo(min: number, o: CasO = {}): Kousky {
     const n = nocT(),
       zije = this.yard?.live();
-    super.pass(min, o);
+    yield* super.passPo(min, o);
     // dvůr stál už před polednem: nová noc na něj platí, i když se přeskočila naráz
     if (zije && nocT() !== n && this.yard?.y.arm !== nocT()) {
       const at = this.raidAt();

@@ -5119,24 +5119,24 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       }
     );
     // jasná jádra žhnoucích skvrn
-    if (on)
-      for (let i = 0; i < 90; i++) {
-        const a = r() * TAU,
-          [x, z] = KO(Math.sqrt(r()) * 0.86, a),
-          h = Hf(x, z);
-        if (ZR(x, z, h) < 0.45) continue;
-        const d = 0.12,
-          n = nrm([Hf(x - d, z) - Hf(x + d, z), 2 * d, Hf(x, z - d) - Hf(x, z + d)]),
-          t = nrm(crs(n, [0.3, 0, 1])),
-          b = crs(n, t),
-          c: V3 = [x, h + 0.09, z],
-          R = r.f(0.06, 0.17);
-        for (let k = 0; k < 6; k++) {
-          const Q = (k: number) =>
-            add(add(c, t, Math.cos((k / 6) * TAU) * R * (k % 2 ? 0.7 : 1.2)), b, Math.sin((k / 6) * TAU) * R * (k % 2 ? 1.1 : 0.7));
-          t3(g, c, Q(k), Q(k + 1), dk('#ffb040', 0.3), dk('#e63606', 0.12), dk('#e63606', 0.12), 1.9, 0);
-        }
+    for (let i = 0; i < 90; i++) {
+      const a = r() * TAU,
+        [x, z] = KO(Math.sqrt(r()) * 0.86, a),
+        R = r.f(0.06, 0.17),
+        h = Hf(x, z);
+      // náhoda se bere i za vyhaslou: kameny pod ní pak leží na stejných místech
+      if (!on || ZR(x, z, h) < 0.45) continue;
+      const d = 0.12,
+        n = nrm([Hf(x - d, z) - Hf(x + d, z), 2 * d, Hf(x, z - d) - Hf(x, z + d)]),
+        t = nrm(crs(n, [0.3, 0, 1])),
+        b = crs(n, t),
+        c: V3 = [x, h + 0.09, z];
+      for (let k = 0; k < 6; k++) {
+        const Q = (k: number) =>
+          add(add(c, t, Math.cos((k / 6) * TAU) * R * (k % 2 ? 0.7 : 1.2)), b, Math.sin((k / 6) * TAU) * R * (k % 2 ? 1.1 : 0.7));
+        t3(g, c, Q(k), Q(k + 1), dk('#ffb040', 0.3), dk('#e63606', 0.12), dk('#e63606', 0.12), 1.9, 0);
       }
+    }
     // kameny na úbočí a u paty
     for (let i = 0; i < 46; i++) {
       const a = r() * TAU,

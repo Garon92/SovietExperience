@@ -247,6 +247,7 @@ for (const seed of [171995, 4242, 77]) {
   const { G } = nova(DOM);
   for (const k of ['okoliDvora', 'warn', 'ranoTed', 'newDay', 'moodNow', 'smenaUlice']) G[k] = bez;
   G.rad = () => 0;
+  G.passPo = (Game.prototype as any).passPo;
   let padl = 0,
     přežil = 0;
   G.hurt = (n: number) => {

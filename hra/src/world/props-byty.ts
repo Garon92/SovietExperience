@@ -552,7 +552,7 @@ export const BYTOVE: Record<keyof typeof DEF_BYTY, Kresli> = {
       kontr(g, x - w * 0.12, y + h * 0.66, z + 0.004, w * 0.56, h * 0.3, '#ffca70', on, 0.6);
       for (let i = 0; i < 7; i++)
         ob(g, x - w * 0.36 + i * w * 0.08, y + h * 0.56, x - w * 0.36 + i * w * 0.08 + 0.006, y + h * 0.74, z + 0.007, '#3a2a18');
-      merak(g, x + w * 0.32, y + h * 0.66, z + 0.004, Math.min(0.06, h * 0.24), on ? r.f(-0.7, 0.5) : -0.9, { on, seg: 10 });
+      merak(g, x + w * 0.32, y + h * 0.66, z + 0.004, Math.min(0.06, h * 0.24), [-0.9, r.f(-0.7, 0.5)][+!!on], { on, seg: 10 });
       for (let i = 0; i < 4; i++) {
         g.push().t(x - w * 0.34 + i * w * 0.2, y + h * 0.25, z);
         valec(g, [0, 0, 0], [0, 0, 0.03], Math.min(0.035, h * 0.13), i ? '#1c1917' : CHR, 8, { e: LESK });

@@ -608,7 +608,7 @@ export const HLASOVE: Record<K, Kresli> = {
     // okénka
     for (let i = 0; i < 22; i++) {
       const x = -6.6 + i * 0.66,
-        sv = on && !r.ch(0.22),
+        sv = !r.ch(0.22) && on,
         [c, e] = zar(i % 7 ? '#ffc27a' : '#9fd8ff', 1.15);
       if (i === 13) continue;
       g.push()
@@ -717,7 +717,7 @@ export const HLASOVE: Record<K, Kresli> = {
       const a = (i / 8) * TAU + 0.2;
       g.push().ry(a).t(0, 1.7, 4.12);
       if (i !== 7) {
-        okno(g, r, 0.8, 1.4, { sv: on && r.ch(0.55), nx: 1, ny: 3, hl: 0.1 });
+        okno(g, r, 0.8, 1.4, { sv: r.ch(0.55) && on, nx: 1, ny: 3, hl: 0.1 });
       }
       g.pop();
     }
@@ -1029,7 +1029,7 @@ export const HLASOVE: Record<K, Kresli> = {
         h = r.f(0.07, 0.24);
       if (r.ch(0.4)) valec(g, [x, 0, z], [x, h + 0.05, z], 0.07, '#6d8288', 7, { R2: 0.075 });
       valec(g, [x, 0, z], [x, h, z], 0.042, '#e6dcc0', 6);
-      if (!on || r.ch(0.12)) continue;
+      if (r.ch(0.12) || !on) continue;
       const [c, e] = zar('#ffc061', 1.9, 0.5);
       g.push().t(x, h + 0.06, z);
       rot(

@@ -1,10 +1,10 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
-import { vymena, vynika } from './porovnej';
+import { cenaPrevleku, vymena, vynika } from './porovnej';
 import { STUPNE_B } from '../data/bohatstvi';
 import { kOdneseni, minutOdnest, podobaB, pridaUtulna } from '../game/zarid';
 import { rozsviceno, naHlidce } from '../game/obyvatele';
-import { maDomov, domov } from '../game/svet';
+import { doBytu, maDomov, domov, jeOsada } from '../game/svet';
 import { MESTO } from '../data/cities';
 import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
@@ -408,7 +408,13 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   // co na věci s jménem je zvláštního, to neumí každý a neplatí pořád
   if (komu && s.jm && !JM_DRUH.has(s.jm)) r.push(['zvláštnost', 'platí jen u tebe', -1]);
   if (s.jm === 'ledovka') r.push(['teď venku', `${cs(temp())}°, ${temp() <= LEDOVKA_OD ? 'platí' : 'neplatí'}`, temp() <= LEDOVKA_OD ? 1 : -1]);
-  if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
+  if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2)))
+    r.push([S.store.includes(s) ? 'do skladu půjde' : 'do batohu půjde', it(mam).cs]);
+  // co převléknutí stojí: váhu nese hráč celou a lidé koukají na celý oděv
+  if (!komu && d.slot && d.slot !== 'zbran' && mam !== s && e.closest('.btv')) {
+    const c = cenaPrevleku([s], S.store.includes(s) ? S.store : S.inv);
+    if (c) r.push(['když si to vezmeš', c, -1]);
+  }
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
   for (const u of s.up || [])
@@ -783,7 +789,7 @@ const znacka: Say = (e, t) => {
   if (k[0] === 'e' && k !== 'ex') {
     const [b, s] = k.slice(1).split('/').map(Number),
       h = G.c.houses[hk(b, s)];
-    if (m.ic === 'home') return { h: 'Domů', p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
+    if (m.ic === 'home') return { h: doBytu(G.c), p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
     return {
       h: m.l || 'Vchod',
       p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
@@ -916,7 +922,7 @@ const znacka: Say = (e, t) => {
     dn: ['Dolů', ''],
     ex: ['Ven', 'Na dvůr.'],
     ven: ['Ven', 'Po schodech až dolů. Když někoho uvidíš, zastavíš se.'],
-    domu: ['Domů', 'Po schodech až do tvého bytu.'],
+    domu: [doBytu(G.c), 'Po schodech až do tvého bytu.'],
     gift: ['Dárek', 'Pravidlo domu: nech u vchodu nějakou věc.'],
     bed: ['Postel', 'Vyspat se nebo počkat.'],
     set: ['Zabydlet se tady', 'Tvůj domov: postel, sklad a dvůr.'],
@@ -1421,7 +1427,13 @@ const RULE: [string, Say][] = [
     '.vevl .nb[data-a=base]',
     () => ({ ic: ic('train'), h: 'Vagony', p: 'Tvoje souprava. Ve městech se dají vagony připojit i prodat.', d: key('H') })
   ],
-  ['.nb[data-a=base]', () => ({ ic: ic('home'), h: 'Domov', p: 'Vybavení bytu, výroba, lidé a tvoje vchody.', d: key('H') })],
+  [
+    '.nb[data-a=base]',
+    (_, t) =>
+      jeOsada(t.ui.G.c)
+        ? { ic: ic('stan'), h: 'Osada', p: 'Byt a výroba tady. Domov máš jinde, ale můžeš ho mít i tu.', d: key('H') }
+        : { ic: ic('home'), h: 'Domov', p: 'Vybavení bytu, výroba, lidé a tvoje vchody.', d: key('H') }
+  ],
   [
     '.nb[data-a=stavba]',
     () => ({ ic: ic('stavba'), h: 'Stavět', p: 'Stroje, pásy a obrana na vlastním dvoře. Jede to samo, i když tu nejsi.', d: key('B') })
@@ -1492,7 +1504,13 @@ const RULE: [string, Say][] = [
         };
       }
       return SIPKA[k]
-        ? { ic: ic(k), h: SIPKA[k][0], p: SIPKA[k][1], r: t.ui.sipky[i]?.[5] as Row[] | undefined, d: k === 'skull' ? undefined : 'Klik: dojít tam.' }
+        ? {
+            ic: ic(k),
+            h: k === 'home' ? doBytu(t.ui.G.c) : SIPKA[k][0],
+            p: SIPKA[k][1],
+            r: t.ui.sipky[i]?.[5] as Row[] | undefined,
+            d: k === 'skull' ? undefined : 'Klik: dojít tam.'
+          }
         : null;
     }
   ],

@@ -393,6 +393,8 @@ export const rozebratNe = (v: VRuceU): string =>
 /** Co by zbylo z věci, která stojí na ulici. */
 export const zbudeP = (p: { k: string; ul?: Prop['ul']; okl?: string }): [string, number][] | undefined =>
   p.okl === 'vagon' ? ZBUDE_VAGON : p.ul && !p.ul[5] ? cenaU(p.k) : UKLID[p.k];
+/** Jde věc ze dvora uklidit? Co patří na stavbu, zůstane stát. Vrátí, co z ní zbude. */
+export const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 /** Co by z věci zbylo. */
 export const zbudeU = (v: VRuceU): [string, number][] => (v.mest ? UKLID[v.k] || [] : v.odkud?.klic ? UKLID[v.k] || [] : cenaU(v.k));
 /** Rozebere, co drží: materiál je zpátky ve skladu. */

@@ -16,7 +16,7 @@ import { wmat, WU } from '../render/materials';
 import { GB } from '../render/geo';
 import { addProp } from '../world/props';
 import { zonaVeze, Zona, svetloVeze, VEZ_L, VEZ_D, VEZ_P } from '../world/moskva-vez';
-import { Vyhled, zareTex, kuzelMajaku } from '../world/moskva-vyhled';
+import { Vyhled, zareTex, kuzelMajaku, skloMajaku } from '../world/moskva-vyhled';
 import { Castice } from './moskva-fx';
 import { BYDLI, CTVRTI_M, OPONA_DOBRA, OPONY, OSOBY, PANI, Patro, PATRO, SCHODY2, VETY, VRATNY } from '../data/moskva';
 import {
@@ -1525,10 +1525,13 @@ function svetloMajaku(q: Vez) {
     z = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: zareTex(), color: sv, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-  k.position.set(b[0], q.F.y + 3.6, b[1]);
+  // uprostřed skla, stejně jako zvenku
+  k.position.set(b[0], q.F.y + 1.8, b[1]);
   z.position.copy(k.position);
-  z.scale.set(8, 8, 1);
-  q.g.add(k, z);
+  z.scale.set(18, 18, 1);
+  const sk = skloMajaku(q.c, sv);
+  sk.position.copy(k.position);
+  q.g.add(k, z, sk);
   q.d.kuzel = k;
   q.d.svl = { x: b[0], y: q.F.y + 4, z: b[1], color: sv, int: 90, dist: 26 };
   q.G.e.lamps.push(q.d.svl);

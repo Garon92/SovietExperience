@@ -1,7 +1,7 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
 // Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
 // Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus a při držení jede dál; stejně to platí ve všech oknech s věcmi.
-import { coObleci, vymena } from './porovnej';
+import { cenaPrevleku, coObleci, pohorsi, vymena } from './porovnej';
 import { dojem, DOJEM } from '../game/dojem';
 import { prijdesO, ucinkyJidla, jidloZ } from '../game/hrnec';
 import { UCINKY } from '../data/ucinky';
@@ -39,11 +39,11 @@ import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { hledaSe, uziti } from '../data/uziti';
 import { adresaDopisu } from '../game/posta';
-import { preloz } from '../game/dvory';
+import { preloz, vlastnich } from '../game/dvory';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import { POV, rodem, postavicka } from '../data/postava';
-import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, krome, pomocZdravi, pomuze, pouzijZ, spravi } from '../game/pouziti';
+import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, krome, pomocZdravi, pomuze, pouzijZ, spravi, stropPo } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { jeZasoba, kolikVyloz, kusu, kVylozeni, naPrevoz, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
@@ -77,13 +77,13 @@ export const BATCSS = `
 .vyo{position:relative;border-radius:3px;padding:12px;display:flex;flex-direction:column;min-height:0;grid-row:2/4;grid-column:2}
 .vyo h2{font-size:21px;color:var(--t1);line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}.vyo .rub{display:inline-flex;align-items:center;gap:5px;color:var(--zar);align-self:flex-start}
 .vyf{position:relative;flex:1;min-height:0;margin:6px 0;border-radius:4px;background:radial-gradient(ellipse at 50% 34%,#4e4a42 0,var(--p3) 48%,var(--p0) 100%);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 40px #000c;overflow:hidden}.vyf canvas{position:absolute;left:0;top:0;cursor:grab;touch-action:none}.vyf canvas:active{cursor:grabbing}
-.vyf .sl.uhne{box-shadow:0 0 0 2px var(--zar),0 0 14px #ff9a3a66}.vyf .sl.uhne:after{content:'do batohu';position:absolute;left:50%;top:100%;transform:translateX(-50%);padding:1px 5px;border-radius:2px;background:#000c;color:var(--zar);font:12px 'PT Mono';white-space:nowrap;z-index:3;pointer-events:none}.vyf .blz{position:absolute;left:50%;bottom:33px;margin-left:-14px;width:28px;height:28px;padding:0;border:0;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:16px;cursor:pointer;z-index:2;display:grid;place-items:center}.vyf .blz:hover{color:var(--t1)}.vyf .sl,.vyf .lep{transition:opacity .2s}.vyf.bliz .sl:not(:hover),.vyf.bliz .lep:not(:hover){opacity:.12}.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:var(--t1);font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
+.vyf .sl.uhne{box-shadow:0 0 0 2px var(--zar),0 0 14px #ff9a3a66}.vyf .sl.uhne:after{content:'do batohu';position:absolute;left:50%;top:100%;transform:translateX(-50%);padding:1px 5px;border-radius:2px;background:#000c;color:var(--zar);font:12px 'PT Mono';white-space:nowrap;z-index:3;pointer-events:none}.vyf .sl.uhne.sk:after{content:'do skladu'}.vyf .blz{position:absolute;left:50%;bottom:33px;margin-left:-14px;width:28px;height:28px;padding:0;border:0;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:16px;cursor:pointer;z-index:2;display:grid;place-items:center}.vyf .blz:hover{color:var(--t1)}.vyf .sl,.vyf .lep{transition:opacity .2s}.vyf.bliz .sl:not(:hover),.vyf.bliz .lep:not(:hover){opacity:.12}.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:var(--t1);font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
 .vyf .doj{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);font:13px 'PT Mono';color:var(--t3);white-space:nowrap}.vyf .doj i{width:7px;height:7px;border-radius:50%;background:var(--l3)}.vyf .doj i.on{background:var(--zar);box-shadow:0 0 6px var(--zar)}.vyf .doj span{margin-left:4px}.vyf .doj.z{color:var(--zar)}.vyf .sl{position:absolute;width:56px;height:56px}.vyf .sl .g{font-size:27px}.vyf .sl.cil{box-shadow:inset 0 0 0 3px #a8c85a,0 0 16px #a8c85a88}
 .btc{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t3)}.btc div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:1px 0}.btc b{font:400 16px 'Russo One';color:var(--t1)}.btc b i{font-style:normal;font-size:13px;margin-left:5px}.btc .p{color:var(--dobre)}.btc .m{color:var(--zle)}
 .vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:var(--t1)}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#c1a86a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:var(--t3);opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:var(--zle);opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#c1a86a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px var(--l3);border-radius:3px;background:var(--kar2)}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:var(--t2)}.vyd .kns button:hover{background:var(--kar2)}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:var(--t1);cursor:pointer;line-height:32px}
 .vyd .prs{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3)}.vyd .prs i{display:flex;gap:6px;align-items:center;font:400 13px 'Russo One';color:var(--t2);margin-right:4px}.vyd .prs button{min-width:36px;height:34px;padding:0 9px;border-radius:3px;font:400 14px 'Russo One';color:var(--t2);background:linear-gradient(#2d2a21,#1a1812);box-shadow:inset 0 0 0 1px var(--l2),0 1px 3px #0008}.vyd .prs button:hover{filter:brightness(1.25)}
 .vyd .ac{margin-left:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:400px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:var(--t2);flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:var(--t2);margin-right:7px}
-.dopl{left:12px;top:96px}.dopl .cis{position:absolute;left:4px;top:2px;z-index:1;font:11px 'PT Mono';color:var(--t2);opacity:.75;pointer-events:none}.dopl .o{position:relative}@media (hover:none){.dopl .cis{display:none}}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:var(--t1);margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
+.dopl{left:12px;top:96px;max-height:calc(var(--vh)*100 - 104px);overscroll-behavior:contain;touch-action:pan-y}.dopl .cis{position:absolute;left:4px;top:2px;z-index:1;font:11px 'PT Mono';color:var(--t2);opacity:.75;pointer-events:none}.dopl .o{position:relative}@media (hover:none){.dopl .cis{display:none}}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:var(--t1);margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
 .vyt{position:fixed;z-index:60;pointer-events:none;width:66px;height:66px;margin:-33px 0 0 -33px;filter:drop-shadow(0 8px 10px #000a);transform:scale(1.12)}.vyt .im{position:absolute;inset:2px;background-repeat:no-repeat}
 @media(max-width:900px),(max-height:560px){.btv{height:auto;max-height:calc(100vh - 40px);overflow:auto;grid-template-columns:1fr;grid-template-rows:none}.vyhl{grid-column:1;flex-wrap:wrap;padding-right:34px}.vyhl input{display:none}.btl.dva{grid-template-columns:1fr}.vyo{grid-row:auto;grid-column:1}.vyf{flex:none;height:330px}.vym{max-height:40vh}.vyd{flex-wrap:wrap}.vyd .ac{max-width:none;margin-left:0}}
 `;
@@ -141,7 +141,7 @@ export function doplnOkno(ui: Ui, k: string) {
     ztraty = (s: St) => (s.i === 'esus' && !s.jm ? prijdesO(jidloZ(s)) : []),
     /** číslo pod věcí: na zdraví co spraví a kolik životů opravdu přidá */ cislo = (s: St) => {
       if (!zdravi) return '+' + Math.round(kolik(s));
-      const h = Math.round(Math.min(kolikDa(G, s, 'hp'), maxHp() - S.hp)),
+      const h = Math.round(Math.min(kolikDa(G, s, 'hp'), stropPo(s) - S.hp)),
         k = krome(G, s),
         jen = (n: number, i: string, t: string) =>
           Math.abs(n) >= 1 ? `<span data-tip="${t}|Tohle to udělá.">${(n > 0 ? '+' : '−') + Math.round(Math.abs(n))}${ic(i)}</span>` : '';
@@ -162,7 +162,9 @@ export function doplnOkno(ui: Ui, k: string) {
     const kol = k === 'water' ? kolemVoda(G) : null;
     const zle = (s: St) => hroziZle(G, s),
       { L, dal } = coDoplni(S.inv, G.isHome() ? S.store : [], kolik, zle, vse, 8, s => ztraty(s).length),
-      zeSkladu = L.some(s => !S.inv.includes(s));
+      zeSkladu = L.some(s => !S.inv.includes(s)),
+      jeMoje = [S.inv, S.store].map(vlastnich),
+      cizi = (s: St) => (S.inv.includes(s) ? jeMoje[0](s) : jeMoje[1](s)) < 1;
     e.innerHTML = `<h3>${ic(N[0])}${N[1]}</h3>${
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.map(
@@ -181,7 +183,11 @@ export function doplnOkno(ui: Ui, k: string) {
                       .concat(`platilo by ještě=${m < 90 ? Math.max(1, Math.round(m)) + ' min' : Math.round(m / 60) + ' h'}`)
                       .join(';')}">−${ic(UCINKY[u].ic)}</b>`
                 )
-                .join('')}</div>`
+                .join('')}${
+                cizi(s)
+                  ? `<b style="display:block;font:14px 'PT Sans Narrow';color:var(--zle)" data-tip="Ze zásilky|Vlastní už nemáš. Při předání bude chybět.">ze zásilky</b>`
+                  : ''
+              }</div>`
           ).join('')}</div>`
         : `<div class="mono" style="font-size:15px;color:var(--t2);max-width:250px">${N[2]}</div>`
     }${dal ? `<button class="o" data-dalsi="1" style="margin-top:9px;width:100%">${ic('dolu')}${mn(dal, 'další druh', 'další druhy', 'dalších druhů')}</button>` : ''}${
@@ -464,9 +470,18 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     const K = (kam === 'sklad' ? ['inv', 'store'] : ['inv']) as Kde[];
     return coObleci(
       S.eq,
-      K.flatMap(k => sada(k))
+      K.flatMap(k => sada(k)),
+      V => pohorsi(V, kamStare())
     ).map((s): [St, Kde] => [s, K.find(k => sada(k).includes(s))!]);
   };
+  /** Kam jde to, co měl hráč na sobě: doma rovnou do skladu, jinde do batohu. */
+  const kamStare = () => (kam === 'sklad' ? S.store : S.inv);
+  /** Lepší kusy, které by hráče zpomalily nebo mu zhoršily dojem: ty se samy neoblečou, jen se o nich řekne. */
+  const zaCenu = (lep: St[]) =>
+    coObleci(S.eq, kam === 'sklad' ? [...S.inv, ...S.store] : S.inv)
+      .filter(s => !lep.includes(s))
+      .map((s): [St, string] => [s, cenaPrevleku([...lep.filter(q => it(q).slot !== it(s).slot), s], kamStare())])
+      .filter(q => q[1]);
   const telo = () => {
     F.querySelectorAll('.sl,.lep,.doj,.blz').forEach(x => x.remove());
     const dj = dojem().n,
@@ -479,17 +494,18 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if (lep.length)
       F.insertAdjacentHTML(
         'beforeend',
-        `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep
+        `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do ${kam === 'sklad' ? 'skladu' : 'batohu'}.|${lep
           .map(([s]) => `${it(s).cs}=${(S.eq[it(s).slot!] && vymena(s, S.eq[it(s).slot!]!, 2)) || 'lepší'}=1`)
+          .concat(zaCenu(lep.map(q => q[0])).map(([s, c]) => `${it(s).cs}, jen ručně=${c}=-1`))
           .join(
             ';'
-          )}|Co něco ubírá${temp() > 18 ? ', v tomhle vedru hřeje' : ''} nebo je o moc těžší, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
+          )}|Co něco ubírá${temp() > 18 ? ', v tomhle vedru hřeje' : ''} nebo by tě zpomalilo, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
       );
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],
         d = document.createElement('div');
       const jde = !!s && !!sel && kde !== 'eq' && (it(sel).slot === 'zbran' ? mistoZbrani(sel) : it(sel).slot) === k;
-      d.className = `sl q${s?.q || 0} ${s && s === sel ? 'on' : ''} ${jde ? 'uhne' : ''}`;
+      d.className = `sl q${s?.q || 0} ${s && s === sel ? 'on' : ''} ${jde ? (sel && sada('store') === S.store && S.store.includes(sel) ? 'uhne sk' : 'uhne') : ''}`;
       d.style.cssText = st;
       d.dataset.s = k;
       d.dataset.tt = t;
@@ -943,7 +959,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     if (t.closest('[data-blz]')) return void fig.priblizit();
     if (t.closest('[data-lep]')) {
-      for (const [s, k] of lepsi()) ui.equip(s, sada(k));
+      const stare = kamStare();
+      for (const [s, k] of lepsi()) ui.equip(s, sada(k), undefined, stare);
       fig.look(vzhled());
       sel = null;
       audio.sfx('loot');

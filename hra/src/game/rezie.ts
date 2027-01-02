@@ -82,6 +82,7 @@ import { palubaKus } from './paluba';
 import { manzel } from './vztahy';
 import { odejdeOd } from './druh';
 import { behDvora } from './norma';
+import { naraz } from '../core/pokouskach';
 import { svych, vlastnich } from './dvory';
 export interface Kdo {
   c?: Clovek;
@@ -634,7 +635,7 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
   if (kde !== 'cesta' && kde !== 'hlas') {
     if (G.yard && !(S.t < (G.c.stoji || 0))) {
       G.okoliDvora();
-      behDvora(G, min);
+      naraz(behDvora(G, min));
     }
   }
   G.useky(

@@ -5208,7 +5208,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       [-1.3, 2.2, 1.45],
       [1.05, 2.3, 1.42]
     ];
-    if (on || r.ch(0.5)) {
+    if (r.ch(0.5) || on) {
       lano(g, LP[0], LP[1], 0.12, 0.012, TM, 3);
       lano(g, LP[1], LP[2], 0.12, 0.012, TM, 3);
       for (const t of [LP[1], [-2.4, 2.18, 1.45] as V3, [0, 2.18, 1.45] as V3]) svitidlo(g, t[0], t[1] - 0.1, t[2], 0.075, '#ffc27a', on, 1.4);

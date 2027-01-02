@@ -151,6 +151,7 @@ import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, uloz
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi, ulehl } from './parta';
 import { cekaUroven, cvic, doplnVolby } from './vyvoj';
 import { behDvora, hlidejNormu } from './norma';
+import { PO, dodelej, klidne, kousek, naraz, podil, type Kousky } from '../core/pokouskach';
 import { platny } from './domov';
 import { dejUc, rozsvit, ucHp, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
@@ -264,7 +265,7 @@ export interface UI {
   auta(kdo?: string): void;
   /** nádraží; nastoupit = klik na stojící vlak, co = který stroj má být vybraný */ nadrazi(nastoupit?: boolean, co?: string): void;
   /** jízdenky na malé stanici: oba směry */ jizdenky(): void;
-  /** stěhování domova, rovnou s cílem */ stehovani(kam?: string): void;
+  /** stěhování domova, rovnou s cílem i bytem */ stehovani(kam?: string, byt?: City['base']): void;
   board(): void;
   radio(prvni?: boolean): void;
   map(z?: any, id?: string): void;
@@ -279,6 +280,8 @@ export const uVytahu = (F: Floor): P2 | null => {
   return p ? [Math.floor(p.x), Math.floor(p.z)] : null;
 };
 /** Jídlo, voda a teplo za danou dobu, odpočinek navíc, zdraví a po kolika minutách by došlo (0 = nedojde). */
+/** Jak čas běží: odpočívá se, svítí oheň, plyne sám od sebe, spí se ve spacáku. */
+export type CasO = { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean };
 export type Odhad = [jidlo: number, voda: number, teplo: number, nrg: number, hp: number, umre: number];
 export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet' | 'sachta' | 'vytah';
 const prijmeni = (jm: string) => jm.split(' ').slice(1).join(' ');
@@ -1245,6 +1248,8 @@ export class Game {
       prvni: (n: number) => this.c.id === zacatek() && this.c.own[0] === fk(b, sec, f, n),
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
       karton: f === 0 ? kartonKasy(this.city, this.city.blds[b]) : '',
+      // maják na střeše věže už hráč rozsvítil
+      sviti: this.city.blds[b].vez != null && !!S.mos?.maj?.[this.city.blds[b].vez!],
       sklizen: prepravka(),
       plan: this.city.blds[b].name === 'ГОРСОВЕТ' ? planUlic(this.city, this.c.houses) : '',
       pz: this.c.pz,
@@ -1603,10 +1608,10 @@ export class Game {
       s();
     });
   }
-  async fade(f: () => void, ms = 160) {
+  async fade(f: () => void | Promise<void>, ms = 160) {
     await this.dim(1, ms);
     try {
-      f();
+      await f();
     } catch (e) {
       // když se za dveřmi něco nepovede, hráč nesmí zůstat ve tmě bez ovládání
       this.lock = false;
@@ -2662,7 +2667,27 @@ export class Game {
           : 0
     };
   }
-  pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
+  /**
+   * Čas poběží o `min` minut. Přes půlnoc se dopočítává celý den, i dvory jinde: když se to stane mezi dvěma kroky nebo za jízdy,
+   * počítá se po kouskách mezi obrázky a co zatím uplyne, připíše se potom.
+   */
+  pass(min: number, o: CasO = {}) {
+    if (PO.smi() && !PO.uvnitr) {
+      const drobne = min < 3 && !o.rest;
+      if (PO.g && drobne) return void (PO.dluh += min);
+      dodelej();
+      if (drobne && dayN(S.t + min) !== dayN()) {
+        PO.g = this.passPo(min, o);
+        return void kousek(4);
+      }
+    }
+    naraz(this.passPo(min, o));
+  }
+  /** Delší doba najednou: kdo spí nebo čeká, tomu se obraz nezastaví. */
+  async passKlidne(min: number, o: CasO = {}) {
+    PO.smi() ? await klidne(this.passPo(min, o)) : this.pass(min, o);
+  }
+  *passPo(min: number, o: CasO = {}): Kousky {
     const d0 = dayN(),
       vazne = () => maJm('placici') && !!dnes('placici'),
       /** ve vlaku si hráč bere jídlo a pití sám */ palu = naVlaku();
@@ -2671,7 +2696,7 @@ export class Game {
     S.t += min;
     if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
       this.okoliDvora();
-      behDvora(this, min);
+      yield* behDvora(this, min);
     }
     // kdo spí nebo čeká, nesvítí
     if (o.rest) S.torch = false;
@@ -2709,7 +2734,10 @@ export class Game {
       // co přidával účinek, který už skončil, to skončilo s ním
       S.hp = Math.min(S.hp, maxHp());
     });
-    if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
+    if (this.poSmrti()) {
+      if (dayN() !== d0) yield* this.pulnoc();
+      return;
+    }
     if (!this.floor && prehrati() > 6 && !dnes('vedro')) {
       pouzij('vedro');
       this.ui.toast('Je ti vedro. Svlékni něco, ušetříš vodu', 'sun', -1);
@@ -2746,7 +2774,7 @@ export class Game {
       const h = this.house(this.floor.b.id, this.floor.sec);
       h.klid = clamp(h.klid + min * 0.08, 0, 100);
     }
-    if (dayN() !== d0) this.newDay();
+    if (dayN() !== d0) yield* this.pulnoc();
     this.smenaUlice();
     this.ranoTed();
     this.moodNow(3);
@@ -2872,7 +2900,15 @@ export class Game {
     const bez = pustiMaska(m, false);
     return min > 0 ? ((min - zb) * projde + zb * bez) / min : S.filt ? projde : bez;
   }
-  newDay() {}
+  newDay() {
+    naraz(this.newDayPo());
+  }
+  *newDayPo(): Kousky {}
+  /** Nový den uprostřed běžícího času. */
+  private *pulnoc(): Kousky {
+    if (PO.smi()) yield* this.newDayPo();
+    else this.newDay();
+  }
   /** Zprávy z noci a ranní návštěva počkají, až je hráč vzhůru. */
   ranoTed() {}
   /** Záření v místě hráče (jednotky za minutu). */
@@ -4413,6 +4449,13 @@ export class Game {
     const me = this.me;
     if (!me) return;
     const e = this.e;
+    // rozdělaný den se dopočítá mezi obrázky, a až pak poběží čas dál
+    if (PO.g && !PO.ceka) kousek(podil(dt));
+    else if (PO.dluh && !PO.g && this.mode !== 'okno') {
+      const d = PO.dluh;
+      PO.dluh = 0;
+      this.pass(d);
+    }
     SPD.vb = this.mode === 'boj';
     const cte = this.mode === 'okno' && !!this.ui.cur && this.ui.cur !== 'pohled';
     this.pocka(cte);
@@ -4518,7 +4561,7 @@ export class Game {
     A.color = this.isHome() ? 0xffb870 : T ? 0xffd9a8 : 0x9fb8d6;
     uvodAura(this, A);
     if (this.yard) {
-      this.flowing = this.mode === 'volno' && this.atYard();
+      this.flowing = this.mode === 'volno' && !PO.g && this.atYard();
       if (this.yver !== this.yard.ver) this.solids();
       if (this.flowing) {
         const k = Math.min(0.12, dt * SPD.k),

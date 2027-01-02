@@ -16,6 +16,7 @@ import { KRAJ } from '../data/kraje';
 import { mrazM } from '../data/podnebi';
 import { STUPNE_F } from '../data/moc';
 import { R, clamp } from './rng';
+import { dodelej, pujc, type Kousky } from './pokouskach';
 import type { Put } from '../world/interior';
 import type { P2 } from '../world/level';
 export interface St {
@@ -1163,15 +1164,31 @@ export const setS = (s: Save) => {
 export const bezHry = () => void (S = null as any);
 /** Spočítá něco na kopii hry. Se skutečnou se nestane nic, ať se v ní děje cokoliv. */
 export function naKopii<T>(f: (s: Save) => T): T {
-  const p = S;
+  const p = S,
+    k = kopie;
   S = structuredClone(p);
   kopie = true;
   try {
     return f(S);
   } finally {
     S = p;
-    kopie = false;
+    kopie = k;
   }
+}
+/** Totéž po kouskách: mezi nimi hra pokračuje na té skutečné. */
+export function naKopiiPo<T>(f: (s: Save) => Kousky<T>): Kousky<T> {
+  let K = structuredClone(S);
+  return pujc(f(K), () => {
+    const p = S,
+      k = kopie;
+    S = K;
+    kopie = true;
+    return () => {
+      K = S;
+      S = p;
+      kopie = k;
+    };
+  });
 }
 /** Právě se jen počítá na kopii: nic se nehlásí hráči. */ export let kopie = false;
 /** Verze uložené hry. Čtyřka má jiná města, starší hry se do ní nevejdou: zůstanou, kde jsou, a nikdo na ně nesáhne. */
@@ -1649,6 +1666,8 @@ export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[
 /** Přidá věc a vrátí kus, který v seznamu opravdu leží: u výbavy je to právě ten přidaný. */
 export const add = (L: St[], s: St): St => {
   if (!(s.n > 0)) return s;
+  // rozdělaný den se zásobami počítá: napřed se dokončí, a pak se na ně sahá
+  dodelej();
   const e = L.find(x => same(x, s));
   if (!e) return L[L.push({ ...s }) - 1];
   // stejné jídlo se slije dohromady, takže zasytí průměrně
@@ -1720,6 +1739,7 @@ export const spend = (
   /** kam přijde, co bylo v zásobníku */ naboje = (L: St[]) => L,
   /** kolik kusů smí odejít z které zásoby */ strop?: (L: St[]) => number
 ) => {
+  dodelej();
   if (ITEMS[i]?.slot) {
     // z výbavy padne ten nejhorší kus, ať leží kdekoliv, a co v něm bylo nabito, zůstane ležet na jeho místě
     for (const [L, s] of ktereKusy(Ls, i, n, strop))

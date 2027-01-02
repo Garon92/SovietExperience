@@ -1,4 +1,5 @@
 // Norma: každé čtyři dny plán na tři věci, které dvůr umí. Splněná dá prémii a rudý prapor, nesplněnou jde přikrášlit.
+import type { Kousky } from '../core/pokouskach';
 import type { Game } from './game';
 import { S, dayN, it, stat, clamp, kapsa } from '../core/state';
 import type { City, Norma } from '../core/state';
@@ -63,17 +64,17 @@ export function hlidejNormu(G: Game) {
  * Dvůr odpracuje delší kus času naráz: spánek, práce, čekání. Přes půlnoc na dvakrát, ať je vidět, co z plánu bylo hotové včas.
  * Volá se, až když hodiny ukazují konec toho kusu.
  */
-export function behDvora(G: Game, min: number) {
+export function* behDvora(G: Game, min: number): Kousky {
   const Y = G.yard!,
     // víc než patnáct hodin v kuse dvůr bez dohledu nejede
     vse = Math.min(min, 900),
     po = S.t % 1440,
     n = Y.y.norma;
   if (n && po < vse && Math.floor((S.t - min) / 1440) < Math.floor(S.t / 1440)) {
-    Y.run(vse - po, G.yspeed());
+    yield* Y.runPo(vse - po, G.yspeed());
     n.pul = splnena(Y.y, n) ? 1 : 0;
-    Y.run(po, G.yspeed());
-  } else Y.run(vse, G.yspeed());
+    yield* Y.runPo(po, G.yspeed());
+  } else yield* Y.runPo(vse, G.yspeed());
 }
 /** Prémie a prapor. Bez okna a bez ukládání: volá se i uprostřed půlnoci. */
 function vyplat(G: Game, y: Dvur, n: Norma, t: string) {

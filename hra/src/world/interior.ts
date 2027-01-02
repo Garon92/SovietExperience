@@ -403,6 +403,7 @@ export class Floor {
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
       /** veřejný dům, který postavili hráčovi lidé: je zařízený a uklizený, nic se v něm nerozpadá a není v něm co hledat */ zije?: boolean;
+      /** maják na střeše věže svítí */ sviti?: boolean;
       /** hráč dal vchodu televizor */ tv?: boolean;
       /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
       /** co na chodbě zůstalo po lidech z vlaku */ poVlaku?: { lucerna?: boolean; krida?: boolean };
@@ -2762,6 +2763,12 @@ export class Floor {
     d.open = open;
     if (!d.brick) this.lvl.setEdge(d.x, d.z, d.side, open ? E_OPEN : d.kind === 'byt' && !this.o.own?.has(d.flat) ? E_LOCK : E_SHUT);
   }
+  /** Jak vysoko nad podlahou se věci v místnosti ještě kreslí: nejvyšší musí být celá, maják na střeše i se špicí. */
+  private vysky: number[] = [];
+  private vyskaVeci(R: Room) {
+    if (R.type === 'v_strecha') return 40;
+    return Math.max(4, ...this.puts.filter(p => p.room === R.id).map(p => PROPS[p.k].h + 0.2));
+  }
   /** Přebuduje modely místnosti (po stavbě v základně se volá znovu celý konstruktor). */
   view(vis: Set<number>, cur: number, dt: number, boj = false) {
     denniTik(dt);
@@ -2784,7 +2791,7 @@ export class Floor {
         w = this.mw[i].u;
       a.uDim.value = lerp(a.uDim.value, d, k);
       // co je v místnosti, kam ještě nenahlédl, hráč neví: žádné černé bedny, jen obrys zdí
-      a.uCutY.value = R.seen || oci ? lerp(a.uCutY.value, y + 4, k) : y + 0.62;
+      a.uCutY.value = R.seen || oci ? lerp(a.uCutY.value, y + (this.vysky[i] ||= this.vyskaVeci(R)), k) : y + 0.62;
       if (M && i !== cur && !oci) a.uPred.value.set(M.x0, M.z0, M.x1, M.z1);
       else a.uPred.value.set(0, 0, -1, -1);
       w.uDim.value = lerp(w.uDim.value, i === cur ? 1 : d * 0.95, k);

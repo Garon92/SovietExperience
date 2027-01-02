@@ -45,6 +45,9 @@ import { stavetDum } from './pristav';
 import { audio } from '../audio/audio';
 import { ic, prazdno, prekresli } from './kit';
 import { T } from './rozhovor';
+import { misto } from '../data/mista';
+import { domov } from '../game/svet';
+import { daSeBydlet, tadyNe, zustane } from '../game/stehovani';
 import { tamHtml } from './tam';
 import { trasa } from '../game/adresa';
 import { naUliciBy } from '../game/podzemi';
@@ -329,6 +332,31 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
       : ''
   }</div>${dvoje ? `<div class="ac3 obt">${dvoje}</div>` : ''}</div>`;
 }
+/** Domov je jinde: tady se dá rozhodnout, že bude tady. Hned a bez nákladu, nebo i s věcmi. */
+function bydletKarta(ui: Ui): string {
+  const d = misto(domov());
+  if (!d || S.uvod || !daSeBydlet(S.city)) return '';
+  const ne = tadyNe(ui.G as unknown as Hra);
+  return `<div class="cd pp bydk"><h3>${ic('home')}Domov máš jinde: ${d.cs}</h3><p>Můžeš ho mít i tady. ${d.cs} pak bude osada se správcem.</p><div class="ac3"><button class="bt ${ne ? '' : 'g'}" data-hned ${ne ? 'disabled' : ''} ${tipTady(ne)}>${ic('home')}Bydlet tady</button><button class="bt" data-vse ${T('I s věcmi', 'Vybereš, co se má z domova přivézt: lidé, dvůr, výbava, sklad.')}>${ic('truck')}I s věcmi</button></div></div>`;
+}
+/** Co se stane, když se domov jen prohlásí za zdejší: kdo a co zůstane tam. */
+export function tipTady(ne = ''): string {
+  const z = zustane(),
+    d = misto(domov())?.cs || '';
+  return T(
+    'Bydlet tady',
+    ne || `Hned, zadarmo a jen s těmi, kdo jsou s tebou. ${d} zůstane tak, jak je.`,
+    [
+      ...(z.kdo.length
+        ? [['zůstanou tam', z.kdo.slice(0, 4).join(', ') + (z.kdo.length > 4 ? ` +${z.kdo.length - 4}` : '')] as [string, string]]
+        : []),
+      ...(z.lidi ? [['obyvatelé', String(z.lidi)] as [string, string]] : []),
+      ...(z.stroju ? [['stroje', String(z.stroju)] as [string, string]] : []),
+      ...(z.beden ? [['sklad', mn(z.beden, 'bedna', 'bedny', 'beden')] as [string, string]] : [])
+    ],
+    'Kdykoliv tam přijedeš, můžeš si pro ně dojít.'
+  );
+}
 /** Osada, do které hráč zrovna přišel: kdo ji vede a co posílá. */
 export function osadaTab(ui: Ui, host: HTMLElement) {
   const c = cityS(),
@@ -340,10 +368,11 @@ export function osadaTab(ui: Ui, host: HTMLElement) {
   host.innerHTML = o
     ? `<div class="gd"><div class="cd pp"><h3>${ic('stan')}Osada</h3><p>Vede ji ${o.kdo}. Dvůr hlídá, opravuje a co se nevejde do skladu, levně prodá.</p>${
         V.length ? `<p class="kdes">${ic('gears')}${V.map(([i]) => ITEMS[i].cs.toLowerCase()).join(', ')}</p>` : ''
-      }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div></div>${maSiluetu(ui.G) ? `<div class="sil ${oblohaS()}">${silueta(ui.G)}</div>` : ''}`
+      }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div>${bydletKarta(ui)}</div>${maSiluetu(ui.G) ? `<div class="sil ${oblohaS()}">${silueta(ui.G)}</div>` : ''}`
     : prazdno('stan', 'Tady nic nemáš', 'Zabydli prázdný byt a bude z toho osada.');
 }
 export const OBYCSS = `
+.bydk{min-width:270px}.bydk .ac3{flex-wrap:wrap}.bydk .bt{flex:1 1 auto;white-space:nowrap}
 .oby{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
 .obn{display:grid;justify-items:center;align-content:center;gap:5px;padding:20px 12px;border-radius:4px;text-align:center;min-height:236px}
 .obn>b{font:400 78px/0.95 'Russo One';color:var(--t0);text-shadow:0 0 34px #ffb45444}.obn>b.nul{color:var(--t3);text-shadow:none}

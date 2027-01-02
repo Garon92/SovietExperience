@@ -325,7 +325,7 @@ export const ULICNI: Record<keyof typeof DEF_ULICE, (g: GB, r: Rng, o: O) => voi
           );
       for (let i = 0; i < 4; i++)
         g.at(p[0] + r.f(-0.42, 0.42), p[1] - r.f(-0.15, 0.4), p[2] + r.f(-0.42, 0.42), g =>
-          g.sph(0.042, o.on ? kus(r, ['#ffcf7a', '#ffcf7a', '#ff9a5a', '#fff0c0']) : '#8d8a7c', { seg: 6, e: o.on ? 1.1 : -0.4 })
+          g.sph(0.042, ['#8d8a7c', kus(r, ['#ffcf7a', '#ffcf7a', '#ff9a5a', '#fff0c0'])][+!!o.on], { seg: 6, e: o.on ? 1.1 : -0.4 })
         );
     }
     // světýlka ovinutá kolem kmene

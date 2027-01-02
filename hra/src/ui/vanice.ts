@@ -126,7 +126,7 @@ export async function preckej(ui: Ui) {
   audio.sfx('wind', { vol: 0.9 });
   await G.dim(1, 700);
   G.lock = false;
-  const proc = V.precka(G);
+  const proc = await V.precka(G);
   G.save();
   await G.dim(0, 700);
   // zásoby se počítají, i když vánice mezitím přešla

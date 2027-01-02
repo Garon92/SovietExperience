@@ -21,7 +21,7 @@ import { daSeBydlet } from '../game/stehovani';
 import { pohDoma, pohVedle, pohZnacky, vyfotScena } from './pohlednice';
 import { novych } from '../game/pohlednice';
 // Obrazovka hry: horní a spodní lišta, značky ve světě, mapka, hlášky, boj a malá okénka. Velká okna jsou v panels.ts.
-import { maDomov, domov } from '../game/svet';
+import { doBytu, maDomov, domov, jeOsada } from '../game/svet';
 import { jmeno } from '../game/people';
 import { RT_CS } from '../world/plan';
 import { jmenoMistnosti } from '../game/podzemi';
@@ -56,7 +56,7 @@ import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
 import { znackySlidy } from './slidy';
 import { planPodz, pruhPodz, znackyPodz } from './podzemi';
-import { srovnejNahore } from './nahore';
+import { hlidejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
 import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minutKam, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
 import { tipVe } from '../game/schovky';
@@ -179,6 +179,7 @@ const kolikTam = (G: Ui['G'], x: number, z: number): string => {
 };
 export class Ui extends Panels implements UI {
   root: HTMLElement;
+  /** která ikona je zrovna na tlačítku domova */ private dumIc = 'home';
   mk: HTMLElement;
   ts: HTMLElement;
   cb: HTMLElement;
@@ -692,10 +693,13 @@ export class Ui extends Panels implements UI {
         );
       }
     } else this.set(R.dum, this.najezd());
-    // ve vlaku je místo domova souprava a dvůr tam není
-    if (this.root.classList.contains('vevl') !== naVlaku()) {
-      const v = this.root.classList.toggle('vevl', naVlaku());
-      R.bar.querySelector('[data-a=base]')!.innerHTML = `${ic(v ? 'train' : 'home')}${v ? 'Vagony' : 'Domov'}<s>H</s>`;
+    // ve vlaku je místo domova souprava a dvůr tam není; v osadě vlastní byt, ale domov je jinde
+    const v = naVlaku(),
+      cim = v ? 'train' : jeOsada(G.c) ? 'stan' : 'home';
+    if (this.dumIc !== cim) {
+      this.dumIc = cim;
+      this.root.classList.toggle('vevl', v);
+      R.bar.querySelector('[data-a=base]')!.innerHTML = `${ic(cim)}${v ? 'Vagony' : cim === 'stan' ? 'Osada' : 'Domov'}<s>H</s>`;
     }
     const c = G.c,
       J = (c.board || [])
@@ -1225,7 +1229,7 @@ export class Ui extends Panels implements UI {
               : [t[0] + 0.5, y + 2, t[1] + 0.5],
           ic: 'home',
           c: 'p l',
-          l: 'Domů',
+          l: doBytu(G.c),
           f: r => domuPak(G as any, () => {}, r)
         });
       }
@@ -1489,7 +1493,7 @@ export class Ui extends Panels implements UI {
           p: [e.out[0] + 0.5 - (e.side === 'W' ? 1 : 0), 2.1, e.out[1] + 0.5 - (e.side === 'N' ? 1 : 0)],
           ic: home ? 'home' : tip ? tip.ic : h?.mine ? 'flag' : h && h.klid < 30 ? 'skull' : 'door',
           c: 'd ' + (home || h?.mine || tip ? 'p l' : h && h.klid < 30 ? 'x l' : d < 9 ? 'l' : ''),
-          l: home ? 'Domů' : tip ? tip.l : obytny(G.city.blds[e.b]) ? `Vchod ${e.sec + 1}` : jmenoDomu(G.city.blds[e.b]),
+          l: home ? doBytu(c) : tip ? tip.l : obytny(G.city.blds[e.b]) ? `Vchod ${e.sec + 1}` : jmenoDomu(G.city.blds[e.b]),
           f: r => {
             if (home) return domuPak(G as any, () => {}, r);
             this.vejdi(e, r);
@@ -2147,7 +2151,9 @@ export class Ui extends Panels implements UI {
   frame(dt: number) {
     const G = this.G;
     if (!G?.me) return;
-    if (this.dirty) (this.draw(), srovnejNahore(this.root));
+    const zmena = this.dirty;
+    if (zmena) this.draw();
+    hlidejNahore(this.root, zmena);
     this.tip?.frame(dt);
     this.st.frame(dt);
     this.zar.frame(dt);
@@ -2484,7 +2490,7 @@ export class Ui extends Panels implements UI {
     e.querySelector('[data-sem]')?.addEventListener('click', ev => {
       ev.stopPropagation();
       this.close();
-      this.stehovani(S.city);
+      this.stehovani(S.city, { b: F!.b.id, sec: F!.sec, floor: F!.f, flat: n });
     });
   }
   /** Klik na „Domovník: 4. patro“: o patro výš, a kdo už na jeho patře stojí, jde k jeho dveřím. */

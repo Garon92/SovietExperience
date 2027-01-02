@@ -22,6 +22,7 @@ import { naCeste, ucin, vyber } from '../../src/game/rezie';
 import { odlozNaCestu, planCesty, vratZCesty, zaplatCestu } from '../../src/game/doprava';
 import { cestuj } from '../../src/game/cestuj';
 import { minutCesty } from '../../src/game/doprava';
+import { naraz } from '../../src/core/pokouskach';
 import { behDvora, denNormy, normaPryc, prikraslit } from '../../src/game/norma';
 import { denLidi, jidloLidi, sami, topivoLidi } from '../../src/game/obyvatele';
 import { precka, priprava, zuri } from '../../src/game/vanice';
@@ -287,8 +288,11 @@ async function vse() {
     y.norma = { od: 8, do: 9, c: [['prkna', 5, 0]] };
     y.made = { prkna: 0 };
     let beh = 0;
-    G.yard.run = () => (beh++, (vcas || beh === 2) && (y.made.prkna = 5));
-    behDvora(G, 480);
+    G.yard.runPo = function* () {
+      beh++;
+      if (vcas || beh === 2) y.made.prkna = 5;
+    };
+    naraz(behDvora(G, 480));
     over(beh === 2 && y.norma.pul === (vcas ? 1 : 0), `spánek přes půlnoc: ${beh} běhů, hotovo ${y.norma.pul}`);
     const rub = S.rub;
     denNormy(G, []);

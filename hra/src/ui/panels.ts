@@ -13,6 +13,7 @@ import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab, najdiVchod } from './obyvatele';
+import { bydletTady } from '../game/stehfilm';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { bezSverenych, smena, sverene, zeZasilky, type Auto } from '../game/obchod';
@@ -30,7 +31,7 @@ import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
 import { hori, jeTreba, kdeCs, LAHVI, lihem, NADRZ, paliva, proud, tady, vTomhle, vydrzi } from '../game/stanice';
 import { adresa, tipJob, zamceno } from '../game/adresa';
-import type { Job } from '../core/state';
+import type { City, Job } from '../core/state';
 import { mn } from '../core/rod';
 import { nabitoV } from '../game/kram';
 import type { Hra } from '../game/base';
@@ -350,7 +351,8 @@ export class Panels {
   bag(auto?: string, skrin?: Skrin) {
     batohOkno(this as any, auto, skrin);
   }
-  equip(s: St, from: St[], misto?: Slot) {
+  /** Nasadí kus. Co měl hráč na sobě, jde do batohu; při výměně doma ve skladu zůstane ve skladu. */
+  equip(s: St, from: St[], misto?: Slot, stare: St[] = from === S.store ? S.store : S.inv) {
     const d = it(s);
     let q = d.slot!;
     if (q === 'zbran') q = misto || mistoZbrani(s);
@@ -362,7 +364,7 @@ export class Panels {
     // „Do ruky“ znamená, že se s ní hned bojuje
     if (q === 'zbran' || q === 'zbran2') S.hold = q;
     if (old) {
-      add(S.inv, old);
+      add(stare, old);
       // náboje zůstaly ve staré: bez téhle věty by je hráč hledal v batohu
       const nb = nabitoV(old);
       if (nb && it(old).ammo === d.ammo) this.toast(`Ve zbrani ${it(old).cs} zůstalo ${mn(nb, 'náboj', 'náboje', 'nábojů')}`, 'gun');
@@ -427,7 +429,7 @@ export class Panels {
           }).join('')}</div>`;
         } else b = '<div class="tabh"></div>';
         const hr = G.hrozba();
-        e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} ${vlak ? 'PARTA' : 'DOMOV'}</h2>${
+        e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic(osada ? 'stan' : 'home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} ${vlak ? 'PARTA' : osada ? 'OSADA' : 'DOMOV'}</h2>${
           !dom
             ? ''
             : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.', poctyHlidky(G.hlidkaTed()))} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
@@ -494,7 +496,7 @@ export class Panels {
           if (tab === 'dilna') this.dilna();
           else if (tab === 'kram') kramOkno(this as any);
           else vyzkumOkno(this as any);
-          return this.zpatky('Domov', () => this.base());
+          return this.zpatky(jeOsada(G.c) ? 'Osada' : 'Domov', () => this.base());
         }
         draw();
         return vchod ? najdiVchod(e, vchod) : undefined;
@@ -516,6 +518,8 @@ export class Panels {
         }
         return;
       }
+      if ((x = q('[data-hned]'))) return x.disabled ? undefined : void bydletTady(G as any);
+      if (q('[data-vse]')) return this.stehovani(S.city);
       if (q('[data-lihem]')) {
         if (S.lihem) delete S.lihem;
         else S.lihem = 1;
@@ -588,7 +592,7 @@ export class Panels {
               : d
                 ? vyrabi
                   ? 'Bude z toho osada hned, i když tu ostatní domy nejsou tvoje. Povede ji správce a co vyrobí, pošle domů.'
-                  : 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.'
+                  : 'Bude z toho osada, povede ji správce. Domov si z ní můžeš udělat hned potom.'
                 : 'Vejdi do prázdného bytu a klikni na žárovku.'
           }</p>${!o && d ? denne : ''}${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
         )
@@ -1101,9 +1105,9 @@ export class Panels {
   jizdenky() {
     jizdenkyOkno(this as any);
   }
-  /** Stěhování domova; kam = místo, o kterém se zrovna mluví. */
-  stehovani(kam?: string) {
-    stehovaniOkno(this as any, kam);
+  /** Stěhování domova; kam = místo, o kterém se zrovna mluví, byt = ten, ve kterém hráč stojí. */
+  stehovani(kam?: string, byt?: City['base']) {
+    stehovaniOkno(this as any, kam, byt);
   }
   /** Která polovina mapy se otevře klávesou: ta, na kterou se hráč díval naposled. */
   private pul: 'mesto' | 'zeme' = 'zeme';

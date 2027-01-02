@@ -45,7 +45,7 @@ import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
 import { cenaStroje, slevaStroju } from '../game/vliv';
-import { zbudeP } from '../game/mojeulice';
+import { uklidit } from '../game/mojeulice';
 import type { P2 } from '../world/level';
 import { STROJE, type StrojKind } from '../world/stroje';
 const MAT = ['srot', 'uhli', 'ocel', 'soucastky', 'cihly', 'prkna', 'drat', 'hrebiky', 'trubka', 'lozisko', 'panel'];
@@ -120,7 +120,6 @@ const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b:
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 /** Proč tu věc musí zůstat stát. */
 const procStoji = (p: { txt?: string }) => (/^byd/.test(p.txt || '') ? 'bydlí v něm lidé' : 'patří to na stavbu');
-const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 /** O kolik polí jde obraz odsunout od hráče nebo od dvora, na který hra najela. */
 const OKRUH = 60;

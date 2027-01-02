@@ -47,6 +47,11 @@ export const OKNA = {
   noc: `(() => { se.noc.nastavTah(se.G.c, 'zhari'); se.noc.prijeli(se.G, false); })()`,
   vchod: `se.ui.captured(Object.keys(se.G.c.houses)[0] || '0/0')`,
   pad: 'se.ui.dead()',
+  // rozbalená nabídka jídla: dvacet čtyři druhů, a i na poslední se dá dosáhnout
+  jidlo: `se.S.food = 20; se.S.inv = Object.values(se.T.ITEMS).filter(d => d.food > 0 && !d.jm && d.id !== 'esus').slice(0, 24).map(d => ({ i: d.id, n: 1 })); se.ui.cmd('n:food'); document.querySelector('#wn [data-dalsi]')?.click()`,
+  // obchod po rádiu nad mapou a stěhování do města, kde už hráč byl
+  burza: `(() => { const S = se.S; S.cities.murmansk ||= se.T.nove('murmansk'); S.umi.push('obcRadio'); se.G.c.stations.vysilacka = 1; (S.cenik ||= {}).murmansk ||= [Math.floor(S.t / 1440), 'Z'.repeat(40)]; S.rub = 20000; se.ui.map('zeme', 'murmansk'); let n = 0; const t = setInterval(() => { const b = document.querySelector('#wn [data-rad]'); if (b) b.click(); if (b || ++n > 40) clearInterval(t); }, 30); })()`,
+  stehovani: `(() => { se.S.cities.murmansk ||= se.T.nove('murmansk'); se.ui.stehovani('murmansk'); document.querySelector('#wn [data-dal]')?.click(); })()`,
   stavba,
   sablony: stavba + `se.ui.st.cmd('c:sab')`,
   vyzkum: stavba + `se.ui.st.cmd('vy')`,

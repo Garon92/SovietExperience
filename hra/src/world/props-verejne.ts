@@ -258,7 +258,7 @@ export const VEREJNE: Record<K, Kresli> = {
     const [k, e] = zar('#ffd890', 1.1);
     for (let i = 0; i < 5; i++)
       for (const x of [-0.69, 0.69]) {
-        const zije = !!o.on && !r.ch(0.3);
+        const zije = !r.ch(0.3) && !!o.on;
         g.push().t(x, 0.92 + i * 0.16, -0.31);
         rot(g, B2([0, -0.035, 0.035, 0, 0, 0.035]), zije ? k : '#6a6250', { seg: 6, e: zije ? e : -0.5 });
         g.pop();
@@ -290,7 +290,7 @@ export const VEREJNE: Record<K, Kresli> = {
           ob(g, X - 0.016, Y - 0.016, X + 0.016, Y + 0.016, 0.03, '#8a7a4c', KOV * 0.6);
         }
       for (let i = 0; i < 10; i++)
-        kontr(g, x - 0.38 + i * 0.084, 1.66, 0.032, 0.03, 0.03, r.pick(['#ffb060', '#ff6a4a', '#90e0a0']), on && r.ch(0.35));
+        kontr(g, x - 0.38 + i * 0.084, 1.66, 0.032, 0.03, 0.03, r.pick(['#ffb060', '#ff6a4a', '#90e0a0']), r.ch(0.35) && on);
       for (let i = 0; i < 7; i++) {
         const X = x - 0.3 + i * 0.1;
         dil(g, X, 0.75, 0.22, 0.022, 0.07, 0.022, r.pick(['#a83a30', '#30303a', '#b0a070']), { rovny: true });

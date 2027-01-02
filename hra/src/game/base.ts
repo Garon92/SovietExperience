@@ -1,4 +1,6 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import type { CasO } from './game';
+import { PO, klidne, naraz, type Kousky } from '../core/pokouskach';
 import { dilySednou, druhVeci } from '../data/dilna';
 import { zapisDobro } from './oziveni';
 import { srovnejDvur } from './sousede';
@@ -65,7 +67,7 @@ import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
 import { novyCrew as zKoho, denDoma, platny, praceTed } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
 import { denDluhu } from './vymahaci';
-import { denDvoru } from './dvory';
+import { denDvoruPo } from './dvory';
 import { denKram } from './kram';
 import { cilPatro } from './obsazeni';
 import { SPRAVCI } from '../data/spravci';
@@ -1740,6 +1742,22 @@ export class Hra extends Dvur {
   // ——— den a noc ———
   /** Čekání po hodinách. Přeruší ho hlad, žízeň, zima, nájezd nebo cizí kroky; vrátí, kolik hodin uteklo a proč konec. */
   pockej(h: number, lehne = false): [number, string] {
+    const g = this;
+    // prettier-ignore
+    return naraz(this.pockejPo(h, lehne, function* (m, o) { g.pass(m, o); }));
+  }
+  /** Totéž, ale obraz se při tom nezastaví. */
+  async pockejKlidne(h: number, lehne = false): Promise<[number, string]> {
+    if (!PO.smi()) return this.pockej(h, lehne);
+    const l = this.lock;
+    this.lock = true;
+    try {
+      return await klidne(this.pockejPo(h, lehne));
+    } finally {
+      this.lock = l;
+    }
+  }
+  private *pockejPo(h: number, lehne: boolean, pass = (m: number, o: CasO): Kousky => this.passPo(m, o)): Kousky<[number, string]> {
     /** kdo si lehne, odpočine si jako ve vlastní posteli */
     const spi = lehne && this.isHome() && !neusnes(this);
     const chybi = () => (S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '');
@@ -1754,7 +1772,8 @@ export class Hra extends Dvur {
       // čeká se přesně do chvíle, kdy venku ztichne, ne až o hodinu déle
       const at = vzbudit(this),
         k = Math.min(1, h - n, Math.max(1, Math.floor(dojde)) / 60, at > S.t ? Math.max(1 / 60, (at - S.t) / 60) : 1);
-      this.pass(k * 60, { rest: true });
+      yield* pass(k * 60, { rest: true });
+      yield;
       n += k;
       if (this.poSmrti()) return [n, ''];
       S.nrg = clamp(S.nrg + (spi ? SPANEK : 7) * (stranka('spi') ? 2 : 1) * k, 0, 100);
@@ -1806,7 +1825,7 @@ export class Hra extends Dvur {
           stat('snil');
           // noční příhoda probudí uprostřed noci, ne hned po ulehnutí
           const k = h * R.f(0.3, 0.6);
-          this.pass(k * 60, jak);
+          await this.passKlidne(k * 60, jak);
           if (konec()) return;
           naspal = k;
           this.ui.hud();
@@ -1827,7 +1846,7 @@ export class Hra extends Dvur {
     // spánek přes poledne: odpoledne už patří k další noci a její návštěva spáče vzbudí, i když si lehl ještě dopoledne
     const dopol = (nocT() + 1) * 1440 + 720 - S.t;
     if (dopol > 0 && zbyva * 60 > dopol) {
-      this.pass(dopol, jak);
+      await this.passKlidne(dopol, jak);
       if (konec()) return;
       naspal += dopol / 60;
       zbyva -= dopol / 60;
@@ -1838,7 +1857,7 @@ export class Hra extends Dvur {
         this.sleeping = false;
       }
     }
-    this.pass(zbyva * 60, jak);
+    await this.passKlidne(zbyva * 60, jak);
     if (konec()) return;
     if (kam && jeTreba(this) && !jdeTopit(this, paliva()))
       this.ui.toast(jenZasilka() ? 'Kamna vyhasla. Zbyl jen náklad na zakázku' : 'Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
@@ -1930,7 +1949,7 @@ export class Hra extends Dvur {
     if (cele === false || this.mode !== 'volno') return;
     this.pass(20, { fire: true, rest: true });
   }
-  newDay() {
+  *newDayPo(): Kousky {
     denTela();
     const c = this.c,
       N: string[] = [],
@@ -1953,7 +1972,7 @@ export class Hra extends Dvur {
     denTras(this, N);
     // co dnes přijede po rádiu, z osad a z ostatních dvorů, to leží ve skladu dřív, než se doma jí a topí
     denPraci(this, N);
-    denDvoru(this, N);
+    yield* denDvoruPo(this, N);
     denDluhu(this, N);
     const zeSkleniku = sklizenVeVlaku(N, get);
     denDoma(this, N, get);
@@ -2288,11 +2307,14 @@ export class Hra extends Dvur {
   }
   /** Dvůr pracoval, zatímco u něj hráč nebyl. Vrátí větu, co přibylo. */
   catchUp(sec: number): string {
+    return naraz(this.catchUpPo(sec));
+  }
+  *catchUpPo(sec: number): Kousky<string> {
     if (!this.yard?.live()) return '';
     const m0 = { ...this.yard.y.made };
     // počasí a roční doba, jaké doopravdy byly, ne zima z výchozího nastavení
     this.okoliDvora();
-    if (!(S.t < (this.c.stoji || 0))) this.yard.run(Math.min(900, sec), this.yspeed());
+    if (!(S.t < (this.c.stoji || 0))) yield* this.yard.runPo(Math.min(900, sec), this.yspeed());
     const L = Object.entries(this.yard.y.made)
       .filter(([k, v]) => k[0] === '>' && v > (m0[k] || 0))
       .map(([k, v]) => [k.slice(1), v - (m0[k] || 0)] as [string, number])

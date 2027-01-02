@@ -51,7 +51,7 @@ export const TRATNI: Record<string, (g: GB, r: Rng, o: O) => void> = {
             [0.27, 0.53]
           ])
             g.at(a, b, 0.05, g =>
-              g.box(0.48, 0.4, 0.03, o.on ? r.pick(['#ffbd62', '#ffb14e', '#ffc878']) : '#1a2125', o.on ? { e: r.f(1.3, 1.9) } : { e: -0.7 })
+              g.box(0.48, 0.4, 0.03, ['#1a2125', r.pick(['#ffbd62', '#ffb14e', '#ffc878'])][+!!o.on], { e: [-0.7, r.f(1.3, 1.9)][+!!o.on] })
             );
           g.at(0, -0.08, 0.1, g => g.box(1.3, 0.07, 0.2, BILA, { j: 0.05 }));
         });
@@ -147,7 +147,7 @@ export const TRATNI: Record<string, (g: GB, r: Rng, o: O) => void> = {
           g.box(1.02, 0.86, 0.08, BILA, { j: 0.05 });
           for (const a of [-0.23, 0.23])
             g.at(a, 0.08, 0.04, g =>
-              g.box(0.41, 0.7, 0.03, o.on ? r.pick(['#ffbd62', '#ffb14e', '#ffc878']) : '#1a2125', o.on ? { e: r.f(1.2, 1.8) } : { e: -0.7 })
+              g.box(0.41, 0.7, 0.03, ['#1a2125', r.pick(['#ffbd62', '#ffb14e', '#ffc878'])][+!!o.on], { e: [-0.7, r.f(1.2, 1.8)][+!!o.on] })
             );
           // truhlík s něčím zeleným
           g.at(0, -0.14, 0.12, g => g.box(0.9, 0.14, 0.16, '#6b4d30', { j: 0.12 }));

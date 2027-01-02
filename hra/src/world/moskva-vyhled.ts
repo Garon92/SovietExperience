@@ -7,7 +7,7 @@ import type { Estate } from './estate';
 import { GB, GO } from '../render/geo';
 import { wmat, WU } from '../render/materials';
 import { auticko, BARVY_AUT, jehlican, Kvartal, kvartal, listnac, Okenko, postavKvartal } from './mesto-dole';
-import { modelVeze, Okno3, plastVeze, VEZ_D, VEZ_H, VEZ_L } from './moskva-vez';
+import { modelVeze, Okno3, plastVeze, skloLucerny, VEZ_D, VEZ_H, VEZ_L } from './moskva-vez';
 import { CTVRTI_M } from '../data/moskva';
 type V3 = [number, number, number];
 type C3 = [number, number, number];
@@ -110,6 +110,14 @@ export const zareTex = (() => {
   };
 })();
 /** Kužel majáku: dva protilehlé světelné klíny ve vodorovné rovině, do ztracena. */
+/** Rozsvícené sklo lucerny: totéž zvenku i na střeše. */
+export function skloMajaku(c: number, barva: number): THREE.Mesh {
+  const [r, h] = skloLucerny(c);
+  return new THREE.Mesh(
+    new THREE.CylinderGeometry(r, r, h, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(barva).lerp(new THREE.Color(0xfff2d0), 0.55) })
+  );
+}
 export function kuzelMajaku(R: number, barva: number, sila = 0.5): THREE.Mesh {
   const P: number[] = [],
     A: number[] = [],

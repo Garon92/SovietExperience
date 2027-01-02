@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: co je vidět z okna a z posledního vagonu.
 // Pohledy z očí do skutečného města: z okna bytu, první svíčka, ohlédnutí za domovem.
+import { SVICKA } from './props-domov';
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import type { Kuzel, Lamp, Mood } from '../render/engine';
@@ -532,8 +533,10 @@ export function svicka(G: Game, o: VolbyPohledu): Zaber | null {
   const SX = -0.2,
     SZ = -0.19,
     SY = -0.624;
-  // talířek, svíčka, stekliny, krabička sirek
+  // talířek, svíčka, stekliny, krabička sirek: stejně velké jako věc, která na parapetu opravdu stojí
+  const KS = SVICKA.r / 0.0155;
   g.at(SX, SY, SZ, g => {
+    g.s(KS);
     g.lathe(
       [
         [0.028, 0],
@@ -580,6 +583,7 @@ export function svicka(G: Game, o: VolbyPohledu): Zaber | null {
     SY,
     SZ - 0.02,
     g => {
+      g.s(1.3);
       g.box(0.054, 0.015, 0.036, '#8a5a34', { top: '#b8482f', j: 0.02, ao: 0 });
       g.at(0, 0.0152, 0, g => g.box(0.042, 0.0006, 0.026, '#d9c48a', { ao: 0 }));
       g.at(0, 0.0159, 0, g => g.box(0.018, 0.0006, 0.018, '#2f4f6b', { ao: 0 }));
@@ -621,10 +625,10 @@ export function svicka(G: Game, o: VolbyPohledu): Zaber | null {
   gR.at(0.176, -0.005, -0.013, g => g.rz(-0.95).rx(0.2).t(0, -0.02, 0).cyl(0.0013, 0.0013, 0.052, '#caa36a', { seg: 5, j: 0 }));
   const R = new THREE.Group(),
     hlavicka: V3 = [0.202, 0.013, -0.02],
-    knot: V3 = [SX, SY + 0.127, SZ],
+    knot: V3 = [SX, SY + 0.127 * KS, SZ],
     sirka = plamen(0.03, 0.062, 3),
-    svetlo = plamen(0.026, 0.074, 9),
-    odraz = plamen(0.022, 0.066, 9),
+    svetlo = plamen(0.026 * KS, SVICKA.plamen, 9),
+    odraz = plamen(0.022 * KS, SVICKA.plamen * 0.9, 9),
     zar = (k: number) => {
       const s = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: zareTex(), color: k, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })
@@ -686,7 +690,7 @@ export function svicka(G: Game, o: VolbyPohledu): Zaber | null {
       // ruka: nejdřív u krabičky, pak ke knotu, pak z obrazu
       const od: V3 = [SX - 0.15, SY + 0.05, SZ - 0.03],
         skok = hladce(1.55, 1.74, T) * 0.05,
-        nad: V3 = [SX - 0.1, SY + 0.17, SZ - 0.07],
+        nad: V3 = [SX - 0.1, SY + 0.17 * KS, SZ - 0.07],
         spicka =
           T < 2.5
             ? mezi([od[0] - 0.04 + skok, od[1] - 0.012, od[2]], nad, hladceji(1.74, 2.4, T))

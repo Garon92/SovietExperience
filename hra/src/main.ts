@@ -1,3 +1,4 @@
+import { PO, dodelej } from './core/pokouskach';
 import { PROPS } from './world/props';
 import { stopaOpravy } from './game/okoli';
 import { novyCrew } from './game/domov';
@@ -110,6 +111,8 @@ import * as MOST from './game/moskva-tunely';
 import * as MOSP from './ui/moskva-plan';
 import { MAPCSS } from './ui/mapa';
 import { TRASACSS } from './ui/trasa';
+import { BURZACSS } from './ui/burza';
+import { NADMCSS } from './ui/nadmapou';
 import { ODJCSS } from './ui/odjinud';
 import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
@@ -241,6 +244,8 @@ st.textContent =
       TRHCSS +
       MAPCSS +
       TRASACSS +
+      NADMCSS +
+      BURZACSS +
       ODJCSS +
       CESCSS +
       KARTYCSS +
@@ -287,6 +292,8 @@ addEventListener(
 );
 addEventListener('gesturestart', ev => (visualViewport?.scale || 1) <= 1.01 && ev.preventDefault(), { passive: false });
 hook.pred = () => {
+  // ukládá se celý den, ne půlka
+  dodelej();
   G.yard?.naloz();
   if (!title) G.zapisKde();
   ulozSvaz();
@@ -295,6 +302,7 @@ udalost.hotovo = u => vyzkumHotov(G, u);
 kdeBydli.byt = () => G.volnyByt() || '';
 kdeBydli.kde = k => adresa(G, k);
 hook.nacteno = () => {
+  Object.assign(PO, { smi: () => !SPD.sim, g: null, dluh: 0 });
   semeno(S.seed);
   for (const id of Object.keys(S.cities)) misto(id);
   // hudba i trh se po načtení řídí tím, co opravdu svítí
@@ -1362,7 +1370,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !title) G.save();
 });
 setInterval(() => {
-  if (!title && G.mode === 'volno') G.save();
+  if (!title && G.mode === 'volno' && !PO.g) G.save();
 }, 20000);
 if (P.has('auto')) {
   document.getElementById('nac')?.remove();

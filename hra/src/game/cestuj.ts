@@ -1,4 +1,5 @@
 // Přejezd: zaplatit cestu, přepnout město i se skladem, dopočítat dny, které mezitím uběhly doma i ve Svazu.
+import { PO, dodelej, klidne, naraz, pujc, type Kousky } from '../core/pokouskach';
 import { mistV, nacekani } from './sila-vlaku';
 import { tma } from './nebe';
 import { denLidi, denTela } from './osudy';
@@ -44,7 +45,7 @@ import { nasedli, vUkolech } from './ukoly';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
 import { zapomen } from './mesto';
-import { seminko } from './svet';
+import { jeOsada, seminko } from './svet';
 import { vratCekajici } from './pani';
 import { denVysilani } from './vysilani';
 import { silaM } from './sila';
@@ -58,7 +59,7 @@ import { denTvare } from './tvar';
 import { propustZaj, ranoChemika, vynosUmeni } from './umeni';
 import { denHlasu, hl, odjelH, prijelH, zmlkliCestou } from './hlasy';
 import { prilet } from './uhlasu';
-import { zapisTok, denDvoru, zapisZasilky } from './dvory';
+import { zapisTok, denDvoruPo, zapisZasilky } from './dvory';
 import { denKram, jsemU } from './kram';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
@@ -132,6 +133,8 @@ export function prestup(
   od: number,
   /** hráč nikam nejede, jen se dělá práce jinde: pošta, hlasy ani čára na mapě o tom nevědí */ potichu = false
 ) {
+  // rozdělaný den patří městu, ze kterého se odchází
+  dodelej();
   const c = G.c;
   // na vlastní krám už hráč nevidí
   jsemU(false);
@@ -172,7 +175,9 @@ export function prestup(
 /** Za kolik dní jsou zprávy z poslední cesty. */
 let dniCesty = 0;
 /** Dny mimo domov, každý zvlášť: ceny, trasy, daně, osady i lhůty vědí, kolikátého zrovna je. Vrátí zprávy. */
-export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu nestojí */ jede?: Auto | null): string[] {
+export const dnyPryc = (G: Hra, d0: number, jede?: Auto | null): string[] => naraz(dnyPrycPo(G, d0, jede));
+/** Totéž po kouskách. */
+export function* dnyPrycPo(G: Hra, d0: number, /** čím hráč jede: to v mrazu nestojí */ jede?: Auto | null): Kousky<string[]> {
   const ted = S.t,
     n = dayN() - d0,
     V: string[] = [];
@@ -181,36 +186,47 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
   // ani krátká cesta přes poledne nesmí spolknout, co se té noci doma stalo
   if (n <= 0) return (zaNoci(V, true), V);
   // každý den se všemi příjmy, daněmi a lhůtami, ať je cesta jakkoliv dlouhá
-  for (let i = 1; i <= n; i++) {
-    S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;
-    denSvazu(G, V, jede);
-    denTras(G, V);
-    denDvoru(G, V, true);
-    denKrajove(G, V);
-    denStavby(V);
-    // zásilky musí být ve skladu dřív, než se doma jí a topí: stejně jako když hráč půlnoc prostojí
-    denPraci(G, V);
-    denDomova(G, V);
-    sledujDruzinu();
-    // krám si bere ze skladu, až se doma najedli
-    denKram(V);
-    // známí žijí dál, i když je hráč na cestě
-    denLidi(G, V);
-    denTela();
-    // domácí chemik si své věci míchá i cestou
-    ranoChemika((i, k = 1) => {
-      add(S.inv, mk(i, k, 10));
-      V.push(`Cestou přibylo: ${it(i).cs.toLowerCase()}`);
-    }, dayN());
-    denVysilani(G, V);
-    denMoci(G, V);
-    denNoci(G, V, true);
-    denVztahu(G);
-    denVyprav(G, V);
-    denHlasu(V);
-    zamrzne(V, jede || null);
-    zrajeBezHrace(jede);
-  }
+  const dny = function* (): Kousky {
+    for (let i = 1; i <= n; i++) {
+      S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;
+      denSvazu(G, V, jede);
+      denTras(G, V);
+      yield* denDvoruPo(G, V, true);
+      denKrajove(G, V);
+      denStavby(V);
+      // zásilky musí být ve skladu dřív, než se doma jí a topí: stejně jako když hráč půlnoc prostojí
+      denPraci(G, V);
+      denDomova(G, V);
+      sledujDruzinu();
+      // krám si bere ze skladu, až se doma najedli
+      denKram(V);
+      // známí žijí dál, i když je hráč na cestě
+      denLidi(G, V);
+      denTela();
+      // domácí chemik si své věci míchá i cestou
+      ranoChemika((i, k = 1) => {
+        add(S.inv, mk(i, k, 10));
+        V.push(`Cestou přibylo: ${it(i).cs.toLowerCase()}`);
+      }, dayN());
+      denVysilani(G, V);
+      denMoci(G, V);
+      denNoci(G, V, true);
+      denVztahu(G);
+      denVyprav(G, V);
+      denHlasu(V);
+      zamrzne(V, jede || null);
+      zrajeBezHrace(jede);
+    }
+  };
+  let t = ted;
+  yield* pujc(dny(), () => {
+    const p = S.t;
+    S.t = t;
+    return () => {
+      t = S.t;
+      S.t = p;
+    };
+  });
   S.t = ted;
   if (um('cheZareni') && n > 0) S.rad = 0;
   denTvare(G, V);
@@ -262,7 +278,8 @@ function doma(G: Hra, dni: number, N: string[]) {
   // co dávají budovy a truhlík, to přibývá každé ráno, ať je hráč pryč jakkoliv dlouho; parta si umí poradit jen pár dní
   for (let i = 0; i < dni; i++) {
     if (c.stations.truhlik) get('brambory', [0, 1, 2, 4][c.stations.truhlik]);
-    if (c.crew.length && i < 12) denDoma(G, L, get, true);
+    // v osadě se o ně stará správce
+    if (c.crew.length && i < 12 && !jeOsada(c)) denDoma(G, L, get, true);
     vynosDomu(G, c, get, N, dayN() - i, true);
     vynosUmeni(c, get, dayN() - i);
   }
@@ -272,7 +289,9 @@ function doma(G: Hra, dni: number, N: string[]) {
   for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
 }
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
-export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): string {
+export const cestuj = (...a: Parameters<typeof cestujPo>): string => naraz(cestujPo(...a));
+/** Totéž po kouskách. */
+export function* cestujPo(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): Kousky<string> {
   // na rozjeté cestě se už nerozhoduje, jestli vyjet
   const jede = S.nacestu?.jede,
     nejde = jede
@@ -330,7 +349,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   const dopl = doplnVuz(c.auto);
   if (dopl) G.vzkazy.push(dopl);
   if (cest) G.vzkazy.push(zaplatili(cest));
-  const N = dorazil(G, c, pryc, d0, nov, true),
+  const N = yield* dorazilPo(G, c, pryc, d0, nov, true),
     dal = () => poPrijezdu(G, c, nov, N);
   prijezd ? prijezd(nov, dal) : dal();
   return 'ok';
@@ -368,7 +387,12 @@ export function dozenDoOdjezdu(G: Hra, od: number, doKdy = 'než jste přijeli')
 /** Kolik rán hráč ve městě zmeškal. Podle kalendáře, ne podle hodin: i kdo odjel večer a vrátil se po půlnoci, ten jedno zmeškal. */
 const zmeskanychRan = (n: City) => (n.left ? Math.max(0, dayN() - dayN(n.left)) : 0);
 /** Dožene, co se tu dělo, když tu hráč nebyl. */
-export function dozen(G: Hra): string[] {
+export const dozen = (G: Hra): string[] => naraz(dozenPo(G));
+/** Dvůr dožene, co zmeškal. */
+function* dozeneDvur(G: Hra, sec: number): Kousky<string> {
+  return PO.smi() ? yield* G.catchUpPo(sec) : G.catchUp(sec);
+}
+export function* dozenPo(G: Hra): Kousky<string[]> {
   const n = G.c,
     N: string[] = [],
     pryc0 = (dlouho = n.left ? S.t - n.left : 0),
@@ -376,23 +400,25 @@ export function dozen(G: Hra): string[] {
   delete n.left;
   if (pryc0 > 60) {
     // celé dny už dvůr odpracoval, dožene se jen dnešek
-    const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
+    const g = yield* dozeneDvur(G, n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
     if (g) N.push(g);
   }
   if (ran > 0 || n.bez) doma(G, ran, N);
   return N;
 }
 /** Co se do příjezdu změnilo: zprávy, ceny, sliby, nová místa na mapě. */
-export function dorazil(
+export const dorazil = (...a: Parameters<typeof dorazilPo>): string[] => naraz(dorazilPo(...a));
+/** Totéž po kouskách. */
+export function* dorazilPo(
   G: Hra,
   c: { km: number; auto: any },
   pryc: string,
   d0: number,
   nov: boolean,
   /** jen spočítat a vrátit zprávy, okna až potom */ tise = false
-): string[] {
+): Kousky<string[]> {
   const m = misto(S.city)!,
-    N = dnyPryc(G, d0, c.auto),
+    N = yield* dnyPrycPo(G, d0, c.auto),
     n = G.c,
     kde = kMestu(S.city);
   G.chceKourit();
@@ -410,7 +436,7 @@ export function dorazil(
     if (!jeMale(S.city) && smena()) N.push('Rubly tu neberou, jen věc za věc');
   }
   vUkolech.mesto(G, S.city);
-  N.push(...G.vzkazy.splice(0), ...dozen(G));
+  N.push(...G.vzkazy.splice(0), ...(yield* dozenPo(G)));
   svaz();
   if (!jeMale(S.city)) zapisCeny();
   // cestou je vidět, co leží u silnice
@@ -565,7 +591,7 @@ export async function doCasti(
   if (jak === 'metro' && !zdola) stat('jizdMetrem');
   if (J.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - J.pet);
   jsemU(false);
-  G.pass(J.min, jak === 'pesky' ? {} : { rest: true });
+  await G.passKlidne(J.min, jak === 'pesky' ? {} : { rest: true });
   // půlnoc cestou už odbavil nový den
   const d1 = dayN();
   if (auto) {
@@ -576,12 +602,12 @@ export async function doCasti(
   // cesta městem je obyčejný čas: dvůr i ráno za ni už proběhly, tak se doma nic nedohání
   const nov = prestup(G, id, S.t),
     n = G.c,
-    N = [...dnyPryc(G, d1), ...G.vzkazy.splice(0)],
+    N = [...(await klidne(dnyPrycPo(G, d1))), ...G.vzkazy.splice(0)],
     pryc0 = n.left ? S.t - n.left : 0,
     ran = zmeskanychRan(n);
   delete n.left;
   if (pryc0 > 60) {
-    const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
+    const g = await klidne(dozeneDvur(G, n.tok ? Math.min(pryc0, S.t % 1440) : pryc0));
     if (g) N.push(g);
   }
   if (ran > 0 || n.bez) doma(G, ran, N);

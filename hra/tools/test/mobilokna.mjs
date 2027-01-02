@@ -10,7 +10,7 @@ function nedosazne() {
   const o = new Set(),
     H = innerHeight,
     W = innerWidth;
-  for (const e of document.querySelectorAll('#wn :is(button,a[href],input,select)')) {
+  for (const e of document.querySelectorAll('#wn :is(button,a[href],input,select,.dopl .it[data-k])')) {
     const b = e.getBoundingClientRect();
     if (b.width < 3 || b.height < 3 || getComputedStyle(e).visibility === 'hidden') continue;
     let x = (b.left + b.right) / 2,
@@ -27,6 +27,11 @@ function nedosazne() {
     }
     if (!jde || y > H || y < 0 || x > W || x < 0)
       o.add(`${(e.textContent || e.className || e.tagName).trim().slice(0, 26)} [${Math.round(x)}, ${Math.round(y)}]`);
+  }
+  // okno širší než obrazovka: křížek i pravý okraj jsou napůl pryč
+  for (const e of document.querySelectorAll('#wn>.w')) {
+    const b = e.getBoundingClientRect();
+    if (b.width && (b.right > W + 1 || b.left < -1)) o.add(`okno ${e.className} ${Math.round(b.left)} až ${Math.round(b.right)} z ${W}`);
   }
   return [...o];
 }

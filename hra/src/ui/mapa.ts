@@ -52,6 +52,7 @@ import { vlnaD } from '../game/uhlasu';
 import { hodiny, slunce } from '../game/nebe';
 import { rizika, vyjed } from './cesta';
 import { trasaOkno } from './trasa';
+import { burza } from './burza';
 import { cz } from '../game/obchod';
 import { sDluhem, zaKolik, zapl } from './platba';
 import { vydrzi } from '../game/stanice';
@@ -1318,7 +1319,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         return void ui.situace(o as any, 'mesto');
       }
       if (t.closest('[data-steh]')) return ui.stehovani(id);
-      if (t.closest('[data-rad]')) return dalkovyObchod(ui, e, id, () => pick(id));
+      if (t.closest('[data-rad]')) return burza(ui, e, id, () => pick(id));
       if (t.closest('[data-tr]')) return trasaOkno(ui, e, c.auto!, zde, id, () => (kresliT(), pick(id)));
       if (t.closest('[data-jed]') && ok) return void jed(c);
     });
@@ -1481,72 +1482,4 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   }
   stat('mapa');
   return M;
-}
-/** Nákup a prodej na dálku. */
-function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void) {
-  const w = el(
-      '<div class="w pl" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;border-radius:5px;pointer-events:auto;width:min(720px,calc(var(--vw)*94))"></div>'
-    ),
-    kresli = () => {
-      w.innerHTML = `<div class="plate"><b>Rádiem: ${misto(id)!.cs}</b><span ${T('Rubly v kapse', 'Po rádiu se platí jen rubly, hned.')}>${O.hotove(S.rub)} ₽</span></div>
-      <div class="pp" style="padding:4px 12px;margin:9px 0">${ZBOZI.map((z, i) => {
-        const n = z.ks * 10,
-          k = O.nabidkaRadia(id, z.i, n, true),
-          p = O.cenaProdeje({ i: z.i, n } as any, n, id) * (1 - O.PRES_RADIO),
-          m = O.poslu(z.i),
-          vse = Math.floor(O.poRuce(z.i)),
-          // zdejší trh účtuje stejně: s přirážkou a tím dráž, čím víc se bere
-          zde = Math.min(n, O.naSklade(z.i, odVlaku(S.city))),
-          tu = zde ? O.naCenu(O.cenaKoupe(z.i, zde, odVlaku(S.city))) : 0,
-          stejne = Math.min(k.n, zde);
-        return `<div style="display:grid;grid-template-columns:40px 1fr 104px 150px 150px;gap:9px;align-items:center;border-bottom:1px solid #5d4d2c55;padding:3px 0;color:var(--t1);font:15px 'PT Mono'"><span class="rdo">${im(z.i)}</span><b style="font:400 16px 'Russo One'">${z.cs}</b><span ${T('Tady', !zde ? 'Na zdejším trhu to teď nemají.' : zde < n ? `Víc než ${zde} kusů tu teď nemají.` : 'Kolik by stálo deset beden tady.')}>${zde ? (zde < n ? zde + '× ' : '') + cz(tu) + ' ₽' : 'nemají'}</span><button class="bt" data-k="${i}" style="min-height:34px" ${k.ne ? 'disabled' : ''} ${T(
-          k.n && k.n < n ? `Koupit ${mn(k.n, 'kus', 'kusy', 'kusů')}` : 'Koupit deset beden',
-          k.ne ? k.ne + '.' : k.n < n ? 'Víc tam nemají. I s dopravou.' : 'I s dopravou.',
-          k.n
-            ? [
-                ['kusů', k.n],
-                ['zaplatíš', cz(k.c) + ' ₽', k.ne ? -1 : 0],
-                ['dorazí', `${misto(O.kamRadio())!.cs}, za ${dni(O.dnyRadio(id, true))}`],
-                ...(stejne
-                  ? [
-                      [
-                        stejne < k.n ? `tady jen ${stejne} za` : 'tady by stálo',
-                        cz(O.naCenu(O.cenaKoupe(z.i, stejne, odVlaku(S.city)))) + ' ₽',
-                        0
-                      ] as [string, string, number]
-                    ]
-                  : [])
-              ]
-            : []
-        )}>${k.n ? `Koupit ${k.n < n ? k.n + '× ' : ''}${cz(k.c)}` : 'Nemají'}</button><button class="bt" data-p="${i}" style="min-height:34px" ${m < n ? 'disabled' : ''} ${T(
-          'Prodat deset beden',
-          m < n && vse > m ? 'Zbytek máš zamčený, svěřený, nebo si ho necháváš doma či ve voze.' : 'Peníze přijdou, až to dojede.',
-          [
-            ['třeba', n],
-            [vse > m ? 'můžeš poslat' : 'máš', m, m < n ? -1 : 0],
-            ['peníze', 'za ' + dni(O.dnyRadio(id, false))]
-          ]
-        )}>Prodat ${cz(p)}</button></div>`;
-      }).join('')}</div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="mono" style="flex:1;color:var(--t2)">koupené: ${misto(O.kamRadio())!.cs}, za ${dni(O.dnyRadio(id, true))} · peníze za ${dni(O.dnyRadio(id, false))}${(S.dodavky || []).length ? ` · na cestě: ${S.dodavky!.length}` : ''}</span><button class="bt" data-ne>${ic('x')}Zpět</button></div>`;
-    };
-  kresli();
-  host.append(w);
-  w.addEventListener('pointerdown', ev => ev.stopPropagation());
-  w.addEventListener('click', ev => {
-    ev.stopPropagation();
-    const b = (ev.target as HTMLElement).closest('button') as HTMLElement;
-    if (!b) return;
-    if (b.dataset.ne !== undefined) return void (audio.sfx('close'), w.remove(), hotovo());
-    const z = ZBOZI[+(b.dataset.k ?? b.dataset.p)!],
-      koupe = b.dataset.k !== undefined,
-      co = O.nabidkaRadia(id, z.i, z.ks * 10, koupe),
-      r = O.radiem(ui.G as any, id, z.i, z.ks * 10, koupe);
-    if (r !== 'ok') return ui.toast(r, 'radio', -1);
-    audio.sfx('radio', { vol: 0.5 });
-    const kam = koupe && O.kamRadio() !== odVlaku(S.city) ? `. ${misto(O.kamRadio())!.cs}, tvůj sklad` : '';
-    ui.toast(`${koupe ? `${z.cs} ${co.n}×` : cz(co.c) + ' ₽'} dorazí za ${dni(O.dnyRadio(id, koupe))}${kam}`, 'karavana', 1);
-    ui.G.save();
-    kresli();
-  });
 }

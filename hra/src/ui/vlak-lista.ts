@@ -79,7 +79,8 @@ const zbyva = (min: number) => `${Math.floor(min / 60)}:${String(Math.floor(min 
 let klic = '',
   /** nejširší lišta za tuhle jízdu: co přibude a zase zmizí, to s ní nehne */ siroka = 0,
   cesta = '',
-  P: HTMLElement | null = null;
+  P: HTMLElement | null = null,
+  /** kdy se zase smí měřit, jestli už je lišta vidět */ zmer = 0;
 /** Co se mění pořád, přepíše se na místě. Celá lišta se překresluje, jen když se změní, co v ní je: jinak by tlačítko zmizelo pod prstem. */
 function bezi(P: HTMLElement, j: JizdaV, k: number, min: number, za: number | undefined) {
   const p = (k * 100).toFixed(1) + '%',
@@ -87,7 +88,7 @@ function bezi(P: HTMLElement, j: JizdaV, k: number, min: number, za: number | un
     i = q('.pr i'),
     t = q('.kdy');
   if (!i || !t) return;
-  drzSirku(P);
+  if (!P.style.minWidth && performance.now() > zmer) drzSirku(P);
   i.style.width = p;
   q('.pr u')!.style.left = p;
   const x = k >= 1 ? 'vjíždí' : zbyva(min);
@@ -180,6 +181,8 @@ export function lista(G: Hra, j: JizdaV | null) {
 }
 /** Drží lištu tak širokou, jak nejširší už byla. Při pohledu zvenku je schovaná a měřit není co: změří se, až se objeví. */
 function drzSirku(P: HTMLElement) {
+  // měření nutí prohlížeč znovu skládat celou stránku, v každém obrázku by to brzdilo jízdu
+  zmer = performance.now() + 250;
   if (innerWidth <= 600 || P.style.minWidth || !P.offsetWidth) return;
   siroka = Math.max(siroka, P.offsetWidth);
   P.style.minWidth = siroka + 'px';

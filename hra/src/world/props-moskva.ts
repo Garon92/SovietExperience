@@ -3,6 +3,8 @@
 import type { Rng } from '../core/rng';
 import type { GB } from '../render/geo';
 import { PI, dk, mx, q4, t3, pipe, mound, disc, V3, C3, Cl } from './props-street';
+import { lucerna, lucernaR } from './moskva-vez';
+import type { PropOpt } from './props';
 import { Kresli, Svetlo, slovnik, kv, rot, valec, svitidlo, zatek, zar, napis, kolo } from './dominanty';
 const TAU = PI * 2,
   DR = '#7a5a3a',
@@ -12,6 +14,15 @@ const TAU = PI * 2,
   LIT = '#3d4144',
   REZ = '#7b4a30';
 const TRUHLA = { solid: true } as const;
+/** Lucerna na střeše věže a u ní páka, kterou se rozsvěcí. */
+const majakStrecha = (g: GB, r: Rng, o: PropOpt, c: number) => {
+  const on = !!o.on,
+    z = lucernaR(c) - 0.1;
+  lucerna(g, c, on);
+  kv(g, 0, 0.36, z, 0.34, 0.5, 0.2, '#7a3a2c', { b: 0.02 });
+  valec(g, [0, 0.82, z + 0.1], [0, on ? 1.22 : 0.98, on ? z + 0.06 : z + 0.38], 0.028, MOS, 6);
+  svitidlo(g, 0.24, 0.9, z + 0.12, 0.045, on ? '#8fe07a' : '#ff5a3a', true);
+};
 export const DEF_MOSKVA = slovnik({
   // ——— věže ———
   trubka_svisla: { w: 1, d: 1, h: 2.6, ...TRUHLA, cs: 'Potrubí' },
@@ -33,7 +44,14 @@ export const DEF_MOSKVA = slovnik({
   osatka_babka: { w: 2, d: 1, h: 1.9, ...TRUHLA, cs: 'Kostým babičky' },
   plakat_dnes: { w: 2, d: 1, h: 2.1, ...TRUHLA, cs: 'Divadelní plakát' },
   opona: { w: 4, d: 1, h: 3.4, ...TRUHLA, cs: 'Opona' },
-  majak_lampa: { w: 4, d: 4, h: 5, ...TRUHLA, cs: 'Maják' },
+  // lucerna je na každé věži jiná, přesně ta, která je vidět z města
+  majak_lampa: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa1: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa2: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa3: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa4: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa5: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
+  majak_lampa6: { w: 6, d: 6, h: 6, ...TRUHLA, cs: 'Maják' },
   pult_vypravci: { w: 4, d: 1, h: 1.5, ...TRUHLA, cs: 'Pult výpravčí' },
   okno_pusky: { w: 3, d: 1, h: 1.8, ...TRUHLA, cs: 'Střelecké okno' },
   trun_koberce: { w: 4, d: 2, h: 2, ...TRUHLA, cs: 'Trůn z koberců' },
@@ -42,7 +60,6 @@ export const DEF_MOSKVA = slovnik({
 type K = keyof typeof DEF_MOSKVA;
 export const SVETLA_MOSKVA: Partial<Record<K, Svetlo>> = {
   hodinovy_stroj: { color: 0xffdfa8, int: 16, dist: 12, y: 3, z: 2 },
-  majak_lampa: { color: 0xffe2a8, int: 70, dist: 26, y: 3.2, z: 0 },
   pult_vypravci: { color: 0xff5a3a, int: 6, dist: 7, y: 1.6, z: 0.4 },
   reflektor_maly: { color: 0xffe0b0, int: 12, dist: 11, y: 1.6, z: 1.4 },
   vytah_dvere: { color: 0xffb060, int: 5, dist: 6, y: 2.4, z: 0.9 }
@@ -485,73 +502,13 @@ export const MOSKEVSKE: Record<K, Kresli> = {
     }
     for (let i = 0; i < 9; i++) kv(g, -1.64 + i * 0.41, 2.86, 0.12, 0.38, 0.34, 0.03, dk('#c9a24a', r.f(0.85, 1.1)), { plain: true });
   },
-  majak_lampa(g, r, o) {
-    const K2 = '#8d8a7e';
-    rot(
-      g,
-      [
-        [1.95, 0],
-        [1.95, 0.35],
-        [1.7, 0.38],
-        [1.7, 0.72],
-        [1.35, 0.75],
-        [1.35, 1.05]
-      ],
-      zatek('#a29d8c', { s: r.f(0, 20), k: 0.4 }),
-      { seg: 12 }
-    );
-    g.at(0, 1.05, 0, g => disc4(g, 1.35, K2));
-    // žebřík obruče, čočka ze skleněných prstenců a stříška
-    const on = !!o.on,
-      [zc, ze] = zar('#ffe2a0', 1.5, 0.55);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.26;
-      valec(g, [Math.cos(a) * 1.18, 1.05, Math.sin(a) * 1.18], [Math.cos(a) * 1.18, 4, Math.sin(a) * 1.18], 0.045, MOS, 5);
-    }
-    for (let i = 0; i < 9; i++) {
-      const y = 1.42 + i * 0.28,
-        k = 1 - Math.abs(i - 4) * 0.09;
-      rot(
-        g,
-        [
-          [0.66 * k + 0.1, y],
-          [0.96 * k, y + 0.12],
-          [0.66 * k + 0.1, y + 0.25]
-        ],
-        on ? zc : '#5d7a80',
-        { seg: 14, e: on ? ze : -0.95, j: on ? 0 : 0.14 }
-      );
-    }
-    for (const y of [1.3, 4])
-      rot(
-        g,
-        [
-          [1.24, y],
-          [1.28, y + 0.05],
-          [1.24, y + 0.1],
-          [1.1, y + 0.1]
-        ],
-        MOS,
-        { seg: 14 }
-      );
-    rot(
-      g,
-      [
-        [1.4, 4.1],
-        [1.46, 4.16],
-        [0.7, 4.66],
-        [0.14, 4.85],
-        [0.12, 5.1],
-        [0, 5.12]
-      ],
-      '#4f6a62',
-      { seg: 14 }
-    );
-    // páka
-    kv(g, 0, 0.36, 1.86, 0.34, 0.5, 0.2, '#7a3a2c', { b: 0.02 });
-    valec(g, [0, 0.82, 1.96], [0, on ? 1.22 : 0.98, on ? 1.92 : 2.24], 0.028, MOS, 6);
-    svitidlo(g, 0.24, 0.9, 1.98, 0.045, on ? '#8fe07a' : '#ff5a3a', true);
-  },
+  majak_lampa: (g, r, o) => majakStrecha(g, r, o, 0),
+  majak_lampa1: (g, r, o) => majakStrecha(g, r, o, 1),
+  majak_lampa2: (g, r, o) => majakStrecha(g, r, o, 2),
+  majak_lampa3: (g, r, o) => majakStrecha(g, r, o, 3),
+  majak_lampa4: (g, r, o) => majakStrecha(g, r, o, 4),
+  majak_lampa5: (g, r, o) => majakStrecha(g, r, o, 5),
+  majak_lampa6: (g, r, o) => majakStrecha(g, r, o, 6),
   pult_vypravci(g, r, o) {
     kv(g, 0, 0, 0, 3.9, 1.02, 0.78, '#5b4632', { b: 0.02, top: '#3f4a44' });
     g.push().t(0, 1.02, -0.05).rx(-0.5);

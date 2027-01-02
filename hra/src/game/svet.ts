@@ -58,6 +58,8 @@ export function domov(): string {
 export const jeDomov = (c: City) => c.id === domov();
 /** Byt tu hráč má, ale nebydlí v něm: osada, kterou vede správce. */
 export const jeOsada = (c: City) => maDomov(c) && !jeDomov(c);
+/** Jak se říká cestě do vlastního bytu: domů se jde jen tam, kde je domov. */
+export const doBytu = (c: City) => (jeOsada(c) ? 'Do bytu' : 'Domů');
 /** Město, kde hra začala: mají tu dílnu, haldy a Sousedku. */
 export const prvni = (c: City) => c.seed === S.seed;
 /** Kolik trafostanic má čtvrť: město z víc částí jednu v každé, větší město dvě, městečko jednu. */

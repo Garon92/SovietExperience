@@ -230,11 +230,11 @@ export function dalsiDil(G: Hra): boolean {
   return true;
 }
 /** Přečkat: čas uběhne k dalšímu dílu nebo do konce, nejvýš osm hodin. Vrátí, co ho zastavilo. */
-export function precka(G: Hra): string {
+export async function precka(G: Hra): Promise<string> {
   const v = S.van;
   if (!v || !zuri()) return '';
   const h = clamp((Math.min(v.dal, v.do + 1) - S.t) / 60, 0.25, 8),
-    [, proc] = G.pockej(h);
+    [, proc] = await G.pockejKlidne(h);
   krokVanice(G);
   return proc;
 }

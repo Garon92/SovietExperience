@@ -477,7 +477,7 @@ export const KRAMOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
         g.box(W, H2 - 0.34, 0.12, on ? '#5b4a33' : '#23282a', { j: 0.03 });
         for (let i = 0; i < 6; i++)
           g.at(-5.05 + i * 2.02, 0.2, 0.07, g => {
-            g.box(1.76, 2.2, 0.03, on ? kus(r, ['#e8a95c', '#dd9a4c', '#efb869']) : '#1b2226', { e: on ? 0.5 : -0.7, j: 0.03 });
+            g.box(1.76, 2.2, 0.03, ['#1b2226', kus(r, ['#e8a95c', '#dd9a4c', '#efb869'])][+!!on], { e: on ? 0.5 : -0.7, j: 0.03 });
             g.at(0, 0, 0.14, g => {
               g.box(1.8, 0.07, 0.24, '#8f8877');
               g.at(

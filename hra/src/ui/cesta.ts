@@ -17,7 +17,8 @@ import { jeSpoj, odkudVlak } from '../game/koleje';
 import { jeExpres } from '../game/expres';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste, ujeto } from '../game/rezie';
-import { cestuj, nocNaCeste } from '../game/cestuj';
+import { cestujPo, nocNaCeste } from '../game/cestuj';
+import { klidne } from '../core/pokouskach';
 import { dohrajStret, zacniStret } from '../game/stret';
 import { domov } from '../game/svet';
 import { uOdstavne, vyklid, vystupTady } from '../game/nadrazi';
@@ -358,10 +359,13 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   document.body.classList.add('scena');
   let nov = false,
     dal = () => {};
-  const r = cestuj(G, c, (n, f) => {
-    nov = n;
-    dal = f;
-  });
+  G.lock = true;
+  const r = await klidne(
+    cestujPo(G, c, (n, f) => {
+      nov = n;
+      dal = f;
+    })
+  ).finally(() => (G.lock = false));
   ui.close();
   if (r !== 'ok') {
     document.body.classList.remove('scena');

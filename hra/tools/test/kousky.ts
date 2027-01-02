@@ -242,7 +242,23 @@ const telo = (o: any = {}) => {
   const q = nova(o.kde || 'vorkuta', 171995),
     { G } = q,
     P: any = Game.prototype;
-  for (const k of ['pass', 'useky', 'odhad', 'tok', 'warmFlow', 'telo', 'ozareni', 'maska', 'poSmrti', 'hurt', 'night', 'warn', 'spi', 'rad'])
+  for (const k of [
+    'pass',
+    'passPo',
+    'useky',
+    'odhad',
+    'tok',
+    'warmFlow',
+    'telo',
+    'ozareni',
+    'maska',
+    'poSmrti',
+    'hurt',
+    'night',
+    'warn',
+    'spi',
+    'rad'
+  ])
     if (P[k]) Object.defineProperty(G, k, { value: P[k], writable: true, configurable: true });
   let smrti = 0;
   Object.assign(G, {

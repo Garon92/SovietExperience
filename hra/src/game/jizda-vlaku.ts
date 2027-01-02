@@ -1,4 +1,5 @@
 // Nastoupit, jet a vystoupit: vlak je po celou cestu domov, ve kterém se dá spát, vařit i bojovat.
+import { PO, dodelej, klidne } from '../core/pokouskach';
 import type { Hra } from './base';
 import { upV } from '../data/tuning';
 import { zahoukej } from './houkani';
@@ -21,7 +22,7 @@ import { prisla, vezmiPostu } from './posta';
 import { druzinaSem } from './parta';
 import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
-import { dorazil, dozen, nove } from './cestuj';
+import { dorazilPo, dozenPo, nove } from './cestuj';
 import { nocNaCeste, nocPo } from './nebe';
 import { dohorelo, odjelH, prijelH } from './hlasy';
 import {
@@ -112,13 +113,14 @@ export function vystup(G: Hra): boolean {
   G.lock = true;
   G.ui.vyklid();
   audio.sfx('dvere_kov', { vol: 0.7 });
-  G.fade(() => {
+  void G.fade(async () => {
+    await naPeron(G, a);
     G.lock = false;
-    naPeron(G, a);
   });
   return true;
 }
-function naPeron(G: Hra, a: Auto) {
+async function naPeron(G: Hra, a: Auto) {
+  dodelej();
   const mesto = odVlaku(S.city),
     { km = 0, rozh } = S.vlak!,
     nov = !S.cities[mesto],
@@ -140,9 +142,9 @@ function naPeron(G: Hra, a: Auto) {
   if (p && rozh === mesto) (G.view.reveal(p.p[0], p.p[1], 46), G.packSeen());
   const posta = km ? prisla(G) : '';
   if (posta) G.vzkazy.push(posta);
-  if (km) dorazil(G, { km, auto: a }, od, dayN(), nov);
+  if (km) await klidne(dorazilPo(G, { km, auto: a }, od, dayN(), nov));
   else {
-    const N = dozen(G);
+    const N = await klidne(dozenPo(G));
     if (N.length) G.ui.news(N, 'Mezitím');
   }
   G.save();
@@ -437,6 +439,7 @@ function vratMaterial(j: JizdaV) {
 }
 /** Vlak zastavil v cíli. */
 export function dojel(G: Hra, a: Auto, j: JizdaV) {
+  dodelej();
   const V = S.vlak!,
     dvoj = [kMestu(j.od), kMestu(j.kam)].sort();
   a.kde = j.kam;
@@ -524,7 +527,7 @@ export function tikVlak(G: Hra, dt: number) {
   }
   tikObraz(G, dt, stoji ? 0 : 1);
   if (u && cas >= u[0] && volno && !boj && (V?.v ?? 0) < 0.25) void zastav(G, a, j);
-  else if (volno && !stoji && (V?.v ?? 9) > 4) {
+  else if (volno && !stoji && (V?.v ?? 9) > 4 && !PO.g) {
     zbyva += Math.min(dt, 0.1) * tempo();
     // po minutách, ale nikdy přes to, co vlak zastaví, ani přes cíl
     const kroku = Math.min(zbyva, Math.max(0.01, (u ? j.t0 + (j.t1 - j.t0) * u[0] : j.t1) - S.t + 0.01));
@@ -555,18 +558,17 @@ export function dojed(G: Hra) {
   const h = ((zastavka() || j.t1) - S.t) / 60;
   if (h <= 0.02) return;
   G.lock = true;
-  G.fade(() => {
+  void G.fade(async () => {
     G.lock = false;
     const nrg = S.nrg,
       Z = zapisJidlo(),
-      [n, proc] = G.pockej(h, true);
+      [, proc] = await G.pockejKlidne(h, true);
     if (proc && kdyJede(j) < 1 && !(j.ud[0] && kdyJede(j) >= j.ud[0][0])) G.ui.toast(proc[0].toUpperCase() + proc.slice(1), 'clock', -1);
     if (!G.poSmrti()) {
       const co = Z();
       if (co) G.ui.toast('Cestou snědeno: ' + co, 'food');
       if (S.nrg - nrg >= 5) G.ui.toast(`Odpočinek ${Math.round(nrg)} → ${Math.round(S.nrg)}`, 'moon', 1);
     }
-    void n;
     const m = nejbliz(j),
       a = vlakJa()!;
     if (odVlaku(S.city) !== m) vlakU(a, m);
