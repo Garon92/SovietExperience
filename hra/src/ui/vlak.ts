@@ -780,6 +780,8 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       if (!ok) return true;
       Q.nat = {};
       vyb = 'hlavni';
+      // vagon, který si hráč prohlížel, mohl zrovna odjet s vlakem: pořadí v seznamu by teď ukazovalo na jiný
+      zk = null;
       ptam = '';
       audio.sfx('clank');
       audio.sfx('steam', { vol: 0.5 });

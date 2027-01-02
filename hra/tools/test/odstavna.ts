@@ -126,5 +126,35 @@ for (const v of VAGONY) {
   over(Q.odstavene().length === 1 && Q.odstavene()[0] === jinde, `${v.id}: po prodeji stojí ${Q.odstavene().map(x => x.v)}`);
   over(Q.prodejOdstaveny(o) === 0 && Math.abs(S.rub - r0 - c) < 0.01, `${v.id}: prodal se dvakrát`);
 }
+// vagon zachráněný na trati stojí o připojení: sestava o něm ví, vezme ho zadarmo a jen jednou. Ten odstavený tady má přednost
+for (const v of VAGONY.filter(v => v.id !== 'sluzba')) {
+  for (const [naKoleji, zTrati] of [
+    [0, 1],
+    [1, 1],
+    [0, 2],
+    [1, 0],
+    [0, 0]
+  ]) {
+    const a = vlak(['sluzba']),
+      V = ['sluzba', v.id],
+      r0 = S.rub,
+      kdo = `${v.id}, na koleji ${naKoleji}, z trati ${zTrati}`;
+    S.odst = Array.from({ length: naKoleji }, () => ({ v: v.id, kde: 'vorkuta', n: 'rez' }));
+    S.vagNaz = Array(zTrati).fill(v.id);
+    const p = Q.planSestavy(a, V);
+    over(p.chybi.join() === (naKoleji + zTrati ? '' : v.id), `${kdo}: chybí ${p.chybi}`);
+    const ok = Q.postavSestavu(a, V);
+    over(ok === !!(naKoleji + zTrati), `${kdo}: postavilo se ${ok}`);
+    if (!ok) {
+      over(a.vag!.join() === 'sluzba', `${kdo}: nepovedená přestavba něco změnila`);
+      continue;
+    }
+    over(a.vag!.join() === V.join() && S.rub === r0, `${kdo}: jede ${a.vag}, rublů ${S.rub - r0}`);
+    over(Q.odstavene().length === 0 && S.vagNaz!.length === (naKoleji ? zTrati : zTrati - 1), `${kdo}: zbylo ${S.vagNaz} a ${Q.odstavene().length}`);
+    over(naterV(a.up, 1) === (naKoleji ? 'rez' : naterV(a.up, '')), `${kdo}: nátěr ${naterV(a.up, 1)}`);
+    over(Q.postavSestavu(a, V) && a.vag!.length === 2, `${kdo}: podruhé`);
+  }
+  S.vagNaz = undefined;
+}
 void G;
 konec();

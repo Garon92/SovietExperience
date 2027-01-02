@@ -207,7 +207,8 @@ function vDome(G: Hra, q: Odlozeno, beh: boolean) {
       .v!.get(f)!
       .map(k => {
         const b = L.boxes.find(b => b.id === k),
-          p = (b ? [b.x, b.z] : k.split('|')[2].split(',').map(Number)) as P2;
+          // skříň, kterou mezitím někdo odnesl, stála tam, co má v názvu
+          p = (b ? [b.x, b.z] : (/(\d+),(\d+)(\||$)/.exec(k) || [0, ...ja]).slice(1, 3).map(Number)) as P2;
         // měří se k celému nábytku, stejně jako když ho hráč otvírá: pohovka má dvě pole a stačí dojít k jednomu
         return { k, b, p, d: L.mine(() => L.path(ja, b ? G.boxTiles(b) : p, { near: true, shut: true }))?.length ?? 999 };
       })

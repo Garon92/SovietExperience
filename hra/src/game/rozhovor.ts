@@ -140,6 +140,25 @@ export const jdeDat = (s: St) => !svoje(s) && !jeZam(s);
 /** Který kus to je: výbava leží v batohu po kusech, ostatní na hromádce. */
 export const klicKusu = (s: St) =>
   it(s).slot ? [s.i, s.q || 0, s.o || 0, s.z || 0, String(s.m || '')].join('~') : s.i === 'esus' ? 'esus~' + coJeTo(s) : s.i;
+/** Dárek, který patří zákazníkovi: napřed se řekne, o co hráč přijde, a teprve druhý klik ho opravdu dá. */
+/** Malým pod věcí, kterou hráč jen veze. */
+export const ZE_ZAK = 'patří k zakázce';
+export function zeZakazky(id: string, i?: string): Moz[] {
+  const z = i && mojeZak().find(z => z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny'));
+  if (!i || !z) return [];
+  return [
+    {
+      id,
+      cs: 'Dát i tak',
+      ic: 'gift',
+      im: i,
+      zl: true,
+      // o co jde, stojí přímo na tlačítku: na telefonu se vysvětlivka sama neukáže. Couvne se tlačítkem Zpět pod tím
+      pod: `bude chybět zákazníkovi, pokuta ${cz(z.pok)} ₽`,
+      t: `Zakázka: ${zakJm(z)}. Jeden kus ti bude chybět, a když ho neseženeš, propadne ti ${cz(z.pok)} ₽.`
+    }
+  ];
+}
 /** Nabídka. sub = rozbalená skupina. */
 export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   const n = u.npc!,
@@ -147,21 +166,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o: Moz[] = [];
   if (!c || c.mrtvy) return [];
   if (sub.startsWith('zas:')) {
-    const id = sub.slice(4),
-      i = id === 'prani' ? c.pn! : S.inv.find(s => 'dej:' + klicKusu(s) === id)?.i,
-      z = i && mojeZak().find(z => z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny'));
-    if (!i || !z) return [];
-    return [
-      {
-        id,
-        cs: 'Dát i tak',
-        ic: 'gift',
-        im: i,
-        zl: true,
-        t: `Zakázka: ${zakJm(z)}. Jeden kus ti bude chybět, a když ho neseženeš, propadne ti ${cz(z.pok)} ₽.`
-      },
-      { id: 'zpet', cs: 'Nechat si ho', ic: 'x' }
-    ];
+    const id = sub.slice(4);
+    return zeZakazky(id, id === 'prani' ? c.pn! : S.inv.find(s => 'dej:' + klicKusu(s) === id)?.i);
   }
   if (sub === 'dat') {
     // třetí dárek zavře nabídku, i když je zrovna otevřená
@@ -174,7 +180,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         id: (cizi ? '>zas:' : '') + 'dej:' + klicKusu(s),
         cs: it(s).cs,
         // stejná věc může být v batohu vícekrát: ať je vidět, kterou dává
-        pod: it(s).slot ? QN[s.q || 0] + ((s.o || 0) > 4 ? `, opotřebení ${Math.round(s.o!)} %` : '') : undefined,
+        pod: cizi ? ZE_ZAK : it(s).slot ? QN[s.q || 0] + ((s.o || 0) > 4 ? `, opotřebení ${Math.round(s.o!)} %` : '') : undefined,
         ic: 'gift',
         im: s.i,
         n: s.n,
@@ -409,6 +415,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     if (p === 'vec' || p === 'lek')
       o.push({
         id: zRuky([S.inv], c.pn!) && zeZasilky(c.pn!, 1) ? '>zas:prani' : 'prani',
+        pod: zRuky([S.inv], c.pn!) && zeZasilky(c.pn!, 1) ? ZE_ZAK : undefined,
         cs: 'Dát: ' + it(c.pn!).cs,
         ic: 'gift',
         im: c.pn,
@@ -850,14 +857,12 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     // kdo sedí nad vlastním jídlem, ten řekne i to, co jinak nikomu
     const svereno = J.jeho && c.taj && !c.tajz;
     if (svereno) c.tajz = 1;
-    const x = zjisti(4);
-    if (c.prani === 'spolecnost') return { t: J.t, got: splnSpolecnost(G, c), ev: 'dar', rys: x, ok: true };
-    return {
-      t: svereno ? `${J.t} …${tajRec(c)}` : J.t,
-      rys: x,
-      pozn: svereno ? [veta(tajD(c).cs, f)] : J.jeho ? ['Jídlo, které tě naučil' + (f ? 'a' : '')] : [],
-      ok: true
-    };
+    const x = zjisti(4),
+      // co řekl, to zazní vždycky: i když si tím zároveň splnil přání
+      t = svereno ? `${J.t} …${tajRec(c)}` : J.t,
+      rekl = svereno ? [veta(tajD(c).cs, f)] : undefined;
+    if (c.prani === 'spolecnost') return { t, got: splnSpolecnost(G, c), ev: 'dar', rys: x, pozn: rekl, ok: true };
+    return { t, rys: x, pozn: rekl ? rekl : J.jeho ? ['Jídlo, které tě naučil' + (f ? 'a' : '')] : [], ok: true };
   }
   if (id === 'vodka' || id === 'caj' || id === 'sachy' || id === 'hudba') {
     n.hot[id] = 1;

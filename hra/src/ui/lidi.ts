@@ -29,7 +29,7 @@ import { ic, im, itm, por, potrva, zamek, prazdno } from './kit';
 import { prodavaci } from '../game/kram';
 import { lepsiNaDruha, proDruha, VLASTNI } from './porovnej';
 import { audio } from '../audio/audio';
-import { vejde } from '../game/obchod';
+import { vejde, zeZasilky } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
@@ -611,10 +611,12 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           `${chce}${cajNe ? cajNe[0].toUpperCase() + cajNe.slice(1) + '.' : 'Máš na něj.'}`,
           `<button class="bt ${cajNe ? '' : 'g'}" data-c="prani" ${cajNe ? 'disabled' : ''} ${T('Uvařit čaj', 'Zahřeje oba. Dvacet minut u ohně.', [['čaje zbude', mam - 1]], cajNe || undefined)}><span class="it s" style="width:30px;height:30px;margin:-4px 0">${im('caj')}</span>Uvařit čaj</button>`
         );
+      // poslední kus patří zákazníkovi: stejně jako v rozhovoru to jedním klikem nejde
+      const cizi = !!vec && zeZasilky(vec, 1) > 0;
       if (vec)
         return radek(
-          `${chce}Máš to.`,
-          `<button class="bt g" data-c="prani" ${T('Dát', 'Ubude ti jeden kus.', [['zbude', mam - 1]])}><span class="it s" style="width:30px;height:30px;margin:-4px 0">${im(vec)}</span>Dát: ${it(vec).cs}</button>`
+          cizi ? `${chce}Máš, ale patří k zakázce.` : `${chce}Máš to.`,
+          `<button class="bt ${cizi ? '' : 'g'}" data-c="${cizi ? 'mluv' : 'prani'}" ${T('Dát', cizi ? 'Vezeš to na zakázku. Dát se to dá v rozhovoru, a tam uvidíš, o co přijdeš.' : 'Ubude ti jeden kus.', [['zbude', mam - 1]])}><span class="it s" style="width:30px;height:30px;margin:-4px 0">${im(vec)}</span>Dát: ${it(vec).cs}</button>`
         );
       return radek(
         dluh ? `Dluží ${k.pn} ₽. ${praniJak(k)}` : praniJak(k),

@@ -73,7 +73,7 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
   let str = 0;
   const draw = () => {
     const o = konec ? [] : strana(moznostiDruh(G, q, sub), str),
-      chce = sub || konec || !o[0] || !['prani', 'slib', '>spolu'].includes(o[0].id) ? null : coChce(q),
+      chce = sub || konec || !o[0] || !['prani', '>zas:prani', 'slib', '>spolu'].includes(o[0].id) ? null : coChce(q),
       n = o.length < 9 ? o.length + 1 : '';
     e.innerHTML = `<div class="rz">${karta(ui, q, novy)}<div><div class="sp pp">${line ? `<div>${line}</div>` : ''}${pozn.map(x => `<div class="pz">${x}</div>`).join('')}</div><div class="op">${chce ? `<div class="ci">${ic(chce[0])} ${chce[1]}</div>` : ''}${o
       .map((x, i) => volba(x, i, chce && !i ? 'pr1' : ''))
@@ -105,7 +105,7 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     }
     if (id === 'zpet' || id[0] === '>') {
       str = 0;
-      sub = id === 'zpet' ? '' : id.slice(1);
+      sub = id !== 'zpet' ? id.slice(1) : sub.startsWith('zas:dej:') ? 'dat' : '';
       return draw();
     }
     if (id === 'durak') return karty(ui, undefined, znovu, q.id);
@@ -136,7 +136,7 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     }
     promluv({ id: q.id, f: q.f, vek: q.vek }, line, r.ok === false ? -0.6 : q.mood / 3);
     // dokud je na co se ptát nebo co dát, nabídka zůstává otevřená
-    if (konec || !moznostiDruh(G, q, sub).some(x => !x.off)) sub = '';
+    if (konec || sub.startsWith('zas:') || !moznostiDruh(G, q, sub).some(x => !x.off)) sub = '';
     draw();
     ui.hud();
     G.checkGoals();

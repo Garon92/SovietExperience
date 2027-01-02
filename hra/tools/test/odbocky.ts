@@ -11,6 +11,9 @@ import { ZAJIZDKA, jdeOdbocit, nabidniOdb, naDalsi, odbocka, pakKam, zastavCesto
 import { kmM } from '../../src/game/vzdalenosti';
 import { SPOJ } from '../../src/game/koleje';
 import { postaDo } from '../../src/game/posta';
+import * as B from '../../src/game/obchod';
+import { postav } from '../../src/game/svet';
+import { Yard } from '../../src/game/yard';
 import { slibeni, svezou } from '../../src/game/ukoly';
 
 import { auto, konec, nova, osoba, over, umi } from './svet';
@@ -348,6 +351,114 @@ over(zastavek > 20, `zkoušených zastávek jen ${zastavek}`);
         over(!!c2.vlek && !c2.ne && c2.pal![2] >= c2.pal![1], `${kdo}: ze zastávky s vrakem nedojede (${c2.ne || c2.pal})`);
       }
   over(tahl > 15 && nestaci > 2, `s vrakem zkoušeno jen ${tahl}×, málo paliva ${nestaci}×`);
+}
+// palivo zákazníka není hráčovo: na obě cesty se naloží jeho vlastní, dojede se a náklad se odevzdá celý
+{
+  let jizd = 0,
+    malo = 0;
+  for (const od of ['vorkuta', 'saratov', 'tula', 'omsk', 'jakutsk', 'kyjev'])
+    for (const d of [6, 11, 16, 18])
+      for (const doma of [240, 30]) {
+        const { G } = nova(od, 4242) as any,
+          a = auto('zil', 'v', od);
+        G.load = () => {
+          G.c = S.cities[S.city];
+          G.city = postav(G.c);
+          G.yard = new Yard(G.c, G.city);
+        };
+        S.t = (d - 1) * 1440 + 720;
+        Object.assign(S, {
+          inv: [],
+          auta: [a],
+          store: [mk('ropa', doma), mk('tusonka', 40)],
+          zak: [],
+          food: 100,
+          water: 100,
+          warm: 100,
+          nrg: 100,
+          hp: 100
+        });
+        for (const z of B.nabidky()
+          .filter(z => z.typ === 'odvoz' && z.i === 'ropa')
+          .slice(0, 2)) {
+          S.zak = [];
+          a.nak = [];
+          if (B.vezmiZak(G, z, a.id)) continue;
+          const c = D.planCesty(G, z.kam, a),
+            o = odbocka(G, c);
+          if (!o || c.ne || D.nedojede(c)) continue;
+          const kdo = `${od} → ${z.kam} přes ${o.m.cs}, svěřeno ${z.n}, doma ${doma}`,
+            N = naDalsi(o),
+            potreba = o.tam.pal![1] + o.dal.pal![1];
+          if (potreba > doma - 1) {
+            over(!!N.ne, `${kdo}: pustí na cestu, na kterou vlastní nafta nestačí`);
+            malo++;
+            continue;
+          }
+          if (N.ne) continue;
+          over((N.V.find(q => q[0] === 'ropa')?.[1] || 0) >= potreba - 1e-6, `${kdo}: naloží ${JSON.stringify(N.V)}, potřebuje ${potreba}`);
+          over(!zastavCestou(o) && cestuj(G, D.planCesty(G, o.id, a)) === 'ok', `${kdo}: nevyjede`);
+          const c2 = D.planCesty(G, z.kam, a);
+          over(!c2.ne && c2.pal![2] >= c2.pal![1], `${kdo}: ze zastávky nedojede (${c2.ne || c2.pal})`);
+          over(cestuj(G, c2) === 'ok' && !!B.predejZak(G, z), `${kdo}: zakázku neodevzdá`);
+          jizd++;
+          break;
+        }
+      }
+  over(jizd > 5 && malo > 4, `s cizí naftou jen ${jizd} jízd, málo ${malo}×`);
+}
+// kdo umí topit pálenkou, tomu se počítá i na zastávku: po celých lahvích a každý úsek zvlášť
+{
+  let jizd = 0,
+    malo = 0;
+  for (const od of OD)
+    for (const t of ['ural', 'ziguli', 'uaz'])
+      for (const lahvi of [25, 6, 2])
+        for (const kde of ['v autě', 'doma']) {
+          const { G } = nova(od, 4242) as any,
+            a = auto(t, 'v', od),
+            vodka = [mk('vodka', lahvi)];
+          G.load = () => {
+            G.c = S.cities[S.city];
+            G.city = postav(G.c);
+            G.yard = new Yard(G.c, G.city);
+          };
+          umi('varPalenka');
+          S.t = 17 * 1440 + 720;
+          a.nak = kde === 'doma' ? [] : vodka;
+          Object.assign(S, {
+            inv: [mk('tusonka', 6)],
+            auta: [a],
+            store: kde === 'doma' ? vodka : [],
+            zak: [],
+            food: 100,
+            water: 100,
+            warm: 100,
+            nrg: 100,
+            hp: 100
+          });
+          const o = CITIES.filter(m => m.id !== od && kmM(od, m.id) < 600)
+            .sort((x, y) => kmM(od, x.id) - kmM(od, y.id))
+            .map(m => D.planCesty(G, m.id, a))
+            .filter(c => !c.ne && !D.nedojede(c))
+            .map(c => odbocka(G, c))
+            .find(o => o && !D.nedojede(o.cela));
+          if (!o) continue;
+          const kdo = `${t} z ${od} přes ${o.m.cs}, ${lahvi} lahví ${kde}`,
+            N = naDalsi(o),
+            treba = D.lahvi(o.tam.pal![1]) + D.lahvi(o.dal.pal![1]);
+          if (N.ne) {
+            over(lahvi < treba || /vejde|neuneseš/.test(N.ne), `${kdo}: nepustí, i když stačí ${treba} (${N.ne})`);
+            malo += +(lahvi < treba);
+            continue;
+          }
+          over(lahvi >= treba, `${kdo}: pustí s málem, potřebuje ${treba}`);
+          over(!zastavCestou(o) && cestuj(G, D.planCesty(G, o.id, a)) === 'ok', `${kdo}: nevyjede`);
+          const c2 = D.planCesty(G, o.dal.kam, a);
+          over(!c2.ne && c2.pal![2] >= c2.pal![1] && cestuj(G, c2) === 'ok', `${kdo}: ze zastávky nedojede (${c2.ne || c2.pal})`);
+          jizd++;
+        }
+  over(jizd > 30 && malo > 5, `s pálenkou jen ${jizd} jízd, málo ${malo}×`);
 }
 // do malého místa, po kolejích, po vodě ani cizím vlakem se neodbočuje
 {

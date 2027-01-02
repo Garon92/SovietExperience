@@ -9,11 +9,11 @@ import { azbuka } from '../data/tuning';
 import { objem } from '../data/zbozi';
 import type { Hra } from './base';
 import { zna } from './cestuj';
-import { jeSpoj, kusu, minutCesty, naJidlo, nedojede, planCesty, type Cesta } from './doprava';
+import { cimTopi, jeSpoj, kusu, minutCesty, naJidlo, nedojede, planCesty, type Cesta } from './doprava';
 import { zKterych } from './koleje';
 import { vlastnich } from './dvory';
 import { kmM } from './vzdalenosti';
-import { nadNechane, volnoNa } from './obchod';
+import { nadNechane, vlastni, volnoNa } from './obchod';
 
 /** O kolik si hráč zastávkou nanejvýš zajede. */
 export const ZAJIZDKA = { km: 20, min: 90, pal: 0.3 };
@@ -94,6 +94,14 @@ export function odbocka(G: Hra, c: Cesta, od = S.city): Odbocka | null {
 }
 /** Co nabídne karta cesty. Kdo už jednou zastavil a jede dál tam, kam měl namířeno, ten jede v klidu: další místo mu jen ukáže směrovka. */
 export const nabidniOdb = (G: Hra, c: Cesta): Odbocka | null => (c.kam === pakKam() ? null : odbocka(G, c));
+/** Čím se dá topit místo pravého paliva: pálenkou v autě, když ji hráč umí, a dřevem místo uhlí. */
+const nahrazka = (i: string): string => (i === 'kanystr' ? (um('varPalenka') ? 'vodka' : '') : i === 'uhli' ? 'drevo' : '');
+/** Čím se zaplatí oba úseky za sebou, když je po ruce `ma`: druhý už jen z toho, co zbylo po prvním, i s tím, co zůstalo v nádrži. */
+function naDvakrat(i: string, o: Odbocka, nad: number, ma: (x: string) => number): [string, number][] {
+  const A = cimTopi(i, o.tam.pal?.[1] || 0, ma, nad),
+    B = cimTopi(i, o.dal.pal?.[1] || 0, x => ma(x) - A.co.reduce((n, [y, k]) => n + (y === x ? k : 0), 0), A.nad);
+  return [...A.co, ...B.co];
+}
 /** Co se na zbytek cesty vezme s sebou: z domova ani z jiných vozů se od zastávky už nic nevytáhne. */
 export interface NaDalsi {
   L: [odkud: any[], kus: any, n: number][];
@@ -125,13 +133,25 @@ export function naDalsi(o: Odbocka): NaDalsi {
     /** táhnou zvířata: krmení je zároveň jídlo a nesmí se počítat dvakrát */ krmi = !!i && !!it(i).food,
     krmeni = krmi ? (o.tam.pal?.[1] || 0) + (o.dal.pal?.[1] || 0) : 0;
   if (i) {
-    let zb = (o.tam.pal?.[1] || 0) + (o.dal.pal?.[1] || 0) - (i === 'kanystr' ? a?.nad || 0 : 0) - moje.reduce((n, l) => n + volne(l, i), 0);
-    for (const l of jinde)
-      for (const s of l.filter(s => s.i === i && !(krmi && jeZam(s)))) {
-        if (zb <= 1e-6) break;
-        zb -= vezmi(l, s, Math.min(Math.ceil(zb - 1e-6), s.n, Math.max(0, Math.floor(nadNechane(l, i)))));
-      }
-    if (zb > 1e-6) chybi = krmi ? 'Na cestu dál by nezbylo krmení' : 'Na cestu dál by nezbylo palivo';
+    // co patří zákazníkovi, to se cestou nespálí, dokud to hráč nedovolí
+    const sSebou = (x: string) => moje.reduce((n, l) => n + (S.topSv ? volne(l, x) : vlastni(l, x)), 0) + (V.get(x) || 0),
+      nad = i === 'kanystr' ? a?.nad || 0 : 0,
+      dolozit = (x: string, kolik: number) => {
+        for (const l of jinde)
+          for (const s of l.filter(s => s.i === x && !(krmi && jeZam(s)))) {
+            if (kolik <= 1e-6) return;
+            kolik -= vezmi(l, s, Math.min(Math.ceil(kolik - 1e-6), s.n, Math.max(0, Math.floor(nadNechane(l, x)))));
+          }
+      },
+      treba = (o.tam.pal?.[1] || 0) + (o.dal.pal?.[1] || 0) - nad;
+    dolozit(i, treba - sSebou(i));
+    if (treba - sSebou(i) > 1e-6) {
+      // zbytek nahradí to, čím se dá topit taky. Platí se po celých kusech a každý úsek zvlášť
+      const N = nahrazka(i),
+        kolik = N ? naDvakrat(i, o, nad, x => (x === N ? 1e9 : sSebou(x))).reduce((n, [x, k]) => n + (x === N ? k : 0), 0) : 0;
+      if (N) dolozit(N, kolik - sSebou(N));
+      if (!N || sSebou(N) < kolik - 1e-6) chybi = krmi ? 'Na cestu dál by nezbylo krmení' : 'Na cestu dál by nezbylo palivo';
+    }
   }
   // jídlo: od nejlevnějšího, stejně jako se na cestě jí. Co je pro zvířata, to lidem nezbude
   const nalozene = krmi ? V.get(i!) || 0 : 0;

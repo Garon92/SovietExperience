@@ -93,7 +93,7 @@ for (const [mojeD, cizD] of [
     if (ptase) {
       const Z = RZ.moznosti(G, u, m.id.slice(1));
       over(
-        Z.length === 2 && Z[0].id.startsWith('dej:') && Z[0].t!.includes(cz(900)) && Z[1].id === 'zpet',
+        m.pod === RZ.ZE_ZAK && Z.length === 1 && Z[0].id.startsWith('dej:') && Z[0].t!.includes(cz(900)) && Z[0].pod!.includes(cz(900)),
         `${i}: dotaz ${JSON.stringify(Z).slice(0, 120)}`
       );
     }

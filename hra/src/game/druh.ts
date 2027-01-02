@@ -27,9 +27,9 @@ import { zapis } from './denik';
 import { PROVEDE } from '../data/vzpominky';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
-import { vejde } from './obchod';
+import { vejde, zeZasilky } from './obchod';
 import { srovnejVypravy } from './vyprava';
-import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, tajemstvi, tajOff, type Moz, type Odp } from './rozhovor';
+import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, tajemstvi, tajOff, zeZakazky, ZE_ZAK, type Moz, type Odp } from './rozhovor';
 import { domov, maDomov } from './svet';
 import { dejUc, zrusUc } from './ucinky';
 import { hotovyUkol, pohrbeno, slib, SLIB, slibChce, slibNe, ukolOd, BEZ_TERMINU } from './ukoly';
@@ -301,6 +301,10 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
     d = dnes(q),
     Z = zCeho(G),
     o: Moz[] = [];
+  if (sub.startsWith('zas:')) {
+    const id = sub.slice(4);
+    return zeZakazky(id, id === 'prani' ? k.pn! : Z.flat().find(s => 'dej:' + klicKusu(s) === id)?.i);
+  }
   if (sub === 'dat') {
     if ((d.dar || 0) >= DARU) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
     const videt = new Set<string>();
@@ -310,15 +314,22 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       const id = klicKusu(s);
       if (videt.has(id)) continue;
       videt.add(id);
+      const cizi = zeZasilky(s.i, 1) > 0;
       o.push({
-        id: 'dej:' + id,
+        // co patří zákazníkovi, to se nedá jedním klikem, ani když ten druhý patří k partě
+        id: (cizi ? '>zas:' : '') + 'dej:' + id,
         cs: it(s).cs,
         // dvě ušanky nejsou totéž: ať je vidět, kterou dává
-        pod: jakyKus(s),
+        pod: cizi ? ZE_ZAK : jakyKus(s),
         ic: 'gift',
         im: s.i,
         n: Z.reduce((a, L) => a + L.reduce((b, x) => b + (jdeDat(x) && klicKusu(x) === id ? x.n : 0), 0), 0),
-        t: d.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus. Zvedne to věrnost i náladu.'
+        zl: cizi,
+        t: cizi
+          ? 'Patří k nákladu, který vezeš na zakázku.'
+          : d.dar
+            ? 'Dáš jeden kus. Dneska už potěší míň.'
+            : 'Dáš jeden kus. Zvedne to věrnost i náladu.'
       });
     }
     if (!o.length) o.push({ id: 'nic', cs: 'Nemáš co dát', ic: 'x', off: 'jídlo, tabák, čaj, drobnosti' });
@@ -472,7 +483,15 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
   if (!p || p === 'prace') return [];
   if (p === 'vec' || p === 'lek')
     return [
-      { id: 'prani', cs: 'Dát: ' + it(k.pn!).cs, ic: 'gift', im: k.pn, off: zRuky(Z, k.pn!) ? undefined : proNedam(Z, k.pn!) || 'nemáš u sebe', t }
+      {
+        id: zRuky(Z, k.pn!) && zeZasilky(k.pn!, 1) ? '>zas:prani' : 'prani',
+        pod: zRuky(Z, k.pn!) && zeZasilky(k.pn!, 1) ? ZE_ZAK : undefined,
+        cs: 'Dát: ' + it(k.pn!).cs,
+        ic: 'gift',
+        im: k.pn,
+        off: zRuky(Z, k.pn!) ? undefined : proNedam(Z, k.pn!) || 'nemáš u sebe',
+        t
+      }
     ];
   if (p === 'dluh')
     return [{ id: 'prani', cs: `Zaplatit ${k.pn} ₽`, ic: 'coin', off: S.rub >= +k.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`, t }];
@@ -764,18 +783,19 @@ function vecere(G: Hra, q: Crew, Z: St[][]): Odp {
   const J = sednoutKJidlu(G, Z, k);
   if (!J) return { t: '…', ok: false };
   dnes(q).vecere = 1;
+  // kdo se s hráčem najedl, ten už dnes hlad nemá, stejně jako když porci dostane
+  q.jed = dayN();
   if (S.lide[q.id]) pamatuj(k, J.jeho ? 'jeho' : 'stul');
   if (J.poprve) G.xp(20);
   const sam = J.jeho && S.lide[q.id] && k.taj && !k.tajz;
   if (sam) k.tajz = q.tajz = 1;
-  const rys = zjisti(q, 3);
-  if (S.lide[q.id] && k.prani === 'spolecnost' && !splnDruhovi(G, q, Z)) return { t: J.t, rys, pozn: pozVer('Přesně tohle chybělo'), ok: true };
-  return {
-    t: sam ? `${J.t} …${tajRec(k)}` : J.t,
-    rys,
-    pozn: [...(sam ? [veta(tajD(k).cs, q.f)] : []), ...pridej(q, J.jeho ? 9 : 4, J.jeho ? 0.8 : 0.4)],
-    ok: true
-  };
+  const rys = zjisti(q, 3),
+    // co řekl, to zazní vždycky: i když si tím zároveň splnil přání
+    t = sam ? `${J.t} …${tajRec(k)}` : J.t,
+    rekl = sam ? [veta(tajD(k).cs, q.f)] : [];
+  if (S.lide[q.id] && k.prani === 'spolecnost' && !splnDruhovi(G, q, Z))
+    return { t, rys, pozn: [...rekl, ...pozVer('Přesně tohle chybělo')], ok: true };
+  return { t, rys, pozn: [...rekl, ...pridej(q, J.jeho ? 9 : 4, J.jeho ? 0.8 : 0.4)], ok: true };
 }
 /** Dárek nebo jídlo z batohu či ze skladu. První potěší, další týž den už míň. */
 function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {

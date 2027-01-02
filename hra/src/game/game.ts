@@ -171,7 +171,7 @@ import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { dokonciSestup, naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
-import { srovnejVenku, zapis as odlozil } from './odlozene';
+import { srovnejVenku, zapis as odlozil, zbylePoSkrinich } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, svetlaPlanu, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { cimPaci, pacRozpis, pacSance, type Cim } from './paceni';
@@ -1746,6 +1746,7 @@ export class Game {
       if (L.length) this.ui.toast('Co leželo ve starých zásuvkách, je ve skladu', 'crate', 1);
     }
     verejneByty(this, F);
+    zbylePoSkrinich(this, F);
     this.people(F, b, sec, f);
     rekniPrimluvu(this as any, b, sec);
     usadDoma(this, F);

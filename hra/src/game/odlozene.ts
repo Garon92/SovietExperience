@@ -62,6 +62,49 @@ export function prepisOdl(c: City, klic: (k: string) => string | null) {
     if (n) c.odlM[n] = v;
   }
 }
+/** Skříň zmizela a její obsah leží jinde. Co z něj bylo hráčovo, to zůstane jeho i tam; na cizí věci v té druhé si nárok nedělá. */
+export function prelozOdl(c: City, z: string, na: string) {
+  const moje = poKusech(mojeV(c, z)),
+    tam = c.odl?.includes(na) ? { ...(c.odlM?.[na] || poKusech(c.boxes[na] || [])) } : {};
+  for (const s of c.boxes[z] || []) add((c.boxes[na] ||= []), s);
+  delete c.boxes[z];
+  for (const [i, n] of Object.entries(moje)) tam[i] = (tam[i] || 0) + n;
+  c.odl = [...(c.odl || []).filter(k => k !== z && k !== na), na];
+  if (c.odlM) delete c.odlM[z];
+  (c.odlM ||= {})[na] = tam;
+}
+/**
+ * Byt se změnil a skříň, do které hráč něco dal, v něm už nestojí: leží to na hromádce tam, kde stála.
+ * Platí to pro každou přestavbu, ať za ni může kdokoliv. Vrátí, kolik hromádek přibylo.
+ */
+export function zbylePoSkrinich(G: Game, F: NonNullable<Game['floor']>): number {
+  const c = G.c,
+    L = F.lvl,
+    tu = new Set(L.boxes.map(b => b.id)),
+    od = F.down?.at || F.up?.at || F.exit[1],
+    bytu = (x: number, z: number) => (L.in(x, z) ? F.rooms[F.map[L.i(x, z)]] : undefined);
+  let n = 0;
+  for (const k of [...(c.odl || [])]) {
+    if (!k.startsWith(L.id + ':') || tu.has(k) || !c.boxes[k]?.length) continue;
+    const q = /(\d+),(\d+)$/.exec(k),
+      p: P2 = q ? [+q[1], +q[2]] : od,
+      R = bytu(...p),
+      bliz = (a: P2, b: P2) => Math.hypot(a[0] - p[0], a[1] - p[1]) - Math.hypot(b[0] - p[0], b[1] - p[1]),
+      // napřed tatáž místnost, potom zbytek bytu: přes zeď k sousedům se nic neodnese
+      K = [(r: (typeof F.rooms)[number]) => r === R, (r: (typeof F.rooms)[number]) => !!R && r !== R && r.flat === R.flat].flatMap(je =>
+        F.rooms
+          .filter(je)
+          .flatMap(r => r.cells)
+          .filter(u => L.free(...u))
+          .sort(bliz)
+      ),
+      u = K.slice(0, 60).find(u => L.path(od, u, { shut: 2 })) || K[0] || volnoU(L, p, od);
+    prelozOdl(c, k, ['pytel', L.id, u.join(','), HROMADKA, bytu(...u)?.flat ?? 0].join('|'));
+    n++;
+  }
+  if (n) G.bags();
+  return n;
+}
 /** Skříň, která stojí venku. */
 const venkovni = (k: string) => /^u(\d+$|@)/.test(k);
 /**

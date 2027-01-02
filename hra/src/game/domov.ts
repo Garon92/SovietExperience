@@ -124,6 +124,8 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
     kraj: c.kraj,
     fr: c.fr,
     vek: c.vek,
+    // kdo se dnes s hráčem najedl, ten nemá hlad ani po tom, co se přidal
+    ...(c.jed ? { jed: c.jed } : {}),
     ...((c.zran || 0) > S.t ? { zran: c.zran } : {})
   };
   // rána se nezahojí tím, že se s hráčem rozloučil a zase se přidal

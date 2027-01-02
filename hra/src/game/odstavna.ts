@@ -70,9 +70,15 @@ export interface PlanSestavy {
   /** kolik beden by se nevešlo */ vyloz: number;
   /** víc, než vlak utáhne */ tezka: boolean;
 }
+/** Vagony zachráněné na trati: čekají na připojení zadarmo, v kterémkoliv depu. */
+const zachranene = (): string[] => (S.vagNaz ||= []);
 /** Co by se stalo, kdyby se vlak přestavěl na tuhle sestavu. */
 export function planSestavy(a: Auto, V: string[]): PlanSestavy {
-  return { chybi: vezmi([...(a.vag || []), ...odstavene(a.kde).map(o => o.v)], V), vyloz: navic({ ...a, vag: V }), tezka: V.length > vagTah(a) };
+  return {
+    chybi: vezmi([...(a.vag || []), ...odstavene(a.kde).map(o => o.v), ...(S.vagNaz || [])], V),
+    vyloz: navic({ ...a, vag: V }),
+    tezka: V.length > vagTah(a)
+  };
 }
 /** Přestaví vlak: co v sestavě není, zůstane stát tady, co chybí, se připojí, a pak se vagony srovnají do pořadí. */
 export function postavSestavu(a: Auto, V: string[]): boolean {
@@ -81,11 +87,15 @@ export function postavSestavu(a: Auto, V: string[]): boolean {
   const zbyva = [...V],
     ven = (a.vag || []).flatMap((v, i) => (vezmi(zbyva, [v]).length ? [i] : []));
   for (const i of ven.reverse()) odstav(a, i);
-  for (const v of zbyva)
-    pripojOdstaveny(
-      a,
-      odstavene(a.kde).find(o => o.v === v)
-    );
+  for (const v of zbyva) {
+    // napřed ten, který tu stojí: má svůj nátěr. Zachráněný z trati až potom, a jen jednou
+    const o = odstavene(a.kde).find(o => o.v === v);
+    if (o) pripojOdstaveny(a, o);
+    else {
+      zachranene().splice(zachranene().indexOf(v), 1);
+      pripoj(a, v);
+    }
+  }
   V.forEach((v, i) => {
     if (a.vag![i] !== v) presun(a, a.vag!.indexOf(v, i), i);
   });

@@ -242,7 +242,7 @@ export function rozhovor(ui: Ui, u: Unit) {
       return draw();
     }
     if (id === 'zpet' || id[0] === '>') {
-      sub = id === 'zpet' ? '' : id.slice(1);
+      sub = id !== 'zpet' ? id.slice(1) : sub.startsWith('zas:dej:') ? 'dat' : '';
       str = 0;
       return draw();
     }

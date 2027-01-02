@@ -15,7 +15,7 @@ import { DOVCS, type Dov } from '../data/postava';
 import { misto } from '../data/mista';
 import { DALSI_ZA, DRUHE_ZA, KAM_ROSTE, MISTA, NAPAD, NAPAD_ZA, NEJVIC_MIST, OCEM, type Cesta2, type DruhMista } from '../data/vzpominky';
 import { adresa, odstehovany } from './adresa';
-import { prepisOdl } from './odlozene';
+import { prelozOdl } from './odlozene';
 import { vsem } from '../world/najemnici';
 import type { Floor } from '../world/interior';
 import { pamatuj, uloz, veta } from './lide';
@@ -182,13 +182,9 @@ export function verejneByty(G: Game, F: Floor) {
     ids = new Set(F.lvl.boxes.map(b => b.id));
   for (const b of B) c.boxes[b.id] ??= [];
   for (const k of [...(c.odl || [])]) {
+    // kde žádná není, tam to zůstane na hromádce (zbylePoSkrinich)
     if (!k.startsWith(F.lvl.id + ':') || ids.has(k) || !c.boxes[k]?.length || !B[0]) continue;
-    const L = c.boxes[k];
-    delete c.boxes[k];
-    for (const s of L) add(c.boxes[B[0].id], s);
-    c.odl = [...c.odl!.filter(q => q !== k && q !== B[0].id), B[0].id];
-    prepisOdl(c, q => (q === k ? null : q));
-    if (c.odlM) delete c.odlM[B[0].id];
+    prelozOdl(c, k, B[0].id);
   }
 }
 /** Dvě cesty pro tenhle byt: podle toho, co do něj přišlo, a nikdy to, co už ve městě je. */
