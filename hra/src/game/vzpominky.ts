@@ -15,11 +15,12 @@ import { DOVCS, type Dov } from '../data/postava';
 import { misto } from '../data/mista';
 import { DALSI_ZA, DRUHE_ZA, KAM_ROSTE, MISTA, NAPAD, NAPAD_ZA, NEJVIC_MIST, OCEM, type Cesta2, type DruhMista } from '../data/vzpominky';
 import { adresa, odstehovany } from './adresa';
-import { prelozOdl } from './odlozene';
+import { prelozOdl, zbylePoSkrinich } from './odlozene';
+import { ceka as mluvi } from './pockej';
 import { vsem } from '../world/najemnici';
 import type { Floor } from '../world/interior';
 import { pamatuj, uloz, veta } from './lide';
-import { novyDen } from './people';
+import { makeNpc, novyDen } from './people';
 import { pokracuje, povest, ucin } from './rezie';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
@@ -117,6 +118,97 @@ export function zamcenoNaNoc(c: City, k: string): boolean {
   const v = c.vzp?.[k],
     h = hour();
   return otevreno(v) && !!cestaV(v)?.noc && zije(c, k) && (h < MISTA[v.m].h[0] || h >= MISTA[v.m].h[1]);
+}
+/** Kde se na noc zamyká, tam je v noci zavřeno, a ráno zase otevřeno. Hráče nikdo zevnitř nezamkne. */
+export function zamkniNaNoc(c: City, F: Floor, /** byt, ve kterém hráč zrovna je */ uvnitr = 0) {
+  for (const d of F.lvl.doors) {
+    if (d.kind !== 'byt' || !d.flat) continue;
+    const zam = zamcenoNaNoc(c, [F.b.id, F.sec, F.f, d.flat].join('/'));
+    if (zam && d.nz == null && d.flat !== uvnitr) {
+      F.setDoor(d, false);
+      d.nz = d.lock;
+      d.lock = 1;
+    } else if (!zam && d.nz != null) {
+      d.lock = d.nz;
+      delete d.nz;
+    }
+  }
+}
+/** Přestavěné patro má nové dveře: co bylo zamčené na noc, zůstane tak, jak to bylo. */
+export function prenesNoc(z: Floor, na: Floor) {
+  for (const o of z.lvl.doors) {
+    const d = o.nz == null ? undefined : na.lvl.doors.find(d => d.id === o.id);
+    if (!d) continue;
+    na.setDoor(d, o.open);
+    d.nz = o.nz;
+    d.lock = o.lock;
+  }
+}
+const stojiTu = (G: Game, p: readonly [number, number]) => [G.me, ...(G.druzi || []), ...G.units].some(u => u && u.x === p[0] && u.z === p[1]);
+/** Kde je otevřeno pro všechny, tam přes den někdo sedí. Kdo už tam je, ten zůstane, kde byl. */
+export function posadHosty(G: Game, F: Floor, k: string, r: Rng) {
+  const fl = F.flat(+k.split('/')[3]),
+    H = hoste(G.c, k).filter(h => !G.units.some(u => u.npc?.id === h.id));
+  if (!H.length || !fl) return;
+  const M = F.rooms
+    .filter(R => R.type !== 'kuchyn' && vsem(fl, R))
+    .flatMap(R => R.cells)
+    .filter(p => F.lvl.free(...p));
+  for (const h of H) {
+    const q = makeNpc(h.id, hash(h.id + G.c.seed)),
+      L = M.filter(p => !stojiTu(G, p));
+    if (!L.length) break;
+    q.line = veta(h.line, q.f);
+    G.npc(q, r.pick(L), G.units, F.y);
+  }
+}
+/** Tolik minut mezi dvěma pohledy na hodiny už znamená, že hráč čekal nebo pracoval: co se mezitím stalo, neviděl. */
+const SKOK = 8;
+let kdy = 0;
+/**
+ * Čas běží i tomu, kdo stojí na schodech: ráno se odemkne, lidé přijdou, večer odejdou a přes noc se byt zařídí.
+ * Před očima se ale nikdo neobjeví ani nezmizí: na to, co hráč zrovna vidí, se sáhne, až když se podívá jinam nebo když čeká.
+ */
+export function srovnejMista(G: Game) {
+  const skok = Math.abs(S.t - kdy) > SKOK,
+    c = G.c;
+  kdy = S.t;
+  if (!G.floor || G.floor.f < 0 || !c.vzp) return;
+  const patro = [G.floor.b.id, G.floor.sec, G.floor.f, ''].join('/'),
+    K = Object.keys(c.vzp).filter(k => k.startsWith(patro) && otevreno(c.vzp![k])),
+    smi = (n: number) => {
+      const F = G.floor!;
+      return skok || (F.room(G.me.x, G.me.z)?.flat !== n && !F.rooms.some(R => R.flat === n && G.visRooms.has(R.id)));
+    },
+    byt = (k: string) => +k.split('/')[3];
+  if (K.some(k => G.floor!.flat(byt(k))?.misto !== mistoV(c, k) && smi(byt(k)))) {
+    G.rebuild();
+    verejneByty(G, G.floor);
+    zbylePoSkrinich(G, G.floor);
+    // kde včera někdo stál, může být dnes lavice
+    const F = G.floor;
+    for (const u of [...G.units, ...(G.druzi || [])]) {
+      if (u.st === 'mrtvy' || u.st === 'sedi' || F.lvl.free(u.x, u.z)) continue;
+      const p = F.room(u.x, u.z)
+        ?.cells.filter(q => F.lvl.free(...q) && !stojiTu(G, q))
+        .sort((a, b) => Math.hypot(a[0] - u.x, a[1] - u.z) - Math.hypot(b[0] - u.x, b[1] - u.z))[0];
+      if (p) ((u.path = []), u.at(p[0], p[1], F.y));
+    }
+  }
+  const F = G.floor,
+    uvnitr = F.room(G.me.x, G.me.z)?.flat || 0;
+  if (K.every(k => smi(byt(k)))) zamkniNaNoc(c, F, uvnitr);
+  for (const k of K) {
+    if (!smi(byt(k)) || F.flat(byt(k))?.misto !== mistoV(c, k)) continue;
+    const H = hoste(c, k);
+    for (const u of [...G.units]) {
+      if (!u.npc?.id.startsWith(`mh:${k}:`) || H.some(h => h.id === u.npc!.id) || u.side !== 'npc' || u.crew || u.st === 'mrtvy' || mluvi(u))
+        continue;
+      G.units.splice(G.units.indexOf(u), 1);
+      u.dispose();
+    }
+    posadHosty(G, F, k, rng(hash(k + Math.floor(S.t / 60))));
+  }
 }
 // ——— u toho, kdo tam bydlí ———
 const bytU = (n?: Npc) => (n?.id.startsWith('adr-') ? n.id.slice(4) : '');
@@ -287,6 +379,9 @@ const ucitel = (n: Npc): [Dov, number] => (Object.entries(n.c!.dov).sort((a, b) 
 export function nabidka(G: Hra, u: Unit): Moz | null {
   const v = vzpU(G, u);
   if (!otevreno(v) || !u.npc?.c) return null;
+  // byt ještě nestihli zařídit: do lavice se sedá, až když tam je
+  const fl = (G.floor as Floor | null)?.flat?.(+bytU(u.npc).split('/')[3]);
+  if (fl && fl.misto !== v.m) return null;
   const A = MISTA[v.m].akce,
     za = (v.m === 'poslech' ? poslechZa(v) : 1) - (dayN() - (v.dn ?? -99)),
     s = v.m === 'dilna' ? sesly(v) : undefined,

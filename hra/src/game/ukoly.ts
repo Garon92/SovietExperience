@@ -194,20 +194,29 @@ export const kdeCeka = (v: Vez): string => (v.jede || vParte(v.id) ? tady() : kM
 /**
  * Kdo ze slíbených pojede: kdo už sedí, a kdo čeká tam, odkud se vyjíždí, a má stejný cíl. V autě tolik lidí, kolik je
  * volných míst, napřed ten, kdo čeká nejdéle. Kdo jde v partě, místo už má. Kdo se nevejde, počká, a kdo čeká jinde
- * (jinde), pro toho se musí zajet. Pěšky jde každý, osobním vlakem taky.
+ * (jinde), pro toho se musí zajet. Pěšky jde každý, osobním vlakem taky. Kdo se cestou někde staví (pak = kam jede dál),
+ * bere napřed toho, komu jede naproti cílem: toho hráč na mapě vybral, zastávka je jen po cestě.
  */
-export function svezou(kam: string, auto: Auto | null, od = tady()): { jede: string[]; ceka: string[]; jinde: string[] } {
+export function svezou(
+  kam: string,
+  auto: Auto | null,
+  od = tady(),
+  pak = S.pak?.z === kam ? S.pak.kam : ''
+): { jede: string[]; ceka: string[]; jinde: string[] } {
   // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště. Kdo má cíl až za zastávkou, nastupuje už teď
-  const K = [kam, S.pak?.z === kam ? S.pak.kam : ''].filter(Boolean).map(kMestu),
+  const K = [kam, pak].filter(Boolean).map(kMestu),
+    cil = kMestu(pak || kam),
     V = (S.vezu || []).filter(v => (v.jede || K.includes(v.kam)) && [undefined, 'cesta'].includes(uHrace(v.id)?.vyp)),
     slib = (v: Vez) => (v.jede ? -1 : (L().find(u => u.k === 'domu' && u.kdo === v.id)?.od ?? 0)),
     P = V.filter(v => vParte(v.id)),
-    C = V.filter(v => !vParte(v.id)).sort((a, b) => slib(a) - slib(b)),
+    C = V.filter(v => !vParte(v.id)).sort((a, b) => +!!b.jede - +!!a.jede || +(b.kam === cil) - +(a.kam === cil) || slib(a) - slib(b)),
     T = C.filter(v => v.jede || ['', kMestu(od)].includes(kdeCeka(v))),
     mist = auto && !jeSpoj(auto) ? Math.max(0, mistV(auto) - 1 - S.parta.length) : T.length,
     id = (v: Vez) => v.id;
   return { jede: [...P, ...T.slice(0, mist)].map(id), ceka: T.slice(mist).map(id), jinde: C.filter(v => !T.includes(v)).map(id) };
 }
+/** Kam má hráč koho dovézt. */
+export const vezKam = (id: string): string | undefined => S.vezu?.find(v => v.id === id)?.kam;
 /** Kolik slíbených pojede navíc k partě: ti už nikomu cizímu lůžko neuvolní. */
 export const slibeni = (kam: string, auto: Auto | null, od: string) =>
   S.vezu?.length ? svezou(kam, auto, od).jede.filter(id => !vParte(id)).length : 0;

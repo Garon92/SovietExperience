@@ -55,7 +55,7 @@ import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove'
 import { adresatN, MIN_BEH, MIN_DOMA, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
 import { mestoMa, veta } from './lide';
 import { vsem } from '../world/najemnici';
-import { hoste, mistoV, primluva, rekniPrimluvu, verejneByty, zamcenoNaNoc } from './vzpominky';
+import { mistoV, posadHosty, prenesNoc, primluva, rekniPrimluvu, srovnejMista, verejneByty, zamcenoNaNoc, zamkniNaNoc } from './vzpominky';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
 import * as THREE from 'three';
@@ -1367,6 +1367,7 @@ export class Game {
   private bylaTma = false;
   /** Proud se vrátil nebo došel sám od sebe: světla na patře to poznají hned, ne až po návratu. */
   srovnejPatro() {
+    srovnejMista(this);
     if (!this.floor) return;
     if (this.postaveno && this.postaveno !== this.proudKlic()) this.rebuild();
     if (this.bylaTma !== umim.vTme(this)) this.tmaVeVchode();
@@ -1734,11 +1735,7 @@ export class Game {
       F.setDoor(d, s === 1);
     }
     // kde se na noc zamyká, tam je v noci zavřeno; kdo zaklepe, tomu otevřou
-    for (const d of F.lvl.doors)
-      if (d.kind === 'byt' && zamcenoNaNoc(c, fk(b, sec, f, d.flat))) {
-        F.setDoor(d, false);
-        d.lock = 1;
-      }
+    zamkniNaNoc(c, F);
     this.bags();
     if ([1, 2].some(n => c.puts[fk(b, sec, f, n)])) {
       const L = bezZasuvek(c, F.lvl.id, F.lvl.boxes);
@@ -1985,16 +1982,7 @@ export class Game {
             n.line = 'Já nic nepodepsal' + (n.f ? 'a' : '') + '!';
           }
           if (!n.gone && !n.left && !c.met[n.id] && !c.dead[n.id]) this.npc(n, uLampy(), this.units, F.y);
-          // kde je otevřeno pro všechny, tam přes den někdo sedí
-          const H = hoste(c, k),
-            M = H.length ? cells.filter(p => vsem(fl, F.room(...p)!) && F.room(...p)!.type !== 'kuchyn') : [];
-          for (const h of H) {
-            const q = makeNpc(h.id, hash(h.id + c.seed)),
-              L = M.filter(p => !this.units.some(u => u.x === p[0] && u.z === p[1]));
-            if (!L.length) break;
-            q.line = veta(h.line, q.f);
-            this.npc(q, r.pick(L), this.units, F.y);
-          }
+          posadHosty(this, F, k, r);
         } else {
           // u lidí od hráče se svítí, takže po tom, kdo se odstěhoval, tu bydlí další
           const id = (nas ? [k, k + '+', k + '++', k + '+++'] : [k]).find(q => !c.met[q] && !odesel(q));
@@ -2179,6 +2167,8 @@ export class Game {
       d.lock = 0;
       N.setDoor(d, s === 1);
     }
+    // co se na noc zamklo, to přestavba neodemkne
+    prenesNoc(F, N);
     // dveře, za kterými hráč zrovna je, jsou po přestavbě jiný předmět
     if (this.left) this.left = N.lvl.doors.find(d => d.id === this.left!.id) || null;
     this.e.scene.add(N.root);

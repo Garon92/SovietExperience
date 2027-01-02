@@ -5,11 +5,15 @@ import { S, add, mk } from '../../src/core/state';
 import { KRAJE_SVAZU } from '../../src/data/kraje';
 import { cenaU } from '../../src/data/ulice';
 import { Game } from '../../src/game/game';
-import { LIDI_LINKY, cenaLinky, kdeStavi, obnovLinku, procNejede, stavBusu, staviTu, tikLinka, uZastavky } from '../../src/game/linka';
+import { LIDI_LINKY, cenaLinky, kdeStavi, obnovLinku, procNejede, stavBusu, staviTu, tikLinka, uZastavky, zmenaZastavek } from '../../src/game/linka';
+import { delat, pouzijVenku } from '../../src/game/venku';
+import { linkaOkno } from '../../src/ui/linka';
+import { pridej } from '../../src/world/pridane';
+import { vrakBusu } from '../../src/game/linka';
 import * as U from '../../src/game/mojeulice';
 import { SPD } from '../../src/game/units';
-import { jeZastavka, mrizka, predZast, trasaU } from '../../src/world/linka';
-import type { Prop } from '../../src/world/estate';
+import { jeZastavka, mrizka, pozice, predZast, trasaU } from '../../src/world/linka';
+import { dropProp, type Prop } from '../../src/world/estate';
 import { konec, nova, over } from './svet';
 
 const K = 'mozaika_zast' as const;
@@ -57,11 +61,13 @@ const u = (T: { x: number; z: number } | [number, number] | null, [x, z]: M3) =>
 let stehovani = 0,
   otoceni = 0,
   zaJizdy = 0,
+  prekazek = 0,
+  zady2 = 0,
   rozebrano = 0;
 for (const seed of [11, 4, 4242])
   for (const { start } of KRAJE_SVAZU) {
     if (stehovani >= 7) break;
-    const { G } = nova(start, seed) as any,
+    const { G, zpravy } = nova(start, seed) as any,
       E = G.city,
       kdo = `${start}/${seed}`;
     Object.assign(G, {
@@ -72,6 +78,7 @@ for (const seed of [11, 4, 4242])
       outLamps() {},
       solids() {},
       zadrz: () => () => {},
+      lock: false,
       mode: 'volno',
       dropProp: Game.prototype.dropProp,
       bezDvora: (f: () => void) => f(),
@@ -142,14 +149,83 @@ for (const seed of [11, 4, 4242])
     );
     over(jed(G, 'nic') > 0, `${kdo}: večerní neodjel`);
     stehovani++;
+    // linka jezdí, a pak jí něco stojí v cestě nebo je zastávka zády: okno u zastávky musí umět totéž co před zprovozněním,
+    // nikoho neláká autobus, který nejede, a kdo na něj chce čekat, to ví předem
+    const okno = (z: Prop) => {
+        let h = '';
+        const bylo = G.ui.popAt;
+        G.ui.popAt = (_p: any, html: string) => ((h = html), { querySelector: () => null });
+        linkaOkno(G.ui, E.props.indexOf(z));
+        G.ui.popAt = bylo;
+        return h;
+      },
+      laka = U.lakaU(G.c),
+      bezLinky = (() => {
+        const l = G.c.linka;
+        delete G.c.linka;
+        const x = U.lakaU(G.c);
+        G.c.linka = l;
+        return x;
+      })();
+    over(laka > bezLinky && !G.c.linka.ne, `${kdo}: jezdící linka nikoho neláká`);
+    over(!/data-u|data-oto/.test(okno(q)), `${kdo}: u dobré zastávky je co opravovat`);
+    S.t = 18 * 1440 + 17 * 60;
+    const T = trasaU(E, q)!;
+    for (const kus of [-14, 0, 14]) {
+      const w = pozice(T, T.stoj + kus),
+        i = pridej(E, 'zigulik', Math.floor(w.x), Math.floor(w.z), 0, { on: true } as any),
+        t = trasaU(E, q);
+      if (t?.pr.length && !E.props.some((w: Prop) => w !== q && jeZastavka(w) && trasaU(E, w) && !trasaU(E, w)!.pr.length)) {
+        prekazek++;
+        zmenaZastavek(G);
+        over(!!G.c.linka.ne && U.lakaU(G.c) === bezLinky, `${kdo}: linka nejede, a lidi láká dál`);
+        over(/v cestě stojí/.test(procNejede(G)), `${kdo}: proč nejede: ${procNejede(G)}`);
+        over(/data-u/.test(okno(q)), `${kdo}: po zprovoznění nejde uvolnit silnici`);
+        over(!!delat(q as any)!.varuj?.(G, q as any), `${kdo}: na autobus, který nejede, se čeká bez varování`);
+      }
+      dropProp(E, i);
+      zmenaZastavek(G);
+      over(!G.c.linka.ne && U.lakaU(G.c) === laka, `${kdo}: uvolnilo se, a linka nikoho neláká`);
+      over(!delat(q as any)!.varuj?.(G, q as any), `${kdo}: linka jezdí, a varuje se`);
+    }
+    // zády k silnici
+    const obr: M3 = [B[0], B[1], Math.atan2(Math.sin(B[2] + Math.PI), Math.cos(B[2] + Math.PI))];
+    if (!trasaU(E, { x: obr[0], z: obr[1], ry: obr[2] })) {
+      const v = U.zvedniU(G, q)!;
+      if (!U.smiU(G, K as any, ...obr)) {
+        U.polozU(G, v, ...obr);
+        const o = E.props[E.props.length - 1] as Prop;
+        zady2++;
+        over(/data-oto/.test(okno(o)), `${kdo}: linka jezdí, a otočenou zastávku nejde srovnat`);
+        if (procNejede(G)) {
+          over(!!G.c.linka.ne && U.lakaU(G.c) === bezLinky, `${kdo}: otočená zastávka láká dál`);
+          const n0 = zpravy.length,
+            t0 = S.t;
+          G.me.at = (x: number, z: number) => Object.assign(G.me, { x, z });
+          G.act = (_a: any, _b: any, fn: () => void) => fn();
+          await pouzijVenku(G, E.props.indexOf(o));
+          over(S.t === t0, `${kdo}: napoprvé se čekalo ${S.t - t0} minut na nic`);
+          over(zpravy.length > n0, `${kdo}: nikdo neřekl, proč se nečeká`);
+        }
+        const j = U.otocKSilnici(G, o);
+        over(j >= 0 && !procNejede(G) && !G.c.linka.ne && U.lakaU(G.c) === laka, `${kdo}: po otočení nejede: ${procNejede(G)}`);
+        U.polozU(G, U.zvedniU(G, E.props[j])!, ...B);
+      } else U.polozU(G, v, ...B);
+    }
+    const q1 = E.props.find((z: Prop) => jeZastavka(z) && u(z, B)) as Prop;
     // rozebraná zastávka: ukazuje na jinou, která stojí, nebo přizná, že se nejede
-    U.rozeberU(G, U.zvedniU(G, q)!);
+    U.rozeberU(G, U.zvedniU(G, q1)!);
     const k = kdeStavi(G);
+    over(!!G.c.linka.ne === !!procNejede(G), `${kdo}: po rozebrání ${G.c.linka.ne}: ${procNejede(G)}`);
     over(
       k ? E.props.some((z: Prop) => jeZastavka(z) && u(z, [k[0], k[1], 0])) : !!procNejede(G),
       `${kdo}: po rozebrání ukazuje na prázdné místo ${k}`
     );
     rozebrano++;
   }
-over(stehovani > 4 && otoceni > 2 && zaJizdy > 1 && rozebrano > 4, `málo případů: ${[stehovani, otoceni, zaJizdy, rozebrano]}`);
+console.log([stehovani, otoceni, zaJizdy, rozebrano, prekazek, zady2].join());
+over(
+  stehovani > 4 && prekazek > 2 && zady2 > 2 && otoceni > 2 && zaJizdy > 1 && rozebrano > 4,
+  `málo případů: ${[stehovani, otoceni, zaJizdy, rozebrano]}`
+);
 konec();

@@ -201,6 +201,7 @@ import { wait, SPD } from './game/units';
 import { predej } from './game/stafeta';
 import * as EV from './data/events';
 import * as ZAST from './data/zastavky';
+import { jeVidet } from './game/svet';
 const st = document.createElement('style');
 st.textContent =
   FONTS +
@@ -381,7 +382,7 @@ ui.G = G;
     OB,
     OS,
     orbita: (druz: any, delka?: number) =>
-      new Orbita({ sviti, osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde: S.city.split('#')[0], zima: obdobi() === 0, druz }, delka),
+      new Orbita({ sviti: jeVidet, osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde: S.city.split('#')[0], zima: obdobi() === 0, druz }, delka),
     nove,
     prestup,
     dorazil,

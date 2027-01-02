@@ -11,7 +11,7 @@ import { posliCety, tratCesty } from './trat';
 import { vagony } from './vlak';
 import { domov, domovMesto } from '../game/svet';
 import { mn } from '../core/rod';
-import { kdeCeka, svezou } from '../game/ukoly';
+import { kdeCeka, svezou, vezKam } from '../game/ukoly';
 import type { Ui } from './ui';
 import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
@@ -864,7 +864,6 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       primo = D.dopad(c),
       riz = rizika(c),
       { bdi, spi: prospi } = silaVeVoze(c.auto?.vag, c.den * 1440),
-      sv = svezou(id, c.auto),
       st = D.STAVC[D.stavCest(zde, id)],
       malo = c.pal ? c.pal[2] < c.pal[1] : false,
       dv = nalezeny(S.cities[id]),
@@ -887,6 +886,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       odbN = odb && naDalsi(odb),
       /** co ukazují čísla: kdo se cestou zastaví, tomu platí oba úseky dohromady */ cc = odb && zastavi && !odbN!.ne ? odb.cela : c,
       dop = cc === c ? primo : D.dopad(cc),
+      /** kdo ze slíbených pojede: se zastávkou se o stejná místa dělí i ti, kdo mají cíl na ní */ sv =
+        cc === c ? svezou(id, c.auto) : svezou(odb!.id, c.auto, undefined, id),
       /** jak dlouho bude cesta opravdu trvat, ve dnech */ trva = D.minutCesty(cc) / 1440,
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
@@ -1046,14 +1047,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                     ? 'Všichni se nevejdou. Kdo zbude, počká, až bude víc místa.'
                     : 'Koho slíbíš dovézt, ten jede s tebou. Jídlo má svoje.',
                 [
-                  ...sv.jede.map(q => [S.lide[q]?.name || '', 'jede'] as [string, string]),
+                  ...sv.jede.map(
+                    q => [S.lide[q]?.name || '', cc !== c && vezKam(q) === kMestu(odb!.id) ? 'vystoupí na zastávce' : 'jede'] as [string, string]
+                  ),
                   ...sv.ceka.map(q => [S.lide[q]?.name || '', 'počká', -1] as [string, string, number]),
                   ...sv.jinde.map(
                     q =>
                       [S.lide[q]?.name || '', 'čeká: ' + (misto(kdeCeka(S.vezu!.find(v => v.id === q)!))?.cs || '?'), -1] as [string, string, number]
                   )
                 ]
-              )}>${ic('people')}<span>slíbený odvoz</span><b>${sv.jede.length}${sv.ceka.length + sv.jinde.length ? '/' + (sv.jede.length + sv.ceka.length + sv.jinde.length) : ''}</b></div>`
+              )}>${ic('people')}<span>svezeš</span><b>${sv.jede.length}${sv.ceka.length + sv.jinde.length ? '/' + (sv.jede.length + sv.ceka.length + sv.jinde.length) : ''}</b></div>`
             : ''
         }
         ${

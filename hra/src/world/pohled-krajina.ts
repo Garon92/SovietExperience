@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Game } from '../game/game';
 import type { Kuzel, Lamp, Mood } from '../render/engine';
 import { GB } from '../render/geo';
-import { S, temp, pocasi, sviti, obdobi } from '../core/state';
+import { S, temp, pocasi, obdobi } from '../core/state';
+import { jeVidet } from '../game/svet';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { hrajVuz, maMotor } from '../audio/vozy';
@@ -45,7 +46,7 @@ export function vlak(G: Game, o: VolbyPohledu): Zaber | null {
   if (!c) return null;
   const e = G.e,
     seed = hash('vlak' + c.id),
-    sv = sviti(c.id),
+    sv = jeVidet(c.id),
     V0 = 17,
     BRZDI = 5.6,
     DOBA = 5,

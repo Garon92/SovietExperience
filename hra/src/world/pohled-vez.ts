@@ -5,7 +5,8 @@ import type { Game } from '../game/game';
 import type { Lamp } from '../render/engine';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
-import { S, pocasi, sviti } from '../core/state';
+import { S, pocasi } from '../core/state';
+import { jeVidet } from '../game/svet';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { CITIES, MESTO, dLon } from '../data/cities';
@@ -77,7 +78,7 @@ export function vez(G: Game, o: VolbyPohledu): Zaber | null {
           dz = -(c.lat - tady.lat) * 111,
           km = Math.hypot(dx, dz) || 1,
           R = daleko(km);
-        return { c, km, x: (dx / km) * R, z: (dz / km) * R, R, sv: sviti(c.id) };
+        return { c, km, x: (dx / km) * R, z: (dz / km) * R, R, sv: jeVidet(c.id) };
       })
       .sort((a, b) => a.km - b.km),
     SV = M.filter(q => q.sv);
@@ -196,7 +197,7 @@ export function vez(G: Game, o: VolbyPohledu): Zaber | null {
     const me = G.me!,
       X0 = o.x ?? me.x,
       Z0 = o.z ?? me.z,
-      doma = sviti(tady.id),
+      doma = jeVidet(tady.id),
       g = new GB(seed & 511);
     for (const b of G.city.blds) {
       const w = b.dir ? b.D : b.L,

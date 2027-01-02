@@ -100,11 +100,22 @@ export function zmenaZastavek(G: { c: City; city: Estate; solids?(): void }, odk
   const l = G.c.linka;
   if (!l) return;
   if (odkud && kam && Math.hypot(odkud.x - l.z[0], odkud.z - l.z[1]) < 0.6) l.z = [kam.x, kam.z];
-  if (N?.E !== G.city) return;
+  if (N?.E !== G.city) return void zapisStav(G as never, trasaL(G.c, G.city));
   prepocti(G as never, N);
+}
+/** Má linka kudy jet? Dokud nemá, nikoho do města neláká, a hráč se to dozví hned, ne až marným čekáním na zastávce. */
+function zapisStav(G: Hra, T: Trasa | null) {
+  const l = G.c.linka;
+  if (!l) return;
+  const jede = !!T && !T.pr.length;
+  if (jede === !l.ne) return;
+  if (jede) delete l.ne;
+  else l.ne = 1;
+  G.ui?.toast(jede ? 'Třináctka má zase kudy jet' : 'Třináctka teď nemá kudy jet', 'bus', jede ? 1 : -1);
 }
 function prepocti(G: Hra, n: Linka) {
   const T = trasaL(G.c, G.city);
+  zapisStav(G, T);
   if (n.st !== 'nic') return void (n.dal = T);
   n.T = T;
   delete n.dal;
@@ -150,7 +161,8 @@ const volna = (n: Linka) => !!n.T && ![...policka(n.T, n.E)].some(i => n.E.lvl.s
 export function procNejede(G: Game): string {
   if (!N || N.E !== G.city || !G.c.linka) return '';
   const T = volna(N) ? N.T : trasaL(G.c, G.city);
-  return T && !T.pr.length ? '' : 'Nejede: v cestě mu něco stojí. Uvolni silnici u zastávky';
+  if (!T) return 'Nejede: k žádné zastávce se od silnice nedostane';
+  return T.pr.length ? `Nejede, v cestě stojí: ${vCeste(G.city, T)}` : '';
 }
 /** Jezdí tu autobus? Kdo na něj čeká do šesti, ten se dočká. */
 export const jezdiTu = (G: Game) => !!G.c.linka && N?.E === G.city && !procNejede(G);
@@ -191,6 +203,7 @@ export function obnovLinku(G: Hra, p: Prop): boolean {
 export function prelozLinku(G: Hra, p: Prop) {
   if (!G.c.linka) return;
   G.c.linka.z = [p.x, p.z];
+  zapisStav(G, trasaL(G.c, G.city));
   prelozeno(G);
 }
 function prelozeno(G: Hra) {
@@ -622,6 +635,7 @@ export function tikLinka(G: Game, dt: number) {
   if (!c.linka) return;
   if (!N) {
     N = nova(E, trasaL(c, E));
+    zapisStav(G as unknown as Hra, N.T);
     // kdo přišel až po šesté, tomu už ujel
     if (odSeste() > 4) N.jelo = N.prisli = sesta();
     if (N.T) G.solids();
@@ -640,7 +654,7 @@ export function tikLinka(G: Game, dt: number) {
   if (n.dal !== undefined || (!n.hledal && !(stojiZ(n) && volna(n)))) {
     prepocti(G as never, n);
     if (!volna(n)) n.hledal = 1;
-  } else if (n.hledal && volna(n)) delete n.hledal;
+  } else if (n.hledal && volna(n)) prepocti(G as never, n);
   // kdo se nedočkal, jde domů
   if (n.jelo === sesta() && odSeste() > PO)
     for (const q of n.lide)

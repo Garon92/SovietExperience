@@ -162,7 +162,7 @@ import type { Job, Ukol } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
-import { denVydani } from './vydani';
+import { denVydani, drziVyd } from './vydani';
 import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
@@ -358,7 +358,7 @@ export class Hra extends Dvur {
       // na patře, kde hráč zrovna stojí, už jsou lidé rozestavění
       if (this.floor && k.startsWith([this.floor.b.id, this.floor.sec, this.floor.f, ''].join('/'))) continue;
       if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine || !maVchod(this, k) || odstehovany(this, k)) continue;
-      if (c.adr?.[k] || c.dead[k + ':0']) continue;
+      if (c.adr?.[k] || c.dead[k + ':0'] || drziVyd(c, k)) continue;
       if (!c.met['ev:' + k] && !c.met['v:' + k]) return k;
       z ||= k;
     }
@@ -384,7 +384,8 @@ export class Hra extends Dvur {
           if (this.floor && this.floor.b.id === b.id && this.floor.sec === s && this.floor.f === f) continue;
           for (const n of bytyPatra(b, s, f)) {
             const k = fk(b.id, s, f, n);
-            if (k === dmv || c.own.includes(k) || ma.has(k) || c.adr?.[k] || c.dead[k + ':0']) continue;
+            // byt, který má zůstat prázdný, adresu nedostane
+            if (k === dmv || c.own.includes(k) || ma.has(k) || c.adr?.[k] || c.dead[k + ':0'] || drziVyd(c, k)) continue;
             L.push(k);
             if (prvni) return L;
           }

@@ -9,6 +9,7 @@ import { misto } from '../data/mista';
 import { project } from '../map/worldmap';
 import { svitiTed } from '../game/snimek';
 import { audio } from '../audio/audio';
+import { kolikMaj } from '../game/moskva';
 import { domov } from '../game/svet';
 import { bunky } from './bunky';
 import { ic } from './kit';
@@ -192,7 +193,7 @@ export function snimekOkno(ui: Ui, kdy: 'prvni' | 'dnes' = 'dnes') {
         .filter(id => MESTO[id])
         .map(id => {
           const [x, y] = naP(id);
-          return `<i style="left:${x * 100}%;top:${y * 100}%"><b ${T(MESTO[id].cs, id === (co === 'prvni' ? N.dom : dnesDoma) ? 'Domov.' : 'Svítí.')}></b></i>`;
+          return `<i style="left:${x * 100}%;top:${y * 100}%"><b ${T(MESTO[id].cs, id === (co === 'prvni' ? N.dom : dnesDoma) ? 'Domov.' : id === 'moskva' && co !== 'prvni' && kolikMaj() < 7 ? `Svítí ${kolikMaj()} ze 7 majáků.` : 'Svítí.')}></b></i>`;
         })
         .join('')}${co === 'prvni' ? stopa() : ''}</div><div class="snt"><span>${co === 'prvni' ? `Den ${N.d}` : `Den ${dayN()}`} · ${
         sv.length ? `svítí ${mn(sv.length, 'město', 'města', 'měst')}` : 'samá tma'

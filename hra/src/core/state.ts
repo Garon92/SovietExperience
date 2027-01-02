@@ -437,7 +437,12 @@ export interface City {
   };
   /** nejhezčí stupeň, jaký ulice kdy měla */ uliceMax?: number;
   /** číslo rakety na hřišti, na které visí světelný řetěz */ retez?: number;
-  /** obnovená linka 13: od kterého dne jezdí, u které zastávky staví a kdo ji řídí */ linka?: { d: number; z: [number, number]; jm: string };
+  /** obnovená linka 13: od kterého dne jezdí, u které zastávky staví a kdo ji řídí */ linka?: {
+    d: number;
+    z: [number, number];
+    jm: string;
+    /** nemá kudy jet */ ne?: 1;
+  };
   /** domy, které hráč přistavěl */ pristav?: PristavS[];
   /** čtvrti, o které město povyrostlo za původní kraj */ ctvrte?: { od: number; do: number; ok?: 1 }[];
   /** šířka mapy, pro kterou platí `seen`; nová čtvrť ji změní */ sir?: number;

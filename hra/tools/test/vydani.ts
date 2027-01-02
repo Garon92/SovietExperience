@@ -8,6 +8,7 @@ import { jeByty, jeDum, obytny } from '../../src/world/domy';
 import { fk, hk } from '../../src/game/klice';
 import { uvidelVyjev } from '../../src/game/vyjevy';
 import { maVchod } from '../../src/game/adresa';
+import { Hra } from '../../src/game/base';
 import * as V from '../../src/game/vydani';
 import { strana } from '../../src/ui/vydani';
 import { skorapka } from '../../src/world/domy3d';
@@ -101,6 +102,19 @@ for (const id of IDS) {
     over(!!o && !!S.vyd.p, `${id}: není kde rozsvítit`);
     over(G.occ(...(o.split('/').map(Number) as [number, number, number, number])) === 'nic', `${id}: byt s oknem není prázdný`);
     over(V.oknoVydani(G) === o, `${id}: okno se při čtení změnilo`);
+    // dokud příběh čeká, nikdo jiný se tam nenastěhuje a dopis tam nepřijde
+    const zbyde = (co: string) => {
+      const L = Object.assign(G, {
+        volneByty: (Hra.prototype as any).volneByty,
+        kamPosila: (Hra.prototype as any).kamPosila,
+        kterykoliByt: (Hra.prototype as any).kterykoliByt,
+        spotFlat: () => o
+      }).volneByty(new Set()) as string[];
+      over(L.length > 20 && !L.includes(o), `${id}: ${co}: byt s oknem se nabízí k nastěhování (${L.length})`);
+      for (const dum of [+o.split('/')[0], -1]) over((Hra.prototype as any).volnyByt.call(G, dum) !== o, `${id}: ${co}: dopis jde do bytu s oknem`);
+    };
+    for (const k of [0, 1, 2] as const) ((S.vyd.k = k as any), zbyde('krok ' + k));
+    S.vyd.k = 0 as any;
   } else marne++;
 }
 console.log(`příběh v ${cele} z ${mest} měst, jinde nezačal ${marne}×`);

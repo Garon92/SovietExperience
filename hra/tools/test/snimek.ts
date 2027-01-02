@@ -5,12 +5,15 @@ import { KRAJE_SVAZU } from '../../src/data/kraje';
 import { dayN } from '../../src/core/state';
 import { rng } from '../../src/core/rng';
 import { novyClovek, uloz } from '../../src/game/lide';
+import { CTVRTI_M } from '../../src/data/moskva';
 import { bunky } from '../../src/ui/bunky';
 import { ukazat, vyfotZvrchu, mestoNaSnimku, slovoKeSnimku, svitiTed } from '../../src/game/snimek';
 import { cekaNaSnimek, mluvKasym, usadKasyma, uKasyma, znackyKasym } from '../../src/game/kasym';
 import { moznostiDruh, odpovezDruh } from '../../src/game/druh';
 import { PRIH_Z } from '../../src/data/zacatky';
 import { nove, objev } from '../../src/game/cestuj';
+import { hlavniZ } from '../../src/game/moc';
+import { jeVidet } from '../../src/game/svet';
 import { konec, nova, osoba, over } from './svet';
 
 const { G } = nova('tula', 4242) as any;
@@ -49,6 +52,45 @@ for (let i = 0; i < 300; i++)
   for (const j of ['sviti', 'tma', ''] as const) over(slovoKeSnimku('x' + i, j, 'Petropavlovsk-Kamčatskij').length <= 90, 'dlouhá věta');
 over(CITIES.length > 300, 'mapa');
 
+// zdálky je vidět totéž z družice, z věže i z vlaku: Moskvu prozradí kterýkoli maják, zatemněné město nikdo nevidí
+{
+  const bylo = { ...S.svit },
+    maj = S.mos?.maj;
+  (S.mos ||= { den: 1, maj: {}, pan: {}, vez: {}, vys: {}, pet: 0, st: {}, tun: {}, dole: 0, dnes: {}, byl: {}, pav: {} } as any).maj = {} as any;
+  delete (S.svit as any).moskva;
+  over(!jeVidet('moskva') && !svitiTed().includes('moskva'), 'Moskva svítí bez jediného majáku');
+  over(CTVRTI_M.length === 7, `čtvrtí je ${CTVRTI_M.length}`);
+  for (const m of CTVRTI_M.keys()) {
+    S.mos!.maj = { [m]: 1 } as any;
+    over(jeVidet('moskva') && svitiTed().includes('moskva'), `${m}: maják svítí, a Moskva z družice vidět není`);
+    const q = osoba(G, 40, { ver: 50, mood: 0 });
+    S.parta.push(q);
+    S.lide[q.id].puv = 'moskva';
+    over(mestoNaSnimku(S.lide[q.id]) === 'sviti', `${m}: parťák z Moskvy ji na snímku nevidí`);
+    S.parta.pop();
+  }
+  S.mos!.maj = maj || ({} as any);
+  for (const { start: m } of KRAJE_SVAZU) {
+    S.cities[m] ||= nove(m);
+    (S.svit as any)[m] = 1;
+    over(jeVidet(m) && svitiTed().includes(m), `${m}: svítí, a vidět není`);
+    hlavniZ(m)!.vyhl = 'tma';
+    over(!jeVidet(m) && !svitiTed().includes(m), `${m}: zatemněné město je vidět`);
+    const q = osoba(G, 41, { ver: 50, mood: 0 }),
+      o = S.lide[q.id];
+    S.parta.push(q);
+    o.puv = m;
+    delete (o as any).sni;
+    over(mestoNaSnimku(o) === 'tma', `${m}: parťák vidí světlo, které nesvítí`);
+    const nab = () => moznostiDruh(G, q, 'ptat').find(x => x.id === 'snimek')!;
+    odpovezDruh(G, q, 'snimek');
+    over(!!nab().off, `${m}: zatemněný snímek jde ukazovat dokola`);
+    delete hlavniZ(m)!.vyhl;
+    over(!nab().off && mestoNaSnimku(o) === 'sviti', `${m}: po zatemnění se znovu neukáže`);
+    S.parta.pop();
+  }
+  S.svit = bylo as any;
+}
 // kdo začínal přistáním, toho po návratu čeká tentýž stařec; kdo jinak, toho nečeká nikdo
 over(!uKasyma() && !cekaNaSnimek(), 'stařec čeká na každého');
 over(PRIH_Z.o_jurta.o.map(v => v.ok.z?.kas).join() === '1,2,3', 'odpověď u čaje se neuloží');

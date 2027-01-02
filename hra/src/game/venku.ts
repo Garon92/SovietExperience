@@ -61,7 +61,7 @@ import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
 import { spoluhraci } from './karty';
 import { moznostiDruh, odpovezDruh } from './druh';
-import { jezdiTu, kdeStavi, staviTu } from './linka';
+import { jezdiTu, kdeStavi, procNejede, staviTu } from './linka';
 import { chceRetez } from './retez';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
@@ -88,6 +88,7 @@ interface VecV {
   /** co se řekne během práce */ dela?: string;
   /** proč to teď nejde */ ne?: (G: Hra, p: Put) => string;
   /** co by to stálo cizího: první klik to řekne, teprve druhý to udělá */ varuj?: (G: Hra, p: Put) => string;
+  /** proč se napoprvé jen zeptá, do vysvětlivky */ varujT?: string;
   /** kdy má smysl to vůbec nabízet */ kdy?: (G: Hra, p: Put) => boolean;
   /** po práci věc z ulice zmizí; ze stromu zůstane pařez */ pryc?: boolean | 'parez';
   /** nabídne se, až když u toho hráč stojí (stromů je plná ulice) */ dosah?: number;
@@ -515,9 +516,11 @@ const STAVI_JINDE: VecV = {
   min: 0,
   dny: 0,
   hned: G => {
-    const z = kdeStavi(G);
+    const z = kdeStavi(G),
+      ne = procNejede(G as never);
+    // i když nejede, hráče to dovede tam, kde se silnice dá uvolnit, ale napřed se dozví proč
+    if (ne || !z) G.ui.toast(ne || 'Teď nejezdí', 'bus', -1);
     if (z) dojdiK(G, [Math.floor(z[0]), Math.floor(z[1])]);
-    else G.ui.toast('Teď nejezdí: v cestě něco stojí', 'bus', -1);
   },
   f: () => {}
 };
@@ -528,6 +531,9 @@ const DO_SESTI: VecV = {
   min: 20,
   trva: doSesti,
   dny: 0.1,
+  // linka tu je, ale dnes nemá kudy jet: to se ví předem, ne až po hodině čekání
+  varuj: G => (cityS().linka ? procNejede(G as never) : ''),
+  varujT: 'Třináctka teď nemá kudy jet.',
   dela: 'Čekám na autobus',
   f: G => ({
     nrg: 6,

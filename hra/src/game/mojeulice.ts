@@ -65,7 +65,7 @@ export function pridaU(c: City, k: string): number {
 }
 export const stupenU = (c?: City): number => (c?.ulice?.length ? STUPNE_U.filter(([n]) => krasa(c) >= n).length - 1 : 0);
 /** O kolik víc lidí přijde do krámu a přibude sousedů. */
-export const lakaU = (c?: City) => 1 + stupenU(c) * 0.06 + (c?.linka ? LAKA_LINKA : 0);
+export const lakaU = (c?: City) => 1 + stupenU(c) * 0.06 + (c?.linka && !c.linka.ne ? LAKA_LINKA : 0);
 export const maVec = (c: City | undefined, k: string) => !!c?.ulice?.some(v => v[0] === k);
 export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU(c);
 

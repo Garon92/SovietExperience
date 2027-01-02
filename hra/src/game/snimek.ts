@@ -1,9 +1,9 @@
 // První snímek z družice: kde se ten večer svítilo. Dá se ukázat lidem doma a tomu, kdo na něj čeká ve stepi.
-import { S, dayN, sviti, type Clovek } from '../core/state';
+import { S, dayN, type Clovek } from '../core/state';
 import { hash } from '../core/rng';
 import { CITIES } from '../data/cities';
 import { obecM } from '../data/mista';
-import { domov } from './svet';
+import { domov, jeVidet } from './svet';
 import { zapis } from './denik';
 
 export interface SnimekS {
@@ -12,7 +12,7 @@ export interface SnimekS {
   dom: string;
 }
 /** Co je vidět shora právě teď. */
-export const svitiTed = () => CITIES.filter(c => sviti(c.id)).map(c => c.id);
+export const svitiTed = () => CITIES.filter(c => jeVidet(c.id)).map(c => c.id);
 /** Družice pošle snímek po každém startu, schová se ten první. */
 export function vyfotZvrchu(): boolean {
   if (S.sni) return false;
@@ -25,7 +25,7 @@ export const rodne = (k: Clovek): string => obecM(S.vezu?.find(v => v.id === k.i
 /** Jak je na tom na snímku jeho město: svítí, je tam tma, nebo se na fotku nevešlo (vesnice, čtvrť). */
 export const mestoNaSnimku = (k: Clovek): 'sviti' | 'tma' | '' => {
   const m = rodne(k);
-  return !CITIES.some(c => c.id === m) ? '' : sviti(m) ? 'sviti' : 'tma';
+  return !CITIES.some(c => c.id === m) ? '' : jeVidet(m) ? 'sviti' : 'tma';
 };
 /** Má smysl mu snímek ukázat? Komu na něm chybělo jeho město, ten ho chce vidět znovu, až se rozsvítí. */
 export const ukazat = (k: Clovek): boolean => !!S.sni && (!k.sni || (k.sni === 1 && mestoNaSnimku(k) === 'sviti'));

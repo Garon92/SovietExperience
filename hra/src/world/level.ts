@@ -39,6 +39,7 @@ export interface Door {
   rung?: number;
   no?: number;
   /** mřížové: i zavřenými je vidět */ mriz?: boolean;
+  /** zamčené jen na noc: jak pevně drží ve dne */ nz?: number;
 }
 export class Level {
   solid: Uint8Array;

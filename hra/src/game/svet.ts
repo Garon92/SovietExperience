@@ -125,6 +125,8 @@ function zavriLetni(E: Estate) {
 }
 /** Platí ve městě vyhláška o zatemnění? */
 export const zatemneno = (id: string) => !jeMale(id) && !!S && hlavniZ(id)?.vyhl === 'tma';
+/** Je město v noci vidět zdálky, z věže, z vlaku i z družice? Zatemněné nevidí nikdo a Moskvu prozradí kterýkoli maják. */
+export const jeVidet = (id: string) => (sviti(id) || (id === 'moskva' && Object.keys(S.mos?.maj || {}).length > 0)) && !zatemneno(id);
 /** Pět čísel rozsvíceného města; nerozsvícené nic neukazuje. */
 export const stavM = (id: string): Stav | undefined => {
   if (!S || !sviti(id) || jeMale(id)) return;

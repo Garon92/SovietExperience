@@ -976,7 +976,7 @@ const znacka: Say = (e, t) => {
           ...(zar ? [['ozáření', '+' + zar, -1] as Row] : []),
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],
-        d: ne ? '' : d.varuj?.(t.G, p) ? 'Nic vlastního na to nemáš. Napoprvé se jen zeptá.' : klik('dojít tam a pustit se do toho')
+        d: ne ? '' : d.varuj?.(t.G, p) ? `${d.varujT || 'Nic vlastního na to nemáš.'} Napoprvé se jen zeptá.` : klik('dojít tam a pustit se do toho')
       };
   }
   // schody: co hráče čeká nad ním a pod ním
