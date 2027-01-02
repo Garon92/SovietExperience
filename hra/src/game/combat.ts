@@ -159,6 +159,8 @@ const KYSELINA: [number, number] = [8, 16],
 export const poKyseline = (u: Unit) => Math.max(0, u.foe!.arm - LEPTA);
 /** Kolik akcí přidá adrenalin, než se odečte podání. */
 export const ADRENALIN = 6;
+/** O kolik procent hůř se trefí do toho, kdo je za krytem. */
+export const KRYT = 18;
 /** Teplé světlo, které se nízko mihotá, je oheň: ten zkrat nezhasne. `y` = podlaha patra. */
 const zOhne = (l: Lamp, y: number) => l.y - y < 2.2 && (l.flicker || 0) >= 0.2 && ((l.color >> 16) & 255) > (l.color & 255) * 1.3,
   /** Pod stropem, nebo klidné světlo z proudu: do toho se dá trefit. Televize ani svíčka lampa není. */
@@ -804,6 +806,10 @@ export class Fight {
     this.after();
   }
   // ——— šance ———
+  /** Téhle zbrani nevadí kryt ani dálka. */
+  skrzKryt(d = this.d()) {
+    return this.jmZbrane(d) === 'oko';
+  }
   /** Z čeho se skládá šance na zásah: [popis, procenta]. Prázdné = nedosáhnu. */
   rozpis(u: Unit, p = this.part): [string, number][] {
     const G = this.G,
@@ -825,10 +831,10 @@ export class Fight {
     P('uhýbá', -(u.fx.omracen || u.fx.spi || u.kouka ? 0 : u.foe!.dodge));
     P(MIRIS + KAM_CS[p], KAM[p][0]);
     if (strili(d)) {
-      const oko = this.jmZbrane(d) === 'oko';
+      const oko = this.skrzKryt(d);
       if (!oko) P('dálka', -Math.max(0, r - d.rng! * 0.45) * (60 / d.rng!));
       if (d.rng! > 12 && r < 2.5) P('moc blízko', -14);
-      if (!oko && this.cover(u)) P('je krytý', -18);
+      if (!oko && this.cover(u)) P('je krytý', -KRYT);
       if (this.ef.vKouri(G.me.x, G.me.z, u.x, u.z)) P('kouř', -40);
       if (S.a.mrs < 6 && this.d().kg > 4) P('těžká střelná zbraň', -6);
     } else P('zblízka', 10);

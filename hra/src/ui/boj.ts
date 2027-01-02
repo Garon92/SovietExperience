@@ -2,11 +2,11 @@
 import type { Ui } from './ui';
 import { metru as metruK, type Unit } from '../game/units';
 import { prepniSam, samNe } from '../game/samo';
-import { neustoupi, Part, KAM, SKILL } from '../game/combat';
+import { KRYT, neustoupi, Part, KAM, SKILL } from '../game/combat';
 import { FX, Fx, RADY, TRIK, TRIKY, UMI_ZBRAN } from '../data/boj';
 import { ROZKAZY, dalsiRozkaz, nastavRozkaz, rozkaz, type Rozkaz } from '../game/rozkazy';
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
-import { el, ic, im, por, small, porFoe, imK } from './kit';
+import { el, ic, im, obr, por, small, porFoe, imK, vh } from './kit';
 import { audio } from '../audio/audio';
 import { sklon, volby } from '../core/volby';
 export const BOJCSS = `
@@ -31,6 +31,12 @@ export const BOJCSS = `
 #cb .zrh{display:none}@media(max-width:760px),(max-height:560px){#ui.miri #cb .zrh{display:flex;min-height:50px}#ui.miri .cbb>.cbx:has(.wp),#ui.miri .apx,#ui.miri .cbb .ub,#ui.miri .cbb .ubs .it:not(.sel),#ui.miri .kon .bt:not(.zrh){display:none}#ui.miri .cbb{flex-wrap:nowrap}#ui.miri .haz{white-space:normal;width:max-content;max-width:92vw;text-align:center}}
 @media(max-width:560px){.trn{z-index:1}.trn small{display:none}}
 @media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
+/* telefon: parta jsou jen tváře a zdraví, rozkazy vedle nich, soupeři naproti a lišta co nejnižší. Nic neleží přes nic */
+@media(max-width:760px),(max-height:520px){.trn{left:auto;right:8px;top:calc(10px + var(--st));letter-spacing:.03em;padding-left:12px}.trn .shr{margin-left:7px}.fo{top:calc(78px + var(--st))}.mt2{left:8px;top:calc(82px + var(--st));display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,auto);gap:4px;justify-content:start}.mt2>div:not(.roz){flex-direction:column;gap:3px;padding:3px 4px 5px}.mt2 .por{width:34px;height:34px}.mt2 b,.mt2 .hp span{display:none}.mt2 .hp{width:36px;height:6px}.mt2 .roz{grid-column:1;grid-row:1/-1;flex-direction:column}.roz button{width:36px;height:32px;font-size:18px}.cbb{gap:4px}.kon .bt{min-height:46px!important;padding-left:12px;padding-right:12px}.sl{width:52px;height:52px}.cbx .it.s{width:50px;height:50px}.apx i{width:10px;height:10px}.apx>div{max-width:84px;gap:3px 4px}}
+@media(max-width:400px){.trn{font-size:11px;letter-spacing:0;padding-left:9px;padding-right:14px}.trn .shr{width:30px;height:30px;margin-left:4px}.ub,.cbx .it.s{width:46px;height:46px}.ubs{max-width:calc(var(--vw)*66)}.apx>div{max-width:64px}.fc{gap:5px;padding-left:5px}.fc .fi{width:104px}.fc .pc{min-width:50px;font-size:16px}.fc .por{width:36px;height:36px}.kon .bt{padding-left:8px;padding-right:8px;font-size:13px}}
+@media(max-height:520px) and (min-width:620px){.trn{left:232px;right:auto}.trn small{margin-left:7px;font-size:13px}.fo{top:calc(8px + var(--st))}.mt2{top:calc(96px + var(--st));grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(5,auto)}.mt2 .roz{grid-column:1/-1;grid-row:auto;flex-direction:row}.fc{padding-top:3px;padding-bottom:3px}.fc .por{width:36px;height:36px}.fxr{margin-top:2px}.ub,.cbx .it.s,.sl{width:46px;height:46px}.prt .ib{width:40px;height:46px;font-size:20px}.cbx{padding:4px 5px;min-height:0}.ubs{gap:4px}.apx b{font-size:18px}.apx i{width:8px;height:8px}.apx>div{max-width:60px}.cbb{padding-bottom:calc(4px + var(--sb))}.kon .bt{min-height:42px!important}}
+@media(max-height:520px) and (max-width:800px){.trn small{display:none}}
+@media(max-height:520px) and (max-width:700px){.trn{font-size:11px;letter-spacing:0;padding-left:9px}.fc{gap:5px}.fc .fi{width:96px}.fc .pc{min-width:48px;font-size:16px}}
 `;
 const CASTI: [Part, string][] = [
   ['hlava', 'head'],
@@ -79,7 +85,10 @@ const stitky = (ui: Ui, u: Unit) => {
   if (u.slow) o.push(`<span style="color:var(--t1)" ${T('Vleče se', 'Má o tři akce míň.')}>${ic('leg')}${u.slow}</span>`);
   if (u.bez) o.push(`<span style="color:var(--zar2)" ${T('Bez zbraně', 'Mlátí jen rukama a nemá čím střílet.')}>${ic('fist')}</span>`);
   if (u.uteka) o.push(`<span style="color:#e0b0ff" ${T('Utíká', 'Má dost.')}>${ic('flee')}</span>`);
-  if (F.cover(u)) o.push(`<span style="color:var(--chlad)" ${T('Je krytý', 'Výstřel má o 18 % menší šanci.')}>${ic('shield')}</span>`);
+  if (F.cover(u))
+    o.push(
+      `<span style="color:var(--chlad)" ${T('Je krytý', F.skrzKryt() ? `Je v krytu. ${it(weapon()!).cs} ho ignoruje.` : `Výstřel má o ${KRYT} % menší šanci.`)}>${ic('shield')}</span>`
+    );
   if (F.zeSlabina(u)) {
     const s = F.slabina(u);
     if (s)
@@ -114,6 +123,31 @@ const ukazLampu = (ui: Ui) => {
     ui.G.F?.ukazLampu();
   });
 };
+/** Kdo je zrovna cíl: když se změní, jeho karta se v dlouhém seznamu ukáže sama. */
+let cilem: Unit | null = null;
+/** Soupeři a parťáci končí nad lištou, ať je vysoká jakkoliv. Kdo se nevejde, k tomu se dá dojet prstem nebo kolečkem. */
+function nadListu(ui: Ui, posun: number[], cil: Unit | null) {
+  const lista = [...ui.cb.querySelectorAll('.cbb>*')].map(obr).filter(r => r.height > 0);
+  ui.cb.querySelectorAll<HTMLElement>('.fo,.mt2').forEach((e, i) => {
+    e.classList.remove('rol');
+    e.style.maxHeight = '';
+    const b = obr(e),
+      dno = Math.min(vh(), ...lista.filter(r => r.right > b.left && r.left < b.right).map(r => r.top)) - 6;
+    if (!b.height || b.bottom <= dno) return;
+    e.classList.add('rol');
+    e.style.maxHeight = Math.max(60, dno - b.top) + 'px';
+    e.scrollTop = posun[i] || 0;
+    const k = cil !== cilem && e.querySelector<HTMLElement>('.cil');
+    if (k) e.scrollTop = Math.min(Math.max(e.scrollTop, k.offsetTop + k.offsetHeight - e.clientHeight), k.offsetTop);
+  });
+  cilem = cil;
+}
+/** Otočený telefon má lištu jinak vysokou. */
+const hlidejOtoceni = (ui: Ui) => {
+  if (ui.cb.dataset.otoceni) return;
+  ui.cb.dataset.otoceni = '1';
+  addEventListener('resize', () => requestAnimationFrame(() => ui.G.F && ui.cb.classList.contains('on') && ui.combat(true)));
+};
 /** Všechno rychlé, nebo jen to, co se vejde do řádku. */
 let vic = false;
 export function boj(ui: Ui, on: boolean) {
@@ -133,6 +167,8 @@ export function boj(ui: Ui, on: boolean) {
     return;
   }
   ukazLampu(ui);
+  hlidejOtoceni(ui);
+  const posun = [...ui.cb.querySelectorAll('.fo,.mt2')].map(e => e.scrollTop);
   F.nabij();
   const sk = SKILL[S.cls] || SKILL.hornik,
     vse = rychle(),
@@ -214,6 +250,8 @@ export function boj(ui: Ui, on: boolean) {
           )}>${ic('gears')}Samo</button>`
     }</div></div>`
   );
+  // v pořadí, v jakém jsou na obrazovce: nejdřív parťáci, potom soupeři
+  nadListu(ui, posun, cil);
   for (const [u, e] of ui.fms)
     if (!F.foes.includes(u)) {
       e.remove();

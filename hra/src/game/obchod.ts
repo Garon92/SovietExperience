@@ -423,6 +423,7 @@ export function stranouVCisterne(L = drziStranou()): number {
       )
     : 0;
 }
+export const PLNY_BATOH = 'Batoh je plný, víc neuneseš';
 /** Kolik z celé dávky se vejde do batohu najednou: co zabere jedna věc, to už nezbyde na další. */
 export function vejdeSe(L: [string, number][]): [string, number][] {
   let zb = maxKg() * 1.25 - kg();
@@ -441,7 +442,7 @@ export function vejde(k: Kam, i: string, /** jde o určitý kus, třeba upraven�
   if (k === 'sklad' || k === 'mesto') return 9999;
   if (k === 'batoh') {
     const v = s ? vahaS(s) : vahaKs(i);
-    return v ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, v))) : 9999;
+    return v ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, v) + 1e-6)) : 9999;
   }
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;
   return Math.max(0, Math.floor(volnoNa(a, i) / objem(i) + 1e-6));

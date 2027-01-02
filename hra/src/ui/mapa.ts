@@ -973,7 +973,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           : ''
       }${
         !c.ne && c.necha.length
-          ? `<div class="kol"><b ${T('Do batohu se nevejde', 'Cestou by se to hodilo, ale víc neuneseš. Zůstane to, kde to je, dokud něco nevyložíš.')}>${ic('bag')}Nevejde se</b>${c.necha
+          ? `<div class="kol"><b ${T('Do batohu se nevejde', 'Cestou by se to hodilo, ale víc neuneseš. Bereš to, s čím dojdeš nejlíp.')}>${ic('bag')}Nevejde se</b>${c.necha
               .map(i => `<span style="opacity:.45" ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
               .join('')}</div>`
           : ''
@@ -995,6 +995,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ['třeba kusů', c.jidlo],
           ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
           ...(setriParta() ? [['parta ušetří', `−${setriParta()} % jídla`] as [string, string]] : []),
+          ...(mod('jidlo') >= 1 ? [['každé tě víc zasytí', `+${Math.round(mod('jidlo'))} %`] as [string, string]] : []),
           ['máš', c.mam],
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
           ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),

@@ -49,7 +49,7 @@ import { radkyDaru } from './dary';
 import { jeSnih, SEZ, sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
-import { vejdeLehce } from './obchod';
+import { vejde, vejdeLehce } from './obchod';
 import { klicVenku } from './mojeulice';
 import { naUliciBy } from './podzemi';
 import { JDOU } from '../world/hodiny';
@@ -1367,7 +1367,14 @@ export function okolo(G: Hra, r = 7, mir = -1): VenkuZn[] {
 /** Věc → co ji na ulici dá, napsané přímo u činností. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
 export const VENKU_DA: Record<string, Put['k'][]> = {};
 for (const [k, d] of Object.entries(VENKU_D)) for (const i of [...(d.da || []), ...(d.mozna || [])]) (VENKU_DA[i] ||= []).push(k as Put['k']);
-export type Nejbliz = { cs: string; ic: string; kroku: number; /** jen někdy */ mozna?: boolean; jdi: () => void };
+export type Nejbliz = {
+  cs: string;
+  ic: string;
+  kroku: number;
+  /** jen někdy */ mozna?: boolean;
+  /** u haldy: kolik kusů dá jedno kopání a kolik jich hráč unese */ ks?: [number, number];
+  jdi: () => void;
+};
 let KR: { L: unknown; h: number; n: Int32Array } | null = null;
 /** Kolik kroků je odsud na kterou dlaždici ulice; -1 = tam se nedojde. */
 function poleKroku(G: Hra): Int32Array {
@@ -1410,13 +1417,18 @@ export function krokyOdsud(G: Hra): (T: P2[]) => number {
     return m;
   };
 }
+/** Kolik věci dá jedno kopání a kolik z toho hráč odnese. Na vlastním dvoře jde všechno rovnou do skladu. */
+const ksHaldy = (G: Hra, h: { k: string; x: number; z: number }, i: string): [number, number] => {
+  const n = Math.min(...KOPANI[h.k].map(v => v.find(q => q[0] === i)?.[1] || 0));
+  return [n, G.yard?.inZone(h.x + 1, h.z + 1) ? n : Math.min(n, vejde('batoh', i))];
+};
 /** Nejbližší místo ve čtvrti, kde si hráč věc může hned vzít: halda, suť, strom, studna. Jisté má přednost před možným. */
 export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
   const kr = krokyOdsud(G),
     L: Nejbliz[] = [],
-    dej = (cs: string, ic: string, T: P2[], jdi: () => void, mozna = false) => {
+    dej = (cs: string, ic: string, T: P2[], jdi: () => void, mozna = false, ks?: [number, number]) => {
       const kroku = kr(T);
-      if (kroku >= 0 && kroku < 90) L.push({ cs, ic, kroku, mozna, jdi });
+      if (kroku >= 0 && kroku < 90) L.push({ cs, ic, kroku, mozna, jdi, ks });
     };
   for (const h of G.yard?.heaps || [])
     if (KOPANI[h.k]?.every(v => v.some(n => n[0] === i))) {
@@ -1425,7 +1437,9 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
         d.l,
         d.ic,
         [0, 1, 2].flatMap(j => [0, 1, 2].map(i => [h.x + i, h.z + j] as P2)),
-        () => G.dig(h)
+        () => G.dig(h, i),
+        false,
+        ksHaldy(G, h, i)
       );
     }
   const K = VENKU_DA[i] || [];

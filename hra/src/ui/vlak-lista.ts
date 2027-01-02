@@ -35,11 +35,13 @@ export const VJZCSS = `
 .boj #vjz,.kino #vjz,.scena #vjz,.vevl .nb[data-a=stavba]{display:none}
 @media(max-width:1000px){#vjz{top:calc(70px + var(--st));gap:6px;min-width:0;padding:6px;font-size:14px}#vjz b{font-size:15px}#vjz .pr{min-width:60px}#vjz button{padding:0 8px;font-size:13px}}@media(max-width:600px){#vjz{left:8px;right:8px;top:auto;bottom:calc(152px + var(--sb));transform:none;white-space:normal}#vjz .vr2{flex-wrap:wrap}}
 `;
+/** Na kolik dní je co jíst, celými dny dolů jako v okně Náklad. „Nic“ je jen tam, kde opravdu nic není. */
+export const dnuJidla = (d: number) => (d < 0.05 ? 'nic' : d < 1 ? '< 1 d' : d > 99 ? '99+ d' : Math.floor(d + 1e-6) + ' d');
 /** Na jak dlouho je ve vlaku co jíst a kam až dojede. Hlídat se to nemusí, jen je to vidět. */
 function zasoby(a: Auto, jede: boolean): string {
   const d = vydrzi(a, 'jidlo'),
     P = palivoVe(a);
-  return `<span class="zs ${d < 1 ? 'z' : ''}" ${T('Zásoby jídla', 'Ty i parta si berete z nákladu sami, nejlevnější věci první. Co si zamkneš, na to nikdo nesáhne. Pití je ze samovaru a nedojde.')}>${ic('food')}${d < 0.5 ? 'nic' : d > 99 ? '99+ d' : Math.round(d) + ' d'}</span>${
+  return `<span class="zs ${d < 1 ? 'z' : ''}" ${T('Zásoby jídla', 'Ty i parta si berete z nákladu sami, nejlevnější věci první. Co si zamkneš, na to nikdo nesáhne. Pití je ze samovaru a nedojde.')}>${ic('food')}${dnuJidla(d)}</span>${
     jede || !P
       ? ''
       : `<span class="zs ${P.km < 100 ? 'z' : ''}" ${T('Palivo', 'Tolik ujede s tím, co veze. Naložit jde v Nákladu.', [[it(P.i).cs, P.n + '×', P.n ? 0 : -1]])}>${ic('fuel')}${P.km < 10 ? P.bez : cz(Math.floor(P.km / 10) * 10) + ' km'}</span>`
@@ -124,14 +126,14 @@ export function lista(G: Hra, j: JizdaV | null) {
     st = j ? null : stojiJak(),
     tu = Math.min((a.vag?.length || 1) - 1, vagonTu(G));
   let kl = j
-    ? [j.kam, k >= 1, S.vlak!.tempo ?? 1, dalsi?.id, !!j.puv, tu, Math.round(vydrzi(a, 'jidlo'))].join()
+    ? [j.kam, k >= 1, S.vlak!.tempo ?? 1, dalsi?.id, !!j.puv, tu, dnuJidla(vydrzi(a, 'jidlo'))].join()
     : [
         'stoji',
         S.city,
         st ? Math.floor(st.h * 2) + st.t + (S.vst?.p || '') : '',
         a.dal?.kam || '',
         tu,
-        Math.round(vydrzi(a, 'jidlo')),
+        dnuJidla(vydrzi(a, 'jidlo')),
         Math.floor(vydrzi(a, 'pal') / 10)
       ].join();
   // otočený telefon a jinak velké okno potřebují lištu znovu přeměřit

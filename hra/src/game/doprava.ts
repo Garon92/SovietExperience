@@ -767,20 +767,62 @@ export const planCesty = (G: Hra, kam: string, auto: Auto | null, od = S.city, o
   vBotach(() => planObuty(G, kam, auto, od, opravit, bezTebe));
 function planObuty(G: Hra, kam: string, auto: Auto | null, od: string, opravit: boolean, bezTebe: boolean): Cesta {
   // co se přibalí až při odjezdu, to se pěšky nese stejně jako to, co už v batohu je: plán se počítá s hotovým batohem
-  const plan = (udice: boolean) => {
-    let c = planS(G, kam, auto, od, opravit, bezTebe, [], udice);
+  const plan = (bez: string[]) => {
+    let c = planS(G, kam, auto, od, opravit, bezTebe, [], bez);
     for (let k = 0, V: string[] = []; !auto && k < 3 && c.vyst.some(i => !V.includes(i) && !volne(S.inv, i)); k++)
-      c = planS(G, kam, auto, od, opravit, bezTebe, (V = c.vyst), udice);
+      c = planS(G, kam, auto, od, opravit, bezTebe, (V = c.vyst), bez);
     return c;
   };
-  const c = plan(true);
-  if (auto || !c.vyst.includes('udice') || volne(S.inv, 'udice')) return c;
-  // udice, která by zdržela víc, než kolik jídla uloví, zůstane doma
-  const bez = plan(false);
-  return c.jidlo < bez.jidlo ? c : bez;
+  const c = plan([]),
+    L = c.vyst.filter(i => !volne(S.inv, i));
+  // bere se všechno, co pomůže: nic se neprohodí, dokud se to vejde a nezdrží to
+  if (auto || !L.length || (!c.necha.length && tihne(false, tihaVyst(L)) === tihne(false))) return c;
+  // batoh všechno neunese: nesmí rozhodnout pořadí, ale s čím hráč dojde nejlíp. Co má v batohu sám, to mu zůstane
+  const resi = [...c.vyst, ...c.necha],
+    zima = OHREV.some(([i]) => resi.includes(i)),
+    K = PRIBALI.filter(i => poRuce(i) && !volne(S.inv, i) && (resi.includes(i) || (zima && OHREV.some(q => q[0] === i)))),
+    // sirky a kompas se vejdou vždycky, rozhoduje se mezi tím, co něco váží
+    T = K.filter(i => vahaKs(i) > DROBNOST),
+    D = K.filter(i => !T.includes(i));
+  let o = c,
+    u = utrapy(c);
+  for (let m = 0; m < 1 << T.length; m++) {
+    const V = T.filter((_, j) => m & (1 << j));
+    if (!unese(V)) continue;
+    for (const i of D) if (unese([...V, i])) V.push(i);
+    const q = planS(
+        G,
+        kam,
+        auto,
+        od,
+        opravit,
+        bezTebe,
+        V,
+        K.filter(i => !V.includes(i))
+      ),
+      x = utrapy(q);
+    // co z výběru není k ničemu, to se nenese: taková volba je mezi ostatními taky, a bez té tíhy navíc
+    if (x < u - 1e-6 && T.every(i => V.includes(i) === q.vyst.includes(i))) [o, u] = [q, x];
+  }
+  // co zůstalo doma jen proto, že by to zdrželo, to se do batohu vejde: o tom se nemluví
+  const V = o.vyst.filter(i => !volne(S.inv, i));
+  o.necha = o.necha.filter(i => !unese([...V, i]));
+  return o;
 }
-/** `nese` = co se ještě přibalí do batohu, `udice` = jestli se smí vzít udice. */
-function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: boolean, bezTebe: boolean, nese: string[], udice: boolean): Cesta {
+/** Výstroj, která se na cestu pěšky přibaluje sama. */
+const PRIBALI = ['spacak', 'varic', 'zapalky', 'lyze', 'kompas', 'udice'];
+/** Co váží nejvýš tolik, na tom nezáleží. */
+const DROBNOST = 0.35;
+const tihaVyst = (V: string[]) => V.reduce((a, i) => a + vahaKs(i), 0);
+/** Unese to hráč navíc k tomu, co už má v batohu? Stejný strop, jako když si to tam dá sám. */
+const unese = (V: string[]) => kg() + tihaVyst(V) <= maxKg() * 1.25 + 1e-9;
+/** Jak zlá ta cesta bude: napřed jestli ji hráč přežije, pak kolik zdraví, dní, mrazu a jídla bude stát. */
+const utrapy = (c: Cesta): number => {
+  const { hp } = dopad(c);
+  return (hp >= S.hp ? 1e4 : 0) + hp + c.den * 3 + c.zima * 0.15 + c.jidlo * 0.3;
+};
+/** `nese` = co se ještě přibalí do batohu, `bez` = co se přibalit nemá. */
+function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: boolean, bezTebe: boolean, nese: string[], bez: string[]): Cesta {
   od = odVlaku(od);
   const A = misto(od)!,
     B = misto(kam)!,
@@ -818,6 +860,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
       if (!poRuce(i)) return false;
       if (vyst.includes(i)) return true;
       const t = tiha(i);
+      if (t && bez.includes(i)) return (necha.includes(i) || necha.push(i), false);
       if (t && kg() + vyst.reduce((x, q) => x + tiha(q), 0) + t > maxKg() * 1.25 + 1e-9) return (necha.includes(i) || necha.push(i), false);
       vyst.push(i);
       return true;
@@ -1054,7 +1097,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     syti = 1 + nejV(auto?.vag, 'syti') / 100,
     jidla = (k: number) => Math.ceil((den * 2 * strav() * hladK() * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
     // z okna osobního vlaku se ryby nechytají a z letadla už vůbec
-    jidlo = !jeSpoj(auto) && d?.kudy !== 'vzduch' && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
+    jidlo = !jeSpoj(auto) && d?.kudy !== 'vzduch' && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
     hromady = [S.inv, S.store, skladMesta() || [], auto && auto.nak !== S.store ? auto.nak : []],
     porce = hromady.flat().filter(s => it(s).food),
     // svěřené jídlo patří zákazníkovi: cestou ho nikdo nesní

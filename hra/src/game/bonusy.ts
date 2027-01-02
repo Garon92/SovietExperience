@@ -74,7 +74,7 @@ export const UCINEK: Record<Mod, Ucinek> = {
   },
   oprava: { t: 'Opravy stojí míň, z nábytku vytěžíš víc a co vyrobíš, je lepší.', n: 'materiál z nábytku', j: ' %', f: () => mod('oprava'), pr: 1 },
   chem: { t: 'Co hodíš, to zraní víc.', n: 'síla hodu', j: ' %', f: () => mod('chem'), pr: 1 },
-  jidlo: { t: 'Každé jídlo víc zasytí.', n: 'sytost jídla', j: ' %', f: () => mod('jidlo'), pr: 1 },
+  jidlo: { t: 'Každé jídlo tě víc zasytí. I na cestu ti ho stačí míň.', n: 'sytost jídla', j: ' %', f: () => mod('jidlo'), pr: 1 },
   nafta: { t: 'Auto spálí míň.', n: 'spotřeba auta', j: ' %', f: () => 100 * (naftaV() - 1), pr: 1 },
   veleni: { t: 'Tvoji lidé víc vydrží a silněji bijí.', n: 'síla party', j: ' %', f: () => mod('veleni'), pr: 1 }
 };

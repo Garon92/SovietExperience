@@ -1,7 +1,7 @@
 // Kdo s hráčem jede a kdo zůstal doma. Koho není potřeba, tomu se dá odkudkoliv říct, ať jede domů, a uvolní místo někomu jinému.
 import { kdyVstane } from '../game/domov';
 import type { Hra } from '../game/base';
-import { S, clamp, type Crew } from '../core/state';
+import { S, type Crew } from '../core/state';
 import { mn } from '../core/rod';
 import { AUT } from '../data/auta';
 import { misto } from '../data/mista';
@@ -125,5 +125,5 @@ export const tvare = (co: string): string => {
           .map(q => por(q.por, true))
           .join('')
       : ic('person')
-  }<span>${n ? clamp(n, 1, 9) : 'bez party'}</span></button>`;
+  }<span>${n || 'bez party'}</span></button>`;
 };

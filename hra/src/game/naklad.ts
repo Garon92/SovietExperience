@@ -205,9 +205,11 @@ export const NA_TRAT: [string, number][] = [
   ['hrebiky', 9.1]
 ];
 /** Za kolik strávníků je hráč s partou: střídmý je za půl a kuchař všem kolem ušetří třetinu, stejně jako doma i na výpravě. */
-export const strav = () => skafV() + porceLidi(S.parta);
+export const strav = () => mojePorce() + porceLidi(S.parta);
+/** Kolik porcí místo jedné stačí hráči: koho jídlo víc zasytí, ten ho i cestou sní míň. */
+const mojePorce = () => skafV() / (1 + mod('jidlo') / 100);
 /** O kolik procent míň toho cestou padne, protože jede někdo střídmý nebo kuchař. */
-export const setriParta = () => (S.parta.length ? Math.round((1 - strav() / (S.parta.length + skafV())) * 100) : 0);
+export const setriParta = () => (S.parta.length ? Math.round((1 - strav() / (S.parta.length + mojePorce())) * 100) : 0);
 /** Kolik porcí za den sní hráč s partou. */
 export const porciZaDen = (a?: Auto) => (2 * strav() * hladK() * (um('varCesta') ? 0.5 : 1)) / (1 + nejV(a?.vag, 'syti') / 100);
 /** Tak dlouho musí kamna ještě hořet, aby se na nich stihlo uvařit, co se cestou sní. */

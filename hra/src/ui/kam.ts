@@ -16,7 +16,7 @@ import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from
 import { naUliciBy } from '../game/podzemi';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
-import { krokyNa, krokyOdsud, nejblizVenku } from '../game/venku';
+import { krokyNa, krokyOdsud, nejblizVenku, type Nejbliz } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
 import { brani, nepujdeDoma, nutne } from '../game/dilna';
 import { kdeCs, kdeStoji, kusStanice, tady, zatop } from '../game/stanice';
@@ -31,7 +31,7 @@ import { soused, vezu } from '../game/dalsikraj';
 import { CITIES, MESTO } from '../data/cities';
 import { odVlaku } from '../data/mista';
 import { kmCesty, poSouse } from '../game/doprava';
-import { ks, naSklade, smena } from '../game/obchod';
+import { PLNY_BATOH, ks, naSklade, smena } from '../game/obchod';
 import { zasobaJen } from '../game/jentady';
 import { uOhnu } from '../world/hori';
 import { prehledOkno } from './prehled';
@@ -273,18 +273,28 @@ function kSkrini(ui: Ui, i: string): Kam | null {
 const kJiste = (ui: Ui, i: string): Kam | null => kNabytku(ui, i) || kUlici(ui, i, false);
 /** Kde se venku jen občas najde: hromada pneumatik, staré sítě. */
 const kMozna = (ui: Ui, i: string): Kam | null => kUlici(ui, i, true);
+/** Co si odtud hráč odnese: kolik toho je a kolik z toho opravdu unese. */
+function kusu({ ks }: Nejbliz, i: string, mozna: boolean): string {
+  const co = ITEMS[i].cs.toLowerCase();
+  if (mozna) return `Občas se tam najde: ${co}.`;
+  if (!ks) return `Získáš: ${co}.`;
+  const [n, v] = ks;
+  return v ? `Získáš: ${co} ${v}×${v < n ? `, na všech ${n} nemáš v batohu místo` : ''}.` : `Je tam ${co}, ale batoh je plný a neuneseš ani kus.`;
+}
 function kUlici(ui: Ui, i: string, mozna: boolean): Kam | null {
   const G = ui.G,
     n = nejblizVenku(G, i),
-    kroku = n ? mn(n.kroku, 'krok', 'kroky', 'kroků') : '';
+    kroku = n ? mn(n.kroku, 'krok', 'kroky', 'kroků') : '',
+    plno = !!n?.ks && !n.ks[1];
   return (
     n &&
     !!n.mozna === mozna && {
       ic: n.ic,
       cs: 'Dojít',
-      t: `${n.cs}, ${kroku} odsud. ${mozna ? 'Občas se tam najde' : 'Získáš'}: ${ITEMS[i].cs.toLowerCase()}.`,
-      k: `${n.cs}, ${kroku}${mozna ? ': občas' : ''}`,
+      t: `${n.cs}, ${kroku} odsud. ${kusu(n, i, mozna)}`,
+      k: `${n.cs}, ${kroku}${mozna ? ': občas' : plno ? ': neuneseš' : ''}`,
       f: () => {
+        if (plno) return ui.toast(PLNY_BATOH, 'weight', -1);
         ui.close();
         zvenku(G, n.jdi);
       }

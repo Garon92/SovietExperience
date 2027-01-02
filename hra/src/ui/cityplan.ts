@@ -27,10 +27,12 @@ import { cz } from '../game/obchod';
 import { T } from './rozhovor';
 import { hhmm, tamHtml } from './tam';
 import { halaJde } from '../game/tovarna';
-import { cestaK, dojdiKNalozisti, naloziste, rypadloTx, type Naloziste } from '../game/naloziste';
+import { cestaK, dojdiKNalozisti, naloziste, pracuje, rypadloTx, type Naloziste } from '../game/naloziste';
 import { KOPANI, LOZ_BARVA } from '../data/vyroba';
 import { nejblizsi, rozloz } from './rozloz';
 import { dumPodMysi, kusyD, odzadu, vyberCil, vyskaD, type Obdelnik } from './plan-cil';
+import { stavStroje } from './stroj';
+import type { Ui } from './ui';
 import { shora, SKLON, VYSKA, type Shora } from './mesto-shora';
 export interface Plan {
   /** kresba, nebo skutečné město shora */ zive(on: boolean): void;
@@ -105,7 +107,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
   };
   let hov: Misto | undefined;
   /** Ložiska: co se kde těží. Značka leží přímo na haldě; co by se překrývalo, rozestoupí se. */
-  const LO = vyber ? [] : naloziste(G);
+  const LO = vyber ? [] : naloziste(G),
+    // co o rypadle říká dvůr, to říká i plán; čas při otevřené mapě stojí, tak se to zjistí jednou
+    stavy = new Map(LO.flatMap(n => (n.m && G.yard.rt.get(n.m) ? [[n, stavStroje(G.ui as unknown as Ui, n.m)] as const] : []))),
+    stavR = (n: Naloziste) => stavy.get(n),
+    kopeL = (n: Naloziste) => pracuje(n, stavR(n));
   let loJe: { k: string; B: [number, number][] } | undefined, selL: Naloziste | undefined, hovL: Naloziste | undefined;
   /** Zdálky jsou značky menší, ať nezakryjí vchody. */
   const rL = () => clamp(k * 3.2, 6.5, 9);
@@ -518,11 +524,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           on = n === hovL || n === selL,
           r = rL() + (on ? 2 : 0);
         x.save();
-        x.shadowColor = n.kope || on ? '#ffd27a' : '#000';
-        x.shadowBlur = n.kope || on ? 12 : 5;
+        x.shadowColor = kopeL(n) || on ? '#ffd27a' : '#000';
+        x.shadowBlur = kopeL(n) || on ? 12 : 5;
         x.fillStyle = LOZ_BARVA[n.h.k as keyof typeof LOZ_BARVA] || '#5a4a30';
-        x.strokeStyle = n.kope ? '#ffc35c' : on ? '#fff0c0' : '#120e06';
-        x.lineWidth = n.kope ? 2.4 : 1.8;
+        x.strokeStyle = kopeL(n) ? '#ffc35c' : n.m ? '#e0603a' : on ? '#fff0c0' : '#120e06';
+        x.lineWidth = n.m ? 2.4 : 1.8;
         x.beginPath();
         x.roundRect(X - r, Y - r, r * 2, r * 2, 4);
         x.fill();
@@ -621,7 +627,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         const r: Obdelnik = [P[0] - w, P[1] - 11, P[0] + w, P[1] + 3];
         OB.push(r);
         JL.push({ r, n });
-        txt(t, P[0], P[1], n.kope ? '#ffd58a' : '#e6dcc0', x.font, 3);
+        txt(t, P[0], P[1], kopeL(n) ? '#ffd58a' : '#e6dcc0', x.font, 3);
       });
       // jména čtvrtí, kde už hráč byl: až po ostatních popiscích, ať se s nimi nekryjí
       for (const q of C.ctvrti || []) {
@@ -670,7 +676,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         .map(([i, q]) => `${q}× ${it(i).cs.toLowerCase()}`)
         .join(
           ', '
-        )}<br>Nikdy se nevytěží.${n.q > 1 ? `<br>Bohaté: rypadlo tu kope ${n.q}× rychleji.` : ''}<br>${rypadloTx(G, n)}</div>${dvoje ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px">${dvoje}</div>` : ''}</div>`
+        )}<br>Nikdy se nevytěží.${n.q > 1 ? `<br>Bohaté: rypadlo tu kope ${n.q}× rychleji.` : ''}<br>${rypadloTx(G, n, stavR(n))}</div>${dvoje ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px">${dvoje}</div>` : ''}</div>`
     );
     host.parentElement!.append(card);
     card.addEventListener('click', ev => {
@@ -769,7 +775,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         {
           ic: ic(n.ic),
           h: n.cs,
-          p: 'Nikdy se nevytěží. ' + rypadloTx(G, n),
+          p: 'Nikdy se nevytěží. ' + rypadloTx(G, n, stavR(n)),
           r: [
             ['jedno kopání', KOPANI[n.h.k][0].map(([i, q]) => `${q}× ${it(i).cs.toLowerCase()}`).join(', ')] as [string, string],
             ...(n.q > 1 ? [['bohaté, rypadlo kope', n.q + '× rychleji'] as [string, string]] : [])

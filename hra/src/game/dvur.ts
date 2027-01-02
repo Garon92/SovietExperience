@@ -4,7 +4,7 @@ import type { Kousky } from '../core/pokouskach';
 import { darPodz } from './podzemi';
 import { naHlidce, hlidaci, lakadlo, bydli } from './obyvatele';
 import { zuri } from './vanice';
-import { vejdeSe } from './obchod';
+import { PLNY_BATOH, vejdeSe } from './obchod';
 import { fk } from './klice';
 import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
@@ -262,8 +262,8 @@ export class Dvur extends Game {
     u.zpet();
     return true;
   }
-  /** Kopání z haldy vlastníma rukama. Dá se, ale stroj to zvládne líp. */
-  dig(h: { k: string; x: number; z: number }) {
+  /** Kopání z haldy vlastníma rukama. Dá se, ale stroj to zvládne líp. `pro` = pro co si hráč jde: to se bere první, zbytek jen když se ještě vejde. */
+  dig(h: { k: string; x: number; z: number }, pro?: string) {
     const T: P2[] = [];
     for (let z = 0; z < 3; z++) for (let x = 0; x < 3; x++) T.push([h.x + x, h.z + z]);
     this.act(T, true, async () => {
@@ -273,8 +273,10 @@ export class Dvur extends Game {
       }
       // na vlastním dvoře to jde rovnou do skladu, jinde se to musí odnést
       const doma = this.yard.inZone(h.x + 1, h.z + 1),
-        L = doma ? R.pick(KOPANI[h.k]) : vejdeSe(R.pick(KOPANI[h.k]));
-      if (!L.some(q => q[1] > 0)) return void this.ui.toast('Batoh je plný, víc neuneseš', 'weight', -1);
+        co = R.pick(KOPANI[h.k]),
+        L = doma ? co : vejdeSe(pro ? [...co].sort((a, b) => +(b[0] === pro) - +(a[0] === pro)) : co);
+      // kdo jde pro jednu věc a neunese z ní ani kus, ten tu čtvrthodinu nestráví
+      if (!L.some(q => q[1] > 0 && (!pro || q[0] === pro))) return void this.ui.toast(PLNY_BATOH, 'weight', -1);
       this.me.face(h.x + 1, h.z + 1);
       this.lock = true;
       this.me.play('attack');

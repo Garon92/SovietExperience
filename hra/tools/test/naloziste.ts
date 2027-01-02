@@ -86,7 +86,45 @@ for (const [q, id] of ids.entries()) {
   ziskej(G, en);
   over(rypadloU(G, l.h).moje && /můžeš postavit/.test(rypadloTx(G, l)), 'po získání vchodu jde rypadlo postavit hned');
   (G.yard as any).y.m.push({ id: 991, k: 'rypadlo', x: l.h.x + 3, z: l.h.z, r: 0, hp: 9 });
-  over(naloziste(G).find(q => q.h === l.h)!.kope && /Kope tu/.test(rypadloTx(G, { ...l, kope: true })), 'u svého rypadla karta řekne, že tu kope');
+  over(
+    naloziste(G).find(q => q.h === l.h)!.kope &&
+      /Kope tu/.test(
+        rypadloTx(
+          G,
+          naloziste(G).find(q => q.h === l.h)!
+        )
+      ),
+    'u svého rypadla karta řekne, že tu kope'
+  );
+}
+// rozbité, porouchané nebo stojící rypadlo nekope a karta to řekne. První rypadlo hráč dostane rozbité na každém začátku
+{
+  let zac = 0,
+    lze = 0;
+  for (const [i, id] of Object.keys(MESTO).entries()) {
+    if (i % 7) continue;
+    const { G } = nova(id, 777);
+    if (!naloziste(G).some(l => l.m)) (G.yard as any).starter();
+    for (const l of naloziste(G)) {
+      if (!l.m) continue;
+      zac++;
+      if (l.m.hp <= 0 && (l.kope || !/rozbité/.test(rypadloTx(G, l)))) lze++;
+      l.m.hp = 9;
+      const c = naloziste(G).find(q => q.h === l.h)!;
+      if (!c.kope || !/^Kope tu/.test(rypadloTx(G, c, ['Jede', 'ok']))) lze++;
+      for (const s of [
+        ['Nejde proud', 'no'],
+        ['Čeká: plno', 'ok'],
+        ['Vypnuté', 'no']
+      ] as [string, 'ok' | 'no'][])
+        if (/^Kope tu/.test(rypadloTx(G, c, s)) || !rypadloTx(G, c, s).includes(s[0])) lze++;
+      l.m.po = 'krysy' as any;
+      const r = naloziste(G).find(q => q.h === l.h)!;
+      if (r.kope || /^Kope tu/.test(rypadloTx(G, r))) lze++;
+    }
+  }
+  over(zac > 10, `rypadel ze začátku: ${zac}`);
+  over(!lze, `karta netvrdí, že stojící rypadlo kope (${lze}×)`);
 }
 // Dojít a Běžet vede až na dosah
 {

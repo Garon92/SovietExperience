@@ -2337,7 +2337,11 @@ export class Yard {
   }
   /** Kope už z téhle haldy některé rypadlo? */
   kope(h: Yard['heaps'][number]) {
-    return this.y.m.some(m => m.k === 'rypadlo' && this.heapBy(this.cells(m)) === h);
+    return !!this.rypadloNa(h);
+  }
+  /** Rypadlo, které z téhle haldy bere, ať zrovna jede, nebo ne. */
+  rypadloNa(h: Yard['heaps'][number]): Mach | undefined {
+    return this.y.m.find(m => m.k === 'rypadlo' && this.heapBy(this.cells(m)) === h);
   }
   private set(r: Rt, s: Stav, miss = '') {
     if (r.st !== s) {
