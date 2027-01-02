@@ -60,6 +60,8 @@ function useknute() {
         for (let a = e.parentElement; a && a !== w.parentElement; a = a.parentElement) {
           const c = getComputedStyle(a);
           if (c.overflowX === 'visible') continue;
+          // řada se šipkami (ui/posuvka.ts) se do strany posouvá, na její konec se dá dojet
+          if (a.parentElement.querySelector(':scope > .spo.p') && /auto|scroll/.test(c.overflowX)) break;
           // rozhraní se na velké obrazovce zvětšuje, šířky prvků jsou v původní míře
           const ar = a.getBoundingClientRect(),
             kraj = ar.left + (a.clientLeft + a.clientWidth) * (ar.width / a.offsetWidth);
