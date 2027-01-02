@@ -8,7 +8,7 @@ import { CITIES, City, MESTO, dLon } from '../data/cities';
 import { STOZAR_KM } from './krajove';
 import { misto, kMestu, hlasMista, mistoHlasu, okoli, jeMale, odVlaku } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
-import { DAR_PODLE, MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
+import { darPodle, MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
 import type { Druh, StupenMoskvy, Velky } from '../data/hlasy';
 import { MALE } from '../data/hlasy-male';
 import { jeTam, type Volajici } from './odmeny';
@@ -103,8 +103,7 @@ export function poPulnoci(id: string): boolean {
 }
 /** Co po hlasu stojí doma: podle toho, jak to s ním hráč vyřešil. */
 export function darHlasu(id: string): [string, string] | null {
-  const v = vel(id),
-    d = DAR_PODLE[id]?.[S.hl?.jak?.[id]?.[0] ?? -1] || v?.dar;
+  const d = darPodle(id, S.hl?.jak?.[id]) || vel(id)?.dar;
   return d?.[0] ? [d[0], d[1]] : null;
 }
 

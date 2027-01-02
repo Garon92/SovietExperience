@@ -31,7 +31,7 @@ export const pametKusu = (p: Pamet): Pamet => ({
 /** Co na trofeji je, bez jména pána. */
 const CO: Record<string, string> = {
   sever: 'Hornická lampa',
-  stred: 'Zlatý klíč',
+  stred: 'Pamětní klíč',
   povolzi: 'Kotva',
   ural: 'Slévačská naběračka',
   zsibir: 'Vrtná hlava',

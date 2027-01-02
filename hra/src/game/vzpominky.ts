@@ -7,13 +7,13 @@ import type { Unit } from './units';
 import type { Npc } from './people';
 import type { Ev, Fx, Vol } from '../data/events';
 import type { Moz, Odp } from './rozhovor';
-import { S, add, type City, type Job, type St, clamp, dayN, hour, it, maxHp, stat } from '../core/state';
+import { S, add, type City, type Job, type St, clamp, dayN, hour, it, maxHp, mk, stat } from '../core/state';
 import { hash, rng, type Rng } from '../core/rng';
 import { mn } from '../core/rod';
 import { jeZena, jmeno } from '../data/jmena';
 import { DOVCS, type Dov } from '../data/postava';
 import { misto } from '../data/mista';
-import { DALSI_ZA, DRUHE_ZA, KAM_ROSTE, MISTA, NAPAD, NAPAD_ZA, NEJVIC_MIST, OCEM, type DruhMista } from '../data/vzpominky';
+import { DALSI_ZA, DRUHE_ZA, KAM_ROSTE, MISTA, NAPAD, NAPAD_ZA, NEJVIC_MIST, OCEM, type Cesta2, type DruhMista } from '../data/vzpominky';
 import { adresa, odstehovany } from './adresa';
 import { prepisOdl } from './odlozene';
 import { vsem } from '../world/najemnici';
@@ -100,10 +100,23 @@ export function hoste(c: City, k: string): { id: string; line: string }[] {
   const v = c.vzp?.[k];
   if (!otevreno(v) || !zije(c, k)) return [];
   const M = MISTA[v.m],
+    C = cestaV(v),
+    [od, po] = C?.h || M.h,
     h = hour();
-  if (h < M.h[0] || h >= M.h[1]) return [];
-  const L = M.host.map((line, i) => ({ id: `mh:${k}:${i}`, line })).filter(q => !c.met[q.id] && !c.dead[q.id]);
-  return rng(hash(k + dayN())).ch(0.3) ? L.slice(0, 1) : L;
+  if (h < od || h >= po) return [];
+  // kdo tam chodí od druhého rozhodnutí, to je někdo jiný než dřív
+  const L = (C?.host || M.host)
+    .map((line, i) => ({ id: `mh:${k}:${v.v == null ? '' : 'abc'[v.v]}${i}`, line }))
+    .filter(q => !c.met[q.id] && !c.dead[q.id]);
+  return rng(hash(k + dayN())).ch(0.3) ? L.slice(0, Math.max(1, L.length - 1)) : L;
+}
+/** Druhé rozhodnutí o místě, když už padlo. */
+export const cestaV = (v?: Vzp): Cesta2 | undefined => (v?.m && v.v != null ? MISTA[v.m].dal.o[v.v] : undefined);
+/** Je tu teď zamčeno, protože hráč rozhodl, že se na noc zamyká? Kdo zaklepe, tomu otevřou. */
+export function zamcenoNaNoc(c: City, k: string): boolean {
+  const v = c.vzp?.[k],
+    h = hour();
+  return otevreno(v) && !!cestaV(v)?.noc && zije(c, k) && (h < MISTA[v.m].h[0] || h >= MISTA[v.m].h[1]);
 }
 // ——— u toho, kdo tam bydlí ———
 const bytU = (n?: Npc) => (n?.id.startsWith('adr-') ? n.id.slice(4) : '');
@@ -246,7 +259,7 @@ function druhe(G: Hra, k: string, v: Vzp): Ev {
         cs: x.cs,
         ic: x.ic,
         p: 100,
-        co: `pověst ${zn(x.pov)}${x.strach ? `, ve městě strach ${zn(x.strach)}` : ''}`,
+        co: `${x.co}, pověst ${zn(x.pov)}${x.strach ? `, strach ${zn(x.strach)}` : ''}`,
         ok: {
           t: x.t,
           xp: 40,
@@ -263,13 +276,15 @@ function druhe(G: Hra, k: string, v: Vzp): Ev {
     ]
   };
 }
-/** Nejopotřebenější kus, který má hráč na sobě. */
-const sesly = (): St | undefined =>
-  Object.values(S.eq)
-    .filter((s): s is St => !!s && (s.o || 0) >= 8)
+/** Nejopotřebenější kus, který má hráč na sobě a který mu v téhle dílně spraví. Kde se rozhodlo, že bez pušek, tam zbraň zůstane, jak je. */
+const sesly = (v: Vzp): St | undefined =>
+  Object.entries(S.eq)
+    .filter(([k, s]) => !!s && (s.o || 0) >= 8 && !(v.v === 1 && ZBRANE_EQ.has(k)))
+    .map(([, s]) => s as St)
     .sort((a, b) => b.o! - a.o!)[0];
-const SPRAVI = 30,
-  POSLECH_ZA = 3;
+const ZBRANE_EQ = new Set(['zbran', 'zbran2']),
+  spravi = (v: Vzp) => (v.v === 1 ? 45 : 30),
+  poslechZa = (v: Vzp) => (v.v === 0 ? 2 : 3);
 /** Co ten, kdo školu vede, umí nejlíp. */
 const ucitel = (n: Npc): [Dov, number] => (Object.entries(n.c!.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['rec', 10]) as [Dov, number];
 /** Co se tu dá jednou za den udělat. */
@@ -277,8 +292,8 @@ export function nabidka(G: Hra, u: Unit): Moz | null {
   const v = vzpU(G, u);
   if (!otevreno(v) || !u.npc?.c) return null;
   const A = MISTA[v.m].akce,
-    za = (v.m === 'poslech' ? POSLECH_ZA : 1) - (dayN() - (v.dn ?? -99)),
-    s = v.m === 'dilna' ? sesly() : undefined,
+    za = (v.m === 'poslech' ? poslechZa(v) : 1) - (dayN() - (v.dn ?? -99)),
+    s = v.m === 'dilna' ? sesly(v) : undefined,
     d = v.m === 'skola' ? ucitel(u.npc)[0] : undefined;
   return {
     id: 'mistoL',
@@ -286,7 +301,7 @@ export function nabidka(G: Hra, u: Unit): Moz | null {
     ic: A.ic,
     im: s?.i,
     pod: d ? 'učí se ' + DOVCS[d].toLowerCase() : s ? it(s).cs : undefined,
-    t: `${A.t} ${{ skola: 'Něco se naučíš.', ohrivarna: 'Zahřeje tě a trochu si odpočineš.', kuchyne: 'Zasytí tě.', osetrovna: 'Zahojí tě a zastaví krvácení.', poslech: 'Dozvíš se, kde co je. Jednou za tři dny.', dilna: 'Jeden kus výbavy bude zase lepší.', klub: 'Odpočineš si a dozvíš se, co se povídá.' }[v.m]}${v.m === 'poslech' ? '' : ' Jednou denně.'}`,
+    t: `${A.t} ${{ skola: 'Něco se naučíš.', ohrivarna: 'Zahřeje tě a trochu si odpočineš.', kuchyne: 'Zasytí tě.', osetrovna: 'Zahojí tě a zastaví krvácení.', poslech: 'Dozvíš se, kde co je. Jednou za ' + (poslechZa(v) === 2 ? 'dva' : 'tři') + ' dny.', dilna: 'Jeden kus výbavy bude zase lepší.', klub: 'Odpočineš si a dozvíš se, co se povídá.' }[v.m]}${v.m === 'poslech' ? '' : ' Jednou denně.'}${cestaV(v) ? ` Podle tebe: ${cestaV(v)!.co}.` : ''}`,
     off:
       za > 0
         ? za > 1
@@ -295,7 +310,9 @@ export function nabidka(G: Hra, u: Unit): Moz | null {
             ? 'zase zítra'
             : 'dnes už bylo'
         : v.m === 'dilna' && !s
-          ? 'nemáš co spravit'
+          ? v.v === 1 && Object.entries(S.eq).some(([k, s]) => ZBRANE_EQ.has(k) && (s?.o || 0) >= 8)
+            ? 'zbraně tu nespravují'
+            : 'nemáš co spravit'
           : v.m === 'osetrovna' && S.hp >= maxHp() && !S.uc.some(x => x.id === 'krvaci')
             ? 'nic ti není'
             : undefined
@@ -315,7 +332,8 @@ export function navstev(G: Hra, u: Unit): Odp {
   if (!otevreno(v) || nabidka(G, u)?.off) return { t: '…' };
   const M = MISTA[v.m],
     pozn: string[] = [],
-    s = v.m === 'dilna' ? sesly() : undefined,
+    C = cestaV(v),
+    s = v.m === 'dilna' ? sesly(v) : undefined,
     f: Fx = {
       t: M.akce.rec,
       ...{
@@ -326,7 +344,8 @@ export function navstev(G: Hra, u: Unit): Odp {
         poslech: { h: 1 },
         dilna: { h: 1 },
         klub: { h: 1, nrg: 9 }
-      }[v.m]
+      }[v.m],
+      ...C?.fx
     };
   v.dn = dayN();
   const o = ucin(G, f, { c: n.c!, u, n }, 'ulice');
@@ -336,18 +355,30 @@ export function navstev(G: Hra, u: Unit): Odp {
     const [d, um] = ucitel(n),
       pred = Math.floor(S.dov[d] || 0);
     cvic(d, clamp(um + 14, 34, 90));
+    // mezi dětmi se učí rychleji, mezi dospělými se při tom mluví
+    if (v.v === 1) cvic(d, clamp(um + 14, 34, 90));
+    if (v.v === 0 && d !== 'rec') {
+      const r = Math.floor(S.dov.rec || 0);
+      cvic('rec', 40);
+      if (Math.floor(S.dov.rec || 0) > r) pozn.push(`${DOVCS.rec}: ${Math.floor(S.dov.rec || 0)}`);
+    }
     const ted = Math.floor(S.dov[d] || 0);
     pozn.push(ted > pred ? `${DOVCS[d]}: ${ted}` : `${DOVCS[d]}: o kousek dál`);
   }
   if (v.m === 'dilna' && s) {
     const pred = s.o || 0;
-    s.o = Math.max(0, pred - SPRAVI) || undefined;
+    s.o = Math.max(0, pred - spravi(v)) || undefined;
     pozn.push(`${it(s).cs}: opotřebení ${Math.round(pred)} → ${Math.round(s.o || 0)} %`);
     audio.sfx('build');
     G.dress();
   }
   if (v.m === 'poslech') pozn.push(G.tip({ c: { ...n.c!, rysy: [] } }) || G.drb(false));
   if (v.m === 'klub') pozn.push(G.drb(false));
+  if (C?.drb) pozn.push(G.drb(false));
+  if (C?.dej) {
+    add(S.inv, mk(...C.dej));
+    pozn.push(`${it(C.dej[0]).cs} +${C.dej[1]}`);
+  }
   for (const [x, cs] of CS) if ((o.f[x] as number) > 0) pozn.push(`${cs} +${Math.round(o.f[x] as number)}`);
   povest('m', 0.5);
   return { t: oKom(M.akce.rec, v, !!n.f), pozn, ok: true };

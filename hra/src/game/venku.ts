@@ -60,6 +60,8 @@ import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
 import { spoluhraci } from './karty';
 import { moznostiDruh, odpovezDruh } from './druh';
+import { jezdiTu } from './linka';
+import { chceRetez } from './retez';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -93,7 +95,7 @@ interface VecV {
   /** v jiném stavu se s věcí dělá něco jiného */ jinak?: (p: Put) => VecV | undefined;
   /** co z toho padne pokaždé: podle toho úkol pošle hráče k nejbližšímu místu */ da?: string[];
   /** co z toho padne jen někdy: zápisník to neslibuje */ mozna?: string[];
-  /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
+  /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra, i: number) => void;
   /** leze se nahoru: kamera jde s hráčem a z vršku ukáže město */ leze?: boolean;
   /** zraje na záhonu nebo na stromě: po sklizni je prázdný a jde sklidit celá řada */ pole?: 1;
 }
@@ -496,8 +498,8 @@ const lavice = (cs: string, dny = () => 0.1): VecV => ({
 const NEJEDE = ['Šest hodin. Nikde nic.', 'Šest. Zase nejel.', 'V jízdním řádu stojí šestá. Na silnici nikdo.'];
 /** Kolik minut zbývá do šesté, ranní nebo večerní. */
 const doSesti = () => Math.ceil(((18 - (hour() % 12)) % 12 || 12) * 60);
-/** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. */
-const predSestou = () => doSesti() <= 48;
+/** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. Kde autobus opravdu jezdí, tam i tři hodiny. */
+const predSestou = () => doSesti() <= (S.cities[S.city]?.linka ? 180 : 48);
 /** Zastávka: kdo na ní vydrží do šesti, ten se aspoň dozví, jak to s autobusem je. */
 // chvilka na lavičce nesmí zabrat místo tomu, kdo si pak počká do šesti
 const zastavkaV: VecV = Object.assign(
@@ -512,7 +514,11 @@ const DO_SESTI: VecV = {
   trva: doSesti,
   dny: 0.1,
   dela: 'Čekám na autobus',
-  f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0, t: R.pick(NEJEDE), q: 0 })
+  f: G => ({
+    nrg: 6,
+    warm: temp() < 2 ? -5 : 0,
+    ...(jezdiTu(G as never) ? { t: 'Na konci ulice se objevila světla. Jede.' } : { t: R.pick(NEJEDE), q: 0 })
+  })
 };
 const trubky: VecV = {
   cs: 'Ohřát se u trubky',
@@ -1249,7 +1255,21 @@ export const VENKU_D: Record<string, VecV> = {
     f: () => (zrusUc('tma'), { t: 'Moře. Šedé až na kraj', nrg: 4 })
   },
   kolotoc: houpani('Roztočit kolotoč'),
-  raketa: houpani('Vlézt do rakety'),
+  raketa: {
+    ...houpani('Vlézt do rakety'),
+    jinak: p =>
+      chceRetez(p as Prop)
+        ? {
+            cs: 'Dětská raketa',
+            ic: 'houpacka',
+            t: 'Vlézt dovnitř, nebo na ni pověsit žárovky.',
+            min: 0,
+            dny: 0,
+            hned: (G, i) => (G.ui as any).retez(i),
+            f: () => {}
+          }
+        : undefined
+  },
   slon: houpani('Sjet po chobotu'),
   kluziste: Object.assign(houpani('Zabruslit si'), {
     ic: 'cold',
@@ -1346,7 +1366,7 @@ export function okolo(G: Hra, r = 7, mir = -1): VenkuZn[] {
     // hrob má vlastní okénko: svíčka, nebo lopata
     if (!d || p.off || p.broken || (p.k as string) === 'hrob' || Math.abs(p.x - m.px) > r + 3 || Math.abs(p.z - m.pz) > r + 3) return;
     if (p.k === 'raketa' && (PROPS[p.k] as any).h < 1) return;
-    if ((d.dosah && m.moving) || hotovo(G, i, p) > S.t || d.kdy?.(G, p) === false) return;
+    if ((d.dosah && m.moving) || (!d.hned && hotovo(G, i, p) > S.t) || d.kdy?.(G, p) === false) return;
     if (Math.hypot(p.x - m.px, p.z - m.pz) - Math.max(PROPS[p.k].w, PROPS[p.k].d) / 2 < (d.dosah ?? r)) o.push({ i, p, d });
   });
   // stromy až za vším ostatním, a jen dva
@@ -1467,13 +1487,13 @@ export function dlazdice(p: Put): P2[] {
   return o;
 }
 /** Hráč už stojí u věci: udělá to. */
-export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
+export async function pouzijVenku(G: Hra, i: number, jak?: VecV): Promise<boolean | void> {
   const p = G.city.props[i],
-    d = p && delat(p);
+    d = p && (jak || delat(p));
   if (!d) return;
   return pouzijVec(G, p, d, {
     // než sem hráč došel, mohlo to zmizet nebo už to vybral jinudy
-    neni: () => !!p.off || !!p.broken || (p.k !== ('hrob' as string) && hotovo(G, i, p) > S.t),
+    neni: () => !!p.off || !!p.broken || (!d.hned && p.k !== ('hrob' as string) && hotovo(G, i, p) > S.t),
     zapis: t => ((cityS().venku ||= {})[klicVenku(G.city, i, p)] = t),
     po: () => {
       if (d.pryc) G.dropProp(i, d.pryc === 'parez');
@@ -1482,6 +1502,8 @@ export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
     }
   });
 }
+/** Raketa nabízí i řetěz: kdo si do ní chce jen vlézt, vleze. */
+export const sedniDoRakety = (G: Hra, i: number) => pouzijVenku(G, i, VENKU_D.raketa);
 /** Na co se hráč u které věci právě dověděl, že by to vzalo cizí náklad. */
 let varovan: { p: Put; t: number } | null = null;
 /** Společné pro ulici i pokoje: práce trvá, něco stojí a něco dá. Kde je zapsaná, ví ten, kdo volá. */
@@ -1497,7 +1519,7 @@ async function pouzijVec(G: Hra, p: Put, d: VecV, o: { neni(): boolean; zapis(t:
     return G.ui.toast(pozor, d.ic, -1);
   }
   varovan = null;
-  if (d.hned) return d.hned(G);
+  if (d.hned) return d.hned(G, G.city.props.indexOf(p as Prop));
   G.lock = true;
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   const vidu = jeVidet(p.k),

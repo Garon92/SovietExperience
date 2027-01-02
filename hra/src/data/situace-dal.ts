@@ -606,17 +606,25 @@ export const DAL: Sit[] = [
     V('Vzít si ho', 'hand', 100, { t: 'Do večera uvadl. Asi z lítosti.', uc: ['svedomi', 1] }),
     V('Jen přivonět', 'heart', 100, { t: 'Hlína. Mokrá, živá hlína.', nrg: 5 })
   ]),
-  S('v_ctvrte', 'vytah', 'threat', 'Na stěně výtahu je tužkou: DO ČTVRTÉHO NE.', [
-    V(
-      'Jet do čtvrtého',
-      'up',
-      55,
-      { t: 'Koberec, lampa, prostřeno. Nikde nikdo.', loot: 'lednice', n: 2 },
-      { t: 'Výtah cukl. Pak ještě jednou, víc.', hp: -10, nrg: -6 }
-    ),
-    V('Smazat to', 'hand', 100, { t: 'Pod tím bylo: OPRAVDU NE.', xp: 10 }),
-    pryc('Ve čtvrtém patře se svítí. Jen pro tebe.', 'Vystoupit')
-  ]),
+  // výtah tam jen zastaví a vrátí se: hráč zůstane v patře, kam si řekl
+  S(
+    'v_ctvrte',
+    'vytah',
+    'threat',
+    'Na stěně výtahu je tužkou: DO ČTVRTÉHO NE.',
+    [
+      V(
+        'Zajet se tam podívat',
+        'up',
+        55,
+        { t: 'Koberec, lampa, prostřeno. Vzít, co je blízko, a dveře se zavřely.', loot: 'lednice', n: 2 },
+        { t: 'Výtah cukl. Pak ještě jednou, víc. A jel zpátky.', hp: -10, nrg: -6 }
+      ),
+      V('Smazat to', 'hand', 100, { t: 'Pod tím bylo: OPRAVDU NE.', xp: 10 }),
+      pryc('Ve čtvrtém patře se svítí. Jen pro tebe.', 'Vystoupit')
+    ],
+    { kdy: k => k.pater > 4 && k.patro !== 4 }
+  ),
   // ——— parta ———
   S(
     'p_mapa',

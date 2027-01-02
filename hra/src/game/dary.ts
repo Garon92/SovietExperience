@@ -2,7 +2,7 @@
 import { S } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
-import { DAR_PODLE, VEL } from '../data/hlasy';
+import { darPodle } from '../data/hlasy';
 import { DAR_MOC } from '../data/hlasy-moc';
 import type { Moc } from '../data/hlasy-moc';
 
@@ -14,7 +14,7 @@ export interface Dava {
 }
 /** Co dává, to záleží i na tom, jak to hráč na místě vyřešil: kdo cisternu jen stočil, ten ji doma nemá. */
 const co = (id: string): Dava | undefined =>
-  (DAR_PODLE[id]?.[S?.hl?.jak?.[id]?.[0] ?? -1] || VEL[id]?.dar)?.[2] || (id.startsWith('m:') ? DAR_MOC[id.split(':')[1] as Moc] : undefined);
+  darPodle(id, S?.hl?.jak?.[id])?.[2] || (id.startsWith('m:') ? DAR_MOC[id.split(':')[1] as Moc] : undefined);
 /** Jen to, co už doma stojí. */
 export const stoji = () => (S?.hl?.dary || []).filter(d => d.m && co(d.id));
 /** Kolik dělají všechny dohromady. */

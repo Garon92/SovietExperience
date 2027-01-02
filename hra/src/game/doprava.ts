@@ -142,8 +142,8 @@ export { kmCesty, kmM, mimoCesty, poSouse } from './vzdalenosti';
 export const naftaV = () => Math.max(0.25, 1 + mod('nafta') / 100) * (um('rizNafta') ? 0.5 : 1);
 /** Kde má An-2 na čem dosednout: letiště, louka u vesnice, pole, step nebo rovný kus silnice. */
 const ROVINA = new Set(['letiste', 'vesnice', 'kolchoz', 'jurty', 'bavlna', 'solivar', 'raketa', 'benzinka', 'konvoj', 'vraky']);
-/** Sedne tam letadlo? Mezi stromy, skály a domy jen s uměním Mimo cesty. */
-export const sedneTam = (id: string) => !jeMale(id) || um('rizTeren') || ROVINA.has(DRUH[(misto(id) as Male)?.typ]?.id);
+/** Sedne tam letadlo? Mezi stromy, skály a domy jen s uměním Mimo cesty, nebo odkud už jednou vzlétlo: dráha tam po něm zůstala. */
+export const sedneTam = (id: string) => !jeMale(id) || !!S.drahy?.includes(id) || um('rizTeren') || ROVINA.has(DRUH[(misto(id) as Male)?.typ]?.id);
 // ——— po čem se zrovna jede ———
 /** Co je na cestě kolem hráče. */
 export type Povrch = 'zem' | 'more' | 'reka' | 'jezero';
@@ -1636,6 +1636,7 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   pridej('water', pil, 8);
   if (c.den >= 0.4) (pridej('warm', 1, 4), pridej('nrg', 1, 5));
   if (c.zima > 8 && R.ch(Math.min(0.75, (c.zima / 40) * nemocV()))) dejUc('nachlaz', 2880);
+  if (c.auto && AUT[c.auto.t].kudy === 'vzduch' && jeMale(S.city) && !S.drahy?.includes(S.city)) (S.drahy ||= []).push(S.city);
   if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0, c.auto.dal?.uc);
   if (c.auto?.vag?.length) {
     // ve vlastním vlaku se rány hojí a vagony pracují stejně, ať hráč cestu prožije uvnitř, nebo ji přeskočí

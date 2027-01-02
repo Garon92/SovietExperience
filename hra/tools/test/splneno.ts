@@ -191,6 +191,11 @@ for (const zal of [false, true]) {
       .flatMap(o => okoli(o))
       .find(q => DRUH[q.typ]?.id === typ)?.id;
     over(id && jeMale(id) && D.sedneTam(id) === !!ano, `${typ}: letadlo ${id && D.sedneTam(id) ? 'sedne' : 'nesedne'}`);
+    if (ano || !id) continue;
+    // odkud už letadlo jednou vzlétlo, tam zase sedne
+    S.drahy = [id];
+    over(D.sedneTam(id), `${typ}: letadlo odtud vzlétlo a zpátky nesedne`);
+    delete S.drahy;
   }
 }
 // ——— co se nekazí, to v garáži nestraší, a v plánu má nulu ———

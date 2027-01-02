@@ -6,6 +6,7 @@ const K = path.resolve(import.meta.dirname, '../../src'),
   SDILENE = {
     // okno ji schválně půjčuje jinému: třída → soubory, kde smí být v HTML
     cht: ['mapa.ts'],
+    zsp: ['linka.ts', 'retez.ts'],
     rdk: ['prerozdel.ts'],
     chc: ['chteji.ts'],
     zak: ['dluznik.ts'],

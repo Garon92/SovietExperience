@@ -196,6 +196,13 @@ export interface Cesta2 {
   /** co o tom potom říkají sousedé */ s: string;
   /** pověst ve městě a strach */ pov: number;
   strach: number;
+  /** co z toho bude mít hráč, až tam příště přijde: píše se na tlačítku i u akce */ co: string;
+  /** o co se změní, co místo dává; co tu není, zůstává jako dřív */ fx?: Partial<Record<'warm' | 'nrg' | 'food' | 'water' | 'hp', number>>;
+  /** kdo tam od té doby sedává a co říká */ host: string[];
+  /** jiné hodiny, kdy tam někdo je */ h?: [number, number];
+  /** na noc se zamyká, kdo zaklepe, tomu otevřou */ noc?: 1;
+  /** řeči, které se tam uslyší navíc */ drb?: 1;
+  /** co si odtud hráč pokaždé odnese */ dej?: [string, number];
 }
 export const MISTA: Record<DruhMista, MistoD> = {
   skola: {
@@ -219,7 +226,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Lavice vržou do deseti. Nikdo si nestěžuje.',
           s: 'Táta se ve čtyřiceti podepsal. Předtím dělal křížek.',
           pov: 5,
-          strach: -2
+          strach: -2,
+          co: 'naučíš se i jednat s lidmi',
+          h: [8, 22],
+          host: ['Tužku držím jako lopatu. Ale držím.', 'Syn mě zkouší z abecedy. Je přísný.']
         },
         {
           cs: 'Nechat školu dětem',
@@ -227,7 +237,9 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Dospělí odešli. Dva zůstali stát pod oknem a poslouchali.',
           s: 'Ráno je slyšet násobilku. Až na dvůr.',
           pov: 2,
-          strach: -6
+          strach: -6,
+          co: 'naučíš se tu dvakrát tolik',
+          host: ['Nerušte. Máme násobilku sedmi.', 'Čekám na vnučku. Ona čte, já poslouchám.']
         }
       ]
     }
@@ -253,7 +265,11 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Druhou noc jich tu spalo sedm. Nic se neztratilo.',
           s: 'Loni na těch schodech někdo umrzl. Letos se tam nezamyká.',
           pov: 6,
-          strach: 2
+          strach: 2,
+          co: 'u kamen uslyšíš řeči pocestných',
+          h: [0, 24],
+          drb: 1,
+          host: ['Jdu už osmý den. Tohle jsou první teplé dveře.', 'Nikdo se neptal, jak se jmenuju. Díky za to.']
         },
         {
           cs: 'Na noc zamykat',
@@ -261,7 +277,11 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Klíč dostali sousedé. Kdo zaklepe, toho pustí.',
           s: 'Klíč od tepla visí u nás. Poprvé mi někdo něco svěřil.',
           pov: 2,
-          strach: -5
+          strach: -5,
+          co: 'odpočinek +14, v noci stačí zaklepat',
+          noc: 1,
+          fx: { nrg: 14 },
+          host: ['Dneska držím klíč já. Zaklepej a máš to.', 'Je tu ticho. Slyšíš, jak dřevo praská.']
         }
       ]
     }
@@ -287,7 +307,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Je řídká, ale nikdo neodešel s prázdnou.',
           s: 'Polívka je řídká. Dostane ji i ten, kdo nic nepřinesl.',
           pov: 6,
-          strach: -2
+          strach: -2,
+          co: 'tobě jídlo +15, voda +18',
+          fx: { food: 15, water: 18 },
+          host: ['Je to voda, co viděla mrkev. Ale horká.', 'Dneska se dostalo i na posledního. Na mě.', 'Přidat si můžeš. Je toho plný kotel.']
         },
         {
           cs: 'Vařit hustou, dokud je',
@@ -295,7 +318,11 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Lžíce v ní stojí. Poslední tři odešli domů.',
           s: 'Do fronty si stoupám ve čtyři ráno. Za tu hustou to stojí.',
           pov: 2,
-          strach: -4
+          strach: -4,
+          co: 'tobě jídlo +34',
+          h: [10, 15],
+          fx: { food: 34, water: 4 },
+          host: ['Kdo přijde pozdě, ten jen čichá.', 'Lžíce stojí. Takhle to má být.']
         }
       ]
     }
@@ -321,7 +348,11 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Zašili ho bez umrtvení. Poděkoval.',
           s: 'Zašili i lupiče. Teď nám nosí dřevo a nedívá se do očí.',
           pov: 4,
-          strach: 1
+          strach: 1,
+          co: 'při ošetření dostaneš i dvě dřeva',
+          h: [0, 24],
+          dej: ['drevo', 2],
+          host: ['Vedle mě leží lupič. Půjčil mi polštář.', 'Tady se neptají, odkud tu díru máš.']
         },
         {
           cs: 'Jen lidi odsud',
@@ -329,7 +360,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Zavřeli dveře. Do rána bylo na schodech ticho.',
           s: 'Lupiče nechali na schodech. Do rána bylo ticho.',
           pov: 2,
-          strach: -6
+          strach: -6,
+          co: 'tobě zdraví +35',
+          fx: { hp: 35 },
+          host: ['Je nás tu pár a všichni se známe.', 'Lůžka jsou volná. Lehni si, kam chceš.']
         }
       ]
     }
@@ -355,7 +389,9 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Seděli do rána. Třikrát někdo vstal a odešel.',
           s: 'V tom rádiu řekli mého bratra. Seděl{|a} jsem tam do rána.',
           pov: 5,
-          strach: 3
+          strach: 3,
+          co: 'tip už za dva dny',
+          host: ['Pusť to víc nahlas. Třeba řekne i naše.', 'Slyšet je to až na dvůr. Nikdo nezavírá okno.']
         },
         {
           cs: 'Jen ta jména zapsat',
@@ -363,7 +399,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Seznam visí za dveřmi, písmem dovnitř.',
           s: 'Jména visí za dveřmi. Kdo chce, přečte si je {sám|sama}.',
           pov: 3,
-          strach: -4
+          strach: -4,
+          co: 'k tipu uslyšíš i novinku',
+          drb: 1,
+          host: ['Hledám na seznamu jedno jméno. Ještě tu není.', 'Píšu to čitelně. Někdo to bude číst potmě.']
         }
       ]
     }
@@ -389,7 +428,9 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Do týdne jich tu stálo pět. Všechny střílejí.',
           s: 'V té dílně spravují i pušky. Spí se líp, i když by nemělo.',
           pov: 3,
-          strach: -5
+          strach: -5,
+          co: 'tobě spraví i zbraň, o 30 %',
+          host: ['Tahle puška byla dědova. Táhne doleva.', 'Závěr vyčistím, pažbu slepím. Do večera střílí.']
         },
         {
           cs: 'Jen hrnce, boty a zámky',
@@ -397,7 +438,9 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Kluk pušku odnesl. Druhý den přinesl boty.',
           s: 'Mám boty se dvěma podrážkami. Obě drží.',
           pov: 6,
-          strach: 0
+          strach: 0,
+          co: 'zbraň ti nespraví, oblečení o 45 %',
+          host: ['Šiju podrážku. Jehla je z jízdního kola.', 'Zámek drží. Teď ještě najít dveře.']
         }
       ]
     }
@@ -423,7 +466,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Mluvili až do rána. Dva se poznali podle hlasu.',
           s: 'Mluví se tam o té noci. Poprvé jsem řekl{|a} všechno.',
           pov: 5,
-          strach: 2
+          strach: 2,
+          co: 'uslyšíš tam o jednu věc víc',
+          drb: 1,
+          host: ['Včera jsem to {řekl|řekla} nahlas. Od té doby spím.', 'Teď je řada na tobě. Nemusíš.']
         },
         {
           cs: 'U stolu jen veselé věci',
@@ -431,7 +477,10 @@ export const MISTA: Record<DruhMista, MistoD> = {
           t: 'Vytáhli harmoniku. Ten, co vyprávěl, hrál taky.',
           s: 'Chodím tam na vtipy. Jsou pořád stejné. Díky bohu.',
           pov: 3,
-          strach: -5
+          strach: -5,
+          co: 'tobě odpočinek +18',
+          fx: { nrg: 18 },
+          host: ['Znáš ten o ponorce? Já taky. Povídej.', 'Harmonika má tři hluché klávesy. Hrajeme kolem nich.']
         }
       ]
     }

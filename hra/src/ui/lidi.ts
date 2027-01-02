@@ -38,7 +38,8 @@ import type { Hra } from '../game/base';
 import { PROBL } from '../data/problemy';
 import { proud } from '../game/stanice';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
-import { kdyVstane, naCo, platny, praceTed, seProudem, PRACED, jobsCs, zakazniku } from '../game/domov';
+import { kdyVstane, naCo, platny, praceTed, seProudem, PRACED, jobsCs, uciSe, zakazniku } from '../game/domov';
+import { dniUceni, doUceni, mistri, mistrU, U_MISTRA, zUceni } from '../game/uceni';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, slibNe, ukolOd, vUkolech } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, clenove, jidloVypravy, kolikVyprav, nebezpeci, slibena, vysli, doNavratu, navratPo } from '../game/vyprava';
@@ -135,8 +136,37 @@ export function delaCo(G: any, q: Crew): string {
     `Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}`,
     q.job === 'prodava' ? kdeProdava(q)[0] : JOBS[q.job]?.[2] || '',
     T('Doma', q.job === 'prodava' ? kdeProdava(q)[1] : 'Doma si práci najde. Dělá to, co umí nejlíp.', um),
-    q.job === 'hlida' ? stanoviste(G, q) : ''
+    (q.job === 'hlida' && !q.uci ? stanoviste(G, q) : '') + uceni(q)
   );
+}
+/** Učení: u koho právě je, nebo u koho by mohl být. */
+function uceni(q: Crew): string {
+  const m = mistrU(q),
+    k = (x: Crew) => x.name.split(' ')[0],
+    dni = (x: Crew, p: string) => mn(dniUceni(q, x, p, uciSe(q)), 'den', 'dny', 'dní');
+  if (q.uci)
+    return `<span class="stj"><button class="bt sm g" data-uc="0" ${T(
+      m ? `Učí se: ${m.name}` : 'Učení čeká na mistra',
+      m
+        ? 'Pak tu práci zvládne i bez něj a mistr může jít s tebou.'.replace('bez něj', m.f ? 'bez ní' : 'bez něj')
+        : 'Mistr není doma. Až se vrátí, půjde to dál.',
+      m ? [['vyučení za', dni(m, q.uci.p), 1]] : [],
+      'Dalším klikem učení skončí.'
+    )}>${ic('book')}${m ? `Učí ${q.f ? 'ji' : 'ho'} ${k(m)}` : 'Učení stojí'}</button></span>`;
+  const L = mistri(q).slice(0, 3);
+  return L.length
+    ? `<span class="stj">${L.map(
+        ({ m, p }) =>
+          `<button class="bt sm" data-uc="${p}:${m.id}" ${T(
+            `Naučit ${PAK[p]}`,
+            `Bude dělat totéž co ${m.name} a naučí se to ${U_MISTRA}× rychleji. Potom u té práce zůstane.`,
+            [
+              ['umí teď', Math.round(q.dov?.[PRACED[p]] || 0)],
+              ['vyučení za', dni(m, p), 1]
+            ]
+          )}>${ic(JOBS[p][1])}Naučit ${PAK[p]}</button>`
+      ).join('')}</span>`
+    : '';
 }
 /** K čemu ta dovednost u parťáka opravdu je: co s ní udělá doma, na které výpravě rozhoduje a co dá na cestách. */
 export const kCemu = (d: Dov, f?: 1 | boolean): string => {
@@ -458,12 +488,15 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                       : ['rozhoduje', DOVCS[Y.dov].toLowerCase()],
                     ...(P.length
                       ? ([
+                          ...((o): [string, string, number?][] => (o > 0 ? [['zbraně a pancíře', `nebezpečí −${o} %`, 1]] : []))(
+                            nebezpeci(c, t, P, true) - n
+                          ),
                           ['nebezpečí', n + ' %', n > 25 ? -1 : 0],
                           ['jídlo s sebou', jidloVypravy(t, P) + '×']
                         ] as [string, string, number?][])
                       : [])
                   ],
-                  P.length ? 'Nebezpečí srazí víc lidí, zkušenost a zbraň v ruce.' : 'Nejdřív nahoře vyber, kdo půjde.'
+                  P.length ? 'Nebezpečí srazí víc lidí, zkušenost, lepší zbraň a pancíř.' : 'Nejdřív nahoře vyber, kdo půjde.'
                 )}>${ic(Y.ic)}<b>${Y.cs}</b><small class="${n > 25 ? 'zle' : ''}">${P.length ? `riziko ${n} %` : vse ? 'už nic nového' : Y.co}</small></button>`;
               })
               .join('')}</div>`
@@ -610,6 +643,15 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       return draw();
     }
     if (f('[data-kzahradce]')) return void ui.base('stavba');
+    if ((x = f('[data-uc]'))) {
+      const [p, ...u] = x.dataset.uc!.split(':'),
+        m = mistri(q).find(y => y.m.id === u.join(':') && y.p === p);
+      if (m) doUceni(q, m.m, p);
+      else zUceni(q);
+      audio.sfx('paper', { vol: 0.5 });
+      G.save();
+      return draw();
+    }
     if ((x = f('[data-vj]'))) {
       const id = x.dataset.vj!;
       if (jdou.has(id)) jdou.delete(id);

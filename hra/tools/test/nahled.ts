@@ -280,7 +280,7 @@ for (const id of ['vorkuta', 'soci', 'norilsk', 'taskent', 'kyjev'].filter(i => 
   over(d?.cs === 'Zahrát si šachy' && d.t.includes(q.name.split(' ')[0]), `doma s parťákem: ${d?.cs}, ${d?.t}`);
   over(!moznostiDruh(G, q, 'spolu').find(m => m.id === 'sachy')?.off, 'šachy v rozhovoru chybí, i když stolek stojí');
   const t = S.t;
-  d.hned!(G);
+  d.hned!(G, -1);
   over(S.t - t === 60, `partie trvala ${S.t - t} minut`);
   over(!delatUvnitr(G, p), 'dvě partie s jedním člověkem za den');
 }

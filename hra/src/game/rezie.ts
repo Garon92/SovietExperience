@@ -191,6 +191,8 @@ export function kontext(G: Hra, kde: Kde): Kon {
   return {
     den: dayN(),
     noc: G.night() > 0.5,
+    patro: G.floor?.f ?? 0,
+    pater: G.floor ? (G.floor.b.top?.[G.floor.sec] ?? G.floor.b.floors) : 0,
     c,
     kde,
     T: temp(),

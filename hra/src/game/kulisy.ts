@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co ve městě stojí kvůli hlasům z rádia: ten, kdo volá, a doma to, co po vyřešených hlasech zůstalo.
 import { S, City, DarS, dayN } from '../core/state';
 import { hash, rng } from '../core/rng';
-import { podDomem, type Estate } from '../world/estate';
+import { podDomem, type Estate, type Prop } from '../world/estate';
 import type { P2 } from '../world/level';
 import { PROPS, PropKind, LIGHTS, propBox } from '../world/props';
 import { PARU } from '../world/props-pamatky';
@@ -149,6 +149,14 @@ export function vidiKus(G: { sees(u: { x: number; z: number }): boolean }, b: { 
   return false;
 }
 /** Kolem domova stojí, co hráč z cest přivezl. Jednou postavené už zůstane na svém. */
+/** Kam to dal hráč, tam to stojí, dokud tam nestojí něco jiného. */
+function lzeSem(E: Estate, k: PropKind, x: number, z: number, ry: number): boolean {
+  const q = propBox({ k, x, z, ry } as Prop),
+    dvur = E.dvur?.();
+  for (let j = q.z; j < q.z + q.h; j++)
+    for (let i = q.x; i < q.x + q.w; i++) if (!E.lvl.in(i, j) || E.lvl.solid[E.lvl.i(i, j)] || dvur?.has(E.lvl.i(i, j))) return false;
+  return true;
+}
 export function postavDary(c: City, E: Estate) {
   const L = S?.hl?.dary,
     en = predDomem(c, E);
@@ -166,8 +174,10 @@ export function postavDary(c: City, E: Estate) {
     if (!k || !D) continue;
     let p: P2 | null = null,
       ry = d.ry || 0;
-    if (d.x != null && d.m === c.id) p = najdiMisto(E, k, d.x, d.z!, { max: 1, ry });
+    if (d.muj && d.m === c.id && d.x != null && lzeSem(E, k, d.x, d.z!, ry)) p = [d.x, d.z!];
+    else if (d.x != null && d.m === c.id) p = najdiMisto(E, k, d.x, d.z!, { max: 1, ry });
     if (!p || Math.hypot(p[0] - d.x!, p[1] - d.z!) > 1.5) {
+      delete d.muj;
       const S0 = D.w * D.d,
         r = rng(hash(d.id + c.seed + (d.off || 0)));
       let R = d.off ? 38 : S0 < 3 ? 6 : S0 < 7 ? 9 : S0 < 13 ? 14 : S0 < 34 ? 22 : 32;
@@ -207,4 +217,5 @@ export function darPryc(id: string) {
   d.off = (d.off || 0) + 1;
   delete d.x;
   delete d.z;
+  delete d.muj;
 }

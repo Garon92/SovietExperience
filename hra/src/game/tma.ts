@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: okraj světla. Která rozsvícená města si tma může vzít zpátky, kdo za tím je, jak se dá světlo podržet a jak vrátit.
 // Pravda o tom, jestli město svítí, je jen jedna: sviti() v core/state. Tady se jen rozhoduje, co z ní na čas vypadne.
 import type { Hra } from './base';
-import { S, TmaS, clamp, dayN, kdeSviti, pan, prizen, stat, sviti, um } from '../core/state';
+import { S, Crew, TmaS, clamp, dayN, kdeSviti, pan, prizen, stat, sviti, um } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { CITIES, MESTO } from '../data/cities';
 import { HLAVNI } from '../data/moc';
@@ -13,6 +13,8 @@ import { kmCesty } from './doprava';
 import { cisla, hlavniZ, zaznamy } from './moc';
 import { sviti as trhSviti } from './obchod';
 import { domov, maDomov } from './svet';
+import { hlidkuji, platny } from './domov';
+import { roste } from './parta';
 import { kolikMuze } from './obyvatele';
 import { silaM } from './sila';
 import { panSkoncil } from './pani';
@@ -99,6 +101,7 @@ export function odolnost(id: string, k = okraj(id)): { p: number; z: [string, nu
         ['opravená trať', trat(id) ? 14 : 0],
         ['vojáci v kasárnách', D.includes('kasarna') ? 16 : 0],
         ['domobrana', um('velMesto') ? 14 : 0],
+        ['hlídka, kterou vyučili tvoji lidé', t.vy?.[id] ? 12 : 0],
         ['přízeň armády', prizen('armada') >= 3 ? 10 : 0],
         // co ve městě svítilo i dřív a hráč to našel, u toho lidé drží nejdéle
         [divPodle(S.cities[id]?.div)?.cs || '', S.cities[id]?.div ? 10 : 0],
@@ -194,6 +197,41 @@ export function svetloSeZmenilo() {
 // ——— co s tím hráč může udělat ———
 const drziDo = (m: string) => S.tma?.st[m] || 0;
 export const drzi = (m: string, doN: number) => void (T().st[m] = Math.max(drziDo(m), doN));
+/** Kdo z domova může vyrazit držet světlo: dva nejlepší hlídači, kteří to do té noci stihnou. */
+export function vyjezd(m: string, n: number): Crew[] {
+  const d = S.cities[domov()],
+    L = d
+      ? hlidkuji(d)
+          .filter(q => !q.uci)
+          .sort((a, b) => platny(b) - platny(a))
+      : [];
+  return L.length >= 2 && kmDomu(m) <= 350 + 700 * doTmy(n) ? L.slice(0, 2) : [];
+}
+/** Za kolik dní jsou z hlídky zpátky. */
+const navratHlidky = (m: string, n: number) => doTmy(n) + 1 + Math.round(kmDomu(m) / 700);
+function vyrazHlidku(L: Crew[], m: string, n: number) {
+  const z = dayN() + navratHlidky(m, n);
+  for (const q of L) ((q.vyp = 'hlidka'), (q.vypDo = [z, m]));
+  drzi(m, n + 2);
+  (T().vy ||= {})[m] = 1;
+}
+/** Ráno: kdo se vrací z cizího vypínače, je zase doma. */
+export function denHlidek(G: Hra, N: string[]) {
+  for (const c of Object.values(S.cities)) {
+    const L = c.crew.filter(q => q.vyp === 'hlidka' && dayN() >= (q.vypDo?.[0] ?? 0));
+    if (!L.length) continue;
+    const m = L[0].vypDo?.[1] || '';
+    for (const q of L) {
+      delete q.vyp;
+      delete q.vypDo;
+      q.ver = clamp((q.ver ?? 50) + 5, 0, 100);
+    }
+    roste(G as never, L, 40);
+    if (MESTO[m]) S.pov['m:' + m] = clamp((S.pov['m:' + m] || 0) + 6, -100, 100);
+    N.push(`${L.map(q => q.name.split(' ')[0]).join(' a ')} jsou zpátky z hlídky${MESTO[m] ? `: ${MESTO[m].cs}` : ''}`);
+    if (c.id === S.city && G.floor) G.oblecParty();
+  }
+}
 /** Cena hlídky u vypínače. */
 export const cenaHlidky = (m: string) => Math.round(((60 + (MESTO[m]?.pop || 1) * 45) * (1 + Math.min(1, kmDomu(m) / 1800))) / 10) * 10;
 export const lampyDo = (m: string): [string, number][] => [
@@ -208,6 +246,8 @@ export function posily(G: Hra): Vol[] {
   if (!h) return [];
   const m = h.m,
     tam = obecM(S.city) === m,
+    moji = vyjezd(m, h.n),
+    kdyZa = (d: number) => `za ${mn(d, 'den', 'dny', 'dní')}`,
     /** tuhle noc už je o město postaráno, nebo lampy jen cukají: hlídka by nic nezlepšila */ jiste = S.dif === 0 || drziDo(m) >= h.n,
     /** víc lamp už se nevejde: další zásilka jen podrží, co svítí */ plno = (T().la[m] || 0) >= LAMP;
   return [
@@ -241,7 +281,22 @@ export function posily(G: Hra): Vol[] {
             rub: cenaHlidky(m),
             vp: 'vydrží',
             ok: { t: '„Budeme u vypínače sedět celou noc.“', fce: () => drzi(m, h.n + 2) }
-          }
+          },
+          ...(moji.length
+            ? [
+                {
+                  cs: 'Poslat dva svoje hlídače',
+                  ic: 'people',
+                  p: 100,
+                  vp: `zpátky ${kdyZa(navratHlidky(m, h.n))}`,
+                  co: 'doma chybí, místní hlídka se to naučí napořád',
+                  ok: {
+                    t: `${moji.map(q => q.name.split(' ')[0]).join(' a ')} berou baterky. Místní se od nich učí.`,
+                    fce: () => vyrazHlidku(vyjezd(m, h.n), m, h.n)
+                  }
+                }
+              ]
+            : [])
         ]),
     tam
       ? { cs: 'Zůstat a být u toho', ic: 'fist', p: 100, vp: kdyCs(h.n), ok: { t: 'Lidi si vedle tebe sedli. Je jim líp.' } }

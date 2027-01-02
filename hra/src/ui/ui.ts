@@ -137,6 +137,8 @@ import { znackyOhne } from './ohen';
 import { okolo, dlazdice, pouzijUvnitr, pouzijVenku, sklidRadu, trvaV, VENKU_D, vPokoji } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
+import { znackyLinky } from './linka';
+import { retezOkno } from './retez';
 import { hlidejCestu, znackyZast } from './zastavka';
 import { noveHlasy } from '../game/hlasy';
 import { prijimac } from '../game/radio';
@@ -475,6 +477,10 @@ export class Ui extends Panels implements UI {
   }
   hud() {
     this.dirty = true;
+  }
+  /** Vlastní dětská raketa: pověsit na ni světelný řetěz, nebo do ní vlézt. */
+  retez(i: number) {
+    retezOkno(this, i);
   }
   /** Stůl s mikrofonem: odtud hráč mluví k celému Svazu. */
   studio(kde: Odkud) {
@@ -1663,7 +1669,7 @@ export class Ui extends Panels implements UI {
           f: r => G.act(dlazdice(v.p), true, () => void (v.rada ? sklidRadu(G, v.rada) : pouzijVenku(G, v.i)), r, trvaV(v.d))
         });
       }
-      o.push(...znackyNadrazi(G as any, D));
+      o.push(...znackyNadrazi(G as any, D), ...znackyLinky(G as any, D));
       if (G.city.oprava)
         o.push(
           ...znackyZast(this, D, (x, z, r) => {

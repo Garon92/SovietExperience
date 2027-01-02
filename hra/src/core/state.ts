@@ -150,7 +150,10 @@ export interface Crew {
   kraj?: string;
   fr?: string;
   vek?: number;
-  /** není po ruce: id výpravy, 'pan' = drží ho pán kraje, 'cesta' = veze se s hráčem, 'trasa' = řídí vůz */ vyp?: string;
+  /** není po ruce: id výpravy, 'pan' = drží ho pán kraje, 'cesta' = veze se s hráčem, 'trasa' = řídí vůz, 'hlidka' = drží světlo v jiném městě */ vyp?: string;
+  /** který den se z hlídky vrátí a odkud */ vypDo?: [number, string];
+  /** u koho se doma učí a které práci */ uci?: { u: string; p: string };
+  /** práce, které se vyučil: zůstane u ní, i když jinou umí líp */ vyuc?: string;
   /** recept, který uměl, už řekl */ rec?: 1;
   zaj?: 1;
   /** na která místa už od hráče dostal výbavu */ obl?: string[];
@@ -427,6 +430,8 @@ export interface City {
     g?: string;
   };
   /** nejhezčí stupeň, jaký ulice kdy měla */ uliceMax?: number;
+  /** číslo rakety na hřišti, na které visí světelný řetěz */ retez?: number;
+  /** obnovená linka 13: od kterého dne jezdí, u které zastávky staví a kdo ji řídí */ linka?: { d: number; z: [number, number]; jm: string };
   /** domy, které hráč přistavěl */ pristav?: PristavS[];
   /** čtvrti, o které město povyrostlo za původní kraj */ ctvrte?: { od: number; do: number; ok?: 1 }[];
   /** šířka mapy, pro kterou platí `seen`; nová čtvrť ji změní */ sir?: number;
@@ -726,6 +731,7 @@ export interface DarS {
   m?: string;
   /** kolikrát ho hráč odklidil kvůli stavbě */ off?: number;
   /** od kterého dne doma stojí */ od?: number;
+  /** místo mu vybral hráč: stojí přesně tam, kam ho dal */ muj?: 1;
 }
 export interface Smery {
   hod: Partial<Record<SmerId, number>>;
@@ -767,6 +773,7 @@ export interface TmaS {
   /** před touhle nocí se nic nového nezačne */ od: number;
   /** město → do které noci určitě vydrží */ st: Record<string, number>;
   /** město → kolik lamp navíc tam hráč poslal (zůstávají) */ la: Record<string, number>;
+  /** města, kde místní hlídku vyučili hráčovi lidé */ vy?: Record<string, 1>;
 }
 /** Co si pán odvezl a hráč to může získat zpátky: člověk z party, nebo celý stroj. */
 export interface VzalS {
@@ -976,6 +983,7 @@ export interface Save {
   /** opravené zastávky na trati a kdy to bylo */ zast?: Record<string, number>;
   /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
+  /** malá místa, odkud už hráčovo letadlo jednou vzlétlo: tam zase sedne */ drahy?: string[];
   /** odpojené vagony, které stojí na nádraží */ odst?: { v: string; kde: string; n?: string }[];
   /** uložená složení vlaku */ sest?: string[][];
   /** den, kdy vyjel expres přes celou zemi */ expres?: number;

@@ -10,6 +10,8 @@ export interface Kon {
   /** má hráč nějaké boty, na sobě nebo po ruce */ boty: boolean;
   den: number;
   noc: boolean;
+  /** patro, kde hráč je, a kolik jich má tenhle vchod */ patro: number;
+  pater: number;
   c: City;
   kraj: string;
   pop: number;

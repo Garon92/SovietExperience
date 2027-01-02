@@ -1,7 +1,7 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
 import { naladaV } from './vliv';
-import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, pribude, kapsa } from '../core/state';
+import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, pribude, kapsa, pancirKusu } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
@@ -14,6 +14,7 @@ import { roste, ulehl } from './parta';
 import { objevU, zbyvaMist } from './cestuj';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
+import { denHlidek } from './tma';
 export interface Vyprava {
   id: string;
   typ: TypV;
@@ -59,10 +60,17 @@ export const VYPRAVY: Record<TypV, { cs: string; ic: string; t: string; dni: num
 export const vypravy = (): Vyprava[] => (S.vypravy ||= []);
 /** Kolik výprav smí být venku naráz. */
 export const kolikVyprav = () => (um('velVyprava') ? 1 : 0) + (um('velOddily') ? 2 : 0) + (cesta('nacelnik') ? 1 : 0);
-/** Nebezpečí v procentech: víc lidí a zkušenější parta to srazí. */
-export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
+/** Co výpravě přidá to, co má člověk v ruce a na sobě: lepší zbraň a pancíř pomůžou víc než kudla. */
+export function vyzbroj(q: Crew): number {
+  const z = q.eq?.zbran && it(q.eq.zbran),
+    rana = z?.dmg ? (((z.dmg[0] + z.dmg[1]) / 2 / (z.ap || 4)) * (100 + (z.hit || 0))) / 100 : 0,
+    zbroj = Object.values(q.eq || {}).reduce((a, s) => a + (s ? pancirKusu(s) : 0), 0);
+  return (z ? 0.35 + clamp((rana - 2.5) * 0.11 + (z.rng! > 2 ? 0.1 : 0), 0, 0.85) : 0) + Math.min(0.6, zbroj / 50);
+}
+/** Nebezpečí v procentech: víc lidí, zkušenější a líp vyzbrojená parta to srazí. */
+export function nebezpeci(c: City, t: TypV, L: Crew[], /** jak by to bylo s holýma rukama */ bezVybavy = false): number {
   const V = VYPRAVY[t],
-    sila = L.reduce((a, q) => a + 0.5 + q.lvl * 0.07 + (q.dov?.[V.dov] || 0) / 90 + (q.eq?.zbran ? 0.35 : 0), 0);
+    sila = L.reduce((a, q) => a + 0.5 + q.lvl * 0.07 + (q.dov?.[V.dov] || 0) / 90 + (bezVybavy ? 0 : vyzbroj(q)), 0);
   return Math.round(clamp((V.neb + c.danger * 5) / Math.max(0.6, sila * 0.8), 2, 70));
 }
 /** Komu hráč slíbil odvoz, ten se nikam nerozejde: jede s ním, jakmile hráč vyrazí. */
@@ -112,6 +120,7 @@ export function srovnejVypravy() {
 /** Ráno: kdo má dneska dojít, dojde. */
 export function denVyprav(G: Hra, N: string[]) {
   let doma = false;
+  denHlidek(G, N);
   for (const v of [...vypravy()]) {
     if (v.do > dayN()) continue;
     S.vypravy = vypravy().filter(x => x !== v);

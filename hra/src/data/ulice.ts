@@ -34,7 +34,7 @@ export const ULICE: Record<string, KusU> = {
   sachy: K('sezeni', 3, 'cement3 prkna3 barva1', { t: 'Partie se dohraje, i kdyby trakaře padaly.' }),
   altan: K('sezeni', 6, 'prkna16 hrebiky12 barva2', { od: 1 }),
   pergola: K('sezeni', 6, 'prkna12 hrebiky8 sazenice1', { od: 1, t: 'V létě se zazelená, na podzim visí víno.' }),
-  mozaika_zast: K('sezeni', 8, 'cement10 sklo8 barva4 zarovka1', { sv: 1, od: 2, t: 'Autobus nepřijede. Počkat se tu dá.' }),
+  mozaika_zast: K('sezeni', 8, 'cement10 sklo8 barva4 zarovka1', { sv: 1, od: 2, t: 'Kde stojí zastávka, tam se dá obnovit linka.' }),
   stul_hostina: K('sezeni', 5, 'prkna10 hrebiky8 latka4', { od: 1 }),
   zahon: K('zelen', 3, 'cihly8 papir1', { t: 'Pod sněhem spí, na jaře vykvete.' }),
   labut: K('zelen', 3, 'pneu1 barva1', { t: 'Musí být na každém dvoře.' }),
@@ -84,3 +84,5 @@ export const STUPNE_U: [number, string][] = [
 ];
 /** Rozebrání vrátí všechno, ať se dá zkoušet. */
 export const cenaU = (k: string): [string, number][] => ULICE[k]?.c || [];
+/** O kolik rychleji přibývají sousedé i zákazníci, když městem jezdí autobus. */
+export const LAKA_LINKA = 0.12;

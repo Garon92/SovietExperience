@@ -54,7 +54,7 @@ import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove'
 import { adresatN, MIN_BEH, MIN_DOMA, MIN_DVUR, MIN_KROK, mujPytel, odstehovany, SILA_BEH, silaKroku } from './adresa';
 import { mestoMa, veta } from './lide';
 import { vsem } from '../world/najemnici';
-import { hoste, mistoV, primluva, rekniPrimluvu, verejneByty } from './vzpominky';
+import { hoste, mistoV, primluva, rekniPrimluvu, verejneByty, zamcenoNaNoc } from './vzpominky';
 import { hlasSrovnani } from '../ui/batoh';
 import { bezNul, poznej, srovnej } from './veci';
 import * as THREE from 'three';
@@ -68,6 +68,8 @@ import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
 import { vezeCo } from './doprava';
 import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
+import { lampyLinky, naTrase, tikLinka, usadBus } from './linka';
+import { lampyRetezu, tikRetez } from './retez';
 import { Floor, Flat, Put, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
 import { planUlic } from '../world/props-obchod';
 import { prepravka } from './paluba';
@@ -651,7 +653,7 @@ export class Game {
     if (!this.vozy) {
       const e = this.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
       this.vozy = new Vozy(this.city, this.view.pm, e ? e.out : null);
-      this.vozy.dvur = (x, z) => this.yard.zabrano(x, z);
+      this.vozy.dvur = (x, z) => this.yard.zabrano(x, z) || naTrase(this.city, x, z);
       this.vozy.lide = () => this.street.filter(u => u.st !== 'mrtvy');
       this.view.root.add(this.vozy.root);
     }
@@ -951,7 +953,16 @@ export class Game {
     if (has(S.store, 'srot') + has(S.inv, 'srot') < 8) add(S.store, mk('srot', 8));
   }
   outLamps() {
-    if (!this.floor) this.e.lamps = [...this.city.lamps, ...lampyVchodu(this), ...this.yv.lamps, ...lampyVlaku(this.city), this.aura];
+    if (!this.floor)
+      this.e.lamps = [
+        ...this.city.lamps,
+        ...lampyVchodu(this),
+        ...this.yv.lamps,
+        ...lampyVlaku(this.city),
+        ...lampyLinky(this.city),
+        ...lampyRetezu(),
+        this.aura
+      ];
   }
   /** Stroje překážejí v chůzi, zábrany jen cizím. */
   solids() {
@@ -962,6 +973,7 @@ export class Game {
     L.solid.set(this.base0[0]);
     L.low.set(this.base0[1]);
     usadVlak(this.city);
+    usadBus(this.city);
     const s = (L.soft = L.soft?.fill(0) || new Uint8Array(L.solid.length));
     for (const m of Y.y.m) {
       const d = Y.def(m.k);
@@ -1246,7 +1258,7 @@ export class Game {
     if (c.houses[hk(b, s)]?.mine && f >= 0 && !obytny(this.city.blds[b])) return WARM;
     if (c.dead[k]) return;
     // kam chodí lidé, tam se topí a svítí, i když je ten, kdo to vede, zrovna venku
-    if (mistoV(c, k)) return 0xe08a3c;
+    if (mistoV(c, k)) return zamcenoNaNoc(c, k) ? 0x9c4a24 : 0xe08a3c;
     const o = this.occ(b, s, f, n),
       r = hash(k + c.seed) % 100;
     if (o === 'najemnik' || o === 'najemnice' || o === 'dva') return r < 70 ? BLUE : undefined;
@@ -1701,6 +1713,12 @@ export class Game {
       d.lock = 0;
       F.setDoor(d, s === 1);
     }
+    // kde se na noc zamyká, tam je v noci zavřeno; kdo zaklepe, tomu otevřou
+    for (const d of F.lvl.doors)
+      if (d.kind === 'byt' && zamcenoNaNoc(c, fk(b, sec, f, d.flat))) {
+        F.setDoor(d, false);
+        d.lock = 1;
+      }
     this.bags();
     if ([1, 2].some(n => c.puts[fk(b, sec, f, n)])) {
       const L = bezZasuvek(c, F.lvl.id, F.lvl.boxes);
@@ -4586,6 +4604,8 @@ export class Game {
     tikZver(this, dt);
     tikPockej(this as any, dt);
     nadrazi(this, dt);
+    tikLinka(this, dt);
+    tikRetez(this as any, dt);
     if (this.me) this.vozy?.krok(dt, this.me.x, this.me.z);
     tikObdobi(this, dt);
     tikSlidy(this as any, dt);
@@ -4731,7 +4751,7 @@ export class Game {
         this.zoom *
         boj *
         (this.cam ? (this.floor ? 1.05 : this.e.w < 700 ? 1.22 : 0.84) : this.rd && !this.floor && this.mode === 'volno' ? 0.82 : 1);
-    this.ring.position.set(me.px, y + 0.04, me.pz);
+    this.ring.position.set(me.px, me.skryt ? -50 : y + 0.04, me.pz);
     plizFrame(this, dt);
     const m = this.mark.material as any;
     m.opacity = Math.max(0, m.opacity - dt * 1.1);

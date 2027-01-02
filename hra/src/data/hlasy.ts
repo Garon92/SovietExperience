@@ -3284,8 +3284,14 @@ export const MOSKVA = {
 };
 export type StupenMoskvy = keyof typeof MOSKVA.v;
 /** Co zbude na památku, když to hráč vyřešil jinak: hlas → která volba → co stojí doma. */
-export const DAR_PODLE: Record<string, Record<number, Velky['dar']>> = {
+/** Klíč je číslo volby; s „n“ na konci platí, jen když se nepovedla. */
+export const DAR_PODLE: Record<string, Record<string, Velky['dar']>> = {
   // cisterna zůstala v poli, domů se vrátily jen nádoby
   stred3: { 0: ['samovar_stolek', 'Samovar z Voroněže. Čaj z něj ještě trochu voní benzínem.', { i: ['caj', 2, 3] }] },
-  ukraj3: { 0: ['tryska', 'Tryska z Hvězdné. Víc z té rakety nezbylo.'] }
+  ukraj3: { 0: ['tryska', 'Tryska z Hvězdné. Víc z té rakety nezbylo.'] },
+  // roub nedal: strom doma nevyroste, ale kompoty posílá
+  kazach4: { '2n': ['krabice', 'Bedna od Muchtara. Prázdnou mu pošli zpátky.', { i: ['kompot', 1, 4] }] }
 };
+/** Co po hlasu zůstane doma: záleží na tom, jak to hráč vyřešil a jak to dopadlo. */
+export const darPodle = (id: string, jak?: [number, 0 | 1]): Velky['dar'] | undefined =>
+  (jak && ((jak[1] ? undefined : DAR_PODLE[id]?.[jak[0] + 'n']) || DAR_PODLE[id]?.[jak[0]])) || VEL[id]?.dar;

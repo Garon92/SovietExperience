@@ -66,7 +66,9 @@ export const lezi = (q: Crew) => (q.zran || 0) > S.t;
 export const zdravy = (q: Crew) => !lezi(q) && !q.vyp;
 /** Kde je ten, kdo doma zrovna není. Prázdné = nikde takhle není. */
 export const kdePryc = (q: Crew): string =>
-  !q.vyp ? '' : ({ pan: 'je v zajetí', cesta: 'se veze s tebou', trasa: 'řídí vůz na trase' }[q.vyp] ?? 'je na výpravě');
+  !q.vyp
+    ? ''
+    : ({ pan: 'je v zajetí', cesta: 'se veze s tebou', trasa: 'řídí vůz na trase', hlidka: 'drží světlo v jiném městě' }[q.vyp] ?? 'je na výpravě');
 /** Kolik parťáků je ve městě doopravdy k ruce: kdo je na výpravě, v zajetí nebo leží, ten vlaku ani trati nepomůže. */
 export const volniTu = (c?: { crew: Crew[] }) => (c?.crew || []).filter(zdravy).length;
 /** Kolik má životů a kolik jich může mít. Kdo stojí ve světě, toho zná svět, ostatní jejich karta. */

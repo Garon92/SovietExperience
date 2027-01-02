@@ -2037,19 +2037,23 @@ export const STREET: Record<string, Draw> = {
       rc = 0.42,
       s = r.f(0, 40),
       ra = 0.55,
-      [c1, c2] = r.pick([
+      // opravený vůz linky 13: celá skla, čerstvý nátěr, všechna sedadla na místě
+      nov = !!(o as any).novy,
+      stary = r.pick([
         ['#8f3a2e', '#b9ad8a'],
         ['#a86a2c', '#bdb294'],
         ['#3d6076', '#b5af9a']
       ]),
-      wr = worn(c1, 0.3, { low: 1.05, s }),
-      wc = worn(c2, 0.22, { low: 1.1, s: s + 5 }),
+      [c1, c2] = nov ? ['#9c3626', '#d8caa0'] : stary,
+      wr = worn(c1, nov ? 0.1 : 0.3, { low: nov ? 0.7 : 1.05, s }),
+      wc = worn(c2, nov ? 0.07 : 0.22, { low: nov ? 0.6 : 1.1, s: s + 5 }),
       sh = (p: V3) => lp(0.62, 1.06, sst(0.4, 1.3, p[1])),
       P1 = (p: V3) => dk(wr(p), sh(p)),
       P2 = (p: V3) => dk(wc(p), sh(p)),
       dark = '#14110f',
-      br = o.broken ? 0.08 : 0.34;
-    g.push().rx(0.028).rz(r.f(-0.008, 0.012));
+      br = nov ? 1 : o.broken ? 0.08 : 0.34;
+    if (nov) g.push();
+    else g.push().rx(0.028).rz(r.f(-0.008, 0.012));
     const X: number[] = [-4.38, -3.9, -3.4];
     const ar = (c: number) => {
       for (let i = 0; i <= 8; i++) X.push(c - ra * Math.cos((i / 8) * PI));
@@ -2122,7 +2126,7 @@ export const STREET: Record<string, Draw> = {
         [1.1, 5.85],
         [6.15, 10.9]
       ])
-        if (r() < (f ? 0.4 : 0.7)) {
+        if (nov || r() < (f ? 0.4 : 0.7)) {
           band(
             a,
             b,
@@ -2133,7 +2137,7 @@ export const STREET: Record<string, Draw> = {
             (p, u, v) => mx(mx('#2f3b3d', '#8d9c9b', v * 0.75 + u * 0.3 - 0.1), '#aab2ac', sst(0.5, 0.8, nz2(p[2] * 3 + s, p[1] * 4 + f)) * 0.6),
             -0.02
           );
-          if (!f) {
+          if (!f && !nov) {
             const y = r.f(1.6, 2),
               z = lp(a, b, r.f(0.3, 0.7));
             for (let k = 0; k < 7; k++) {
@@ -2186,8 +2190,9 @@ export const STREET: Record<string, Draw> = {
               g.at(x, 0.78, 0.012, g => {
                 disc(g, 0.15, '#8f8d84', { seg: 12 });
                 g.t(0, 0, 0.012);
-                const no = r.ch(0.35);
+                const no = !nov && r.ch(0.35);
                 disc(g, 0.12, no ? '#0d0b0a' : '#8f9a96', { seg: 12, mid: no ? '#1d1714' : '#d8ddd2' });
+                if (nov) g.at(0, 0, 0.012, g => g.box(0.13, 0.13, 0.004, '#ffe6b0', { e: 1.6, ao: 0 }));
               });
             for (let i = 0; i < 4; i++)
               ln(
@@ -2202,7 +2207,7 @@ export const STREET: Record<string, Draw> = {
             g.at(0, 2.33, -0.02, g => {
               bb(g, 1.2, 0.24, 0.09, '#24211e', { b: 0.02 });
               g.t(-0.0, 0.045, 0.05);
-              txt(g, r.pick(['7', '13', '42']), 0.15, '#d9d2b4', { t: 0.028 });
+              txt(g, nov ? '13' : r.pick(['7', '13', '42']), nov ? 0.17 : 0.15, '#d9d2b4', { t: 0.028 });
             });
           }
         },
@@ -2230,10 +2235,10 @@ export const STREET: Record<string, Draw> = {
     for (let i = 0; i < 9; i++)
       for (const sd of [1, -1]) {
         const x = -3.9 + i * 0.82;
-        if ((sd > 0 && door(x)) || x > 2.9 || r.ch(0.12)) continue;
+        if ((sd > 0 && door(x)) || x > 2.9 || (!nov && r.ch(0.12))) continue;
         g.push()
           .t(x, 0.8, sd * 0.8)
-          .rz(r.ch(0.12) ? 0.5 : 0);
+          .rz(!nov && r.ch(0.12) ? 0.5 : 0);
         g.box(0.42, 0.4, 0.74, hx(dk(sc, 0.6)), { top: hx(sc) });
         g.at(-0.2, 0.36, 0, g => {
           g.rz(0.14);
@@ -2350,14 +2355,17 @@ export const STREET: Record<string, Draw> = {
     // kola
     for (const x of [-2.5, 2.5])
       for (const sd of [1, -1]) {
-        g.push().t(x, 0.43, sd * 1.04);
+        g.push().t(x, nov ? 0.46 : 0.43, sd * 1.04);
         if (sd < 0) g.ry(PI);
-        tyre(g, 0.46, 0.27, worn('#6d6a62', 0.5, { s: x })([1, 1, 1]), { seg: sd > 0 ? 16 : 9, col: '#262422' });
-        g.t(0, 0, 0.11);
-        for (let i = 0; i < 6 && sd > 0; i++) {
-          const a = (i / 6) * TAU;
-          g.at(Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0, g => g.box(0.035, 0.03, 0.03, '#2a2622'));
-        }
+        const kolo = () => {
+          tyre(g, 0.46, 0.27, worn('#6d6a62', 0.5, { s: x })([1, 1, 1]), { seg: sd > 0 ? 16 : 9, col: '#262422' });
+          g.t(0, 0, 0.11);
+          for (let i = 0; i < 6 && sd > 0; i++) {
+            const a = (i / 6) * TAU;
+            g.at(Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0, g => g.box(0.035, 0.03, 0.03, '#2a2622'));
+          }
+        };
+        nov ? g.kolo(0.46, kolo) : kolo();
         g.pop();
       }
     for (const sd of [1, -1]) {
@@ -2377,7 +2385,7 @@ export const STREET: Record<string, Draw> = {
       });
     }
     g.pop();
-    debris(g, r, 8, 4, 1.5, 0.08, ['#7f9092', '#5a5648', '#3c3630']);
+    if (!nov) debris(g, r, 8, 4, 1.5, 0.08, ['#7f9092', '#5a5648', '#3c3630']);
   },
   kiosek(g, r, o) {
     const s = r.f(0, 40),

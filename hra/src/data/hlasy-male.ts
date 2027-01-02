@@ -272,9 +272,9 @@ export const MALE: Maly[] = [
     id: 'poklad',
     d: 'nahravka',
     ic: 'lopata',
-    cs: 'Pod hruškou',
+    cs: 'Pod jabloní',
     ru: 'Magnetofon na větvi',
-    v: ['Pod hruškou. Dva metry. Promiň.', 'Kdo tohle slyší, ať kope.', 'Nestihli jsme to odvézt. Je to vaše.'],
+    v: ['Pod jabloní. Dva metry. Promiň.', 'Kdo tohle slyší, ať kope.', 'Nestihli jsme to odvézt. Je to vaše.'],
     t: 'Hlas z větve. Baterie vydrží déle než lidi.',
     s: 'Magnetofon visí na větvi. Pod ním je zem měkčí.',
     vez: ['@chest:co nestihli odvézt'],
@@ -299,12 +299,12 @@ export const MALE: Maly[] = [
       dal('Páska dojela a začala znovu. Nebylo to pro tebe.')
     ],
     kul: ['jablon', 'krabice'],
-    dar: ['jablon', 'Hrušeň z větve, na které visel hlas. Letos chytla.'],
+    dar: ['jablon', 'Jabloň z větve, na které visel hlas. Letos chytla.'],
     jinak: {
-      v: ['Pod hruškou. Prosím, jenom zalít.', 'Pod hruškou. Měl ji rád.'],
+      v: ['Pod jabloní. Prosím, jenom zalít.', 'Pod jabloní. Měl ji rád.'],
       s: 'Pod měkkou hlínou je malý křížek. „Šarik, 1971 až 1985.“',
       o: [
-        V('Zalít hrušku', 'water', 100, { t: 'Na pásce někdo poděkoval. Pokaždé na stejném místě.', hl: 1, nal: 0.5, xp: 70, loot: 'uspory', n: 2 }),
+        V('Zalít jabloň', 'water', 100, { t: 'Na pásce někdo poděkoval. Pokaždé na stejném místě.', hl: 1, nal: 0.5, xp: 70, loot: 'uspory', n: 2 }),
         V('Stejně kopat', 'lopata', 100, { t: 'Obojek a medaile za statečnost. Nic víc.', hl: 2, give: 'medaile', nal: -0.4 }),
         V('Vzít magnetofon', 'nahrat', 100, { t: 'V tichu to tam vypadá úplně jinak.', hl: 2, give: 'magnetofon', nal: -0.2 })
       ]

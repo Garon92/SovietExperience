@@ -206,7 +206,7 @@ export function wmat(o: WO = {}): WMat {
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;${o.kola ? KOLA : ''}${o.declV || ''}`
+        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; varying vec3 vLn; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;${o.kola ? KOLA : ''}${o.declV || ''}`
       )
       .replace(
         '#include <beginnormal_vertex>',
@@ -235,16 +235,16 @@ export function wmat(o: WO = {}): WMat {
           #endif
           vPl=vec3(c,1.+emi-100.-q*20.+fract(dot(vWp.xz,vec2(.371,.737)))*9.);
           vec3 o=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*c.x*vPw.x*.5+vec3(0.,c.y*vPw.y,0.)+vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*(projectionMatrix[3][3]>.5?.18:.004);
-          vWp+=o; mvPosition=viewMatrix*vec4(vWp,1.); gl_Position=projectionMatrix*mvPosition; } ${o.pevne ? 'vWp=transformed;' : o.jede ? 'vWl=transformed;' : ''} }`
+          vWp+=o; mvPosition=viewMatrix*vec4(vWp,1.); gl_Position=projectionMatrix*mvPosition; } ${o.pevne ? 'vWp=transformed;' : o.jede ? 'vWl=transformed; vLn=objectNormal;' : ''} }`
       );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform float uSpina,uSnih; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${SMK} ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
+      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; varying vec3 vLn; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform float uSpina,uSnih; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${SMK} ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
       ${PLAMEN}
       ${o.decl || ''}
-      vec4 tri3(float k){ vec3 a=abs(vWn); a*=a*a; a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
+      vec4 tri3(float k){ vec3 a=abs(${o.jede ? 'vLn' : 'vWn'}); a*=a*a; a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
       )
       .replace(
         '#include <clipping_planes_fragment>',

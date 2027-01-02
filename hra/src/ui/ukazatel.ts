@@ -21,6 +21,7 @@ import { stavStroje } from './stroj';
 import { jmHaldy, naHalde, type Lozisko } from '../data/vyroba';
 import { vidiKus, darPod } from '../game/kulisy';
 import { radkyDaru } from '../game/dary';
+import { DOSAH, dvereU } from '../game/mojeulice';
 import { sanceOmracit, smiOmracit, uspany } from '../game/umim';
 import { coZeTmy } from './pliz';
 import { podMysi } from '../game/zarid';
@@ -292,7 +293,9 @@ export class Ukazatel {
       const D = dar;
       k = 'd' + D.id;
       this.rohy(D.x, D.z, D.w, D.h, Y, BARVY.stroj);
-      say = () => ({ ic: ic(D.v.ic), h: D.v.cs, p: D.v.dar[1], r: radkyDaru(D.id) });
+      const o = dvereU(G.c, G.city),
+        p = o && Math.hypot(D.x - o[0], D.z - o[1]) <= DOSAH;
+      say = () => ({ ic: ic(D.v.ic), h: D.v.cs, p: D.v.dar[1], r: radkyDaru(D.id), ...(p && { d: 'Přenést jde při zařizování ulice (Z).' }) });
     } else if (G.lvl.in(c.x, c.z) && G.lvl.mine(() => G.lvl.free(c.x, c.z)) && (!G.floor || G.sees(c))) {
       k = 'z' + c.x + ',' + c.z;
       this.rohy(c.x, c.z, 1, 1, Y, BARVY.krok);

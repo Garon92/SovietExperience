@@ -189,7 +189,10 @@ VSE.forEach((m, i) => {
   // je na čem sedět nebo ležet, a dá se k tomu dojít
   const posezeni = F.puts.filter(p => p.room === hlavni?.id).flatMap(p => (p.k === 'luzko' ? [0] : mistaKSezeni(p as never).map(() => 0))).length;
   over(!hlavni || posezeni >= 2, `${m} ${id}: v hlavním pokoji se vejde jen ${posezeni}`);
-  over(!hlavni || hlavni.cells.filter(p => F.lvl.free(...p)).length >= 5, `${m}: v hlavním pokoji se nedá hnout`);
+  over(
+    !hlavni || hlavni.cells.filter(p => F.lvl.free(...p)).length >= 5,
+    `${m} ${id} ${k}: v hlavním pokoji se nedá hnout: ${hlavni?.type} ${hlavni?.cells.length} polí, volných ${hlavni?.cells.filter(p => F.lvl.free(...p)).length}: ${[...co].join(' ')}`
+  );
   sedi += posezeni;
   const ted = S.t;
   S.t = ted - 9 * 60;
@@ -235,6 +238,83 @@ VSE.forEach((m, i) => {
     vety.has(V.oKom(MISTA[m].dal.o[w].s, v, false)) && !vety.has(V.oKom(MISTA[m].dal.o[1 - w].s, v, false)),
     `${m}: sousedé si pletou, jak to dopadlo`
   );
+  // obě cesty se opravdu liší: kdo tam sedí, co říká, v kolik je otevřeno a co z toho hráč má; na tlačítku stojí totéž
+  const T0 = S.t,
+    pulnoc = Math.floor(T0 / 1440) * 1440,
+    jak = [0, 1].map(q => {
+      v.v = q as 0 | 1;
+      const C = MISTA[m].dal.o[q],
+        vse = new Set<string>();
+      let hodin = 0,
+        zavreno = 0;
+      for (let h = 0; h < 72; h++) {
+        S.t = pulnoc + h * 60 + 5;
+        const L = V.hoste(c, k);
+        if (L.length) hodin++;
+        for (const x of L) vse.add(x.line);
+        if (V.zamcenoNaNoc(c, k)) zavreno++;
+        over(!(L.length && V.zamcenoNaNoc(c, k)), `${m}/${q}: je zamčeno a sedí tam lidé`);
+      }
+      for (const x of vse) over(C.host.includes(x), `${m}/${q}: host mluví, jako by se nic nerozhodlo: ${x}`);
+      over(C.co.length <= 46, `${m}/${q}: na tlačítku je toho moc: ${C.co}`);
+      S.t = pulnoc + 12 * 60;
+      delete v.dn;
+      Object.assign(S, { hp: 20, warm: 10, food: 10, water: 10, nrg: 10 });
+      S.inv = [];
+      S.eq.telo = mk('vatnik', 1);
+      S.eq.telo.o = 60;
+      S.eq.zbran = mk('puska', 1);
+      S.eq.zbran.o = 80;
+      const u = hovor(G, k),
+        x = moznosti(G, u).find(y => y.id === 'mistoL'),
+        pred = { hp: S.hp, warm: S.warm, food: S.food, water: S.water, nrg: S.nrg },
+        dov = { ...S.dov };
+      over(x && !x.off && x.t!.includes(C.co), `${m}/${q}: u akce se neříká, jak to teď je: ${x?.t}`);
+      const O = odpovez(G, u, 'mistoL');
+      for (const [f, n] of Object.entries(C.fx || {})) {
+        const ma = (S as any)[f] - (pred as any)[f];
+        over(Math.abs(ma - n!) < 5, `${m}/${q}: ${f} má přidat ${n}, přidalo ${ma.toFixed(1)}`);
+        if (/tobě|odpočinek/.test(C.co))
+          over(C.co.includes(f === 'food' || f === 'hp' || f === 'nrg' ? `+${n}` : ''), `${m}/${q}: číslo na tlačítku nesedí: ${C.co}`);
+      }
+      return {
+        vse: [...vse].sort().join(),
+        hodin,
+        zavreno,
+        dal: JSON.stringify([
+          O.pozn?.length,
+          S.eq.telo.o,
+          S.eq.zbran.o,
+          S.inv.map(s => s.i),
+          Object.entries(S.dov).flatMap(([a, n]) => (n !== (dov as any)[a] ? [a, Math.round((n! - ((dov as any)[a] || 0)) * 100)] : [])),
+          C.fx,
+          x?.im
+        ]),
+        eq: [S.eq.telo.o || 0, S.eq.zbran.o || 0]
+      };
+    });
+  over(jak[0].vse !== jak[1].vse, `${m}: po obou rozhodnutích tam sedí titíž lidé`);
+  over(jak[0].dal !== jak[1].dal || m === 'poslech', `${m}: po obou rozhodnutích má hráč totéž: ${jak[0].dal}`);
+  if (m === 'ohrivarna') {
+    over(jak[0].hodin > 66 && !jak[0].zavreno && jak[1].zavreno === 21, `ohřívárna: otevřeno ${jak[0].hodin} h, zamčeno ${jak[1].zavreno} h`);
+    // v noci je zamčeno; kdo zaklepe, tomu otevřou
+    S.t = pulnoc + 3 * 60;
+    const [b, s, f, n] = k.split('/').map(Number),
+      N = new Floor(G.city.blds[b], s, f, c.seed, { misto: (q: number) => V.mistoV(c, [b, s, f, q].join('/')) } as any),
+      d = N.lvl.doors.find(d => d.kind === 'byt' && d.flat === n);
+    over(d && V.zamcenoNaNoc(c, k), 'ohřívárna: ve tři ráno není zamčeno');
+    over(G.occ(b, s, f, n) === 'lide', `ohřívárna: na zaklepání nikdo neotevře (${G.occ(b, s, f, n)})`);
+  }
+  if (m === 'dilna') {
+    over(jak[0].eq[1] === 50 && jak[0].eq[0] === 60, `dílna, všechno: ${jak[0].eq}`);
+    over(jak[1].eq[1] === 80 && jak[1].eq[0] === 15, `dílna bez zbraní: ${jak[1].eq}`);
+    delete v.dn;
+    delete S.eq.telo.o;
+    over(moznosti(G, hovor(G, k)).find(q => q.id === 'mistoL')?.off === 'zbraně tu nespravují', 'dílna bez zbraní neřekne proč');
+  }
+  delete S.eq.zbran;
+  S.t = T0;
+  v.v = w as 0 | 1;
   // kdo umřel, po tom zůstane zařízený byt, ale nic víc
   c.dead[c.adr[k]] = 1 as any;
   over(

@@ -3,13 +3,14 @@
 import type { Hra } from './base';
 import { S, add, mk, stat, type City } from '../core/state';
 import { tma } from './nebe';
-import { DLAZBY, STUPNE_U, ULICE, cenaU } from '../data/ulice';
+import { DLAZBY, LAKA_LINKA, STUPNE_U, ULICE, cenaU } from '../data/ulice';
 import { STROMY, UKLID, ZBUDE_VAGON } from '../data/vyroba';
 import { PROPS, propBox, stojiV, type PropDef, type PropKind } from '../world/props';
 import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
 import { pridej, rozdelej, rozsvitLampu, zhasniLampu } from '../world/pridane';
 import { maDomov, zatemneno } from './svet';
+import { CENA_RETEZU } from './retez';
 import { presunKram } from './kram';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
@@ -34,6 +35,7 @@ export interface VRuceU {
     klic?: string;
     byl?: [number, number, number] | [number, number];
     kram?: 1;
+    /** dárek od hlasu: stěhuje se celý a nerozebírá se */ dar?: string;
     mesto?: () => void;
   };
 }
@@ -61,7 +63,7 @@ export function pridaU(c: City, k: string): number {
 }
 export const stupenU = (c?: City): number => (c?.ulice?.length ? STUPNE_U.filter(([n]) => krasa(c) >= n).length - 1 : 0);
 /** O kolik víc lidí přijde do krámu a přibude sousedů. */
-export const lakaU = (c?: City) => 1 + stupenU(c) * 0.06;
+export const lakaU = (c?: City) => 1 + stupenU(c) * 0.06 + (c?.linka ? LAKA_LINKA : 0);
 export const maVec = (c: City | undefined, k: string) => !!c?.ulice?.some(v => v[0] === k);
 export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU(c);
 
@@ -71,7 +73,7 @@ export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU
  * Při zatemnění zhasnou s městem a po odvolání zase naskočí; malá lucerna z dálky vidět není.
  */
 export const sviU = (c: City, k: string, ted = false) => !ULICE[k]?.sv || (jeTma(ted) && (k === 'lucerna' || (proudDoma(c) && !zatemneno(c.id))));
-const proudDoma = (c: City) => {
+export const proudDoma = (c: City) => {
   const h = c.houses[c.base.b + '/' + c.base.sec];
   return !!h?.el && !((h.tma || 0) > S.t);
 };
@@ -248,11 +250,10 @@ export const klicVenku = (E: Estate, i: number, p: Prop): string =>
 export const jdeZvednout = (p: Prop): boolean =>
   !p.off &&
   !p.sta &&
-  !p.dar &&
   !p.hl &&
   !p.sez &&
   p.okl !== 'vagon' &&
-  (!!p.ul || !!p.okl || !!(p as any).kram || (!!ULICE[p.k] && !!UKLID[p.k] && !STROMY.has(p.k)));
+  (!!p.ul || !!p.okl || !!p.dar || !!(p as any).kram || (!!ULICE[p.k] && !!UKLID[p.k] && !STROMY.has(p.k)));
 /** Věc pod paprskem myši: `a` je bod na zemi, `b` o metr výš. Vyhrává ta, která je nejblíž k oku. */
 export function podMysiU(G: G, a: { x: number; z: number }, b: { x: number; z: number }): Prop | null {
   const o = dvereU(G.c, G.city);
@@ -304,7 +305,8 @@ export function zvedniU(G: G, p: Prop): VRuceU | null {
     presunKram(G, null);
     return v;
   }
-  if (p.ul) {
+  if (p.dar) v.odkud!.dar = p.dar;
+  else if (p.ul) {
     if (p.ul[5]) v.mest = 1;
     v.id = p.ul[6];
     c.ulice = c.ulice!.filter(q => q !== p.ul);
@@ -339,7 +341,13 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number, min = 
     return true;
   }
   let p: Prop | null = null;
-  if (v.odkud?.klic) {
+  const d = v.odkud?.dar && S.hl?.dary.find(q => q.id === v.odkud!.dar);
+  if (v.odkud?.dar) {
+    if (!d) return false;
+    Object.assign(d, { x, z, ry, m: c.id, muj: 1 });
+    G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true, txt: v.txt })]));
+    p!.dar = d.id;
+  } else if (v.odkud?.klic) {
     (c.okoli ||= {})[v.odkud.klic] = [x, z, ry];
     G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true })]));
     p!.okl = v.odkud.klic;
@@ -385,21 +393,28 @@ export const rozebratNe = (v: VRuceU): string =>
     ? 'Ještě to nestojí'
     : v.odkud?.kram
       ? 'Krám se jen stěhuje'
-      : /^marin/.test(v.odkud?.klic || '')
-        ? 'Někdo v ní bydlí'
-        : v.odkud?.klic === 'uhli'
-          ? 'Tím uhlím se topí'
-          : '';
+      : v.odkud?.dar
+        ? 'Dárek se na prkna nerozebírá'
+        : /^marin/.test(v.odkud?.klic || '')
+          ? 'Někdo v ní bydlí'
+          : v.odkud?.klic === 'uhli'
+            ? 'Tím uhlím se topí'
+            : '';
 /** Co by zbylo z věci, která stojí na ulici. */
 export const zbudeP = (p: { k: string; ul?: Prop['ul']; okl?: string }): [string, number][] | undefined =>
   p.okl === 'vagon' ? ZBUDE_VAGON : p.ul && !p.ul[5] ? cenaU(p.k) : UKLID[p.k];
 /** Jde věc ze dvora uklidit? Co patří na stavbu, zůstane stát. Vrátí, co z ní zbude. */
 export const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 /** Co by z věci zbylo. */
-export const zbudeU = (v: VRuceU): [string, number][] => (v.mest ? UKLID[v.k] || [] : v.odkud?.klic ? UKLID[v.k] || [] : cenaU(v.k));
+export const zbudeU = (v: VRuceU): [string, number][] =>
+  v.odkud?.dar ? [] : v.mest ? UKLID[v.k] || [] : v.odkud?.klic ? UKLID[v.k] || [] : sRetezem(v.id, cenaU(v.k));
+/** Na raketě visí světelný řetěz: rozebere se s ní. */
+const sRetezem = (id: number | undefined, L: [string, number][]): [string, number][] =>
+  id && S.cities[S.city]?.retez === id ? [...L, ...CENA_RETEZU] : L;
 /** Rozebere, co drží: materiál je zpátky ve skladu. */
 export function rozeberU(G: G, v: VRuceU): [string, number][] {
   const L = zbudeU(v);
+  if (v.id && v.id === G.c.retez) delete G.c.retez;
   if (v.odkud?.klic) (G.c.okoli ||= {})[v.odkud.klic] = 0;
   delete G.c.vruceU;
   pamatujVybrane(G.c, v.k, v.id ? G.c.venku?.['u:' + v.id] : v.vybrana);
