@@ -304,14 +304,14 @@ export const stupen = (up: string[] | undefined, slot: string): number => {
   if (up) for (const d of SLOT[slot].L) if (up.includes(d.id)) n = STUP[d.id].n;
   return n;
 };
-// ——— co stupně dělají ———
+// ——— co stupně dělají: „o třetinu“ je přesně třetina, jinak poslední kus chybí tam, kde má podle karty být ———
 export const rychlU = (up?: string[]) => [1, 1.12, 1.25, 1.42][stupen(up, 'stroj')];
-export const usporaU = (up?: string[]) => [1, 0.67, 0.55, 0.42][stupen(up, 'nadrz')];
-export const korbaU = (up?: string[]) => [1, 1.33, 1.6, 1.9][stupen(up, 'korba')];
+export const usporaU = (up?: string[]) => [1, 2 / 3, 0.55, 0.42][stupen(up, 'nadrz')];
+export const korbaU = (up?: string[]) => [1, 4 / 3, 1.6, 1.9][stupen(up, 'korba')];
 export const teploU = (up?: string[]) => [0, 14, 24, 34][stupen(up, 'kamna')];
 /** kolik škody z přepadení projde */ export const ranaU = (up?: string[]) => [1, 0.5, 0.25, 0.1][stupen(up, 'pancir')];
 /** kolik nočních přepadení zbude */ export const nocU = (up?: string[]) => [1, 0.8, 0.66, 0.5][stupen(up, 'svetla')];
-export const poruchU = (up?: string[]) => [1, 0.67, 0.5, 0.3][stupen(up, 'odpr')];
+export const poruchU = (up?: string[]) => [1, 2 / 3, 0.5, 0.3][stupen(up, 'odpr')];
 /** s kolika životy nastoupí ten, kdo do vlaku vleze */ export const zivotU = (up?: string[]) => [1, 1, 0.8, 0.6][stupen(up, 'kulomet')];
 /** kolik nočních přepadení zbude díky pancíři vagonů */ export const klidU = (up?: string[]) => [1, 0.88, 0.75, 0.6][stupen(up, 'opan')];
 /** o kolik míň škody přežije trať, když jsou i vagony v plechu */ export const skodaU = (up?: string[]) => [1, 0.95, 0.8, 0.65][stupen(up, 'opan')];

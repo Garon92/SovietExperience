@@ -25,6 +25,7 @@ import {
   NA_BYT,
   nocniOpravy,
   opraveny,
+  MIN_VCHODU,
   opravVchod,
   Oprava,
   prace,
@@ -43,7 +44,7 @@ import { rozestavene, STAVENI } from '../game/pristav';
 import { tokDne } from '../game/dvory';
 import { stavetDum } from './pristav';
 import { audio } from '../audio/audio';
-import { ic, prazdno, prekresli } from './kit';
+import { ic, prazdno, prekresli, trvaR } from './kit';
 import { T } from './rozhovor';
 import { misto } from '../data/mista';
 import { domov } from '../game/svet';
@@ -275,7 +276,7 @@ export function domyTab(ui: Ui, host: HTMLElement) {
     ev.stopPropagation();
     const [k, co] = x.dataset.op!.split('|'),
       [b, s] = k.split('/').map(Number);
-    if (!opravVchod(G, b, s, co as Oprava, co === 'el' ? 45 : 90)) return;
+    if (!opravVchod(G, b, s, co as Oprava, MIN_VCHODU[co as Oprava])) return;
     stopaOpravy(G, b, s, co as Oprava);
     ui.hud();
     G.checkGoals();
@@ -296,7 +297,7 @@ export function oprava(ui: Ui, k: string, co: Oprava, ne = ''): string {
     ma = G.can(cena);
   return `<div class="obo">${ic(ik)}<b>${cs}</b>${ui.cost(cena)}<button class="bt ${!ne && ma ? 'g' : ''}" data-op="${k}|${co}" ${
     ne || !ma ? 'disabled' : ''
-  } ${T(co === 'el' ? 'Opravit proud' : 'Opravit topení', co === 'el' ? 'Nové pojistky, vedení a žárovky na schody.' : 'Kotel ve sklepě, trubky a kamínka.', [], ne || (ma ? undefined : 'Chybí materiál.'))}>${ic('hammer')}Opravit</button></div>`;
+  } ${T(co === 'el' ? 'Opravit proud' : 'Opravit topení', co === 'el' ? 'Nové pojistky, vedení a žárovky na schody.' : 'Kotel ve sklepě, trubky a kamínka.', ne || !ma ? [] : [trvaR(MIN_VCHODU[co])], ne || (ma ? undefined : 'Chybí materiál.'))}>${ic('hammer')}Opravit</button></div>`;
 }
 /** Co v domě platí, rovnou na kartě: pravidlo, co dává, a klikem se změní. */
 function pravidloRadek(k: string, my?: string): string {

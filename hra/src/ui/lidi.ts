@@ -274,6 +274,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       [...S.parta, ...c.crew].findIndex(q => q.id === kdo || 'h' + q.id === kdo)
     ),
     slot: Slot | '' = '',
+    /** lepší kus by byl, ale místo drží něco zamčeného nebo pojmenovaného */ nechal = false,
     /** ukázat i to, co by se do dvou řad nevešlo */ vsechny = false,
     /** koho se chystá propustit (i s tím, kdo by odešel s ním): potvrzení platí jen pro něj */ pryc = '',
     /** čí karta je zrovna vidět */ vKarte = '';
@@ -372,7 +373,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       }).join('')}${
         slot || q.vyp || !(ven ? usklad() : doma)
           ? ''
-          : `<button class="bt" data-vyzb="jeden" ${T('Vybavit', `Dá ${q.f ? 'jí' : 'mu'} ze skladu, co je lepší než to, co má. Zamčené věci nechá být.`)}>${ic('armor')}Vybavit</button>${A.length > 1 ? `<button class="bt" data-vyzb="vse" ${T('Vybavit všechny', 'Nejdřív ty, co jdou s tebou.')}>${ic('people')}Všechny</button>` : ''}`
+          : `<button class="bt" data-vyzb="jeden" ${T('Vybavit', `Dá ${q.f ? 'jí' : 'mu'} ze skladu, co je lepší než to, co má. Zamčené a pojmenované věci nechá být.`)}>${ic('armor')}Vybavit</button>${A.length > 1 ? `<button class="bt" data-vyzb="vse" ${T('Vybavit všechny', 'Nejdřív ty, co jdou s tebou.')}>${ic('people')}Všechny</button>` : ''}`
       }${
         slot
           ? `<div class="gr">${
@@ -500,13 +501,16 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       q.eq[sl] = y;
       return true;
     },
-    /** To nejlepší ze skladu na každé místo. Zamčené a pojmenované věci nechá být. */
+    /** To nejlepší ze skladu na každé místo. Zamčené a pojmenované věci nechá být, ať leží ve skladu, nebo je má na sobě. */
     vyzbroj = (q: Crew): number => {
       let n = 0;
       if (!usklad()) return 0;
       for (const [sl] of SLOTY) {
-        const s = lepsiNaDruha(sl, S.store, q.eq?.[sl], q);
-        if (s && oblec(q, sl, s, S.store)) n++;
+        const ma = q.eq?.[sl],
+          s = lepsiNaDruha(sl, S.store, ma, q);
+        if (!s) continue;
+        if (ma && (ma.jm || jeZam(ma))) nechal = true;
+        else if (oblec(q, sl, s, S.store)) n++;
       }
       return n;
     },
@@ -656,8 +660,13 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       return draw();
     }
     if ((x = f('[data-vyzb]'))) {
+      nechal = false;
       const n = (x.dataset.vyzb === 'vse' ? L().filter(y => !daleko(y)) : [q]).reduce((a, y) => a + vyzbroj(y), 0);
-      ui.toast(n ? `Vyměněno kusů: ${n}` : 'Nic lepšího ve skladu není', 'armor', n ? 1 : 0);
+      ui.toast(
+        n ? `Vyměněno kusů: ${n}` : nechal ? 'Zamčené a pojmenované věci vyměníš jen ručně' : 'Nic lepšího ve skladu není',
+        'armor',
+        n ? 1 : 0
+      );
       if (n) {
         audio.sfx('loot');
         G.oblecParty?.();

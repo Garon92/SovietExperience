@@ -1,6 +1,8 @@
 // Čísla věci v dílně: co umí teď, o kolik se změní a co přidá která úprava právě tomuhle kusu.
 import { it, St } from '../core/state';
+import { KRIT } from '../data/boj';
 import { niciSe, UPR } from '../data/dilna';
+import { akciNaRanu } from '../game/vystroj';
 export const dvoj = (v: number, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
 /** Co které číslo znamená: bublina u řádku i u suroviny. */
 export const VYZ: Record<string, string> = {
@@ -8,7 +10,7 @@ export const VYZ: Record<string, string> = {
   'akcí na útok': 'Kolik akcí z tahu spolkne jeden útok. Míň je líp.',
   dostřel: 'Na kolik metrů dostřelíš.',
   přesnost: 'Přičítá se k šanci, že zasáhneš.',
-  'kritická rána': 'Šance na ránu ×1,8.',
+  'kritická rána': `Šance na ránu ×${String(KRIT).replace('.', ',')}.`,
   zásobník: 'Kolik výstřelů dáš bez přebití.',
   'dávek bez přebití': 'Jeden útok spolkne víc nábojů. V závorce je, kolik se jich vejde do zásobníku.',
   'na ledu': 'V mrazu se na ulici při běhu klouže a pád stojí celý tah.',
@@ -41,7 +43,7 @@ export function cisla(a: any, b: any): Cislo[] {
     ra = (k: string, x: string, dl: number, dobre: number, u = '') => R.push({ n: k, x, dl: r1(dl), dobre, u }),
     zm = (o: any) => Math.max(0, 8 - (o.mz ?? 5)) * 1.7;
   if (b.dmg) ra('rána', `${b.dmg[0]}–${b.dmg[1]}`, Math.round((b.dmg[0] + b.dmg[1] - a.dmg[0] - a.dmg[1]) / 2), 1);
-  if (b.ap && b.slot) ra('akcí na útok', '' + b.ap, b.ap - a.ap, -1);
+  if (b.ap && b.slot) ra('akcí na útok', '' + akciNaRanu(b), akciNaRanu(b) - akciNaRanu(a), -1);
   if (b.rng > 2) ra('dostřel', b.rng + ' m', b.rng - a.rng, 1, ' m');
   if (b.dmg) {
     ra('přesnost', (n(b.hit) >= 0 ? '+' : '−') + Math.abs(n(b.hit)) + ' %', n(b.hit) - n(a.hit), 1, ' %');

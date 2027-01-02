@@ -87,7 +87,7 @@ import {
   zUprav,
   DOHLED_DRUHA
 } from './parta';
-import { prebitAp, zasekne } from './vystroj';
+import { akciNaRanu, prebitAp, zasekne } from './vystroj';
 import { zajmi } from './umeni';
 import { vyrizeno } from './domovnik';
 import { pustiSchody } from './moskva-vez';
@@ -96,7 +96,7 @@ import { misto } from '../data/mista';
 import { maDomov, domov } from './svet';
 import { podMestem, vMetru } from './podzemi';
 import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
-import { BODNUTI, DOSAH_HODU, KOL_SPI, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
+import { BODNUTI, DOSAH_HODU, KOL_SPI, KRIT, KRIT_DRUHA, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, VODA, ZARE } from '../data/boj';
 import { rozkaz } from './rozkazy';
 import { druhVeci } from '../data/dilna';
 import { vzdal, say } from './people';
@@ -304,8 +304,7 @@ const MIRIS = 'míříš na ',
   KAM_CS: Record<Part, string> = { hlava: 'hlavu', telo: 'tělo', ruce: 'ruce', nohy: 'nohy' },
   /** Bodnutí bajonetem: rozhoduje ruka, ne puška. */ silaBodnuti = () => 1 + mod('melee') / 100;
 /** O kolik víc bolí rána do zad. */
-const KRIT = 1.8,
-  ZEZADU = 1.25,
+const ZEZADU = 1.25,
   /** rána, na kterou si odstřelovač celé kolo mířil */ MIRENA = 1.9,
   /** rána z přikrčení, než se soupeři vzpamatují */ ZE_TMY = 1.5;
 /** Holá pěst: rána odrůstá se silou, v boji i v popisku. */
@@ -755,14 +754,14 @@ export class Fight {
   }
   cost() {
     const d = this.d();
-    return Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo && !this.hazi && !this.bod() ? 1 : 0));
+    return this.hazi || this.bod() ? Math.max(1, d.ap!) : akciNaRanu(d);
   }
   /** Kolik akcí by rána stála s touhle zbraní v ruce a jestli by to byla jen pěst: bez nábojů se střílet nedá. */
   cena(w: St | null | undefined): [ap: number, pest: boolean] {
     const d = w && it(w);
     if (!d) return [3, true];
     if (d.ammo && !this.maNaRanu(w!)) return d.ef?.bajonet ? [d.ap!, false] : [3, true];
-    return [Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo ? 1 : 0)), false];
+    return [akciNaRanu(d), false];
   }
   /** Bonus k ráně, kterou hráč opravdu dá: pěsti ani hodu nepomůže, co je na zbrani v ruce. */
   private bonus(m: 'hit' | 'crit' | 'melee' | 'gun') {
@@ -2806,7 +2805,7 @@ export class Fight {
         this.bil = u;
         if (hit) {
           const prvni = 'atamanka' + q.id,
-            cr = (jm === 'atamanka' && !this.used.has(prvni)) || R.ch(0.08 + zUprav(s, 'crit') / 100),
+            cr = (jm === 'atamanka' && !this.used.has(prvni)) || R.ch(KRIT_DRUHA + zUprav(s, 'crit') / 100),
             k =
               R.f(d.dmg![0], d.dmg![1]) *
               (0.75 + q.lvl * 0.07) *
@@ -2839,7 +2838,8 @@ export class Fight {
               u.hp = Math.min(u.max, u.hp + 9);
               G.ui.float(u.head, '+9', '#9fd67a');
             }
-            await this.harm(f, k, cr, d, u);
+            // hvězdička znamená totéž co u hráče; kdo stojí vedle, ten dostane obyčejnou ránu
+            await this.harm(f, k * (cr ? KRIT : 1), cr, d, u);
             for (const x of sousedi)
               if ((x.st as string) !== 'mrtvy' && this.foes.includes(x)) {
                 this.ucinky(x, d, jm, Z);

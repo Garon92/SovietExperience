@@ -599,12 +599,16 @@ export class Yard {
   uVody(cs: P2[]) {
     return (this.E.voda || []).some(([x0, z0, x1, z1]) => cs.some(([x, z]) => x >= x0 - 2 && x <= x1 + 1 && z >= z0 - 2 && z <= z1 + 1));
   }
-  /** Co stroj dělá. Číslo receptu platí, dokud nepřibude výzkum; pak ho drží klíč. */
-  /** Co se do stroje opravdu nosí: pole v kraji s hotovou přehradou vodu nechce. */
-  vstupy(m: Mach): [string, number][] {
-    const L = (this.rec(m)?.in || []) as [string, number][];
-    return m.k === 'pole' && this.env.zavlaha ? L.filter(([i]) => i !== 'voda') : L;
+  /** Co recept na tomhle dvoře opravdu chce: pole v kraji s hotovou přehradou vodu nepotřebuje. */
+  vstupyR(k: string, r?: Rec): [string, number][] {
+    const L = (r?.in || []) as [string, number][];
+    return k === 'pole' && this.env.zavlaha ? L.filter(([i]) => i !== 'voda') : L;
   }
+  /** Co se do stroje opravdu nosí. */
+  vstupy(m: Mach): [string, number][] {
+    return this.vstupyR(m.k, this.rec(m));
+  }
+  /** Co stroj dělá. Číslo receptu platí, dokud nepřibude výzkum; pak ho drží klíč. */
   rec(m: Mach): Rec | undefined {
     const r = this.rt.get(m),
       v = S.vyz.length;

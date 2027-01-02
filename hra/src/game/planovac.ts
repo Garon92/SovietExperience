@@ -97,7 +97,7 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
       // zboží, které v tomhle kraji nevznikne ani z ničeho, se vozí: stroje na něj by neměly z čeho dělat
       if (cesta.length && !stroje(Y, d.k, d.r).length && vazne(i, Y.c.kraj)?.i === i && !zatimNe(i, Y.c.kraj)) return void dela.set(i, null);
       const nav = 1 + navicPrumer(Y, d.k, d.r);
-      for (const [j, k] of d.r.in) pridej(j, (n * k) / d.r.n / nav, h + 1, [...cesta, i]);
+      for (const [j, k] of Y.vstupyR(d.k, d.r)) pridej(j, (n * k) / d.r.n / nav, h + 1, [...cesta, i]);
     };
   pridej(cil, zaMin, 0, []);
   // co samo nikdo nedělá, ale vzniká to vedle něčeho: hlavní věci se udělá víc a její přebytek pak musí mít kam téct

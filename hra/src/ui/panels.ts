@@ -69,7 +69,7 @@ import { bod, kartaT, pravidloT } from '../game/bonusy';
 import { ATTR, Attr, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
-import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli } from './kit';
+import { dni, el, ic, im, itm, por, pct, zamek, prazdno, prekresli, trvaR } from './kit';
 import { coChybi, cizich } from './zdroje';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -422,7 +422,7 @@ export class Panels {
               l ? `<p class="kdes ${zde ? 'tu' : ''}">${ic(zde ? 'check' : 'kam')}${zde ? 'stojí tady' : kde}</p>` : ''
             }${this.stavStanice(s.id, l)}${k ? this.cost(k) : ''}<div class="ac3">${
               k
-                ? `<button class="bt ${ne ? '' : 'g'}" data-b="${s.id}" ${ne ? 'disabled ' + TT(l ? 'Vylepšit' : 'Postavit', ne) : ''}>${ic('hammer')}${l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit'}</button>`
+                ? `<button class="bt ${ne ? '' : 'g'}" data-b="${s.id}" ${ne ? 'disabled ' + TT(l ? 'Vylepšit' : 'Postavit', ne) : TT(l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit', '', [trvaR(G.minutStanice(l))])}>${ic('hammer')}${l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit'}</button>`
                 : ''
             }${sem ? `<button class="bt" data-pre="${s.id}" ${TT('Přestěhovat sem', 'Hodina práce, neztratí se nic.', [['teď stojí', kde]])}>${ic('hand')}Přestěhovat sem</button>` : ''}</div></div>`;
           }).join('')}</div>`;

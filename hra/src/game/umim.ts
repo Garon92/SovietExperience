@@ -2,7 +2,7 @@
 import { zBalkonuNaBalkon } from '../world/balkony';
 import { stopaOpravy } from './okoli';
 import { podMestem } from './podzemi';
-import { opravVchod } from './obyvatele';
+import { MIN_VCHODU, opravVchod } from './obyvatele';
 import { halaJde } from './tovarna';
 import { poStavbe } from './pristav';
 import * as THREE from 'three';
@@ -492,7 +492,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
         id === 'el' ? 1900 : 2600,
         id === 'el' ? 'Pojistky a dráty' : 'Kotel a trubky',
         id === 'el' ? 'search' : 'attack',
-        id === 'el' ? 45 : 90
+        MIN_VCHODU[id]
       ))
     )
       return;

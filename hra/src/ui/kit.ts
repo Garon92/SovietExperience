@@ -9,9 +9,9 @@ import { bonusT } from '../game/bonusy';
 import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
 import { MESTO } from '../data/cities';
-import { S, St, Crew, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
+import { S, St, Crew, hodCs, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
 import { akceDruha, dostrelDruha } from '../game/parta';
-import { prebitAp, zasekne } from '../game/vystroj';
+import { akciNaRanu, prebitAp, zasekne } from '../game/vystroj';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW, tvarPodle } from '../render/portret/lide';
@@ -51,6 +51,13 @@ export const potrva = (m: number) => {
   m = Math.max(1, Math.round(m));
   return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 };
+/** Jak dlouho práce potrvá a kdy bude hotová: „5 h 32 min, do 17:32“. */
+export const casPrace = (min: number) => {
+  const dnu = Math.floor((S.t + min) / 1440) - Math.floor(S.t / 1440);
+  return `${potrva(min)}, do ${hodCs(S.t + min)}${dnu ? (dnu > 1 ? ` za ${dnu} dny` : ' zítra') : ''}`;
+};
+/** Totéž jako řádek do bubliny. Patří ke každému tlačítku, po kterém se hodiny posunou. */
+export const trvaR = (min: number): [string, string] => ['trvá', casPrace(min)];
 /** Překreslí okno a nechá na místě všechno, co se nezměnilo: posun seznamů, rozjeté kolečko, najetou myš i rozepsané pole. */
 export function prekresli(e: Element, html: string) {
   const t = document.createElement('template');
@@ -200,10 +207,9 @@ export const akciS = (s: St): number => {
 };
 /** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. Začíná s plným zásobníkem, a když dojde, přebíjí se. Parťák nepřebíjí. */
 export const zaTah = (s: St, q?: Crew): number => {
-  const d = it(s),
-    a = d.ap || 1;
-  if (q) return Math.floor(akceDruha(q) / Math.max(1, a));
-  const cena = Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)),
+  const d = it(s);
+  if (q) return Math.floor(akceDruha(q) / Math.max(1, d.ap || 1));
+  const cena = akciNaRanu(d),
     // šipky Šeptandy se do zásobníku vracejí
     ran = d.ammo && d.mag && s.jm !== 'septanda' ? Math.max(1, Math.floor(d.mag / (d.use || 1))) : Infinity;
   let ap = akciS(s),
@@ -242,7 +248,7 @@ export const stitky = (s: St, popis = true) =>
 export const facts = (s: St, q?: Crew): string[] => {
   const d = it(s),
     o: string[] = [];
-  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, mn(d.ap!, 'akce', 'akce', 'akcí'), `${zaTah(s, q)}× za tah`);
+  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, mn(q ? d.ap! : akciNaRanu(d), 'akce', 'akce', 'akcí'), `${zaTah(s, q)}× za tah`);
   if (d.rng && d.rng > 2) o.push(`dostřel ${q && dostrelDruha(d) < d.rng ? `${dostrelDruha(d)} z ${d.rng}` : d.rng} m`);
   if (zasekne(s) >= 1) o.push(`zaseknutí ${q ? 0 : Math.round(zasekne(s))} %`);
   if (d.arm) o.push('ochrana ' + String(d.arm).replace('.', ','));

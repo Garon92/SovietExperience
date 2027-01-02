@@ -1,6 +1,7 @@
 // Stavění na dvoře: nabídka strojů, pásy, podchody a potrubí tažením, řady strojů, kopírování, vylepšování a krok zpět.
 import { posuvka } from './posuvka';
 import { poKoleji } from '../data/auta';
+import { vrakyTu } from '../game/doprava';
 import { dilaTu, neznamy } from '../game/krajove';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
@@ -638,7 +639,8 @@ export class Stavby {
             `<button class="sk ${G.can(d.kos) ? '' : 'no'}" data-s="dilo:${d.t}" ${T(
               d.cs,
               d.p,
-              d.kos.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string])
+              d.kos.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string]),
+              vrakyTu().some(a => a.dil && a.t === d.t) ? 'Jedna kostra už venku čeká. Klikem ji doděláš.' : ''
             )}>${autoIm(d.t, true)}<b>${d.cs}</b><span>${d.kos.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`
         )
         .join('');

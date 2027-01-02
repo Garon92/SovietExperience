@@ -1382,6 +1382,10 @@ export class Hra extends Dvur {
       q = STATIONS.find(s => s.id === id)!.cost[l] as [string, number][] | undefined;
     return q && !l && this.maZaklad(id) ? q.map(([i, n]) => [i, Math.ceil(n / 2)] as [string, number]) : q;
   }
+  /** Kolik minut zabere postavit stanici, nebo ji z tohohle stupně zvednout na další. */
+  minutStanice(l: number) {
+    return 60 + l * 60;
+  }
   async build(id: string) {
     const st = STATIONS.find(s => s.id === id)!,
       l = this.c.stations[id] || 0,
@@ -1411,7 +1415,7 @@ export class Hra extends Dvur {
       this.ui.toast('Materiál mezitím došel', 'hammer', -1);
       return false;
     }
-    if (!odpracuj(this, 60 + l * 60, z)) return false;
+    if (!odpracuj(this, this.minutStanice(l), z)) return false;
     misto();
     this.c.stations[id] = l + 1;
     stat('postaveno');

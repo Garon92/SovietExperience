@@ -695,6 +695,8 @@ export function opravitJde(G: Hra, b: number, s: number): string {
   }
   return 'nejdřív domovník';
 }
+/** Kolik minut ta oprava zabere. */
+export const MIN_VCHODU: Record<Oprava, number> = { el: 45, top: 90 };
 /** Opraví proud nebo topení ve vchodě. Ráno je to poznat. */
 export function opravVchod(G: Hra, b: number, s: number, co: Oprava, min = 0): boolean {
   const c = G.c,

@@ -1,4 +1,8 @@
 // POZOR, PROZRAZUJE: souboj: účinky na pár kol, dovednosti povolání a domovní řády silných soupeřů. Čísla používá game/combat.ts.
+/** Kolikrát víc bolí kritická rána, ať ji dá hráč, nebo parťák. */
+export const KRIT = 1.8;
+/** Jak často ji dá parťák sám od sebe, bez úprav na zbrani. */
+export const KRIT_DRUHA = 0.08;
 export type Fx = 'krvaci' | 'hori' | 'mrzne' | 'omracen' | 'panika' | 'oslepen' | 'spi';
 export const FX: Record<Fx, { cs: string; ic: string; t: string; col: string }> = {
   krvaci: { cs: 'Krvácí', ic: 'krvaci', t: 'každé kolo ztratí zdraví', col: '#d8503a' },

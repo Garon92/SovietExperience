@@ -288,6 +288,8 @@ export const cenaTrafa = (id = S.city): N => {
     ] as N
   ).map(([i, n]) => [i, Math.max(1, Math.round(n * k * (um('mecLevne') ? 0.5 : 1)))]);
 };
+/** Kolik minut zabere oprava trafostanice. */
+export const TRAFO_MIN = 70;
 /** Opraví k-tou trafostanici čtvrti. Vrátí, proč to nešlo. */
 /** `min` = jak dlouho oprava trvá. Prázdné = hotovo. */
 export function opravTrafo(G: Hra, k: number, min = 0): string {

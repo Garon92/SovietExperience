@@ -1,5 +1,4 @@
 // Okno vlaku: souprava, náklad, výbava a nátěr na jednom místě. Co se kupuje, se napřed ukáže přímo na vlaku a zaplatí se až tlačítkem.
-import { trva } from './cas';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { S, stat } from '../core/state';
@@ -37,7 +36,7 @@ import {
 } from '../game/souprava';
 import { nastup } from '../game/jizda-vlaku';
 import { jeZast } from '../game/zastavky';
-import { ic, klavPole, poKliku } from './kit';
+import { casPrace, ic, klavPole, poKliku } from './kit';
 import { T } from './rozhovor';
 import { castka, opravdu, sDluhem, vyplatou, zapl } from './platba';
 import { ROZTEC } from '../world/vagony3d';
@@ -254,12 +253,12 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       )}</div></div>`; // prettier-ignore
     }
     const opr = jeTu(a) ? D.cenaOprav(a) : 0,
-      mam = Math.min(opr, O.poRuce('soucastky')),
+      mam = Math.min(opr, O.bezSverenych('soucastky')),
       A = AUT[a.t];
     return `<div class="vkd"><h3>${A.cs}<small>hlavní stroj</small></h3><p>${V.length ? A.t : 'Bez vagonů se s ním jen jezdí. Se služebním vozem se v něm dá bydlet.'}${a.bp ? ' Je bez papírů, depo za něj dá míň.' : ''}</p>${fakta(faktaStroje(a))}
     ${
       opr
-        ? `<div class="opv">${zdrojeHtml([['soucastky', opr]])}${opravy(a, mam)}${B('data-opr', 'wrench', mam && mam < opr ? 'Opravit, na co mám' : a.lok?.length ? 'Opravit všechny stroje' : `Opravit na ${Math.round(D.poOprave(a, mam))} %`, `Zabere ${trva(D.minutOprav(mam) / 60)}. Čím lepší mechanik, tím líp se povede.`, mam ? '' : 'Chybí součástky')}</div>`
+        ? `<div class="opv">${zdrojeHtml([['soucastky', opr]])}${opravy(a, mam)}${B('data-opr', 'wrench', mam && mam < opr ? 'Opravit, na co mám' : a.lok?.length ? 'Opravit všechny stroje' : `Opravit na ${Math.round(D.poOprave(a, mam))} %`, `Zabere ${casPrace(D.dobaOpravy(a, mam))}. Čím lepší mechanik, tím líp se povede.`, mam ? '' : 'Chybí součástky')}</div>`
         : jeTu(a) && D.nejhorsiSt(a) < 100
           ? `<p class="mono">${D.procNeopravis(a)}.</p>`
           : ''

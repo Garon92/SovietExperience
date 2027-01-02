@@ -8,7 +8,7 @@ import * as V from '../game/vanice';
 import { domov, jeDomov } from '../game/svet';
 import { naVlaku } from '../game/souprava';
 import { prace } from './zastavka';
-import { el, ic } from './kit';
+import { el, ic, trvaR } from './kit';
 import { T } from './rozhovor';
 import { trva } from './cas';
 
@@ -91,7 +91,7 @@ export function vanOkno(ui: Ui) {
           return `<div class="${hot ? 'ok' : ''}">${ic(hot ? 'check' : u.ic)}<div><b>${u.cs}</b><small>${u.t}</small></div>${
             hot
               ? '<span>hotovo</span>'
-              : `<button class="bt mal ${ch.length ? '' : 'g'}" data-u="${k}" ${ch.length || !doma ? 'disabled' : ''} ${T(u.cs, doma ? '' : 'Jde to jen doma.', u.da.map(([i, n]) => [it(i).cs, `${has(S.inv, i) + has(S.store, i)} / ${n}`, ch.some(c => c[0] === i) ? -1 : 1]) as any)}>${u.da.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</button>`
+              : `<button class="bt mal ${ch.length ? '' : 'g'}" data-u="${k}" ${ch.length || !doma ? 'disabled' : ''} ${T(u.cs, doma ? '' : 'Jde to jen doma.', [...u.da.map(([i, n]) => [it(i).cs, `${has(S.inv, i) + has(S.store, i)} / ${n}`, ch.some(c => c[0] === i) ? -1 : 1]), trvaR(u.min)] as any)}>${u.da.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</button>`
           }</div>`;
         })
         .join('')}</div>

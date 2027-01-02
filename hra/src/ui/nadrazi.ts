@@ -14,7 +14,7 @@ import * as K from '../game/koleje';
 import * as O from '../game/obchod';
 import type { Auto } from '../game/obchod';
 import { cenaDepa, cenaLok, kdeMaji, kupLok, maDepo, ST_DEPA, sVozem } from '../game/depo';
-import { dilaTu, zalozDilo } from '../game/krajove';
+import { dilaTu, KOSTRA_MIN, zalozDilo } from '../game/krajove';
 import { nastup } from '../game/jizda-vlaku';
 import { jeTu, vydrzi } from '../game/naklad';
 import { uExpresu, uNastupiste } from '../game/nadrazi';
@@ -25,7 +25,7 @@ import { domov } from '../game/svet';
 import { hotovoSt } from '../game/tuning';
 import { trva } from './cas';
 import { audio } from '../audio/audio';
-import { dni, ic, U, vh, vw } from './kit';
+import { dni, ic, trvaR, U, vh, vw } from './kit';
 import { castka, sDluhem, zapl } from './platba';
 import { T } from './rozhovor';
 import { celaHtml, posliCety } from './trat';
@@ -215,7 +215,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         // vlastní kostra se dodělává stejně jako starý stroj, jen se tak nejmenuje
         C.push(`<div class="cstk nej"><h4>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit starý'}<small>${v.dil ? 'kostra stojí' : 'nejlevnější'}</small></h4><p>${tu ? (v.dil ? 'Čeká na koleji. Ještě chce:' : 'Stojí přímo tady.') : `${v.id.startsWith('depo:') ? 'Železničáři říkají, že stojí v depu' : 'Stojí v místě'} ${misto(v.kde)!.cs}, ${O.cz(Math.round(km(v.kde) / 10) * 10)} km. Dojeď tam a vezmi s sebou:`}</p>${tu ? zdrojeHtml(L) : veciHtml(L)}${
           tu
-            ? `<button class="bt g" data-vrak="${v.id}" ${ok ? '' : 'disabled'} ${T(v.dil ? 'Dodělat' : 'Opravit', ok ? 'Bude hned tvůj. Lepší mechanik ho spraví líp.' : 'Něco ještě chybí, je to červeně.', [['zabere', '6 h']])}>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit'}, 6 hodin</button>`
+            ? `<button class="bt g" data-vrak="${v.id}" ${ok ? '' : 'disabled'} ${T(v.dil ? 'Dodělat' : 'Opravit', ok ? (v.dil ? 'Z nových dílů bude jako nový.' : 'Bude hned tvůj. Lepší mechanik ho spraví líp.') : 'Něco ještě chybí, je to červeně.', [trvaR(D.VRAK_MIN)])}>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit'}, ${D.VRAK_MIN / 60} hodin</button>`
             : `${ok ? '<p>Všechno máš, stačí to naložit.</p>' : ''}<button class="bt" data-mapa="${v.kde}">${ic('map')}Ukázat na mapě</button>`
         }</div>`); // prettier-ignore
       }
@@ -225,11 +225,11 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (A.stavba) {
       const L = D.cenaStavby(A),
         ok = staciV(L);
-      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit</h4><p>Z tvého materiálu, stav ${D.stavPoStavbe()} %.</p>${zdrojeHtml(L)}<button class="bt ${ok ? 'g' : ''}" data-postav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude stát na koleji tady u nádraží.' : 'Něco ještě chybí, je to červeně.')}>${ic('hammer')}Postavit, ${D.hodinStavby(A)} h</button></div>`); // prettier-ignore
+      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit</h4><p>Z tvého materiálu, stav ${D.stavPoStavbe()} %.</p>${zdrojeHtml(L)}<button class="bt ${ok ? 'g' : ''}" data-postav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude stát na koleji tady u nádraží.' : 'Něco ještě chybí, je to červeně.', [trvaR(D.hodinStavby(A) * 60)])}>${ic('hammer')}Postavit, ${D.hodinStavby(A)} h</button></div>`); // prettier-ignore
     } else if (dilo && !V.some(v => v.dil)) {
       const umim = dilaTu().some(d => d.t === t),
         ok = staciV(dilo.kos);
-      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit doma</h4><p>${umim ? 'Napřed kostra, zbytek se dodělá na koleji.' : S.city !== domov() ? 'Staví se jen doma, na vlastním nádraží.' : `Napřed výzkum ${UZEL[dilo.v]?.cs || ''}.`}</p>${zdrojeHtml(dilo.kos)}${umim ? `<button class="bt ${ok ? 'g' : ''}" data-dilo ${ok ? '' : 'disabled'} ${T('Založit kostru', ok ? 'Bude stát na koleji a dodělá se jako starý stroj.' : 'Na kostru ještě něco chybí.')}>${ic('hammer')}Založit kostru</button>` : ''}</div>
+      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit doma</h4><p>${umim ? 'Napřed kostra, zbytek se dodělá na koleji.' : S.city !== domov() ? 'Staví se jen doma, na vlastním nádraží.' : `Napřed výzkum ${UZEL[dilo.v]?.cs || ''}.`}</p>${zdrojeHtml(dilo.kos)}${umim ? `<button class="bt ${ok ? 'g' : ''}" data-dilo ${ok ? '' : 'disabled'} ${T('Založit kostru', ok ? 'Bude stát na koleji a dodělá se jako starý stroj.' : 'Na kostru ještě něco chybí.', [trvaR(KOSTRA_MIN)])}>${ic('hammer')}Založit kostru, ${KOSTRA_MIN / 60} h</button>` : ''}</div>
       <div class="cstk"><h4>${ic('wrench')}Potom ještě</h4><p>Až bude stát kostra.</p>${veciHtml(D.cenaVraku({ t, dil: dilo.dil, kde: domov() } as Auto))}</div>`); // prettier-ignore
     }
     return `<div class="csty">${C.join('')}</div>`;

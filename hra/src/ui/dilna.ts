@@ -6,9 +6,9 @@ import { trva } from './cas';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
-import { S, St, it, clamp, jeZam, has, hodCs, kg, maxKg, tihne, volneBonusy } from '../core/state';
+import { S, St, it, clamp, jeZam, has, kg, maxKg, tihne, volneBonusy } from '../core/state';
 import { Item, ITEMS, QN } from '../data/items';
-import { ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
+import { casPrace, ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
@@ -19,10 +19,6 @@ import { MOD, type Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import * as D from '../game/dilna';
 /** Jak dlouho práce potrvá a v kolik bude hotovo: „4 h, do 16:00“. */
-const casPrace = (min: number) => {
-  const dnu = Math.floor((S.t + min) / 1440) - Math.floor(S.t / 1440);
-  return `${potrva(min)}, do ${hodCs(S.t + min)}${dnu ? (dnu > 1 ? ` za ${dnu} dny` : ' zítra') : ''}`;
-};
 export const DILCSS = `
 .dw{width:min(1180px,calc(100vw - 60px));height:min(720px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.dw .hl{display:flex;gap:8px;align-items:center}.dw .hl h2{margin-right:10px}.dw .te{display:grid;grid-template-columns:196px 1fr 306px;gap:12px;min-height:0}.dw .sl1{overflow:auto;display:flex;flex-direction:column;gap:5px}.dw .mi{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:9px 10px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:400 15px 'Russo One';text-align:left}.dw .mi svg{font-size:26px;color:#c9a24a}.dw .mi small{font:14px 'PT Sans Narrow';color:#b3a67f;display:block}.dw .mi.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .mi u{font:400 13px 'Russo One';text-decoration:none;background:#4b6b26;color:var(--t0);border-radius:9px;padding:1px 7px}.dw .mi:hover{filter:brightness(1.25)}
 .dw .vrna{grid-column:1/-1;margin:8px 2px 0;font:400 15px 'Russo One';color:var(--t2)}.dw .vy{overflow:auto;scrollbar-gutter:stable;padding:10px;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start}.dw .vr{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.dw .vr .im{width:62px;height:62px}.dw .vr b{font:400 13px/1.05 'Russo One';text-align:center;min-height:27px;display:flex;align-items:center}.dw .vr.ne{background:var(--kar2);color:var(--t2)}.dw .vr.ne .im{filter:grayscale(.7) opacity(.62)}.dw .vr.ta .im{filter:brightness(0) opacity(.42)}.dw .vr.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .vr:hover{background:var(--p4)}.dw .vr .zm{position:absolute;right:5px;top:5px;font-size:18px;color:var(--zar)}.dw .vr .ks{position:absolute;left:6px;top:4px;font:400 14px 'Russo One';color:var(--zar)}

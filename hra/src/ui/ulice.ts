@@ -362,6 +362,7 @@ export class UliceE {
               .join(' '),
             [
               ...C.map(([i, n]) => [it(i).cs, `${n} (${mas(G, i)})`] as [string, string]),
+              ['čas', minutU(k) + ' min'],
               ['krása', b >= 1 ? '+' + Math.round(b * 10) / 10 : b > 0 ? 'trochu' : 'už nic nepřidá'] as [string, string],
               ...(ceka > S.t && ceka < 1e8 ? [['úroda po té rozebrané', 'za ' + dni(Math.ceil((ceka - S.t) / 1440))] as [string, string]] : [])
             ],

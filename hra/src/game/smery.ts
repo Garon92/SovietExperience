@@ -93,16 +93,19 @@ export function ukolySmeru(): [string, Goal][] {
         n: 1,
         have: st('tras'),
         xp: 240,
-        h: 'Garáž, záložka Trasy. Počítá se, až auto poprvé dojede'
+        h: 'na mapě Svazu klikni na město a vyber Trasa. Počítá se, až auto poprvé dojede'
       }
     ],
-    ['trasa', { id: 'vydelek', cs: 'Vydělej 25 000 ₽', ic: 'coin', n: 25000, have: vydelano, xp: 600 }],
+    [
+      'trasa',
+      { id: 'vydelek', cs: 'Vydělej 25 000 ₽', ic: 'coin', n: 25000, have: vydelano, xp: 600, h: 'počítá se prodej i to, co vydělají trasy' }
+    ],
     ['vydelek', { id: 'trasy5', cs: 'Měj pět tras najednou', ic: 'kam', n: 5, have: () => trasy().length, xp: 900 }],
     [
       'trasy5',
       { id: 'dalka', cs: 'Trasa delší než 2 000 km', ic: 'map', n: 2000, have: () => Math.round(Math.max(0, ...trasy().map(trasaKm))), xp: 1400 }
     ],
-    ['dalka', { id: 'milion', cs: 'Vydělej milion', ic: 'coin', n: 1e6, have: vydelano, xp: 9000 }],
+    ['dalka', { id: 'milion', cs: 'Vydělej milion', ic: 'coin', n: 1e6, have: vydelano, xp: 9000, h: 'počítá se prodej i to, co vydělají trasy' }],
     ['hlasem', { id: 'hlasy5', cs: 'Dojdi za pěti hlasy', ic: 'radio', n: 5, have: st('hlasu'), xp: 260 }],
     ['kraj', { id: 'hlasy25', cs: 'Dojdi za 25 hlasy', ic: 'radio', n: 25, have: st('hlasu'), xp: 1500 }],
     [
@@ -118,17 +121,74 @@ export function ukolySmeru(): [string, Goal][] {
       }
     ],
     // Moskva: ukážou se, jen když tam hráč sám míří nebo už tam byl
-    ['hlasem', { id: 'm_dojed', cs: 'Dojeď do Moskvy', ic: 'train', n: 1, have: () => (S.mos?.byl.prijezd ? 1 : 0), xp: 220 }],
-    ['m_dojed', { id: 'm_ctvrt1', cs: 'Rozsviť jednu věž', ic: 'vysilac', n: 1, have: majaku, xp: 900 }],
-    ['m_ctvrt1', { id: 'm_dolu', cs: 'Sejdi do metra', ic: 'metro', n: 1, have: () => (Object.keys(S.mos?.st || {}).length ? 1 : 0), xp: 400 }],
+    [
+      'hlasem',
+      {
+        id: 'm_dojed',
+        cs: 'Dojeď do Moskvy',
+        ic: 'train',
+        n: 1,
+        have: () => (S.mos?.byl.prijezd ? 1 : 0),
+        xp: 220,
+        h: 'klikni na ni na mapě Svazu a vyber, čím pojedeš'
+      }
+    ],
+    [
+      'm_dojed',
+      { id: 'm_ctvrt1', cs: 'Rozsviť jednu věž', ic: 'vysilac', n: 1, have: majaku, xp: 900, h: 'mrakodrap uprostřed čtvrti, maják je až nahoře' }
+    ],
+    [
+      'm_ctvrt1',
+      {
+        id: 'm_dolu',
+        cs: 'Sejdi do metra',
+        ic: 'metro',
+        n: 1,
+        have: () => (Object.keys(S.mos?.st || {}).length ? 1 : 0),
+        xp: 400,
+        h: 'vestibul stojí v každé čtvrti, uvnitř vedou schody dolů'
+      }
+    ],
     ...(misto(VYSTAVISTE)
-      ? ([['m_dolu', { id: 'm_vysilej', cs: 'Promluv k celému Svazu', ic: 'radio', n: 1, have: () => (S.mos?.byl.ostankino ? 1 : 0), xp: 2200 }]] as [
-          string,
-          Goal
-        ][])
+      ? ([
+          [
+            'm_dolu',
+            {
+              id: 'm_vysilej',
+              cs: 'Promluv k Svazu z Ostankina',
+              ic: 'radio',
+              n: 1,
+              have: () => (S.mos?.byl.ostankino ? 1 : 0),
+              xp: 2200,
+              h: 'na Výstavišti u televizní věže, večer vyber Vysílat'
+            }
+          ]
+        ] as [string, Goal][])
       : []),
-    ['m_ctvrt1', { id: 'm_ctvrt3', cs: 'Rozsviť tři věže', ic: 'vysilac', n: 3, have: majaku, xp: 3500 }],
-    ['m_ctvrt3', { id: 'm_ctvrt7', cs: 'Rozsviť všech sedm věží', ic: 'crown', n: 7, have: majaku, xp: 14000 }],
+    [
+      'm_ctvrt1',
+      {
+        id: 'm_ctvrt3',
+        cs: 'Rozsviť tři věže',
+        ic: 'vysilac',
+        n: 3,
+        have: majaku,
+        xp: 3500,
+        h: 'v každé čtvrti stojí jedna, přejdeš tam z plánu města'
+      }
+    ],
+    [
+      'm_ctvrt3',
+      {
+        id: 'm_ctvrt7',
+        cs: 'Rozsviť všech sedm věží',
+        ic: 'crown',
+        n: 7,
+        have: majaku,
+        xp: 14000,
+        h: 'v každé čtvrti stojí jedna, přejdeš tam z plánu města'
+      }
+    ],
     ['svaz', { id: 'mest343', cs: `Rozsviť všech ${MEST_SVAZU} měst`, ic: 'star', n: MEST_SVAZU, have: svitiSvaz, xp: 90000 }]
   ];
 }

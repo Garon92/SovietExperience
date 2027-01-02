@@ -344,7 +344,9 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
   V.n++;
   stat('vysilani');
   G.xp(prvni ? 150 : 25);
-  if (prvni) zapis('vysilac', `Poprvé jsi ${S.zena ? 'promluvila' : 'promluvil'} k celému Svazu`);
+  // odkud to bylo, na tom záleží: z vlastního vysílače a z Ostankina jsou dvě různé věci
+  if (prvni || (kde === 'vez' && !mos().byl.ostankino))
+    zapis('vysilac', `Poprvé jsi ${S.zena ? 'promluvila' : 'promluvil'} k celému Svazu ${kde === 'vez' ? 'z Ostankina' : 'z vlastního vysílače'}`);
   if (kde === 'vez' && !mos().byl.ostankino) stalo('ostankino');
   const kolik = prvni ? 1 : kde === 'vez' ? 3 : 2;
   let o: Vysledek;

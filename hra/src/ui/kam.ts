@@ -15,6 +15,11 @@ import { umiStavet } from '../game/yard';
 import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from '../game/misto';
 import { naUliciBy } from '../game/podzemi';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
+import { cM, majM, vMoskve } from '../game/moskva';
+import { doMetra } from '../game/moskva-metro';
+import { CTVRTI_M } from '../data/moskva';
+import { smerCile } from '../data/smery';
+import type { Bld } from '../world/panelak';
 import { bytyPatra, obytny } from '../world/domy';
 import { krokyNa, krokyOdsud, nejblizVenku, type Nejbliz } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
@@ -93,7 +98,7 @@ export function strojUkolu(ui: Ui, id: string): { m: Mach; cs: string; ok: boole
 const BYT: Record<string, string> = { kamna: 'kamna', dilna: 'ponk', radio: 'vysilacka' },
   VYZKUM = ['vyzkum', 'stupen', 'hala', 'moduly', 'bezkonce'],
   PLAN = ['domovnik', 'domy'],
-  ZEME = ['cesta', 'mesto', 'osada', 'pan'],
+  ZEME = ['cesta', 'mesto', 'osada', 'pan', 'trasa', 'trasy5', 'dalka'],
   /** úkoly, ke kterým vede cesta přes rádio */ POSLECH = ['poslech', 'hlasem', 'hlasy5', 'hlasy25', 'vysilac'],
   MOC: Record<string, 'mesto' | 'svaz' | 'stavby' | 'frakce'> = {
     svetlo: 'mesto',
@@ -104,6 +109,7 @@ const BYT: Record<string, string> = { kamna: 'kamna', dilna: 'ponk', radio: 'vys
     kraje5: 'svaz',
     petiletka: 'svaz',
     svaz: 'svaz',
+    mest343: 'svaz',
     stavba5: 'stavby',
     raketa: 'stavby',
     druzice5: 'stavby'
@@ -422,6 +428,46 @@ function keKamnum(ui: Ui) {
     ui.hud();
   });
 }
+/** Úkoly kolem Moskvy. Odjinud vedou na mapu Svazu, na místě pěšky ke dveřím, a co je v jiné čtvrti, to na plán města. */
+function moskevsky(ui: Ui, id: string): Kam | null {
+  const G = ui.G,
+    c = cM(),
+    plan = (t: string): Kam => ({ ic: 'map', cs: 'Plán', t, f: () => ui.map('mesto') }),
+    pesky = (ic: string, t: string, f: () => void): Kam => ({
+      ic,
+      cs: 'Dojít',
+      t,
+      f: () => {
+        ui.close();
+        f();
+      }
+    }),
+    dvere = (ic: string, t: string, jaky: (b: Bld) => boolean): Kam | null => {
+      const e = G.city.entries.find(e => jaky(G.city.blds[e.b]));
+      return !e ? null : uVchodu(G, e) ? pesky(ic, 'Vejdeš dovnitř.', () => ui.vejdi(e)) : pesky(ic, t, () => keDverim(G, e));
+    };
+  if (!vMoskve()) return { ic: 'map', cs: 'Mapa', t: 'Ukáže cestu: Moskva.', f: () => ui.map('zeme', 'moskva') };
+  if (id === 'm_dojed') return null;
+  const F = G.floor;
+  if (id === 'm_vysilej') {
+    const v = G.city.vyst;
+    return v
+      ? pesky('televize', 'Dojdeš k televizní věži.', () => dojdiK(G, [Math.floor(v.uVeze[0]), Math.floor(v.uVeze[1])]))
+      : plan('Nahoře na plánu vybereš Výstaviště a jak se tam dostat.');
+  }
+  if (id === 'm_dolu') {
+    // z vestibulu už jen po schodech
+    if (F?.b.stanic != null)
+      return F.f === 0 && F.down ? pesky('metro', 'Sejdeš po schodech dolů.', () => G.act(F.down!.at, false, () => doMetra(G, false))) : null;
+    return dvere('metro', 'Dojdeš ke vchodu do metra.', b => b.stanic != null) || plan('Nahoře na plánu vybereš čtvrť, kde je vchod do metra.');
+  }
+  // věž: v téhle čtvrti, dokud nesvítí, jinak v jiné. Uvnitř už se jde jen nahoru
+  if (F?.b.vez != null) return null;
+  return (
+    (c != null && !majM(c) ? dvere(CTVRTI_M[c].ic, `Dojdeš ke vchodu: ${CTVRTI_M[c].vez}.`, b => b.vez != null) : null) ||
+    plan('Nahoře na plánu vybereš čtvrť, kde maják ještě nesvítí.')
+  );
+}
 /** Kam vede úkol; null = není kam kliknout, plní se tím, že hráč hraje. */
 export function kamUkol(ui: Ui, id: string): Kam | null {
   const G = ui.G;
@@ -498,6 +544,8 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     if (s?.tady) return pesky('scales', 'Dojdeš na tržiště.', () => dojdi(G, 'trh'));
     return s ? okno('map', 'Mapa', 'Ukáže cestu: ' + MESTO[s.m].cs + '.', () => ui.map('zeme', s.m)) : null;
   }
+  if (smerCile[id] === 'mosk') return moskevsky(ui, id);
+  if (id === 'zakazka' && G.city.spots.some(s => s.t === 'trh')) return pesky('scales', 'Dojdeš na tržiště.', () => dojdi(G, 'trh'));
   if (id === 'zatrat') {
     const t = Object.values(S.moc?.trat || {}).sort((a, b) => b.den - a.den)[0];
     return t ? okno('map', 'Mapa', 'Ukáže cestu: ' + MESTO[t.m].cs + '.', () => ui.map('zeme', t.m)) : null;

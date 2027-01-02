@@ -111,10 +111,12 @@ export function ukolVraku(G: Hra): [string, Goal][] {
 /** Co by tu šlo založit: jen doma, jen co hráč umí, a vlak jen u trati. */
 export const dilaTu = (c: City | undefined = cityS()): Dilo[] =>
   c && maDomov(c) ? DILA.filter(d => maVyz(d.v) && (!poKoleji(d.t) || naTrati(c.id))) : [];
+/** Kolik minut zabere založit kostru. */
+export const KOSTRA_MIN = 180;
 /** Založí kostru: stojí venku a postupně se do ní dodělá zbytek jako do vraku. */
 export function zalozDilo(G: Hra, d: Dilo): string {
   for (const [i, n] of d.kos) if (bezSverenych(i) < n) return `Chybí ${ITEMS[i].cs.toLowerCase()}`;
-  if (!odpracuj(G, 180, stranou(zKterych(), d.kos))) return NEDODELAL;
+  if (!odpracuj(G, KOSTRA_MIN, stranou(zKterych(), d.kos))) return NEDODELAL;
   ((S.auta ||= []) as Auto[]).push({
     id: novaIdA(),
     t: d.t,

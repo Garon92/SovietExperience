@@ -1832,9 +1832,12 @@ export const utahnou = (): Auto[] =>
     .sort((x, y) => +!!naLane(x, x.kde) - +!!naLane(y, y.kde) || AUT[y.t].bedny - AUT[x.t].bedny);
 /** Koho to u práce složilo, tomu materiál zůstal a hotovo není. */
 export const NEDODELAL = 'Práce zůstala nedodělaná';
+/** Kolik minut zabere spravit vrak nebo dodělat kostru a kolik přidělat autu úpravu. */
+export const VRAK_MIN = 360,
+  VYL_MIN = 180;
 export function opravVrak(G: Hra, a: Auto): string {
   for (const [i, n] of cenaVraku(a)) if (bezSverenych(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
-  if (!odpracuj(G, 360, stranou(zKterych(), cenaVraku(a)))) return NEDODELAL;
+  if (!odpracuj(G, VRAK_MIN, stranou(zKterych(), cenaVraku(a)))) return NEDODELAL;
   delete a.vrak;
   delete a.vlek;
   // co je z nových dílů, jede jako nové; z cizího vraku mechanik vyčte, jak se dělá něco dalšího
@@ -1885,6 +1888,8 @@ export function planOprav(a: Auto, mam: number): { s: Auto; n: number; po: numbe
   return P;
 }
 export const minutOprav = (kusu: number) => 20 + kusu * 12;
+/** Jak dlouho bude trvat oprava tohohle vozu s tím, co je po ruce. Podle součástek, které se do něj opravdu dají. */
+export const dobaOpravy = (a: Auto, mam: number): number => minutOprav(planOprav(a, mam).reduce((n, x) => n + x.n, 0));
 export function opravAuto(G: Hra, a: Auto): string {
   if (!keOprave(a).length) return nejhorsiSt(a) > 97 ? 'Jede jako nové' : 'Líp to neumíš';
   const mam = bezSverenych('soucastky');
@@ -1921,7 +1926,7 @@ export const MIST_VYL = 3;
 export function vylepsiAuto(G: Hra, a: Auto, v: VylD): string {
   if (a.up.length >= MIST_VYL) return 'Víc než tři se tam nevejde';
   for (const [i, n] of v.c) if (bezSverenych(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
-  if (!odpracuj(G, 180, stranou(zKterych(), v.c))) return NEDODELAL;
+  if (!odpracuj(G, VYL_MIN, stranou(zKterych(), v.c))) return NEDODELAL;
   a.up.push(v.id);
   cvic('mec', 55, 'autoup');
   return 'ok';

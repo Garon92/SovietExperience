@@ -132,9 +132,9 @@ export function prehledOkno(ui: Ui, t = '') {
         )}${PL.some(i => !Y().svujStrop(i)) ? '<div class="mono sm" style="margin:8px 0 0">Postav další sklad, přidá 60 kusů od všeho. Nebo zásoby prodej.</div>' : PL.length ? '<div class="mono sm" style="margin:8px 0 0">Brzdí to strop, který máš nastavený ve skladu. Zvedni ho, nebo zásoby prodej.</div>' : ''}</div>`
       : '';
   };
-  /** Dovezené a nasbírané věci: nic je tu nedělá, ale nechat si jich jde taky. */
+  /** Dovezené a nasbírané věci i ty z jiných krajů: nic je tu nedělá, ale nechat si jich jde taky. */
   const naSklade = () => {
-    for (const s of S.store) if (ITEMS[s.i] && !it(s).slot && !it(s).jen && !bylo.has(s.i)) byloZ.add(s.i);
+    for (const s of S.store) if (ITEMS[s.i] && !it(s).slot && !bylo.has(s.i)) byloZ.add(s.i);
     return byloZ;
   };
   const vyroba = () => {
@@ -238,7 +238,7 @@ export function prehledOkno(ui: Ui, t = '') {
         const nn = Math.max(q.s > 0 ? 1 : 0, Math.ceil(q.s - 0.02));
         return `<div class="rp">${im(q.i)}<b>${it(q.i).cs}</b><em>${cz(q.n * vKrabici(q.i))}/min</em>${
           q.k
-            ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam || q.ceka ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}${q.ceka ? ', ' + q.ceka : ''}</span><em class="${q.mam >= nn && !q.ceka ? 'ok' : 'no'}" ${T(
+            ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam || q.ceka ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}${q.ceka ? ', ' + q.ceka : q.k === 'pole' && y.env.zavlaha ? ', zalévá přehrada' : ''}</span><em class="${q.mam >= nn && !q.ceka ? 'ok' : 'no'}" ${T(
                 'Strojů',
                 q.ceka ? `Teď ${q.ceka} a nic jiného to tu neumí.` : q.mam >= nn ? 'Máš jich dost.' : `Chybí ${nn - q.mam}.`,
                 [

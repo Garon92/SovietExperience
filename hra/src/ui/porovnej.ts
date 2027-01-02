@@ -5,8 +5,9 @@ import { DOJEM, dojem } from '../game/dojem';
 import { MOD, Mod } from '../data/rules';
 import { niciSe } from '../data/dilna';
 import { hodnota } from '../game/bonusy';
-import { dostrelDruha, trefaDruha } from '../game/parta';
-import { ochranaKusu, zasekne } from '../game/vystroj';
+import { KRIT, KRIT_DRUHA } from '../data/boj';
+import { dostrelDruha, trefaDruha, zUprav } from '../game/parta';
+import { akciNaRanu, ochranaKusu, zasekne } from '../game/vystroj';
 import { sg, zaTah } from './kit';
 
 /** Od jakého rozdílu už na tom záleží. Záporný práh = lepší je míň. */
@@ -23,6 +24,10 @@ const PRAH: Record<string, number> = {
   mag: 5,
   zas: -8,
   sesly: -20,
+  krvaci: 10,
+  omracen: 10,
+  prurez: 3,
+  lept: 1,
   tah: 1
 };
 const CISLO: Record<string, [string, string]> = {
@@ -38,9 +43,15 @@ const CISLO: Record<string, [string, string]> = {
   mag: ['zásobník', ''],
   zas: ['zaseknutí', '%'],
   sesly: ['opotřebení', '%'],
+  krvaci: ['krvácení', '%'],
+  omracen: ['omráčí', '%'],
+  prurez: ['projde pancířem', ''],
+  lept: ['rozleptá pancíř za ránu', ''],
   sila: ['rána na akci', '%'],
   tah: ['rány za tah', '']
 };
+/** Co zbraň s úpravou udělá zasaženému, ať ji drží hráč, nebo parťák. */
+const EF = ['krvaci', 'omracen', 'prurez', 'lept'] as const;
 /** Bonusy, u kterých je lepší míň. */
 const MIN = new Set<Mod>(['eat', 'nafta']);
 const PRAHM: Partial<Record<Mod, number>> = { kg: 3, hp: 5, ap: 1, arm: 2, heat: 3, light: 2, def: 1 };
@@ -65,6 +76,9 @@ const cisla = (s: St, q?: Crew) => {
       o.sila = rana(s) / (d.ap || 1);
       o.tah = zaTah(s, q);
       if (strelna(s)) o.rng = dostrelDruha(d);
+      // jakost a bonusy mu k ničemu nejsou, úpravy z dílny ano: počítají se mu i v boji
+      for (const k of ['hit', 'crit'] as const) if (zUprav(s, k)) o[k] = zUprav(s, k);
+      for (const k of EF) if (d.ef?.[k]) o[k] = k === 'lept' ? d.ef[k] * 2 : d.ef[k];
     } else o.arm = pancirKusu(s);
     return o;
   }
@@ -74,7 +88,7 @@ const cisla = (s: St, q?: Crew) => {
   if (d.slot === 'oblicej' || d.ochr) o.ochr = ochranaKusu(s);
   if (s.o && s.o > 5) o.sesly = Math.round(s.o);
   if (d.dmg) {
-    o.sila = rana(s) / (d.ap || 1);
+    o.sila = rana(s) / akciNaRanu(d);
     o.tah = zaTah(s);
     if (d.ammo) o.zas = Math.round(zasekne(s));
   }
@@ -274,9 +288,21 @@ export const score = (s: St) => {
   );
 };
 const NOVACEK = { lvl: 1 } as Crew;
-/** Kolik parťák s tou zbraní za tah v průměru ubere. Kdo střílí, nemusí k soupeři dojít. */
-export const silaDruha = (s: St, q: Crew = NOVACEK) =>
-  rana(s) * zaTah(s, q) * (trefaDruha(q, strelna(s)) / 100) * (strelna(s) ? 1 : 0.8) + (strelna(s) ? 4 + dostrelDruha(it(s)) * 0.3 : 0);
+/** Co přidají úpravy, které zasaženému udělají něco navíc: pancíř prorazí nebo rozežerou, kdo krvácí, ztrácí další tři kola, a omráčený tah vynechá. */
+const efektDruha = (s: St): [krat: number, plus: number] => {
+  const ef = it(s).ef || {};
+  return [1 + (ef.prurez || 0) * 0.05 + (ef.lept || 0) * 0.15, (ef.krvaci || 0) * 0.12 + (ef.omracen || 0) * 0.1];
+};
+/** Kolik parťák s tou zbraní za tah v průměru ubere, počítané jako v boji i s úpravami z dílny. Kdo střílí, nemusí k soupeři dojít. */
+export const silaDruha = (s: St, q: Crew = NOVACEK) => {
+  const dal = strelna(s),
+    [krat, plus] = efektDruha(s),
+    krit = 1 + (KRIT_DRUHA + zUprav(s, 'crit') / 100) * (KRIT - 1);
+  return (
+    (rana(s) * krit * krat + plus) * zaTah(s, q) * (Math.max(8, trefaDruha(q, dal) + zUprav(s, 'hit')) / 100) * (dal ? 1 : 0.8) +
+    (dal ? 4 + dostrelDruha(it(s)) * 0.3 : 0)
+  );
+};
 const proNej = (sl: string, s: St, q?: Crew) => (sl === 'zbran' ? silaDruha(s, q) : pancirKusu(s));
 /** Pořadí kusů pro parťáka, nejlepší první. Platí na něm rána, pancíř a dostřel; teprve při stejném rozhodne, co by si vzal hráč. */
 export const proDruha =

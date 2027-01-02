@@ -18,7 +18,7 @@ import { bezSverenych, procChybi } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
 import { cenaOpravy, coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim, zvenku } from '../game/misto';
-import { ic, im, dni, pct, por, stestiR } from './kit';
+import { ic, im, dni, pct, por, stestiR, trvaR } from './kit';
 import { coChybi } from './zdroje';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -745,7 +745,7 @@ export function trafoPop(ui: Ui, i: number) {
                 ]
               )}><span style="width:40px;height:40px;display:inline-block">${im(k)}</span>${bezSverenych(k)}/${q}</span>`
           ).join('')}</div>`
-    }</div><button class="bt ${ok ? (r.jde ? 'g' : '') : jde ? 'g' : ''}" style="width:100%;min-height:48px" ${ok || jde ? '' : `disabled ${T('Opravit', coChybi(bezSverenych, C))}`}>${ok ? (r.jde ? 'ROZSVÍTIT MĚSTO' : 'Co ještě chybí') : 'Opravit'}</button>`,
+    }</div><button class="bt ${ok ? (r.jde ? 'g' : '') : jde ? 'g' : ''}" style="width:100%;min-height:48px" ${ok ? '' : jde ? T('Opravit', '', [trvaR(M.TRAFO_MIN)]) : `disabled ${T('Opravit', coChybi(bezSverenych, C))}`}>${ok ? (r.jde ? 'ROZSVÍTIT MĚSTO' : 'Co ještě chybí') : 'Opravit'}</button>`,
     'trafo'
   );
   const im0 = e.querySelectorAll('.im');
@@ -761,7 +761,7 @@ export function trafoPop(ui: Ui, i: number) {
     G.lock = false;
     G.me.play('idle');
     if (cele === false || G.mode !== 'volno') return;
-    const v = M.opravTrafo(G, i, 70);
+    const v = M.opravTrafo(G, i, M.TRAFO_MIN);
     if (v) return ui.toast(v, 'x', -1);
     p.on = false;
     rozsvitLampu(G.city, p);

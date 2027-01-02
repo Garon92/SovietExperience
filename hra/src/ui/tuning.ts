@@ -25,7 +25,7 @@ import { mn } from '../core/rod';
 import { vagTah } from '../game/souprava';
 import { kapacita } from '../game/obchod';
 import { jePancir } from '../game/sila-vlaku';
-import { ic, U, vh, vw } from './kit';
+import { ic, trvaR, U, vh, vw } from './kit';
 import { T } from './rozhovor';
 import { fotoVylep, type Zaber } from './vagon3d';
 import { vetaZdroju, veciHtml } from './zdroje';
@@ -132,7 +132,7 @@ export function htmlVybava(a: Auto, q: TunSt, mat: THREE.Material): string {
         ? `<span class="hot">${ic('check')}Je na vlaku</span>`
         : `${veciHtml(c.c)}${
             dalsi
-              ? `${zdr ? `<p class="zdo">${zdr}.</p>` : ''}<button class="bt ${ne ? '' : 'g'}" data-mon ${ne ? 'disabled' : ''} ${T('Namontovat', ne ? (pl.jde || tady ? ne + '.' : pl.t) : pl.t || 'Udělají to v depu, počkáš na to.', [...pl.r, ['zabere', c.h + ' h']])}>${ic('wrench')}${ne ? (tady || ne).split('. ')[0] : `Namontovat, ${c.h} h`}</button>`
+              ? `${zdr ? `<p class="zdo">${zdr}.</p>` : ''}<button class="bt ${ne ? '' : 'g'}" data-mon ${ne ? 'disabled' : ''} ${T('Namontovat', ne ? (pl.jde || tady ? ne + '.' : pl.t) : pl.t || 'Udělají to v depu, počkáš na to.', [...pl.r, trvaR(c.h * 60)])}>${ic('wrench')}${ne ? (tady || ne).split('. ')[0] : `Namontovat, ${c.h} h`}</button>`
               : `<p class="zdo">Napřed ${s.L[ma].cs.toLowerCase()}.</p>`
           }`
     }</div>`;
